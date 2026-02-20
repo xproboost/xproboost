@@ -74,6 +74,39 @@ export type Database = {
         }
         Relationships: []
       }
+      dynamic_modifiers: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          name_ar: string | null
+          percentage_increase: number
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          name_ar?: string | null
+          percentage_increase?: number
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          name_ar?: string | null
+          percentage_increase?: number
+          sort_order?: number
+        }
+        Relationships: []
+      }
       games: {
         Row: {
           created_at: string
@@ -106,29 +139,56 @@ export type Database = {
       }
       orders: {
         Row: {
+          base_amount: number
+          booster_profit: number
           bot_user_id: string
+          commission_amount: number
+          commission_rate: number
           created_at: string
+          estimated_hours: number | null
+          final_price: number
           id: string
           notes: string | null
           package_id: string
+          quantity: number
+          selected_modifiers: Json | null
+          service_id: string | null
           status: string
           updated_at: string
         }
         Insert: {
+          base_amount?: number
+          booster_profit?: number
           bot_user_id: string
+          commission_amount?: number
+          commission_rate?: number
           created_at?: string
+          estimated_hours?: number | null
+          final_price?: number
           id?: string
           notes?: string | null
           package_id: string
+          quantity?: number
+          selected_modifiers?: Json | null
+          service_id?: string | null
           status?: string
           updated_at?: string
         }
         Update: {
+          base_amount?: number
+          booster_profit?: number
           bot_user_id?: string
+          commission_amount?: number
+          commission_rate?: number
           created_at?: string
+          estimated_hours?: number | null
+          final_price?: number
           id?: string
           notes?: string | null
           package_id?: string
+          quantity?: number
+          selected_modifiers?: Json | null
+          service_id?: string | null
           status?: string
           updated_at?: string
         }
@@ -145,6 +205,13 @@ export type Database = {
             columns: ["package_id"]
             isOneToOne: false
             referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
             referencedColumns: ["id"]
           },
         ]
@@ -213,6 +280,74 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      services: {
+        Row: {
+          base_price: number
+          commission_rate: number
+          created_at: string
+          description: string | null
+          difficulty_multiplier: number
+          game_id: string
+          id: string
+          is_active: boolean
+          is_dynamic: boolean
+          max_price: number | null
+          min_price: number
+          name: string
+          pricing_type: string
+          service_type: string
+          sort_order: number
+          unit_label: string | null
+          updated_at: string
+        }
+        Insert: {
+          base_price?: number
+          commission_rate?: number
+          created_at?: string
+          description?: string | null
+          difficulty_multiplier?: number
+          game_id: string
+          id?: string
+          is_active?: boolean
+          is_dynamic?: boolean
+          max_price?: number | null
+          min_price?: number
+          name: string
+          pricing_type?: string
+          service_type?: string
+          sort_order?: number
+          unit_label?: string | null
+          updated_at?: string
+        }
+        Update: {
+          base_price?: number
+          commission_rate?: number
+          created_at?: string
+          description?: string | null
+          difficulty_multiplier?: number
+          game_id?: string
+          id?: string
+          is_active?: boolean
+          is_dynamic?: boolean
+          max_price?: number | null
+          min_price?: number
+          name?: string
+          pricing_type?: string
+          service_type?: string
+          sort_order?: number
+          unit_label?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

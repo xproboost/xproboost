@@ -9,6 +9,9 @@ import {
   Send,
   LogOut,
   Package,
+  Zap,
+  Calculator,
+  BarChart2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -16,6 +19,10 @@ import { Button } from "@/components/ui/button";
 const navItems = [
   { label: "الرئيسية", icon: LayoutDashboard, path: "/dashboard" },
   { label: "الطلبات", icon: ShoppingCart, path: "/dashboard/orders" },
+  { label: "الخدمات والأسعار", icon: Zap, path: "/dashboard/services" },
+  { label: "حاسبة الأسعار", icon: Calculator, path: "/dashboard/calculator" },
+  { label: "لوحة الأرباح", icon: BarChart2, path: "/dashboard/profits" },
+  { label: "المعدّلات", icon: Gamepad2, path: "/dashboard/modifiers" },
   { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
   { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
@@ -35,7 +42,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
             Xpro <span className="text-primary">BOOST</span>
           </span>
         </div>
-        <nav className="flex-1 space-y-1 p-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4">
           {navItems.map((item) => (
             <Link
               key={item.path}

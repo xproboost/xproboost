@@ -10,6 +10,10 @@ import Orders from "./pages/Orders";
 import Packages from "./pages/Packages";
 import BotUsers from "./pages/BotUsers";
 import Broadcast from "./pages/Broadcast";
+import Services from "./pages/Services";
+import PriceCalculator from "./pages/PriceCalculator";
+import ProfitDashboard from "./pages/ProfitDashboard";
+import Modifiers from "./pages/Modifiers";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -36,6 +40,10 @@ const App = () => (
             <Route path="/dashboard/packages" element={<ProtectedRoute><Packages /></ProtectedRoute>} />
             <Route path="/dashboard/users" element={<ProtectedRoute><BotUsers /></ProtectedRoute>} />
             <Route path="/dashboard/broadcast" element={<ProtectedRoute><Broadcast /></ProtectedRoute>} />
+            <Route path="/dashboard/services" element={<ProtectedRoute><Services /></ProtectedRoute>} />
+            <Route path="/dashboard/calculator" element={<ProtectedRoute><PriceCalculator /></ProtectedRoute>} />
+            <Route path="/dashboard/profits" element={<ProtectedRoute><ProfitDashboard /></ProtectedRoute>} />
+            <Route path="/dashboard/modifiers" element={<ProtectedRoute><Modifiers /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

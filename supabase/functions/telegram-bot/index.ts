@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
       if (text === "/start") {
         await sendTelegram("sendMessage", {
           chat_id: chatId,
-          text: `🎮 <b>مرحباً بك في Xpro BOOST!</b>\n\nنحن نقدم أفضل خدمات تعزيز الألعاب.\n\n📋 الأوامر المتاحة:\n/boost - عرض الباقات المتاحة\n/order - إنشاء طلب جديد\n/status - متابعة طلباتك\n/help - المساعدة`,
+          text: `🎮 <b>مرحباً بك في Xpro BOOST!</b>\n\nنحن نقدم أفضل خدمات تعزيز الألعاب.\n\n📋 الأوامر المتاحة:\n/boost - عرض الباقات المتاحة\n/prices - 💰 عرض أسعار الخدمات\n/calc - 🧮 حاسبة التكلفة\n/order - إنشاء طلب جديد\n/status - متابعة طلباتك\n/help - المساعدة`,
           parse_mode: "HTML",
         });
       } else if (text === "/boost") {
@@ -127,10 +127,36 @@ Deno.serve(async (req) => {
           });
           await sendTelegram("sendMessage", { chat_id: chatId, text: msg, parse_mode: "HTML" });
         }
+      } else if (text === "/prices") {
+        const { data: games } = await supabase.from("games").select("id, name").eq("is_active", true);
+        if (!games?.length) {
+          await sendTelegram("sendMessage", { chat_id: chatId, text: "❌ لا توجد ألعاب متاحة حالياً" });
+        } else {
+          const keyboard = games.map((g) => [{ text: `🎮 ${g.name}`, callback_data: `prices_${g.id}` }]);
+          await sendTelegram("sendMessage", {
+            chat_id: chatId,
+            text: "💰 <b>اختر اللعبة لعرض الأسعار:</b>",
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
+          });
+        }
+      } else if (text === "/calc") {
+        const { data: games } = await supabase.from("games").select("id, name").eq("is_active", true);
+        if (!games?.length) {
+          await sendTelegram("sendMessage", { chat_id: chatId, text: "❌ لا توجد ألعاب متاحة حالياً" });
+        } else {
+          const keyboard = games.map((g) => [{ text: `🎮 ${g.name}`, callback_data: `calc_game_${g.id}` }]);
+          await sendTelegram("sendMessage", {
+            chat_id: chatId,
+            text: "🧮 <b>حاسبة الأسعار</b>\nاختر اللعبة لحساب التكلفة:",
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
+          });
+        }
       } else if (text === "/help") {
         await sendTelegram("sendMessage", {
           chat_id: chatId,
-          text: "🆘 <b>المساعدة</b>\n\n/boost - عرض الألعاب والباقات\n/order - طلب تعزيز جديد\n/status - حالة طلباتك\n\nللتواصل مع الدعم، أرسل رسالة وسيتم الرد عليك.",
+          text: "🆘 <b>المساعدة</b>\n\n/boost - عرض الألعاب والباقات\n/prices - عرض أسعار الخدمات\n/calc - حاسبة التكلفة\n/order - طلب تعزيز جديد\n/status - حالة طلباتك\n\nللتواصل مع الدعم، أرسل رسالة وسيتم الرد عليك.",
           parse_mode: "HTML",
         });
       } else if (text === "/order") {
@@ -183,6 +209,84 @@ Deno.serve(async (req) => {
             parse_mode: "HTML",
             reply_markup: { inline_keyboard: keyboard },
           });
+        }
+      }
+
+      if (data.startsWith("prices_")) {
+        const gameId = data.replace("prices_", "");
+        const { data: services } = await supabase.from("services").select("name, service_type, pricing_type, base_price, min_price, max_price, unit_label, difficulty_multiplier").eq("game_id", gameId).eq("is_active", true).order("sort_order");
+        const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+
+        if (!services?.length) {
+          await sendTelegram("sendMessage", { chat_id: chatId, text: "❌ لا توجد خدمات متاحة لهذه اللعبة" });
+        } else {
+          let msg = `💰 <b>أسعار ${game?.name || "اللعبة"}:</b>\n\n`;
+          const typeLabels: Record<string, string> = { rank_boost: "🏆 تعزيز رتبة", trophy_push: "🏅 دفع كؤوس", coaching: "🎓 تدريب", accounts: "🛒 حسابات", resource_farming: "⛏ تجميع موارد", challenge: "🏆 تحديات", event: "🎪 أحداث" };
+          services.forEach((s) => {
+            const label = typeLabels[s.service_type] || s.service_type;
+            if (s.pricing_type === "range") {
+              msg += `${label}: <b>${s.name}</b>\n  💵 $${s.min_price} – $${s.max_price}\n\n`;
+            } else if (s.pricing_type === "perUnit") {
+              msg += `${label}: <b>${s.name}</b>\n  💵 $${s.base_price} / ${s.unit_label || "وحدة"}\n\n`;
+            } else {
+              msg += `${label}: <b>${s.name}</b>\n  💵 $${s.base_price}\n\n`;
+            }
+          });
+          // Show modifiers
+          const { data: mods } = await supabase.from("dynamic_modifiers").select("name, name_ar, percentage_increase").eq("is_active", true);
+          if (mods?.length) {
+            msg += "⚡ <b>إضافات متاحة:</b>\n";
+            mods.forEach((m) => { msg += `• ${m.name_ar || m.name}: +${m.percentage_increase}%\n`; });
+          }
+          await sendTelegram("sendMessage", { chat_id: chatId, text: msg, parse_mode: "HTML" });
+        }
+      }
+
+      if (data.startsWith("calc_game_")) {
+        const gameId = data.replace("calc_game_", "");
+        const { data: services } = await supabase.from("services").select("id, name, base_price, unit_label").eq("game_id", gameId).eq("is_active", true).eq("is_dynamic", true).order("sort_order");
+
+        if (!services?.length) {
+          await sendTelegram("sendMessage", { chat_id: chatId, text: "❌ لا توجد خدمات قابلة للحساب" });
+        } else {
+          const keyboard = services.map((s) => [{ text: `📦 ${s.name} ($${s.base_price})`, callback_data: `calc_svc_${s.id}` }]);
+          await sendTelegram("sendMessage", {
+            chat_id: chatId,
+            text: "🧮 <b>اختر الخدمة:</b>",
+            parse_mode: "HTML",
+            reply_markup: { inline_keyboard: keyboard },
+          });
+        }
+      }
+
+      if (data.startsWith("calc_svc_")) {
+        const serviceId = data.replace("calc_svc_", "");
+        const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
+        const { data: mods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
+
+        if (service) {
+          // Calculate examples with quantities 1, 3, 5
+          const { data: game } = await supabase.from("games").select("name").eq("id", service.game_id).single();
+          let msg = `🧮 <b>حاسبة: ${service.name}</b>\n🎮 ${game?.name || ""}\n\n`;
+          msg += `💵 السعر الأساسي: $${service.base_price} / ${service.unit_label || "وحدة"}\n`;
+          msg += `📊 معامل الصعوبة: x${service.difficulty_multiplier}\n\n`;
+
+          [1, 2, 3, 5].forEach((qty) => {
+            const base = Number(service.base_price) * qty * Number(service.difficulty_multiplier);
+            msg += `📦 <b>${qty} ${service.unit_label || "وحدة"}:</b> $${base.toFixed(2)}`;
+            if (mods?.length) {
+              const withAll = base * (1 + mods.reduce((s, m) => s + Number(m.percentage_increase) / 100, 0));
+              msg += ` → $${withAll.toFixed(2)} (مع كل الإضافات)`;
+            }
+            msg += "\n";
+          });
+
+          if (mods?.length) {
+            msg += "\n⚡ <b>الإضافات:</b>\n";
+            mods.forEach((m) => { msg += `• ${m.name_ar || m.name}: +${m.percentage_increase}%\n`; });
+          }
+          msg += `\n🔢 المعادلة:\nالسعر × الكمية × الصعوبة × (1 + الإضافات)`;
+          await sendTelegram("sendMessage", { chat_id: chatId, text: msg, parse_mode: "HTML" });
         }
       }
 

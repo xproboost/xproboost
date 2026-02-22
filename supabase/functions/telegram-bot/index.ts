@@ -364,7 +364,9 @@ Deno.serve(async (req) => {
     if (callback) {
       const chatId = callback.message.chat.id;
       const data = callback.data;
-      await send("answerCallbackQuery", { callback_query_id: callback.id });
+      console.log("Callback received:", data, "from chat:", chatId);
+      const ackResult = await send("answerCallbackQuery", { callback_query_id: callback.id });
+      console.log("answerCallbackQuery result:", JSON.stringify(ackResult));
 
       if (data.startsWith("game_")) {
         const gameId = data.replace("game_", "");

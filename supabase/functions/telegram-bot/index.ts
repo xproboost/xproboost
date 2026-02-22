@@ -24,7 +24,11 @@ Deno.serve(async (req) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    return res.json();
+    const result = await res.json();
+    if (!result.ok) {
+      console.error(`Telegram API error [${method}]:`, JSON.stringify(result));
+    }
+    return result;
   };
 
   const reply = (chatId: number, text: string, extra?: any) =>

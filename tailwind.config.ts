@@ -66,6 +66,7 @@ export default {
           green: "hsl(var(--gaming-green))",
           orange: "hsl(var(--gaming-orange))",
           red: "hsl(var(--gaming-red))",
+          glow: "hsl(var(--gaming-glow))",
         },
       },
       borderRadius: {

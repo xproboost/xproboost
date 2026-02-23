@@ -13,6 +13,7 @@ import {
   Calculator,
   BarChart2,
   Trophy,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ const navItems = [
   { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
   { label: "Gamification", icon: Trophy, path: "/dashboard/gamification" },
+  { label: "المحفظة", icon: Wallet, path: "/dashboard/wallet" },
   { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
 ];
 

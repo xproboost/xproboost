@@ -14,6 +14,56 @@ export type Database = {
   }
   public: {
     Tables: {
+      booster_gamification: {
+        Row: {
+          badge: string
+          bot_user_id: string
+          created_at: string
+          id: string
+          level: number
+          monthly_xp: number
+          streak_days: number
+          total_earnings: number
+          total_orders_completed: number
+          updated_at: string
+          xp: number
+        }
+        Insert: {
+          badge?: string
+          bot_user_id: string
+          created_at?: string
+          id?: string
+          level?: number
+          monthly_xp?: number
+          streak_days?: number
+          total_earnings?: number
+          total_orders_completed?: number
+          updated_at?: string
+          xp?: number
+        }
+        Update: {
+          badge?: string
+          bot_user_id?: string
+          created_at?: string
+          id?: string
+          level?: number
+          monthly_xp?: number
+          streak_days?: number
+          total_earnings?: number
+          total_orders_completed?: number
+          updated_at?: string
+          xp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booster_gamification_bot_user_id_fkey"
+            columns: ["bot_user_id"]
+            isOneToOne: true
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bot_users: {
         Row: {
           created_at: string

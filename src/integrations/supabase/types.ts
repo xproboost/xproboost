@@ -399,6 +399,104 @@ export type Database = {
           },
         ]
       }
+      wallets: {
+        Row: {
+          balance: number
+          bot_user_id: string
+          created_at: string
+          id: string
+          pending_withdrawal: number
+          total_earned: number
+          total_withdrawn: number
+          updated_at: string
+        }
+        Insert: {
+          balance?: number
+          bot_user_id: string
+          created_at?: string
+          id?: string
+          pending_withdrawal?: number
+          total_earned?: number
+          total_withdrawn?: number
+          updated_at?: string
+        }
+        Update: {
+          balance?: number
+          bot_user_id?: string
+          created_at?: string
+          id?: string
+          pending_withdrawal?: number
+          total_earned?: number
+          total_withdrawn?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallets_bot_user_id_fkey"
+            columns: ["bot_user_id"]
+            isOneToOne: true
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      withdraw_requests: {
+        Row: {
+          admin_note: string | null
+          amount: number
+          bot_user_id: string
+          created_at: string
+          id: string
+          payment_details: string | null
+          payment_method: string | null
+          processed_at: string | null
+          status: string
+          updated_at: string
+          wallet_id: string
+        }
+        Insert: {
+          admin_note?: string | null
+          amount: number
+          bot_user_id: string
+          created_at?: string
+          id?: string
+          payment_details?: string | null
+          payment_method?: string | null
+          processed_at?: string | null
+          status?: string
+          updated_at?: string
+          wallet_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          amount?: number
+          bot_user_id?: string
+          created_at?: string
+          id?: string
+          payment_details?: string | null
+          payment_method?: string | null
+          processed_at?: string | null
+          status?: string
+          updated_at?: string
+          wallet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdraw_requests_bot_user_id_fkey"
+            columns: ["bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "withdraw_requests_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

@@ -15,6 +15,7 @@ import PriceCalculator from "./pages/PriceCalculator";
 import ProfitDashboard from "./pages/ProfitDashboard";
 import Modifiers from "./pages/Modifiers";
 import Gamification from "./pages/Gamification";
+import WalletPage from "./pages/WalletPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -46,6 +47,7 @@ const App = () => (
             <Route path="/dashboard/profits" element={<ProtectedRoute><ProfitDashboard /></ProtectedRoute>} />
             <Route path="/dashboard/modifiers" element={<ProtectedRoute><Modifiers /></ProtectedRoute>} />
             <Route path="/dashboard/gamification" element={<ProtectedRoute><Gamification /></ProtectedRoute>} />
+            <Route path="/dashboard/wallet" element={<ProtectedRoute><WalletPage /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

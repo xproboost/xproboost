@@ -14,6 +14,105 @@ export type Database = {
   }
   public: {
     Tables: {
+      auction_bids: {
+        Row: {
+          auction_id: string
+          bid_amount: number
+          booster_bot_user_id: string
+          created_at: string
+          id: string
+          message: string | null
+        }
+        Insert: {
+          auction_id: string
+          bid_amount: number
+          booster_bot_user_id: string
+          created_at?: string
+          id?: string
+          message?: string | null
+        }
+        Update: {
+          auction_id?: string
+          bid_amount?: number
+          booster_bot_user_id?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auction_bids_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "auctions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auction_bids_booster_bot_user_id_fkey"
+            columns: ["booster_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      auctions: {
+        Row: {
+          created_at: string
+          current_bid: number | null
+          ends_at: string
+          id: string
+          min_bid: number
+          order_id: string | null
+          starts_at: string
+          status: string
+          type: string
+          updated_at: string
+          winning_booster_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          current_bid?: number | null
+          ends_at: string
+          id?: string
+          min_bid?: number
+          order_id?: string | null
+          starts_at?: string
+          status?: string
+          type?: string
+          updated_at?: string
+          winning_booster_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          current_bid?: number | null
+          ends_at?: string
+          id?: string
+          min_bid?: number
+          order_id?: string | null
+          starts_at?: string
+          status?: string
+          type?: string
+          updated_at?: string
+          winning_booster_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auctions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "auctions_winning_booster_id_fkey"
+            columns: ["winning_booster_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booster_gamification: {
         Row: {
           badge: string
@@ -124,6 +223,70 @@ export type Database = {
         }
         Relationships: []
       }
+      disputes: {
+        Row: {
+          admin_decision: string | null
+          created_at: string
+          escrow_id: string | null
+          evidence: Json | null
+          id: string
+          order_id: string | null
+          reason: string
+          reporter_bot_user_id: string
+          resolved_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          admin_decision?: string | null
+          created_at?: string
+          escrow_id?: string | null
+          evidence?: Json | null
+          id?: string
+          order_id?: string | null
+          reason: string
+          reporter_bot_user_id: string
+          resolved_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_decision?: string | null
+          created_at?: string
+          escrow_id?: string | null
+          evidence?: Json | null
+          id?: string
+          order_id?: string | null
+          reason?: string
+          reporter_bot_user_id?: string
+          resolved_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disputes_escrow_id_fkey"
+            columns: ["escrow_id"]
+            isOneToOne: false
+            referencedRelation: "escrow_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disputes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disputes_reporter_bot_user_id_fkey"
+            columns: ["reporter_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dynamic_modifiers: {
         Row: {
           created_at: string
@@ -157,6 +320,82 @@ export type Database = {
         }
         Relationships: []
       }
+      escrow_transactions: {
+        Row: {
+          account_id: string
+          admin_resolution: string | null
+          amount: number
+          buyer_bot_user_id: string
+          commission_amount: number
+          commission_rate: number
+          created_at: string
+          dispute_reason: string | null
+          disputed_at: string | null
+          id: string
+          released_at: string | null
+          seller_bot_user_id: string
+          seller_payout: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          admin_resolution?: string | null
+          amount: number
+          buyer_bot_user_id: string
+          commission_amount?: number
+          commission_rate?: number
+          created_at?: string
+          dispute_reason?: string | null
+          disputed_at?: string | null
+          id?: string
+          released_at?: string | null
+          seller_bot_user_id: string
+          seller_payout?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          admin_resolution?: string | null
+          amount?: number
+          buyer_bot_user_id?: string
+          commission_amount?: number
+          commission_rate?: number
+          created_at?: string
+          dispute_reason?: string | null
+          disputed_at?: string | null
+          id?: string
+          released_at?: string | null
+          seller_bot_user_id?: string
+          seller_payout?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escrow_transactions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escrow_transactions_buyer_bot_user_id_fkey"
+            columns: ["buyer_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escrow_transactions_seller_bot_user_id_fkey"
+            columns: ["seller_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       games: {
         Row: {
           created_at: string
@@ -186,6 +425,79 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      marketplace_accounts: {
+        Row: {
+          account_details: Json | null
+          admin_notes: string | null
+          buyer_bot_user_id: string | null
+          created_at: string
+          description: string | null
+          game_id: string
+          id: string
+          images: Json | null
+          is_featured: boolean
+          price: number
+          seller_bot_user_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          account_details?: Json | null
+          admin_notes?: string | null
+          buyer_bot_user_id?: string | null
+          created_at?: string
+          description?: string | null
+          game_id: string
+          id?: string
+          images?: Json | null
+          is_featured?: boolean
+          price?: number
+          seller_bot_user_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          account_details?: Json | null
+          admin_notes?: string | null
+          buyer_bot_user_id?: string | null
+          created_at?: string
+          description?: string | null
+          game_id?: string
+          id?: string
+          images?: Json | null
+          is_featured?: boolean
+          price?: number
+          seller_bot_user_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_accounts_buyer_bot_user_id_fkey"
+            columns: ["buyer_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_accounts_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_accounts_seller_bot_user_id_fkey"
+            columns: ["seller_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       orders: {
         Row: {
@@ -399,6 +711,27 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       wallets: {
         Row: {
           balance: number
@@ -502,10 +835,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "booster" | "client" | "seller"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -632,6 +971,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "booster", "client", "seller"],
+    },
   },
 } as const

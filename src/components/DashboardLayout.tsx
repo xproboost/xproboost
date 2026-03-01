@@ -14,6 +14,9 @@ import {
   BarChart2,
   Trophy,
   Wallet,
+  Store,
+  Gavel,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -29,6 +32,9 @@ const navItems = [
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
   { label: "Gamification", icon: Trophy, path: "/dashboard/gamification" },
   { label: "المحفظة", icon: Wallet, path: "/dashboard/wallet" },
+  { label: "سوق الحسابات", icon: Store, path: "/dashboard/marketplace" },
+  { label: "المزادات", icon: Gavel, path: "/dashboard/auctions" },
+  { label: "النزاعات", icon: AlertTriangle, path: "/dashboard/disputes" },
   { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
 ];
 

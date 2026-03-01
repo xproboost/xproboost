@@ -108,6 +108,9 @@ Deno.serve(async (req) => {
             "/stats - 📊 إحصائياتك",
             "/profile - 👤 ملفك الشخصي",
             "/cancel - ❌ إلغاء طلب",
+            "/marketplace - 🏪 سوق الحسابات",
+            "/bid - 🔨 المزادات المتاحة",
+            "/dispute - ⚠️ تقديم نزاع",
             "/help - 🆘 المساعدة",
           ].join("\n"));
           break;
@@ -341,8 +344,136 @@ Deno.serve(async (req) => {
             "/stats - إحصائياتك",
             "/profile - ملفك الشخصي",
             "",
+            "🏪 <b>السوق والمزادات:</b>",
+            "/marketplace - تصفح سوق الحسابات",
+            "/bid - المزادات المتاحة",
+            "/dispute - تقديم نزاع",
+            "",
             "للتواصل مع الدعم، أرسل رسالة وسيتم الرد عليك.",
           ].join("\n"));
+          break;
+        }
+
+        case "/marketplace": {
+          const { data: accounts } = await supabase
+            .from("marketplace_accounts")
+            .select("id, title, price, games(name)")
+            .eq("status", "approved")
+            .order("created_at", { ascending: false })
+            .limit(10);
+
+          if (!accounts?.length) {
+            await reply(chatId, "🏪 <b>سوق الحسابات</b>\n\n📭 لا توجد حسابات معروضة حالياً.");
+            break;
+          }
+
+          let msg = "🏪 <b>سوق الحسابات:</b>\n\n";
+          accounts.forEach((a: any, i: number) => {
+            msg += `${i + 1}. 🎮 <b>${a.title}</b>\n`;
+            msg += `   🕹 ${a.games?.name || "غير محدد"} | 💵 $${Number(a.price).toFixed(2)}\n\n`;
+          });
+          msg += "للشراء، اختر الحساب:";
+
+          await reply(chatId, msg, {
+            reply_markup: {
+              inline_keyboard: accounts.map((a: any) => [{
+                text: `🛒 ${a.title} - $${Number(a.price).toFixed(0)}`,
+                callback_data: `buy_acc_${a.id}`,
+              }]),
+            },
+          });
+          break;
+        }
+
+        case "/sell": {
+          const userId = await getUserId(chatId);
+          if (!userId) { await reply(chatId, "❌ لم يتم العثور على حسابك"); break; }
+
+          const { data: games } = await supabase.from("games").select("id, name").eq("is_active", true);
+          if (!games?.length) { await reply(chatId, "❌ لا توجد ألعاب متاحة"); break; }
+
+          await reply(chatId, [
+            "🏪 <b>بيع حساب</b>",
+            "",
+            "لبيع حسابك، أرسل المعلومات التالية بالتنسيق:",
+            "",
+            "<code>/sell_submit اسم_اللعبة | عنوان الحساب | السعر | الوصف</code>",
+            "",
+            "مثال:",
+            "<code>/sell_submit Brawl Stars | حساب ماكس كل الشخصيات | 50 | حساب كامل مع كل الأبطال</code>",
+            "",
+            "🎮 <b>الألعاب المتاحة:</b>",
+            ...games.map(g => `• ${g.name}`),
+          ].join("\n"));
+          break;
+        }
+
+        case "/bid": {
+          const { data: auctions } = await supabase
+            .from("auctions")
+            .select("id, min_bid, current_bid, ends_at, type, orders(final_price, packages(name, games(name)))")
+            .eq("status", "active")
+            .order("ends_at", { ascending: true })
+            .limit(10);
+
+          if (!auctions?.length) {
+            await reply(chatId, "🔨 <b>المزادات</b>\n\n📭 لا توجد مزادات نشطة حالياً.");
+            break;
+          }
+
+          let msg = "🔨 <b>المزادات النشطة:</b>\n\n";
+          auctions.forEach((a: any, i: number) => {
+            const timeLeft = new Date(a.ends_at).getTime() - Date.now();
+            const hours = Math.max(0, Math.floor(timeLeft / 3600000));
+            const mins = Math.max(0, Math.floor((timeLeft % 3600000) / 60000));
+            const gameName = a.orders?.packages?.games?.name || "";
+            const pkgName = a.orders?.packages?.name || "";
+
+            msg += `${i + 1}. 🎮 <b>${gameName} - ${pkgName}</b>\n`;
+            msg += `   💵 الحد الأدنى: $${Number(a.min_bid).toFixed(0)}`;
+            if (a.current_bid) msg += ` | أعلى عرض: $${Number(a.current_bid).toFixed(0)}`;
+            msg += `\n   ⏰ متبقي: ${hours} ساعة ${mins} دقيقة\n`;
+            msg += `   📋 النوع: ${a.type === "elite" ? "إليت فقط" : a.type === "vip" ? "VIP" : "مفتوح"}\n\n`;
+          });
+
+          msg += "لتقديم عرض، اختر المزاد:";
+
+          await reply(chatId, msg, {
+            reply_markup: {
+              inline_keyboard: auctions.map((a: any) => [{
+                text: `🔨 ${a.orders?.packages?.name || "مزاد"} - min $${Number(a.min_bid).toFixed(0)}`,
+                callback_data: `bid_select_${a.id}`,
+              }]),
+            },
+          });
+          break;
+        }
+
+        case "/dispute": {
+          const userId = await getUserId(chatId);
+          if (!userId) { await reply(chatId, "❌ لم يتم العثور على حسابك"); break; }
+
+          const { data: orders } = await supabase
+            .from("orders")
+            .select("id, created_at, status, packages(name, games(name))")
+            .eq("bot_user_id", userId)
+            .in("status", ["in_progress", "completed"])
+            .order("created_at", { ascending: false })
+            .limit(5);
+
+          if (!orders?.length) {
+            await reply(chatId, "⚠️ <b>تقديم نزاع</b>\n\n📭 لا توجد طلبات قابلة للنزاع.\nيمكنك فتح نزاع على الطلبات قيد التنفيذ أو المكتملة فقط.");
+            break;
+          }
+
+          await reply(chatId, "⚠️ <b>اختر الطلب لفتح نزاع:</b>", {
+            reply_markup: {
+              inline_keyboard: orders.map((o: any) => [{
+                text: `⚠️ ${o.packages?.games?.name || ""} - ${o.packages?.name || ""} (${statusAr[o.status]})`,
+                callback_data: `dispute_order_${o.id}`,
+              }]),
+            },
+          });
           break;
         }
 
@@ -355,9 +486,71 @@ Deno.serve(async (req) => {
           break;
         }
 
-        default:
+        default: {
+          // /sell_submit game | title | price | description
+          if (text.startsWith("/sell_submit ")) {
+            const userId = await getUserId(chatId);
+            if (!userId) { await reply(chatId, "❌ لم يتم العثور على حسابك"); break; }
+            const parts = text.replace("/sell_submit ", "").split("|").map((p: string) => p.trim());
+            if (parts.length < 3) {
+              await reply(chatId, "❌ التنسيق: <code>/sell_submit اللعبة | العنوان | السعر | الوصف</code>");
+              break;
+            }
+            const [gameName, title, priceStr, desc] = parts;
+            const price = parseFloat(priceStr);
+            if (isNaN(price) || price <= 0) { await reply(chatId, "❌ السعر غير صالح"); break; }
+            const { data: game } = await supabase.from("games").select("id").ilike("name", `%${gameName}%`).single();
+            if (!game) { await reply(chatId, "❌ لم يتم العثور على اللعبة"); break; }
+            await supabase.from("marketplace_accounts").insert({
+              seller_bot_user_id: userId, game_id: game.id, title, price, description: desc || null, status: "pending_review",
+            });
+            await reply(chatId, `✅ <b>تم إرسال حسابك للمراجعة!</b>\n📦 ${title}\n💵 $${price}`);
+            break;
+          }
+
+          // /place_bid auctionPrefix amount
+          if (text.startsWith("/place_bid ")) {
+            const userId = await getUserId(chatId);
+            if (!userId) { await reply(chatId, "❌ لم يتم العثور على حسابك"); break; }
+            const parts = text.replace("/place_bid ", "").split(" ");
+            if (parts.length < 2) { await reply(chatId, "❌ التنسيق: <code>/place_bid [المعرف] [المبلغ]</code>"); break; }
+            const bidAmount = parseFloat(parts[1]);
+            if (isNaN(bidAmount) || bidAmount <= 0) { await reply(chatId, "❌ المبلغ غير صالح"); break; }
+            const { data: auctions } = await supabase.from("auctions").select("id, min_bid, current_bid, status, ends_at").eq("status", "active");
+            const auction = auctions?.find(a => a.id.startsWith(parts[0]));
+            if (!auction) { await reply(chatId, "❌ المزاد غير موجود أو منتهي"); break; }
+            if (new Date(auction.ends_at).getTime() < Date.now()) { await reply(chatId, "❌ انتهى وقت المزاد"); break; }
+            const minReq = auction.current_bid ? Number(auction.current_bid) + 1 : Number(auction.min_bid);
+            if (bidAmount < minReq) { await reply(chatId, `❌ الحد الأدنى $${minReq}`); break; }
+            await supabase.from("auction_bids").insert({ auction_id: auction.id, booster_bot_user_id: userId, bid_amount: bidAmount });
+            await supabase.from("auctions").update({ current_bid: bidAmount }).eq("id", auction.id);
+            await reply(chatId, `✅ <b>تم تقديم عرضك!</b>\n💵 المبلغ: <b>$${bidAmount}</b>`);
+            break;
+          }
+
+          // /submit_dispute orderPrefix reason
+          if (text.startsWith("/submit_dispute ")) {
+            const userId = await getUserId(chatId);
+            if (!userId) { await reply(chatId, "❌ لم يتم العثور على حسابك"); break; }
+            const rest = text.replace("/submit_dispute ", "");
+            const spaceIdx = rest.indexOf(" ");
+            if (spaceIdx === -1) { await reply(chatId, "❌ يرجى كتابة سبب النزاع"); break; }
+            const orderPrefix = rest.substring(0, spaceIdx);
+            const reason = rest.substring(spaceIdx + 1).trim();
+            if (!reason) { await reply(chatId, "❌ يرجى كتابة سبب النزاع"); break; }
+            const { data: orders } = await supabase.from("orders").select("id").eq("bot_user_id", userId);
+            const order = orders?.find(o => o.id.startsWith(orderPrefix));
+            if (!order) { await reply(chatId, "❌ لم يتم العثور على الطلب"); break; }
+            const { data: existing } = await supabase.from("disputes").select("id").eq("order_id", order.id).eq("status", "open");
+            if (existing?.length) { await reply(chatId, "⚠️ يوجد نزاع مفتوح بالفعل"); break; }
+            await supabase.from("disputes").insert({ order_id: order.id, reporter_bot_user_id: userId, reason });
+            await reply(chatId, `✅ <b>تم تقديم النزاع!</b>\n📋 السبب: ${reason}\nسيتم مراجعته من الإدارة.`);
+            break;
+          }
+
           break;
-      }
+        }
+    }
     }
 
     // ─── Callbacks ───
@@ -472,6 +665,80 @@ Deno.serve(async (req) => {
             await reply(chatId, "⚠️ لا يمكن إلغاء هذا الطلب. فقط الطلبات الجديدة يمكن إلغاؤها.");
           }
         }
+      }
+
+      // ─── Marketplace: Buy Account ───
+      if (data.startsWith("buy_acc_")) {
+        const accountId = data.replace("buy_acc_", "");
+        const userId = await getUserId(chatId);
+        if (!userId) { await reply(chatId, "❌ لم يتم العثور على حسابك"); }
+        else {
+          const { data: account } = await supabase.from("marketplace_accounts")
+            .select("*, games(name), seller:bot_users!marketplace_accounts_seller_bot_user_id_fkey(first_name, telegram_id)")
+            .eq("id", accountId).eq("status", "approved").single();
+
+          if (!account) { await reply(chatId, "❌ هذا الحساب لم يعد متاحاً"); }
+          else {
+            const commRate = 10;
+            const commAmt = Number(account.price) * commRate / 100;
+            const sellerPay = Number(account.price) - commAmt;
+
+            await supabase.from("escrow_transactions").insert({
+              account_id: accountId,
+              buyer_bot_user_id: userId,
+              seller_bot_user_id: account.seller_bot_user_id,
+              amount: account.price,
+              commission_rate: commRate,
+              commission_amount: commAmt,
+              seller_payout: sellerPay,
+            });
+
+            await supabase.from("marketplace_accounts").update({
+              status: "sold", buyer_bot_user_id: userId,
+            }).eq("id", accountId);
+
+            await reply(chatId, [
+              "✅ <b>تم تأكيد الشراء!</b>",
+              `🎮 الحساب: <b>${account.title}</b>`,
+              `💵 المبلغ: <b>$${Number(account.price).toFixed(2)}</b>`,
+              "",
+              "🔒 تم وضع المبلغ في الضمان (Escrow).",
+              "سيتم تسليم بيانات الحساب بعد التأكيد من الأدمن.",
+            ].join("\n"));
+
+            if (account.seller?.telegram_id) {
+              await reply(account.seller.telegram_id, `🎉 <b>تم بيع حسابك!</b>\n📦 ${account.title}\n💵 $${sellerPay.toFixed(2)} (بعد العمولة)`);
+            }
+          }
+        }
+      }
+
+      // ─── Auction: Select bid ───
+      if (data.startsWith("bid_select_")) {
+        const auctionId = data.replace("bid_select_", "");
+        const { data: auction } = await supabase.from("auctions")
+          .select("*, orders(final_price, packages(name, games(name)))").eq("id", auctionId).single();
+        if (!auction || auction.status !== "active") {
+          await reply(chatId, "❌ هذا المزاد لم يعد نشطاً");
+        } else {
+          const minReq = auction.current_bid ? Number(auction.current_bid) + 1 : Number(auction.min_bid);
+          await reply(chatId, [
+            `🔨 <b>المزاد: ${auction.orders?.packages?.name || ""}</b>`,
+            `💵 الحد الأدنى: <b>$${minReq}</b>`,
+            `لتقديم عرض أرسل:`,
+            `<code>/place_bid ${auctionId.slice(0, 8)} ${minReq}</code>`,
+          ].join("\n"));
+        }
+      }
+
+      // ─── Dispute: Select order ───
+      if (data.startsWith("dispute_order_")) {
+        const orderId = data.replace("dispute_order_", "");
+        await reply(chatId, [
+          "⚠️ <b>فتح نزاع</b>",
+          `أرسل سبب النزاع:`,
+          `<code>/submit_dispute ${orderId.slice(0, 8)} السبب هنا</code>`,
+        ].join("\n"));
       }
     }
 

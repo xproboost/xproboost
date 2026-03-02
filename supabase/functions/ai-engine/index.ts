@@ -1,0 +1,304 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    const { action, order_id } = await req.json();
+
+    if (action === "match_booster") {
+      // Fetch the order
+      const { data: order } = await supabase
+        .from("orders")
+        .select("*, packages(name, game_id, games(name)), services(name, service_type)")
+        .eq("id", order_id)
+        .single();
+
+      if (!order) throw new Error("Order not found");
+
+      // Fetch all boosters with gamification data
+      const { data: boosters } = await supabase
+        .from("booster_gamification")
+        .select("*, bot_users(id, username, first_name, telegram_id, is_blocked)")
+        .order("xp", { ascending: false });
+
+      const activeBoosters = (boosters || []).filter(
+        (b: any) => b.bot_users && !b.bot_users.is_blocked
+      );
+
+      // Fetch active orders per booster for workload
+      const { data: activeOrders } = await supabase
+        .from("orders")
+        .select("bot_user_id")
+        .in("status", ["new", "in_progress"]);
+
+      const workloadMap: Record<string, number> = {};
+      (activeOrders || []).forEach((o: any) => {
+        workloadMap[o.bot_user_id] = (workloadMap[o.bot_user_id] || 0) + 1;
+      });
+
+      // Fetch dispute counts per booster
+      const { data: disputes } = await supabase
+        .from("disputes")
+        .select("reporter_bot_user_id");
+
+      const disputeMap: Record<string, number> = {};
+      (disputes || []).forEach((d: any) => {
+        disputeMap[d.reporter_bot_user_id] = (disputeMap[d.reporter_bot_user_id] || 0) + 1;
+      });
+
+      // Use AI to rank boosters
+      const boosterProfiles = activeBoosters.map((b: any) => ({
+        id: b.bot_users.id,
+        name: b.bot_users.first_name || b.bot_users.username,
+        level: b.level,
+        badge: b.badge,
+        xp: b.xp,
+        total_orders: b.total_orders_completed,
+        total_earnings: b.total_earnings,
+        streak_days: b.streak_days,
+        active_workload: workloadMap[b.bot_users.id] || 0,
+        dispute_count: disputeMap[b.bot_users.id] || 0,
+      }));
+
+      const gameName = order.packages?.games?.name || "Unknown";
+      const serviceName = order.services?.name || order.packages?.name || "Unknown";
+
+      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [
+            {
+              role: "system",
+              content: `You are a smart booster matching engine for a gaming boost service. Analyze booster profiles and rank them for a given order. Consider: XP, level, badge, total completed orders, streak days, current workload (lower is better), dispute count (lower is better). Return a JSON ranking.`,
+            },
+            {
+              role: "user",
+              content: `Order: Game="${gameName}", Service="${serviceName}", Price=$${order.final_price}
+
+Available Boosters:
+${JSON.stringify(boosterProfiles, null, 2)}
+
+Rank these boosters from best to worst fit. For each, give a score (0-100) and brief reason.`,
+            },
+          ],
+          tools: [
+            {
+              type: "function",
+              function: {
+                name: "rank_boosters",
+                description: "Return ranked list of boosters with scores",
+                parameters: {
+                  type: "object",
+                  properties: {
+                    rankings: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          booster_id: { type: "string" },
+                          booster_name: { type: "string" },
+                          score: { type: "number" },
+                          reason: { type: "string" },
+                        },
+                        required: ["booster_id", "booster_name", "score", "reason"],
+                        additionalProperties: false,
+                      },
+                    },
+                  },
+                  required: ["rankings"],
+                  additionalProperties: false,
+                },
+              },
+            },
+          ],
+          tool_choice: { type: "function", function: { name: "rank_boosters" } },
+        }),
+      });
+
+      if (!aiResponse.ok) {
+        const status = aiResponse.status;
+        if (status === 429) return new Response(JSON.stringify({ error: "Rate limited, try again later" }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        if (status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        throw new Error(`AI error: ${status}`);
+      }
+
+      const aiData = await aiResponse.json();
+      const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+      let rankings = [];
+      if (toolCall?.function?.arguments) {
+        rankings = JSON.parse(toolCall.function.arguments).rankings;
+      }
+
+      return new Response(JSON.stringify({ rankings, order_summary: { game: gameName, service: serviceName, price: order.final_price } }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (action === "fraud_scan") {
+      // Gather data for fraud analysis
+      const { data: users } = await supabase
+        .from("bot_users")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      const { data: recentOrders } = await supabase
+        .from("orders")
+        .select("*, bot_users(username, first_name, telegram_id)")
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      const { data: escrows } = await supabase
+        .from("escrow_transactions")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      const { data: disputes } = await supabase
+        .from("disputes")
+        .select("*, bot_users:reporter_bot_user_id(username, first_name)")
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      // Compute basic stats
+      const userOrderCounts: Record<string, number> = {};
+      const rapidCompletions: any[] = [];
+
+      (recentOrders || []).forEach((o: any) => {
+        userOrderCounts[o.bot_user_id] = (userOrderCounts[o.bot_user_id] || 0) + 1;
+        if (o.status === "completed") {
+          const created = new Date(o.created_at).getTime();
+          const updated = new Date(o.updated_at).getTime();
+          const hoursToComplete = (updated - created) / (1000 * 60 * 60);
+          if (hoursToComplete < 0.5 && o.final_price > 10) {
+            rapidCompletions.push({
+              order_id: o.id,
+              user: o.bot_users?.first_name || o.bot_users?.username,
+              hours: hoursToComplete.toFixed(2),
+              price: o.final_price,
+            });
+          }
+        }
+      });
+
+      const suspiciousUsers = Object.entries(userOrderCounts)
+        .filter(([_, count]) => count > 10)
+        .map(([id, count]) => ({ user_id: id, order_count: count }));
+
+      const disputedEscrows = (escrows || []).filter((e: any) => e.status === "disputed");
+
+      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${LOVABLE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "google/gemini-3-flash-preview",
+          messages: [
+            {
+              role: "system",
+              content: `You are a fraud detection AI for a gaming boost marketplace. Analyze patterns and flag suspicious activity. Look for: rapid completions, unusual order volumes, disputed escrows, rating manipulation patterns. Provide risk assessments and actionable recommendations.`,
+            },
+            {
+              role: "user",
+              content: `Analyze this data for fraud:
+
+Total users: ${(users || []).length}
+Total recent orders: ${(recentOrders || []).length}
+Rapid completions (<30min, >$10): ${JSON.stringify(rapidCompletions)}
+Users with >10 orders recently: ${JSON.stringify(suspiciousUsers)}
+Disputed escrows: ${disputedEscrows.length}
+Open disputes: ${(disputes || []).filter((d: any) => d.status === "open").length}
+
+Provide a comprehensive fraud report.`,
+            },
+          ],
+          tools: [
+            {
+              type: "function",
+              function: {
+                name: "fraud_report",
+                description: "Return structured fraud analysis report",
+                parameters: {
+                  type: "object",
+                  properties: {
+                    risk_level: { type: "string", enum: ["low", "medium", "high", "critical"] },
+                    risk_score: { type: "number" },
+                    summary: { type: "string" },
+                    flags: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          type: { type: "string" },
+                          severity: { type: "string", enum: ["low", "medium", "high"] },
+                          description: { type: "string" },
+                          affected_users: { type: "number" },
+                        },
+                        required: ["type", "severity", "description"],
+                        additionalProperties: false,
+                      },
+                    },
+                    recommendations: {
+                      type: "array",
+                      items: { type: "string" },
+                    },
+                  },
+                  required: ["risk_level", "risk_score", "summary", "flags", "recommendations"],
+                  additionalProperties: false,
+                },
+              },
+            },
+          ],
+          tool_choice: { type: "function", function: { name: "fraud_report" } },
+        }),
+      });
+
+      if (!aiResponse.ok) {
+        const status = aiResponse.status;
+        if (status === 429) return new Response(JSON.stringify({ error: "Rate limited" }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        if (status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        throw new Error(`AI error: ${status}`);
+      }
+
+      const aiData = await aiResponse.json();
+      const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
+      let report = { risk_level: "unknown", risk_score: 0, summary: "Unable to analyze", flags: [], recommendations: [] };
+      if (toolCall?.function?.arguments) {
+        report = JSON.parse(toolCall.function.arguments);
+      }
+
+      return new Response(JSON.stringify({ report, stats: { total_users: (users || []).length, recent_orders: (recentOrders || []).length, rapid_completions: rapidCompletions.length, disputed_escrows: disputedEscrows.length } }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    return new Response(JSON.stringify({ error: "Unknown action" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  } catch (e) {
+    console.error("AI engine error:", e);
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

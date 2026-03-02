@@ -19,6 +19,7 @@ import WalletPage from "./pages/WalletPage";
 import Marketplace from "./pages/Marketplace";
 import Auctions from "./pages/Auctions";
 import Disputes from "./pages/Disputes";
+import AIEngine from "./pages/AIEngine";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -54,6 +55,7 @@ const App = () => (
             <Route path="/dashboard/marketplace" element={<ProtectedRoute><Marketplace /></ProtectedRoute>} />
             <Route path="/dashboard/auctions" element={<ProtectedRoute><Auctions /></ProtectedRoute>} />
             <Route path="/dashboard/disputes" element={<ProtectedRoute><Disputes /></ProtectedRoute>} />
+            <Route path="/dashboard/ai-engine" element={<ProtectedRoute><AIEngine /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

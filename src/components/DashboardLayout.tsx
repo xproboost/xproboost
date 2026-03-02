@@ -36,6 +36,7 @@ const navItems = [
   { label: "المزادات", icon: Gavel, path: "/dashboard/auctions" },
   { label: "النزاعات", icon: AlertTriangle, path: "/dashboard/disputes" },
   { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
+  { label: "محرك الذكاء", icon: Zap, path: "/dashboard/ai-engine" },
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {

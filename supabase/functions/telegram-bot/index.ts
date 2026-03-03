@@ -375,8 +375,33 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (data.startsWith("order_pkg_")) {
+      // ─── Order Confirmation Step ───
+      if (data.startsWith("order_pkg_") && !data.startsWith("order_pkg_confirm_")) {
         const packageId = data.replace("order_pkg_", "");
+        const { data: pkg } = await supabase.from("packages").select("name, price, games(name)").eq("id", packageId).single() as any;
+        if (pkg) {
+          await editMsg(chatId, msgId, [
+            "⚠️ <b>تأكيد الطلب</b>",
+            "",
+            `🎮 <b>${pkg.games?.name || ""}</b>`,
+            `📦 <b>${pkg.name}</b>`,
+            `💵 السعر: <b>$${Number(pkg.price).toFixed(2)}</b>`,
+            "",
+            "هل تريد تأكيد هذا الطلب؟",
+          ].join("\n"), {
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: "✅ تأكيد الطلب", callback_data: `order_pkg_confirm_${packageId}` }, { text: "❌ إلغاء", callback_data: "menu_order" }],
+                backButton,
+              ],
+            },
+          });
+        }
+      }
+
+      // ─── Order Confirmed ───
+      if (data.startsWith("order_pkg_confirm_")) {
+        const packageId = data.replace("order_pkg_confirm_", "");
         const userId = await getUserId(chatId);
         if (userId) {
           await supabase.from("orders").insert({ bot_user_id: userId, package_id: packageId });
@@ -443,8 +468,39 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (data.startsWith("cancel_")) {
+      // ─── Cancel Confirmation Step ───
+      if (data.startsWith("cancel_") && !data.startsWith("cancel_confirm_")) {
         const orderId = data.replace("cancel_", "");
+        const userId = await getUserId(chatId);
+        if (userId) {
+          const { data: order } = await supabase.from("orders")
+            .select("status, packages(name, games(name))")
+            .eq("id", orderId).eq("bot_user_id", userId).single() as any;
+          if (order?.status === "new") {
+            await editMsg(chatId, msgId, [
+              "⚠️ <b>تأكيد الإلغاء</b>",
+              "",
+              `🎮 <b>${order.packages?.games?.name || ""} - ${order.packages?.name || ""}</b>`,
+              "",
+              "هل أنت متأكد من إلغاء هذا الطلب؟",
+              "لا يمكن التراجع عن هذا الإجراء.",
+            ].join("\n"), {
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: "✅ نعم، إلغاء الطلب", callback_data: `cancel_confirm_${orderId}` }, { text: "❌ لا، تراجع", callback_data: "menu_status" }],
+                  backButton,
+                ],
+              },
+            });
+          } else {
+            await editMsg(chatId, msgId, "⚠️ لا يمكن إلغاء هذا الطلب.", { reply_markup: { inline_keyboard: [backButton] } });
+          }
+        }
+      }
+
+      // ─── Cancel Confirmed ───
+      if (data.startsWith("cancel_confirm_")) {
+        const orderId = data.replace("cancel_confirm_", "");
         const userId = await getUserId(chatId);
         if (userId) {
           const { data: order } = await supabase.from("orders").select("status").eq("id", orderId).eq("bot_user_id", userId).single();
@@ -611,7 +667,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      // ─── Buy Account ───
+      // ─── Buy Account (Confirmation Step) ───
       if (data.startsWith("buy_acc_")) {
         const accountId = data.replace("buy_acc_", "");
         const userId = await getUserId(chatId);
@@ -624,6 +680,42 @@ Deno.serve(async (req) => {
           if (!account) {
             await editMsg(chatId, msgId, "❌ هذا الحساب لم يعد متاحاً", { reply_markup: { inline_keyboard: [[{ text: "🏪 السوق", callback_data: "menu_marketplace" }], backButton] } });
           } else {
+            await editMsg(chatId, msgId, [
+              "⚠️ <b>تأكيد الشراء</b>",
+              "",
+              `🎮 <b>${account.title}</b>`,
+              `🕹 ${account.games?.name || ""}`,
+              `💵 السعر: <b>$${Number(account.price).toFixed(2)}</b>`,
+              `📝 ${account.description || "بدون وصف"}`,
+              "",
+              "🔒 سيتم حجز المبلغ في نظام الضمان (Escrow).",
+              "",
+              "هل تريد المتابعة؟",
+            ].join("\n"), {
+              reply_markup: {
+                inline_keyboard: [
+                  [{ text: "✅ تأكيد الشراء", callback_data: `confirm_buy_${accountId}` }, { text: "❌ إلغاء", callback_data: "menu_marketplace" }],
+                  backButton,
+                ],
+              },
+            });
+          }
+        }
+      }
+
+      // ─── Confirm Buy Account ───
+      if (data.startsWith("confirm_buy_")) {
+        const accountId = data.replace("confirm_buy_", "");
+        const userId = await getUserId(chatId);
+        if (!userId) { await editMsg(chatId, msgId, "❌ لم يتم العثور على حسابك", { reply_markup: { inline_keyboard: [backButton] } }); }
+        else {
+          const { data: account } = await supabase.from("marketplace_accounts")
+            .select("*, games(name), seller:bot_users!marketplace_accounts_seller_bot_user_id_fkey(first_name, telegram_id)")
+            .eq("id", accountId).eq("status", "approved").single();
+
+          if (!account) {
+            await editMsg(chatId, msgId, "❌ هذا الحساب لم يعد متاحاً أو تم بيعه", { reply_markup: { inline_keyboard: [[{ text: "🏪 السوق", callback_data: "menu_marketplace" }], backButton] } });
+          } else {
             const commRate = 10;
             const commAmt = Number(account.price) * commRate / 100;
             const sellerPay = Number(account.price) - commAmt;
@@ -635,7 +727,7 @@ Deno.serve(async (req) => {
             await supabase.from("marketplace_accounts").update({ status: "sold", buyer_bot_user_id: userId }).eq("id", accountId);
 
             await editMsg(chatId, msgId, [
-              "✅ <b>تم تأكيد الشراء!</b>",
+              "✅ <b>تم تأكيد الشراء بنجاح!</b>",
               `🎮 <b>${account.title}</b>`,
               `💵 <b>$${Number(account.price).toFixed(2)}</b>`,
               "",

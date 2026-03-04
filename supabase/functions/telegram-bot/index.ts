@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
         [{ text: "📊 إحصائياتي", callback_data: "menu_stats" }, { text: "👤 ملفي", callback_data: "menu_profile" }],
         [{ text: "🏪 سوق الحسابات", callback_data: "menu_marketplace" }, { text: "📤 بيع حساب", callback_data: "menu_sell" }],
         [{ text: "🔨 المزادات", callback_data: "menu_bid" }, { text: "⚠️ نزاع", callback_data: "menu_dispute" }],
-        [{ text: "🆘 المساعدة", callback_data: "menu_help" }],
+        [{ text: "🌐 الموقع الرسمي", url: "https://xproboost.lovable.app" }, { text: "🆘 المساعدة", callback_data: "menu_help" }],
       ],
     },
   };
@@ -184,6 +184,8 @@ Deno.serve(async (req) => {
         "",
         "نقدم أفضل خدمات تعزيز الألعاب 🚀",
         "",
+        "🌐 <a href=\"https://xproboost.lovable.app\">زُر موقعنا الرسمي</a>",
+        "",
         "اختر من القائمة أدناه:",
       ].join("\n"), mainMenu);
     }
@@ -201,6 +203,8 @@ Deno.serve(async (req) => {
       if (data === "menu_main") {
         await editMsg(chatId, msgId, [
           "🎮 <b>Xpro BOOST</b>",
+          "",
+          "🌐 <a href=\"https://xproboost.lovable.app\">زُر موقعنا الرسمي</a>",
           "",
           "اختر من القائمة أدناه:",
         ].join("\n"), mainMenu);

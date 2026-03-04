@@ -21,18 +21,26 @@ import Marketplace from "./pages/Marketplace";
 import Auctions from "./pages/Auctions";
 import Disputes from "./pages/Disputes";
 import AIEngine from "./pages/AIEngine";
+import ClientDashboard from "./pages/ClientDashboard";
+import ClientOrder from "./pages/ClientOrder";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
+const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) => {
+  const { user, loading, role } = useAuth();
   if (loading) return (
     <div className="flex min-h-screen items-center justify-center bg-background circuit-pattern">
       <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent glow-primary" />
     </div>
   );
   if (!user) return <Navigate to="/login" replace />;
+  if (allowedRoles && role && !allowedRoles.includes(role)) {
+    // Redirect to correct dashboard
+    if (role === "client") return <Navigate to="/client" replace />;
+    if (role === "booster") return <Navigate to="/booster" replace />;
+    return <Navigate to="/dashboard" replace />;
+  }
   return <>{children}</>;
 };
 
@@ -46,21 +54,28 @@ const App = () => (
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-            <Route path="/dashboard/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
-            <Route path="/dashboard/packages" element={<ProtectedRoute><Packages /></ProtectedRoute>} />
-            <Route path="/dashboard/users" element={<ProtectedRoute><BotUsers /></ProtectedRoute>} />
-            <Route path="/dashboard/broadcast" element={<ProtectedRoute><Broadcast /></ProtectedRoute>} />
-            <Route path="/dashboard/services" element={<ProtectedRoute><Services /></ProtectedRoute>} />
-            <Route path="/dashboard/calculator" element={<ProtectedRoute><PriceCalculator /></ProtectedRoute>} />
-            <Route path="/dashboard/profits" element={<ProtectedRoute><ProfitDashboard /></ProtectedRoute>} />
-            <Route path="/dashboard/modifiers" element={<ProtectedRoute><Modifiers /></ProtectedRoute>} />
-            <Route path="/dashboard/gamification" element={<ProtectedRoute><Gamification /></ProtectedRoute>} />
-            <Route path="/dashboard/wallet" element={<ProtectedRoute><WalletPage /></ProtectedRoute>} />
-            <Route path="/dashboard/marketplace" element={<ProtectedRoute><Marketplace /></ProtectedRoute>} />
-            <Route path="/dashboard/auctions" element={<ProtectedRoute><Auctions /></ProtectedRoute>} />
-            <Route path="/dashboard/disputes" element={<ProtectedRoute><Disputes /></ProtectedRoute>} />
-            <Route path="/dashboard/ai-engine" element={<ProtectedRoute><AIEngine /></ProtectedRoute>} />
+            
+            {/* Client Routes */}
+            <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><ClientDashboard /></ProtectedRoute>} />
+            <Route path="/client/order" element={<ProtectedRoute allowedRoles={["client"]}><ClientOrder /></ProtectedRoute>} />
+
+            {/* Admin Routes */}
+            <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><Dashboard /></ProtectedRoute>} />
+            <Route path="/dashboard/orders" element={<ProtectedRoute allowedRoles={["admin"]}><Orders /></ProtectedRoute>} />
+            <Route path="/dashboard/packages" element={<ProtectedRoute allowedRoles={["admin"]}><Packages /></ProtectedRoute>} />
+            <Route path="/dashboard/users" element={<ProtectedRoute allowedRoles={["admin"]}><BotUsers /></ProtectedRoute>} />
+            <Route path="/dashboard/broadcast" element={<ProtectedRoute allowedRoles={["admin"]}><Broadcast /></ProtectedRoute>} />
+            <Route path="/dashboard/services" element={<ProtectedRoute allowedRoles={["admin"]}><Services /></ProtectedRoute>} />
+            <Route path="/dashboard/calculator" element={<ProtectedRoute allowedRoles={["admin"]}><PriceCalculator /></ProtectedRoute>} />
+            <Route path="/dashboard/profits" element={<ProtectedRoute allowedRoles={["admin"]}><ProfitDashboard /></ProtectedRoute>} />
+            <Route path="/dashboard/modifiers" element={<ProtectedRoute allowedRoles={["admin"]}><Modifiers /></ProtectedRoute>} />
+            <Route path="/dashboard/gamification" element={<ProtectedRoute allowedRoles={["admin"]}><Gamification /></ProtectedRoute>} />
+            <Route path="/dashboard/wallet" element={<ProtectedRoute allowedRoles={["admin"]}><WalletPage /></ProtectedRoute>} />
+            <Route path="/dashboard/marketplace" element={<ProtectedRoute allowedRoles={["admin"]}><Marketplace /></ProtectedRoute>} />
+            <Route path="/dashboard/auctions" element={<ProtectedRoute allowedRoles={["admin"]}><Auctions /></ProtectedRoute>} />
+            <Route path="/dashboard/disputes" element={<ProtectedRoute allowedRoles={["admin"]}><Disputes /></ProtectedRoute>} />
+            <Route path="/dashboard/ai-engine" element={<ProtectedRoute allowedRoles={["admin"]}><AIEngine /></ProtectedRoute>} />
+            
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

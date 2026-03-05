@@ -23,6 +23,11 @@ import Disputes from "./pages/Disputes";
 import AIEngine from "./pages/AIEngine";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientOrder from "./pages/ClientOrder";
+import EmployeeDashboard from "./pages/employee/EmployeeDashboard";
+import EmployeeOrders from "./pages/employee/EmployeeOrders";
+import EmployeeBoosters from "./pages/employee/EmployeeBoosters";
+import EmployeeClients from "./pages/employee/EmployeeClients";
+import EmployeeActivity from "./pages/employee/EmployeeActivity";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -39,6 +44,7 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode;
     // Redirect to correct dashboard
     if (role === "client") return <Navigate to="/client" replace />;
     if (role === "booster") return <Navigate to="/booster" replace />;
+    if (role === "employee") return <Navigate to="/employee" replace />;
     return <Navigate to="/dashboard" replace />;
   }
   return <>{children}</>;
@@ -58,6 +64,13 @@ const App = () => (
             {/* Client Routes */}
             <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><ClientDashboard /></ProtectedRoute>} />
             <Route path="/client/order" element={<ProtectedRoute allowedRoles={["client"]}><ClientOrder /></ProtectedRoute>} />
+
+            {/* Employee Routes */}
+            <Route path="/employee" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeDashboard /></ProtectedRoute>} />
+            <Route path="/employee/orders" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeOrders /></ProtectedRoute>} />
+            <Route path="/employee/boosters" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeBoosters /></ProtectedRoute>} />
+            <Route path="/employee/clients" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeClients /></ProtectedRoute>} />
+            <Route path="/employee/activity" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeActivity /></ProtectedRoute>} />
 
             {/* Admin Routes */}
             <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><Dashboard /></ProtectedRoute>} />

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft } from "lucide-react";
+import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle } from "lucide-react";
 import xproLogo from "@/assets/xpro-logo.png";
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
@@ -93,21 +93,37 @@ const ClientDashboard = () => {
           ))}
         </div>
 
-        {/* Quick Action */}
-        <Card className="glass-card border-glow">
-          <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6">
-            <div>
-              <h3 className="font-display text-xl font-bold">تريد تعزيز جديد؟</h3>
-              <p className="text-muted-foreground text-sm">اختر اللعبة والباقة واطلب الآن</p>
-            </div>
-            <Button asChild className="glow-primary font-display">
-              <Link to="/client/order">
-                طلب تعزيز جديد
-                <ArrowLeft className="h-4 w-4 mr-2" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+        {/* Quick Actions */}
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Card className="glass-card border-glow">
+            <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6">
+              <div>
+                <h3 className="font-display text-xl font-bold">تريد تعزيز جديد؟</h3>
+                <p className="text-muted-foreground text-sm">اختر اللعبة والباقة واطلب الآن</p>
+              </div>
+              <Button asChild className="glow-primary font-display">
+                <Link to="/client/order">
+                  طلب تعزيز جديد
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+          <Card className="glass-card border-glow">
+            <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6">
+              <div>
+                <h3 className="font-display text-xl font-bold">محادثاتك</h3>
+                <p className="text-muted-foreground text-sm">تواصل مع فريق الدعم</p>
+              </div>
+              <Button asChild variant="outline" className="font-display border-primary/30 hover:bg-primary/10">
+                <Link to="/client/chat">
+                  <MessageCircle className="h-4 w-4 ml-2" />
+                  فتح المحادثات
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Orders */}
         <Card className="glass-card">

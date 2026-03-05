@@ -11,7 +11,7 @@ import {
   LogOut,
   Menu,
   X,
-  Eye,
+  MessageCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ const navItems = [
   { label: "المعززين", icon: UserCheck, path: "/employee/boosters" },
   { label: "العملاء", icon: Users, path: "/employee/clients" },
   { label: "النشاط", icon: Activity, path: "/employee/activity" },
+  { label: "المحادثات", icon: MessageCircle, path: "/employee/chat" },
 ];
 
 const EmployeeLayout = ({ children }: { children: ReactNode }) => {

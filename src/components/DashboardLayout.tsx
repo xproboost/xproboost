@@ -21,6 +21,7 @@ import {
   Menu,
   X,
   Brain,
+  MessageCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ const navItems = [
   { label: "النزاعات", icon: AlertTriangle, path: "/dashboard/disputes" },
   { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
   { label: "محرك الذكاء", icon: Brain, path: "/dashboard/ai-engine" },
+  { label: "المحادثات", icon: MessageCircle, path: "/dashboard/chat" },
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {

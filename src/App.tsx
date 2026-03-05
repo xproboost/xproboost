@@ -21,13 +21,16 @@ import Marketplace from "./pages/Marketplace";
 import Auctions from "./pages/Auctions";
 import Disputes from "./pages/Disputes";
 import AIEngine from "./pages/AIEngine";
+import AdminChat from "./pages/AdminChat";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientOrder from "./pages/ClientOrder";
+import ClientChat from "./pages/ClientChat";
 import EmployeeDashboard from "./pages/employee/EmployeeDashboard";
 import EmployeeOrders from "./pages/employee/EmployeeOrders";
 import EmployeeBoosters from "./pages/employee/EmployeeBoosters";
 import EmployeeClients from "./pages/employee/EmployeeClients";
 import EmployeeActivity from "./pages/employee/EmployeeActivity";
+import EmployeeChat from "./pages/employee/EmployeeChat";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -64,6 +67,7 @@ const App = () => (
             {/* Client Routes */}
             <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><ClientDashboard /></ProtectedRoute>} />
             <Route path="/client/order" element={<ProtectedRoute allowedRoles={["client"]}><ClientOrder /></ProtectedRoute>} />
+            <Route path="/client/chat" element={<ProtectedRoute allowedRoles={["client"]}><ClientChat /></ProtectedRoute>} />
 
             {/* Employee Routes */}
             <Route path="/employee" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeDashboard /></ProtectedRoute>} />
@@ -71,6 +75,7 @@ const App = () => (
             <Route path="/employee/boosters" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeBoosters /></ProtectedRoute>} />
             <Route path="/employee/clients" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeClients /></ProtectedRoute>} />
             <Route path="/employee/activity" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeActivity /></ProtectedRoute>} />
+            <Route path="/employee/chat" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeChat /></ProtectedRoute>} />
 
             {/* Admin Routes */}
             <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><Dashboard /></ProtectedRoute>} />
@@ -88,6 +93,7 @@ const App = () => (
             <Route path="/dashboard/auctions" element={<ProtectedRoute allowedRoles={["admin"]}><Auctions /></ProtectedRoute>} />
             <Route path="/dashboard/disputes" element={<ProtectedRoute allowedRoles={["admin"]}><Disputes /></ProtectedRoute>} />
             <Route path="/dashboard/ai-engine" element={<ProtectedRoute allowedRoles={["admin"]}><AIEngine /></ProtectedRoute>} />
+            <Route path="/dashboard/chat" element={<ProtectedRoute allowedRoles={["admin"]}><AdminChat /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

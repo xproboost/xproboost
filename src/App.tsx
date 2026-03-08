@@ -26,6 +26,7 @@ import RoleManagement from "./pages/RoleManagement";
 import AdminMarketers from "./pages/AdminMarketers";
 import AdminKYC from "./pages/AdminKYC";
 import ActivityLogs from "./pages/ActivityLogs";
+import Ratings from "./pages/Ratings";
 import ClientDashboard from "./pages/ClientDashboard";
 import Leaderboard from "./pages/Leaderboard";
 import ClientOrder from "./pages/ClientOrder";
@@ -126,6 +127,7 @@ const App = () => (
             <Route path="/dashboard/marketers" element={<ProtectedRoute allowedRoles={["admin"]}><AdminMarketers /></ProtectedRoute>} />
             <Route path="/dashboard/kyc" element={<ProtectedRoute allowedRoles={["admin"]}><AdminKYC /></ProtectedRoute>} />
             <Route path="/dashboard/activity-logs" element={<ProtectedRoute allowedRoles={["admin"]}><ActivityLogs /></ProtectedRoute>} />
+            <Route path="/dashboard/ratings" element={<ProtectedRoute allowedRoles={["admin"]}><Ratings /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

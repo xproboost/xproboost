@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { Trophy, Star, Flame, Medal, TrendingUp, Zap } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const badgeConfig: Record<string, { label: string; color: string; icon: typeof Trophy; minXp: number }> = {
   bronze: { label: "برونزي", color: "bg-amber-700/20 text-amber-500 border-amber-700/40", icon: Medal, minXp: 0 },

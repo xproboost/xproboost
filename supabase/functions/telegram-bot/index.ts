@@ -435,95 +435,290 @@ async function showServices(chatId: number, msgId: number, gameId: string) {
   });
 }
 
-// ─── New Order ─────────────────────────────────────────
-async function showPackages(chatId: number, msgId: number, gameId: string) {
-  const { data: packages } = await supabase
-    .from("packages").select("id, name, price, description")
-    .eq("game_id", gameId).eq("is_active", true).order("price");
+// ─── Smart Quantity Config ──────────────────────────────
+function getQuantityConfig(service: any) {
+  if (!service) return { min: 1, max: 50, step: 1, presets: [1, 5, 10, 20, 50] };
+  const unit = (service.unit_label || "").toLowerCase();
+  const name = (service.name || "").toLowerCase();
+
+  if (unit.includes("trophy") || unit.includes("كأس") || name.includes("trophy") || name.includes("كأس"))
+    return { min: 100, max: 100000, step: 100, presets: [500, 1000, 2000, 5000, 10000, 20000, 50000] };
+  if (unit.includes("star") || unit.includes("نجم"))
+    return { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200] };
+  if (unit.includes("rank") || unit.includes("رانك") || unit.includes("tier"))
+    return { min: 1, max: 30, step: 1, presets: [1, 2, 3, 5, 10, 15] };
+  if (unit.includes("win") || unit.includes("انتصار") || unit.includes("فوز"))
+    return { min: 1, max: 200, step: 1, presets: [3, 5, 10, 20, 50, 100] };
+  if (unit.includes("prestige") || unit.includes("برستيج") || name.includes("prestige"))
+    return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20] };
+  if (unit.includes("level") || unit.includes("مستوى") || unit.includes("لفل"))
+    return { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200] };
+  if (unit.includes("point") || unit.includes("نقط"))
+    return { min: 10, max: 50000, step: 10, presets: [100, 500, 1000, 2500, 5000] };
+  if (unit.includes("hour") || unit.includes("ساع"))
+    return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20] };
+  if (unit.includes("match") || unit.includes("مبار"))
+    return { min: 1, max: 100, step: 1, presets: [3, 5, 10, 15, 20, 30] };
+  return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20, 50] };
+}
+
+function fmtNum(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString(); }
+
+function calcPrice(service: any, qty: number, mods: any[]) {
+  const base = +service.base_price * qty * +service.difficulty_multiplier;
+  const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);
+  const modAmt = base * (modPct / 100);
+  const raw = base + modAmt;
+  const final = Math.max(raw, 5); // $5 minimum
+  const commRate = +service.commission_rate / 100;
+  const commission = final * commRate;
+  const boosterProfit = final - commission;
+  const estHours = Math.ceil(qty * +service.difficulty_multiplier * (mods.length > 0 ? 0.8 : 1) * 6);
+  return { base, modAmt, modPct, final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+}
+
+// ─── New Order Flow (Premium) ──────────────────────────
+// Step 1: Game → Step 2: Service → Step 3: Quantity → Step 4: Modifiers → Step 5: Summary → Confirm
+
+async function showOrderServices(chatId: number, msgId: number, gameId: string) {
+  const { data: services } = await supabase.from("services")
+    .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate")
+    .eq("game_id", gameId).eq("is_active", true).order("sort_order");
   const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
 
-  if (!packages?.length) return editMsg(chatId, msgId, `❌ لا توجد باقات متاحة لـ ${game?.name}.`, backBtn("menu_new_order"));
-
-  // Paginate if many packages (show 8 per page)
-  const PAGE_SIZE = 8;
-  const totalPages = Math.ceil(packages.length / PAGE_SIZE);
-  const page1 = packages.slice(0, PAGE_SIZE);
-
-  const btns = page1.map(p => [inlineBtn(`📦 ${p.name} — $${p.price}`, `pkg_select_${p.id}`)]);
-  if (totalPages > 1) {
-    btns.push([inlineBtn(`➡️ الصفحة 2/${totalPages}`, `pkg_page_${gameId}_2`)]);
+  if (!services?.length) {
+    return editMsg(chatId, msgId,
+      `❌ لا توجد خدمات متاحة لـ <b>${game?.name || "هذه اللعبة"}</b> حالياً.`,
+      backBtn("menu_new_order"));
   }
+
+  const typeIcons: Record<string, string> = {
+    rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
+    trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
+  };
+
+  let text = `🎮 <b>${game?.name} — اختر الخدمة</b>\n\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+  services.forEach((s, i) => {
+    const icon = typeIcons[s.service_type] || "⚡";
+    const qc = getQuantityConfig(s);
+    text += `${icon} <b>${s.name}</b>\n`;
+    text += `   💲 $${s.base_price}/${s.unit_label || "وحدة"}`;
+    text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
+    if (s.description) text += `   📝 <i>${s.description}</i>\n`;
+    text += `\n`;
+  });
+
+  const btns = services.map(s => {
+    const icon = typeIcons[s.service_type] || "⚡";
+    return [inlineBtn(`${icon} ${s.name} — $${s.base_price}`, `osvc_${gameId}_${s.id}`)];
+  });
   btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
-  await editMsg(chatId, msgId, `<b>📦 باقات ${game?.name}:</b>\nاختر الباقة المناسبة:`, { inline_keyboard: btns });
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function showPackagesPage(chatId: number, msgId: number, gameId: string, page: number) {
-  const { data: packages } = await supabase
-    .from("packages").select("id, name, price, description")
-    .eq("game_id", gameId).eq("is_active", true).order("price");
+async function showOrderQuantity(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
   const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+  if (!service) return editMsg(chatId, msgId, "❌ الخدمة غير موجودة.", backBtn("menu_new_order"));
 
-  if (!packages?.length) return;
+  const qc = getQuantityConfig(service);
+  const defaultQty = qc.presets[0] || qc.min;
 
-  const PAGE_SIZE = 8;
-  const totalPages = Math.ceil(packages.length / PAGE_SIZE);
-  const start = (page - 1) * PAGE_SIZE;
-  const pageItems = packages.slice(start, start + PAGE_SIZE);
+  // Save order state
+  userStates[chatId] = {
+    step: "order_qty",
+    gameId, gameName: game?.name || "", serviceId,
+    serviceName: service.name, service,
+    quantity: defaultQty, selectedModifiers: []
+  };
+  await saveState(chatId);
 
-  const btns = pageItems.map(p => [inlineBtn(`📦 ${p.name} — $${p.price}`, `pkg_select_${p.id}`)]);
+  let text = `📊 <b>حدد الكمية</b>\n\n`;
+  text += `🎮 ${game?.name} → ${service.name}\n`;
+  text += `💲 سعر الوحدة: $${service.base_price}/${service.unit_label}\n`;
+  text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
-  const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn(`⬅️ صفحة ${page - 1}`, `pkg_page_${gameId}_${page - 1}`));
-  if (page < totalPages) navRow.push(inlineBtn(`➡️ صفحة ${page + 1}`, `pkg_page_${gameId}_${page + 1}`));
-  if (navRow.length) btns.push(navRow);
-  btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
+  const price = calcPrice(service, defaultQty, []);
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+  text += `📦 الكمية: <b>${fmtNum(defaultQty)} ${service.unit_label}</b>\n`;
+  text += `💰 السعر: <b>$${price.final.toFixed(2)}</b>\n`;
+  text += `⏱ الوقت: ~${price.estHours} ساعة\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `🔢 اختر كمية سريعة أو أرسل رقم مخصص:`;
 
-  await editMsg(chatId, msgId, `<b>📦 باقات ${game?.name} (${page}/${totalPages}):</b>`, { inline_keyboard: btns });
+  // Quick presets in rows of 3
+  const presetBtns: any[][] = [];
+  for (let i = 0; i < qc.presets.length; i += 3) {
+    presetBtns.push(
+      qc.presets.slice(i, i + 3).map(v => inlineBtn(`${fmtNum(v)}`, `oqty_${v}`))
+    );
+  }
+  presetBtns.push([inlineBtn("✏️ كمية مخصصة", `oqty_custom`)]);
+  presetBtns.push([inlineBtn("⚡ التالي — الإضافات", `omod_${gameId}_${serviceId}`)]);
+  presetBtns.push([inlineBtn("🔙 الخدمات", `game_order_${gameId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: presetBtns });
 }
 
-async function confirmOrder(chatId: number, msgId: number, packageId: string) {
-  const { data: pkg } = await supabase.from("packages").select("*, games:game_id(name)").eq("id", packageId).single();
-  if (!pkg) return editMsg(chatId, msgId, "❌ الباقة غير موجودة.", backBtn("menu_main"));
+async function showOrderModifiers(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const state = userStates[chatId];
+  const { data: mods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order");
+  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
 
-  await editMsg(chatId, msgId,
-    `<b>🛒 تأكيد الطلب</b>\n\n` +
-    `🎮 اللعبة: <b>${pkg.games?.name}</b>\n📦 الباقة: <b>${pkg.name}</b>\n💲 السعر: <b>$${pkg.price}</b>\n` +
-    (pkg.description ? `📝 ${pkg.description}\n` : "") + `\n⚠️ هل تؤكد الطلب؟`,
-    { inline_keyboard: [[inlineBtn("✅ تأكيد الطلب", `order_confirm_${packageId}`), inlineBtn("❌ إلغاء", "menu_main")]] }
-  );
+  if (!mods?.length || !service) {
+    // Skip to summary if no modifiers
+    return showOrderSummary(chatId, msgId, gameId, serviceId);
+  }
+
+  const qty = state?.quantity || 1;
+  const selectedMods = state?.selectedModifiers || [];
+  const activeMods = mods.filter((m: any) => selectedMods.includes(m.id));
+  const price = calcPrice(service, qty, activeMods);
+
+  let text = `⚡ <b>إضافات ومعدّلات</b>\n\n`;
+  text += `🎮 ${state?.gameName || ""} → ${service.name}\n`;
+  text += `📦 الكمية: ${fmtNum(qty)} ${service.unit_label}\n`;
+  text += `💰 السعر الحالي: <b>$${price.final.toFixed(2)}</b>\n\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+  text += `اختر الإضافات المطلوبة:\n\n`;
+
+  mods.forEach((m: any) => {
+    const isOn = selectedMods.includes(m.id);
+    const addCost = price.base * (+m.percentage_increase / 100);
+    text += `${isOn ? "✅" : "⬜"} <b>${m.name_ar || m.name}</b> (+${m.percentage_increase}%)`;
+    if (isOn) text += ` → +$${addCost.toFixed(2)}`;
+    text += `\n`;
+    if (m.description) text += `   <i>${m.description}</i>\n`;
+  });
+
+  if (price.modPct > 0) {
+    text += `\n━━━━━━━━━━━━━━━━━━\n`;
+    text += `📈 إجمالي الزيادة: <b>+${price.modPct}%</b> (+$${price.modAmt.toFixed(2)})\n`;
+    text += `💰 السعر النهائي: <b>$${price.final.toFixed(2)}</b>\n`;
+  }
+
+  const btns = mods.map((m: any) => {
+    const isOn = selectedMods.includes(m.id);
+    return [inlineBtn(`${isOn ? "✅" : "➕"} ${m.name_ar || m.name} (+${m.percentage_increase}%)`, `otoggle_${m.id}`)];
+  });
+  btns.push([inlineBtn("📋 التالي — ملخص الطلب", `osum_${gameId}_${serviceId}`)]);
+  btns.push([inlineBtn("🔙 الكمية", `osvc_${gameId}_${serviceId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function placeOrder(chatId: number, msgId: number, packageId: string, botUserId: string) {
-  const { data: pkg } = await supabase.from("packages").select("*, games:game_id(name)").eq("id", packageId).single();
-  if (!pkg) return editMsg(chatId, msgId, "❌ خطأ في الباقة.", backBtn("menu_main"));
+async function showOrderSummary(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const state = userStates[chatId];
+  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
+  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+  if (!service) return editMsg(chatId, msgId, "❌ خطأ", backBtn("menu_main"));
 
-  const commission = pkg.price * 0.15;
+  const qty = state?.quantity || 1;
+  const selectedModIds = state?.selectedModifiers || [];
+  const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
+  const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
+  const price = calcPrice(service, qty, activeMods);
 
-  const { data: referral } = await supabase.from("referrals").select("referrer_bot_user_id").eq("referred_bot_user_id", botUserId).single();
+  let text = `🛒 <b>ملخص الطلب</b>\n\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+  text += `🎮 اللعبة: <b>${game?.name}</b>\n`;
+  text += `⚡ الخدمة: <b>${service.name}</b>\n`;
+  text += `📦 الكمية: <b>${fmtNum(qty)} ${service.unit_label}</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n\n`;
+
+  text += `💲 <b>تفاصيل السعر:</b>\n`;
+  text += `   📊 ${fmtNum(qty)} × $${service.base_price} × ${service.difficulty_multiplier} = <b>$${price.base.toFixed(2)}</b>\n`;
+
+  if (activeMods.length > 0) {
+    text += `\n   ⚡ <b>الإضافات:</b>\n`;
+    activeMods.forEach((m: any) => {
+      const cost = price.base * (+m.percentage_increase / 100);
+      text += `   • ${m.name_ar || m.name} (+${m.percentage_increase}%) = +$${cost.toFixed(2)}\n`;
+    });
+    text += `   📈 إجمالي الإضافات: +$${price.modAmt.toFixed(2)}\n`;
+  }
+
+  text += `\n━━━━━━━━━━━━━━━━━━\n`;
+  text += `💰 <b>السعر النهائي: $${price.final.toFixed(2)}</b>\n`;
+  text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n\n`;
+
+  if (state?.notes) {
+    text += `📝 ملاحظات: ${state.notes}\n\n`;
+  }
+
+  text += `⚠️ <b>هل تؤكد الطلب؟</b>`;
+
+  await editMsg(chatId, msgId, text, {
+    inline_keyboard: [
+      [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
+      [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
+      [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
+    ],
+  });
+}
+
+async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string) {
+  const state = userStates[chatId];
+  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
+  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+  if (!service) return editMsg(chatId, msgId, "❌ خطأ", backBtn("menu_main"));
+
+  const qty = state?.quantity || 1;
+  const selectedModIds = state?.selectedModifiers || [];
+  const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
+  const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
+  const price = calcPrice(service, qty, activeMods);
+
+  // Ensure package exists for this game
+  const pkgName = `${service.name} × ${fmtNum(qty)}`;
+  let pkgId: string;
+
+  const { data: existingPkg } = await supabase.from("packages")
+    .select("id").eq("game_id", gameId).eq("name", pkgName).single();
+
+  if (existingPkg) {
+    pkgId = existingPkg.id;
+    await supabase.from("packages").update({ price: price.final }).eq("id", pkgId);
+  } else {
+    const { data: newPkg } = await supabase.from("packages")
+      .insert({ game_id: gameId, name: pkgName, price: price.final, description: service.name })
+      .select("id").single();
+    pkgId = newPkg!.id;
+  }
+
+  // Check referral
+  const { data: referral } = await supabase.from("referrals")
+    .select("referrer_bot_user_id").eq("referred_bot_user_id", botUserId).single();
 
   const orderData: any = {
     bot_user_id: botUserId,
-    package_id: packageId,
-    service_id: null,
+    package_id: pkgId,
+    service_id: serviceId,
     status: "new",
-    base_amount: pkg.price,
-    final_price: pkg.price,
-    commission_rate: 15,
-    commission_amount: commission,
-    booster_profit: pkg.price - commission,
+    quantity: qty,
+    selected_modifiers: selectedModIds,
+    base_amount: price.base,
+    final_price: price.final,
+    commission_rate: price.commRate,
+    commission_amount: price.commission,
+    booster_profit: price.boosterProfit,
+    estimated_hours: price.estHours,
+    notes: state?.notes || null,
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 
   const { data: order, error } = await supabase.from("orders").insert(orderData).select("id").single();
-
   if (error) return editMsg(chatId, msgId, `❌ حدث خطأ: ${error.message}`, backBtn("menu_main"));
 
   // Track referral earnings
   if (referral) {
-    const { data: refCode } = await supabase.from("referral_codes").select("commission_rate").eq("bot_user_id", referral.referrer_bot_user_id).single();
+    const { data: refCode } = await supabase.from("referral_codes")
+      .select("commission_rate").eq("bot_user_id", referral.referrer_bot_user_id).single();
     const rate = refCode?.commission_rate || 5;
-    const refEarning = pkg.price * (rate / 100);
+    const refEarning = price.final * (rate / 100);
     await supabase.from("referral_earnings").insert({
       referrer_bot_user_id: referral.referrer_bot_user_id,
       order_id: order!.id,
@@ -533,28 +728,28 @@ async function placeOrder(chatId: number, msgId: number, packageId: string, botU
     });
   }
 
-  // Notify boosters who play this game
-  const gameId = pkg.game_id;
-  const gameName = pkg.games?.name || "";
-  const { data: boosterGames } = await supabase
-    .from("booster_games")
-    .select("bot_user_id")
-    .eq("game_id", gameId);
+  // Notify boosters
+  const gameName = game?.name || "";
+  const { data: boosterGames } = await supabase.from("booster_games")
+    .select("bot_user_id").eq("game_id", gameId);
 
-  if (boosterGames && boosterGames.length > 0) {
+  if (boosterGames?.length) {
     const boosterIds = boosterGames.map((bg: any) => bg.bot_user_id);
-    const { data: boosters } = await supabase
-      .from("bot_users")
-      .select("telegram_id")
-      .in("id", boosterIds)
-      .eq("user_type", "booster")
-      .eq("is_blocked", false);
+    const { data: boosters } = await supabase.from("bot_users")
+      .select("telegram_id").in("id", boosterIds)
+      .eq("user_type", "booster").eq("is_blocked", false);
 
     if (boosters) {
-      const notifyMsg = `🔔 <b>طلب جديد متاح!</b>\n\n` +
+      const modNames = activeMods.length > 0
+        ? `\n⚡ الإضافات: ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}`
+        : "";
+      const notifyMsg =
+        `🔔 <b>طلب جديد متاح!</b>\n\n` +
         `🎮 اللعبة: <b>${gameName}</b>\n` +
-        `📦 الباقة: <b>${pkg.name}</b>\n` +
-        `💰 الربح: <b>$${(pkg.price - commission).toFixed(2)}</b>\n\n` +
+        `⚡ الخدمة: <b>${service.name}</b>\n` +
+        `📦 الكمية: <b>${fmtNum(qty)} ${service.unit_label}</b>${modNames}\n` +
+        `💰 الربح: <b>$${price.boosterProfit.toFixed(2)}</b>\n` +
+        `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
         `⚡ سارع بقبول الطلب!`;
       for (const b of boosters) {
         try {
@@ -566,10 +761,31 @@ async function placeOrder(chatId: number, msgId: number, packageId: string, botU
     }
   }
 
-  await editMsg(chatId, msgId,
-    `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n🎮 ${gameName} — ${pkg.name}\n💲 $${pkg.price}\n📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\nسيتم تعيين معزز لطلبك قريباً.`,
-    { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
-  );
+  await clearPersistedState(chatId);
+
+  let confirmText = `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n`;
+  confirmText += `━━━━━━━━━━━━━━━━━━\n`;
+  confirmText += `🎮 ${gameName} → ${service.name}\n`;
+  confirmText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
+  if (activeMods.length) confirmText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
+  confirmText += `💰 $${price.final.toFixed(2)}\n`;
+  confirmText += `⏱ ~${price.estHours} ساعة\n`;
+  confirmText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
+  confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;
+  confirmText += `سيتم تعيين معزز لطلبك قريباً. 🚀`;
+
+  await editMsg(chatId, msgId, confirmText, {
+    inline_keyboard: [
+      [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("📦 طلب جديد", "menu_new_order")],
+      [inlineBtn("🏠 الرئيسية", "menu_main")],
+    ],
+  });
+}
+
+// ─── Legacy Package Order (fallback) ───────────────────
+async function showPackages(chatId: number, msgId: number, gameId: string) {
+  // Redirect to smart service-based ordering
+  return showOrderServices(chatId, msgId, gameId);
 }
 
 // ─── My Orders (filtered by user type) ─────────────────
@@ -1981,11 +2197,48 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
-  // Order note flow
+  // Order note flow (existing order)
   if (state.step === "order_note") {
     await supabase.from("orders").update({ notes: text.trim() }).eq("id", state.orderId);
     await clearPersistedState(chatId);
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
+    return;
+  }
+
+  // ── Smart order: custom quantity ──
+  if (state.step === "order_custom_qty") {
+    const num = parseInt(text.trim());
+    const qc = getQuantityConfig(state.service);
+    if (isNaN(num) || num < qc.min || num > qc.max) {
+      await send(chatId, `❌ يرجى إرسال رقم بين <b>${fmtNum(qc.min)}</b> و <b>${fmtNum(qc.max)}</b>:`, undefined);
+      return;
+    }
+    userStates[chatId] = { ...state, step: "order_qty", quantity: num };
+    await saveState(chatId);
+    // Show updated quantity view
+    const price = calcPrice(state.service, num, []);
+    await send(chatId,
+      `✅ الكمية: <b>${fmtNum(num)} ${state.service?.unit_label || ""}</b>\n` +
+      `💰 السعر: <b>$${price.final.toFixed(2)}</b>\n` +
+      `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
+      `اختر الخطوة التالية:`,
+      { inline_keyboard: [
+        [inlineBtn("⚡ الإضافات", `omod_${state.gameId}_${state.serviceId}`)],
+        [inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)],
+        [inlineBtn("🔙 تغيير الكمية", `osvc_${state.gameId}_${state.serviceId}`)],
+      ]}
+    );
+    return;
+  }
+
+  // ── Smart order: add note ──
+  if (state.step === "order_add_note") {
+    userStates[chatId] = { ...state, step: "order_qty", notes: text.trim().substring(0, 500) };
+    await saveState(chatId);
+    await send(chatId,
+      `✅ تم إضافة الملاحظة: <i>"${text.trim().substring(0, 100)}"</i>`,
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+    );
     return;
   }
 
@@ -2447,7 +2700,67 @@ Deno.serve(async (req) => {
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
-      else if (data.startsWith("game_order_")) { await showPackages(chatId, msgId, data.replace("game_order_", "")); }
+      else if (data.startsWith("game_order_")) { await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
+      // ── Smart order flow ──
+      else if (data.startsWith("osvc_")) {
+        const parts = data.replace("osvc_", "").split("_");
+        await showOrderQuantity(chatId, msgId, parts[0], parts[1]);
+      }
+      else if (data.startsWith("oqty_")) {
+        const val = data.replace("oqty_", "");
+        if (val === "custom") {
+          const state = userStates[chatId];
+          if (state) {
+            userStates[chatId] = { ...state, step: "order_custom_qty" };
+            await saveState(chatId);
+            await editMsg(chatId, msgId, `✏️ <b>أرسل الكمية المطلوبة:</b>\n\n📏 النطاق: ${fmtNum(getQuantityConfig(state.service).min)} — ${fmtNum(getQuantityConfig(state.service).max)} ${state.service?.unit_label || ""}`);
+          }
+        } else {
+          const qty = parseInt(val);
+          const state = userStates[chatId];
+          if (state && !isNaN(qty)) {
+            userStates[chatId] = { ...state, quantity: qty };
+            await saveState(chatId);
+            await showOrderQuantity(chatId, msgId, state.gameId, state.serviceId);
+          }
+        }
+      }
+      else if (data.startsWith("omod_")) {
+        const parts = data.replace("omod_", "").split("_");
+        await showOrderModifiers(chatId, msgId, parts[0], parts[1]);
+      }
+      else if (data.startsWith("otoggle_")) {
+        const modId = data.replace("otoggle_", "");
+        const state = userStates[chatId];
+        if (state) {
+          const mods = state.selectedModifiers || [];
+          userStates[chatId] = {
+            ...state,
+            selectedModifiers: mods.includes(modId) ? mods.filter((m: string) => m !== modId) : [...mods, modId]
+          };
+          await saveState(chatId);
+          await showOrderModifiers(chatId, msgId, state.gameId, state.serviceId);
+        }
+      }
+      else if (data.startsWith("osum_")) {
+        const parts = data.replace("osum_", "").split("_");
+        await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+      }
+      else if (data.startsWith("onote_")) {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "order_add_note" };
+          await saveState(chatId);
+          const parts = data.replace("onote_", "").split("_");
+          await editMsg(chatId, msgId, `📝 <b>إضافة ملاحظة</b>\n\nاكتب ملاحظتك (مثلاً: الرانك الحالي، معلومات الحساب):`,
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+        }
+      }
+      else if (data.startsWith("oconfirm_")) {
+        const parts = data.replace("oconfirm_", "").split("_");
+        await placeSmartOrder(chatId, msgId, parts[0], parts[1], cbUser.id);
+      }
+      // ── Legacy package support ──
       else if (data.startsWith("pkg_page_")) {
         const parts = data.replace("pkg_page_", "").split("_");
         await showPackagesPage(chatId, msgId, parts[0], parseInt(parts[1]));

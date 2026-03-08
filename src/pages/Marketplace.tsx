@@ -159,7 +159,7 @@ const Marketplace = () => {
                     </TableCell>
                     <TableCell>{acc.games?.name || "-"}</TableCell>
                     <TableCell>{acc.seller?.first_name || acc.seller?.username || "-"}</TableCell>
-                    <TableCell className="font-bold text-primary">${Number(acc.price).toFixed(2)}</TableCell>
+                    <TableCell className="font-bold text-primary">{format(Number(acc.price))}</TableCell>
                     <TableCell>
                       <Badge className={statusColors[acc.status] || ""}>{statusLabels[acc.status] || acc.status}</Badge>
                     </TableCell>

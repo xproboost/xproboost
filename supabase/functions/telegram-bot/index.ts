@@ -1934,8 +1934,10 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
         { inline_keyboard: [[inlineBtn("⏭️ تخطي", "skip_link")]] }
       );
     }
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
   }
+  // Persist any state changes
+  if (userStates[chatId]) await saveState(chatId);
 }
 
 // ─── Handle photo messages (KYC photos) ────────────────

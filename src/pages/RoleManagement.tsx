@@ -223,6 +223,7 @@ const RoleManagement = () => {
                                 <SelectItem value="booster">معزز</SelectItem>
                                 <SelectItem value="client">عميل</SelectItem>
                                 <SelectItem value="seller">بائع</SelectItem>
+                                <SelectItem value="marketer">مسوّق</SelectItem>
                               </SelectContent>
                             </Select>
                             {updatingId === user.user_id && (

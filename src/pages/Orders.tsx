@@ -37,7 +37,7 @@ const Orders = () => {
   const fetchOrders = async () => {
     let query = supabase
       .from("orders")
-      .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, username, first_name), assigned_booster:bot_users!orders_assigned_booster_id_fkey(id, telegram_id, username, first_name), packages(name, price, games(name))")
+      .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, username, first_name), assigned_booster:bot_users!orders_assigned_booster_id_fkey(id, telegram_id, username, first_name), packages(name, price, games(name)), payment_methods(name_ar, icon)")
       .order("created_at", { ascending: false });
 
     if (filter !== "all") query = query.eq("status", filter);
@@ -145,8 +145,9 @@ const Orders = () => {
                   <TableHead>العميل</TableHead>
                   <TableHead>اللعبة</TableHead>
                   <TableHead>الباقة</TableHead>
-                  <TableHead>السعر</TableHead>
-                  <TableHead>الحالة</TableHead>
+                   <TableHead>السعر</TableHead>
+                   <TableHead>الدفع</TableHead>
+                   <TableHead>الحالة</TableHead>
                    <TableHead>المعزز</TableHead>
                    <TableHead>التقييم</TableHead>
                    <TableHead>التاريخ</TableHead>
@@ -156,7 +157,7 @@ const Orders = () => {
               <TableBody>
                 {orders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                       لا توجد طلبات
                     </TableCell>
                   </TableRow>
@@ -167,6 +168,11 @@ const Orders = () => {
                       <TableCell>{order.packages?.games?.name || "-"}</TableCell>
                       <TableCell>{order.packages?.name || "-"}</TableCell>
                       <TableCell className="font-display">{format(order.final_price || order.packages?.price || 0)}</TableCell>
+                      <TableCell>
+                        {order.payment_methods ? (
+                          <span className="text-xs">{order.payment_methods.icon} {order.payment_methods.name_ar}</span>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
                       <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}

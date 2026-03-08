@@ -767,7 +767,7 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   }
 
   text += `⚠️ <b>هل تؤكد الطلب؟</b>\n`;
-  text += `💳 بعد التأكيد، سيتم إرسال تفاصيل الدفع.`;
+  text += `💳 بعد التأكيد، ستختار طريقة الدفع.`;
 
   const btns: any[][] = [
     [inlineBtn("📝 إضافة ملاحظة", `on_${serviceId}`)],
@@ -782,7 +782,33 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string) {
+// ─── Payment Method Selection ─────────────────────────
+async function showPaymentMethodSelection(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const { data: methods } = await supabase.from("payment_methods")
+    .select("id, name, name_ar, icon, type").eq("is_active", true).order("sort_order");
+
+  if (!methods?.length) {
+    // No payment methods configured, place order directly
+    const state = userStates[chatId];
+    return placeSmartOrder(chatId, msgId, gameId, serviceId, "", null);
+  }
+
+  let text = `💳 <b>اختر طريقة الدفع</b>\n\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+  methods.forEach(m => {
+    const typeBadge = m.type === "online" ? "🌐 أونلاين" : "📱 تحويل يدوي";
+    text += `${m.icon} <b>${m.name_ar}</b> — ${typeBadge}\n`;
+  });
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+
+  // Use short callback: opm_{methodId} (max 4+36=40 bytes)
+  const btns = methods.map(m => [inlineBtn(`${m.icon} ${m.name_ar}`, `opm_${m.id}`)]);
+  btns.push([inlineBtn("🔙 ملخص الطلب", `ou_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")]);
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string, paymentMethodId: string | null = null) {
   const state = userStates[chatId];
   const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
   const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
@@ -848,6 +874,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     notes: state?.notes || null,
     coupon_code: couponCode,
     coupon_discount: couponDiscount,
+    payment_method_id: paymentMethodId || null,
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 
@@ -874,6 +901,27 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const gameName = game?.name || "";
   const egpPrice = Math.round(price.final * EGP_RATE);
 
+  // Get selected payment method details
+  let pmInfo = "";
+  if (paymentMethodId) {
+    const { data: pm } = await supabase.from("payment_methods").select("*").eq("id", paymentMethodId).single();
+    if (pm) {
+      pmInfo += `💳 <b>طريقة الدفع: ${pm.icon} ${pm.name_ar}</b>\n`;
+      const details = pm.details as Record<string, string>;
+      if (details && Object.keys(details).length > 0) {
+        Object.entries(details).forEach(([k, v]) => {
+          pmInfo += `   📌 ${k}: <code>${v}</code>\n`;
+        });
+      }
+      if (pm.instructions_ar) pmInfo += `\n📝 ${pm.instructions_ar}\n`;
+      pmInfo += `\n💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n`;
+    }
+  }
+  if (!pmInfo) {
+    pmInfo += `💳 <b>تفاصيل الدفع:</b>\n`;
+    pmInfo += `💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n`;
+  }
+
   // Show payment instructions to client
   let confirmText = `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n`;
   confirmText += `━━━━━━━━━━━━━━━━━━\n`;
@@ -883,10 +931,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   confirmText += `💰 ${fmtPrice(price.final)}\n`;
   confirmText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
   confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;
-  confirmText += `💳 <b>طرق الدفع:</b>\n`;
-  confirmText += `📱 فودافون كاش: <code>01XXXXXXXXX</code>\n`;
-  confirmText += `📱 انستاباي: <code>01XXXXXXXXX</code>\n`;
-  confirmText += `💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n\n`;
+  confirmText += pmInfo + `\n`;
   confirmText += `⚠️ <b>بعد الدفع:</b>\n`;
   confirmText += `1️⃣ اضغط "تأكيد الدفع" أدناه\n`;
   confirmText += `2️⃣ سيقوم الأدمن بالتحقق\n`;
@@ -3104,12 +3149,20 @@ Deno.serve(async (req) => {
           if (gameId) await showOrderSummary(chatId, msgId, gameId, serviceId);
         }
       }
-      // oc_{serviceId} = confirm order
+      // oc_{serviceId} = show payment method selection
       else if (data.startsWith("oc_")) {
         const serviceId = data.replace("oc_", "");
         const state = userStates[chatId];
         const gameId = state?.orderGameId || state?.gameId;
-        if (gameId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id);
+        if (gameId) await showPaymentMethodSelection(chatId, msgId, gameId, serviceId);
+      }
+      // opm_{methodId} = confirm order with selected payment method
+      else if (data.startsWith("opm_")) {
+        const methodId = data.replace("opm_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        const serviceId = state?.serviceId;
+        if (gameId && serviceId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id, methodId);
       }
       // ── Payment confirmation ──
       else if (data.startsWith("payment_confirm_")) {

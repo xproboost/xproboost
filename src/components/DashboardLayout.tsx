@@ -30,6 +30,7 @@ import {
   Star,
   Tag,
   Ticket,
+  CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ const navItems = [
   { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
   { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
   { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
+  { label: "طرق الدفع", icon: CreditCard, path: "/dashboard/payment-methods" },
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {

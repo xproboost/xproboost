@@ -58,6 +58,7 @@ interface Marketer {
 }
 
 const AdminMarketers = () => {
+  const { format } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [search, setSearch] = useState("");

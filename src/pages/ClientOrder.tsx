@@ -575,6 +575,48 @@ const ClientOrder = () => {
                 </CardContent>
               </Card>
 
+              {/* Coupon Code */}
+              <Card className="glass-card">
+                <CardHeader>
+                  <CardTitle className="font-display text-lg flex items-center gap-2">
+                    <Ticket className="h-5 w-5 text-primary" />
+                    كوبون خصم
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {couponData ? (
+                    <div className="flex items-center justify-between bg-primary/10 border border-primary/30 rounded-lg p-3">
+                      <div className="flex items-center gap-2">
+                        <Check className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-mono font-bold text-sm">{couponData.code}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {couponData.discount_type === "percentage" ? `${couponData.discount_value}%` : `$${couponData.discount_value}`} خصم
+                            {calculatedPrice.couponDiscount > 0 && ` (وفّرت $${calculatedPrice.couponDiscount})`}
+                          </p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={removeCoupon} className="text-destructive">
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        value={couponCode}
+                        onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(""); }}
+                        placeholder="أدخل كود الخصم"
+                        className="font-mono bg-secondary/30 border-border/30"
+                      />
+                      <Button variant="outline" onClick={applyCoupon} disabled={!couponCode.trim() || checkingCoupon}>
+                        {checkingCoupon ? <Loader2 className="h-4 w-4 animate-spin" /> : "تطبيق"}
+                      </Button>
+                    </div>
+                  )}
+                  {couponError && <p className="text-xs text-destructive">{couponError}</p>}
+                </CardContent>
+              </Card>
+
               {/* Live Price Preview */}
               <Card className="glass-card border-primary/30">
                 <CardContent className="p-4">
@@ -585,10 +627,13 @@ const ClientOrder = () => {
                     </div>
                     <p className="font-display text-2xl font-bold text-primary">${calculatedPrice.final}</p>
                   </div>
-                  {calculatedPrice.modifierTotal > 0 && (
-                    <p className="text-xs text-muted-foreground mt-1">
-                      (الأساسي: ${calculatedPrice.base} + الإضافات: ${calculatedPrice.modifierTotal})
-                    </p>
+                  {(calculatedPrice.modifierTotal > 0 || calculatedPrice.couponDiscount > 0) && (
+                    <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                      <p>(الأساسي: ${calculatedPrice.base}{calculatedPrice.modifierTotal > 0 ? ` + الإضافات: $${calculatedPrice.modifierTotal}` : ""})</p>
+                      {calculatedPrice.couponDiscount > 0 && (
+                        <p className="text-primary">🎟️ خصم الكوبون: -${calculatedPrice.couponDiscount}</p>
+                      )}
+                    </div>
                   )}
                 </CardContent>
               </Card>

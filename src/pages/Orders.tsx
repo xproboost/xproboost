@@ -10,15 +10,19 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { UserCheck, Star } from "lucide-react";
 
 const statusColors: Record<string, string> = {
-  new: "bg-gaming-orange/20 text-gaming-orange",
+  pending_payment: "bg-orange-500/20 text-orange-400",
+  new: "bg-blue-500/20 text-blue-400",
   in_progress: "bg-primary/20 text-primary",
+  delivered: "bg-purple-500/20 text-purple-400",
   completed: "bg-gaming-green/20 text-gaming-green",
   cancelled: "bg-destructive/20 text-destructive",
 };
 
 const statusLabels: Record<string, string> = {
+  pending_payment: "بانتظار الدفع",
   new: "جديد",
   in_progress: "قيد التنفيذ",
+  delivered: "تم التسليم",
   completed: "مكتمل",
   cancelled: "ملغي",
 };

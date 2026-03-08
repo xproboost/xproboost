@@ -10,6 +10,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 const COLORS = ["hsl(var(--primary))", "#F97316", "#22C55E", "#A855F7", "#EAB308", "#06B6D4"];
 
 const ProfitDashboard = () => {
+  const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 

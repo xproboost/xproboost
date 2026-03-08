@@ -609,9 +609,11 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
   text += `💲 سعر الوحدة: ${fmtPrice(+service.base_price)}/${service.unit_label}\n`;
   text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
-  const price = calcPrice(service, defaultQty, []);
+  const discount = await getDiscountForQuantity(defaultQty);
+  const price = calcPrice(service, defaultQty, [], discount.discount_percentage);
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `📦 الكمية: <b>${fmtNum(defaultQty)} ${service.unit_label}</b>\n`;
+  if (discount.discount_percentage > 0) text += `🏷 خصم الكمية: <b>-${discount.discount_percentage}%</b>\n`;
   text += `💰 السعر: <b>${fmtPrice(price.final)}</b>\n`;
   text += `⏱ الوقت: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;

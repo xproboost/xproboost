@@ -13,14 +13,31 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const API = `https://api.telegram.org/bot${BOT_TOKEN}`;
 
 // ─── State management (DB-backed for persistence across invocations) ──
-async function getState(chatId: number): Promise<any> {
+// In-memory cache for current invocation, synced to/from DB
+const userStates: Record<number, any> = {};
+
+async function loadState(chatId: number): Promise<any> {
+  if (userStates[chatId]) return userStates[chatId];
   const { data } = await supabase.from("bot_user_states").select("state").eq("chat_id", chatId).single();
-  return data?.state || null;
+  if (data?.state && Object.keys(data.state).length > 0) {
+    userStates[chatId] = data.state;
+    return data.state;
+  }
+  return null;
 }
-async function setState(chatId: number, state: any): Promise<void> {
-  await supabase.from("bot_user_states").upsert({ chat_id: chatId, state, updated_at: new Date().toISOString() }, { onConflict: "chat_id" });
+
+async function saveState(chatId: number): Promise<void> {
+  const state = userStates[chatId];
+  if (state) {
+    await supabase.from("bot_user_states").upsert(
+      { chat_id: chatId, state, updated_at: new Date().toISOString() },
+      { onConflict: "chat_id" }
+    );
+  }
 }
-async function clearState(chatId: number): Promise<void> {
+
+async function clearPersistedState(chatId: number): Promise<void> {
+  delete userStates[chatId];
   await supabase.from("bot_user_states").delete().eq("chat_id", chatId);
 }
 

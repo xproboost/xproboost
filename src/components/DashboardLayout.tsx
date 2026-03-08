@@ -43,7 +43,7 @@ const navItems = [
   { label: "المعدّلات", icon: Gamepad2, path: "/dashboard/modifiers" },
   { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
-  { label: "Gamification", icon: Trophy, path: "/dashboard/gamification" },
+  { label: "نظام التحفيز", icon: Trophy, path: "/dashboard/gamification" },
   { label: "ترتيب المعززين", icon: Crown, path: "/dashboard/leaderboard" },
   { label: "المحفظة", icon: Wallet, path: "/dashboard/wallet" },
   { label: "سوق الحسابات", icon: Store, path: "/dashboard/marketplace" },

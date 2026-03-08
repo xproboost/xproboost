@@ -175,9 +175,9 @@ const Dashboard = () => {
             <DollarSign className="h-5 w-5 text-gaming-green" /> الإيرادات الشهرية
           </h2>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-            <StatCard title="إجمالي الإيرادات" value={`$${stats.monthRevenue.toFixed(0)}`} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
-            <StatCard title="العمولات" value={`$${stats.monthCommission.toFixed(0)}`} icon={TrendingUp} color="bg-primary/20 text-primary" />
-            <StatCard title="مدفوعات المعززين" value={`$${stats.monthBoosterPayout.toFixed(0)}`} icon={Wallet} color="bg-gaming-orange/20 text-gaming-orange" />
+            <StatCard title="إجمالي الإيرادات" value={format(stats.monthRevenue)} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
+            <StatCard title="العمولات" value={format(stats.monthCommission)} icon={TrendingUp} color="bg-primary/20 text-primary" />
+            <StatCard title="مدفوعات المعززين" value={format(stats.monthBoosterPayout)} icon={Wallet} color="bg-gaming-orange/20 text-gaming-orange" />
             <StatCard title="إجمالي الطلبات" value={stats.totalOrders} icon={ShoppingCart} color="bg-accent/20 text-accent" />
           </div>
         </div>

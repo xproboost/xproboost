@@ -189,7 +189,7 @@ const Packages = () => {
                 <div key={pkg.id} className="flex items-center justify-between rounded-lg bg-secondary/50 p-4">
                   <div>
                     <p className="font-medium">{pkg.name}</p>
-                    <p className="text-xs text-muted-foreground">{pkg.games?.name} • ${pkg.price}</p>
+                    <p className="text-xs text-muted-foreground">{pkg.games?.name} • {format(pkg.price)}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <Switch checked={pkg.is_active} onCheckedChange={(v) => togglePackage(pkg.id, v)} />

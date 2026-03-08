@@ -142,7 +142,7 @@ const RoleManagement = () => {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[
             { label: "الكل", value: stats.total, color: "text-foreground" },
             { label: "مدراء", value: stats.admins, color: "text-primary" },

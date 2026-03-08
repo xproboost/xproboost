@@ -214,6 +214,9 @@ const Index = () => {
       {/* Testimonials */}
       <TestimonialsSection />
 
+      {/* FAQ */}
+      <FAQSection />
+
       {/* CTA */}
       <section className="relative z-10 max-w-4xl mx-auto px-6 py-20 text-center">
         <motion.div initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} className="glass-card rounded-2xl p-10 md:p-14 border-glow">

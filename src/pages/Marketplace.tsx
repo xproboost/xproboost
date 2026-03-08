@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Store, Eye, CheckCircle, XCircle, DollarSign, ShieldCheck, AlertTriangle, Star } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const statusLabels: Record<string, string> = {
   pending_review: "بانتظار المراجعة",
@@ -37,6 +38,7 @@ const escrowStatusLabels: Record<string, string> = {
 };
 
 const Marketplace = () => {
+  const { format } = useCurrency();
   const [accounts, setAccounts] = useState<any[]>([]);
   const [escrows, setEscrows] = useState<any[]>([]);
   const [games, setGames] = useState<any[]>([]);
@@ -113,11 +115,11 @@ const Marketplace = () => {
           </CardContent></Card>
           <Card><CardContent className="flex items-center gap-3 pt-6">
             <DollarSign className="h-8 w-8 text-green-400" />
-            <div><p className="text-sm text-muted-foreground">قيمة المعروض</p><p className="text-2xl font-bold">${totalValue.toFixed(0)}</p></div>
+            <div><p className="text-sm text-muted-foreground">قيمة المعروض</p><p className="text-2xl font-bold">{format(totalValue)}</p></div>
           </CardContent></Card>
           <Card><CardContent className="flex items-center gap-3 pt-6">
             <ShieldCheck className="h-8 w-8 text-blue-400" />
-            <div><p className="text-sm text-muted-foreground">ضمان محتجز</p><p className="text-2xl font-bold">${heldEscrow.toFixed(0)}</p></div>
+            <div><p className="text-sm text-muted-foreground">ضمان محتجز</p><p className="text-2xl font-bold">{format(heldEscrow)}</p></div>
           </CardContent></Card>
         </div>
 
@@ -157,7 +159,7 @@ const Marketplace = () => {
                     </TableCell>
                     <TableCell>{acc.games?.name || "-"}</TableCell>
                     <TableCell>{acc.seller?.first_name || acc.seller?.username || "-"}</TableCell>
-                    <TableCell className="font-bold text-primary">${Number(acc.price).toFixed(2)}</TableCell>
+                    <TableCell className="font-bold text-primary">{format(Number(acc.price))}</TableCell>
                     <TableCell>
                       <Badge className={statusColors[acc.status] || ""}>{statusLabels[acc.status] || acc.status}</Badge>
                     </TableCell>
@@ -188,7 +190,7 @@ const Marketplace = () => {
 
         {/* Escrow Transactions */}
         <Card>
-          <CardHeader><CardTitle>معاملات الضمان (Escrow)</CardTitle></CardHeader>
+          <CardHeader><CardTitle>معاملات الضمان</CardTitle></CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
@@ -208,8 +210,8 @@ const Marketplace = () => {
                     <TableCell>{e.marketplace_accounts?.title || "-"}</TableCell>
                     <TableCell>{e.buyer?.first_name || e.buyer?.username || "-"}</TableCell>
                     <TableCell>{e.seller?.first_name || e.seller?.username || "-"}</TableCell>
-                    <TableCell className="font-bold">${Number(e.amount).toFixed(2)}</TableCell>
-                    <TableCell>${Number(e.commission_amount).toFixed(2)}</TableCell>
+                    <TableCell className="font-bold">{format(Number(e.amount))}</TableCell>
+                    <TableCell>{format(Number(e.commission_amount))}</TableCell>
                     <TableCell>
                       <Badge className={e.status === "held" ? "bg-yellow-500/20 text-yellow-400" : e.status === "released" ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}>
                         {escrowStatusLabels[e.status] || e.status}
@@ -242,7 +244,7 @@ const Marketplace = () => {
                 <div><Label>الوصف</Label><p className="text-muted-foreground text-sm">{editItem.description || "لا يوجد"}</p></div>
                 <div className="flex gap-4">
                   <div><Label>اللعبة</Label><p>{editItem.games?.name}</p></div>
-                  <div><Label>السعر</Label><p className="text-primary font-bold">${Number(editItem.price).toFixed(2)}</p></div>
+                  <div><Label>السعر</Label><p className="text-primary font-bold">{format(Number(editItem.price))}</p></div>
                 </div>
                 <div><Label>البائع</Label><p>{editItem.seller?.first_name || editItem.seller?.username || "-"}</p></div>
                 {editItem.buyer && <div><Label>المشتري</Label><p>{editItem.buyer?.first_name || editItem.buyer?.username}</p></div>}
@@ -258,11 +260,11 @@ const Marketplace = () => {
             {selectedEscrow && (
               <div className="space-y-4">
                 <div className="flex justify-between">
-                  <span>المبلغ: <strong>${Number(selectedEscrow.amount).toFixed(2)}</strong></span>
-                  <span>العمولة: <strong>${Number(selectedEscrow.commission_amount).toFixed(2)}</strong></span>
+                  <span>المبلغ: <strong>{format(Number(selectedEscrow.amount))}</strong></span>
+                  <span>العمولة: <strong>{format(Number(selectedEscrow.commission_amount))}</strong></span>
                 </div>
                 <div>
-                  <span>صافي البائع: <strong className="text-green-400">${Number(selectedEscrow.seller_payout).toFixed(2)}</strong></span>
+                  <span>صافي البائع: <strong className="text-green-400">{format(Number(selectedEscrow.seller_payout))}</strong></span>
                 </div>
                 <div>
                   <Label>ملاحظة الأدمن</Label>

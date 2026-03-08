@@ -12,11 +12,13 @@ import { useToast } from "@/hooks/use-toast";
 import { Gavel, Clock, Trophy, Users, Plus } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const typeLabels: Record<string, string> = { open: "مفتوح", elite: "إليت فقط", vip: "VIP" };
 const statusLabels: Record<string, string> = { active: "نشط", ended: "منتهي", cancelled: "ملغي", awarded: "تم التعيين" };
 
 const Auctions = () => {
+  const { format } = useCurrency();
   const [auctions, setAuctions] = useState<any[]>([]);
   const [bids, setBids] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
@@ -147,8 +149,8 @@ const Auctions = () => {
                   <TableRow key={a.id}>
                     <TableCell className="font-medium">{a.orders?.packages?.name || a.order_id?.slice(0, 8)}</TableCell>
                     <TableCell><Badge variant="outline">{typeLabels[a.type] || a.type}</Badge></TableCell>
-                    <TableCell>${Number(a.min_bid).toFixed(0)}</TableCell>
-                    <TableCell className="font-bold text-primary">{a.current_bid ? `$${Number(a.current_bid).toFixed(0)}` : "-"}</TableCell>
+                    <TableCell>{format(Number(a.min_bid))}</TableCell>
+                    <TableCell className="font-bold text-primary">{a.current_bid ? format(Number(a.current_bid)) : "-"}</TableCell>
                     <TableCell>
                       {a.status === "active" && (
                         <div className="space-y-1">
@@ -187,7 +189,7 @@ const Auctions = () => {
                   <SelectTrigger><SelectValue placeholder="اختر طلباً..." /></SelectTrigger>
                   <SelectContent>
                     {orders.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>{o.packages?.name || o.id.slice(0, 8)} - ${Number(o.final_price).toFixed(0)}</SelectItem>
+                      <SelectItem key={o.id} value={o.id}>{o.packages?.name || o.id.slice(0, 8)} - {format(Number(o.final_price))}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -237,7 +239,7 @@ const Auctions = () => {
                 {auctionBids.map((b) => (
                   <TableRow key={b.id}>
                     <TableCell>{b.booster?.first_name || b.booster?.username || "-"}</TableCell>
-                    <TableCell className="font-bold text-primary">${Number(b.bid_amount).toFixed(0)}</TableCell>
+                    <TableCell className="font-bold text-primary">{format(Number(b.bid_amount))}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{b.message || "-"}</TableCell>
                     <TableCell>
                       {selectedAuction?.status === "active" && (

@@ -464,6 +464,13 @@ function getQuantityConfig(service: any) {
 
 function fmtNum(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString(); }
 
+// Dual currency display: shows USD + EGP estimate (rate ~50)
+const EGP_RATE = 50;
+function fmtPrice(usd: number, decimals = 2) {
+  const egp = Math.round(usd * EGP_RATE);
+  return `$${usd.toFixed(decimals)} (${egp} ج.م)`;
+}
+
 function calcPrice(service: any, qty: number, mods: any[]) {
   const base = +service.base_price * qty * +service.difficulty_multiplier;
   const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);
@@ -503,7 +510,7 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
     const icon = typeIcons[s.service_type] || "⚡";
     const qc = getQuantityConfig(s);
     text += `${icon} <b>${s.name}</b>\n`;
-    text += `   💲 $${s.base_price}/${s.unit_label || "وحدة"}`;
+    text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"}`;
     text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
     if (s.description) text += `   📝 <i>${s.description}</i>\n`;
     text += `\n`;
@@ -511,7 +518,7 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
 
   const btns = services.map(s => {
     const icon = typeIcons[s.service_type] || "⚡";
-    return [inlineBtn(`${icon} ${s.name} — $${s.base_price}`, `osvc_${gameId}_${s.id}`)];
+    return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `osvc_${gameId}_${s.id}`)];
   });
   btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
@@ -537,13 +544,13 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
 
   let text = `📊 <b>حدد الكمية</b>\n\n`;
   text += `🎮 ${game?.name} → ${service.name}\n`;
-  text += `💲 سعر الوحدة: $${service.base_price}/${service.unit_label}\n`;
+  text += `💲 سعر الوحدة: ${fmtPrice(+service.base_price)}/${service.unit_label}\n`;
   text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
   const price = calcPrice(service, defaultQty, []);
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `📦 الكمية: <b>${fmtNum(defaultQty)} ${service.unit_label}</b>\n`;
-  text += `💰 السعر: <b>$${price.final.toFixed(2)}</b>\n`;
+  text += `💰 السعر: <b>${fmtPrice(price.final)}</b>\n`;
   text += `⏱ الوقت: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
   text += `🔢 اختر كمية سريعة أو أرسل رقم مخصص:`;
@@ -580,7 +587,7 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
   let text = `⚡ <b>إضافات ومعدّلات</b>\n\n`;
   text += `🎮 ${state?.gameName || ""} → ${service.name}\n`;
   text += `📦 الكمية: ${fmtNum(qty)} ${service.unit_label}\n`;
-  text += `💰 السعر الحالي: <b>$${price.final.toFixed(2)}</b>\n\n`;
+  text += `💰 السعر الحالي: <b>${fmtPrice(price.final)}</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `اختر الإضافات المطلوبة:\n\n`;
 
@@ -588,15 +595,15 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
     const isOn = selectedMods.includes(m.id);
     const addCost = price.base * (+m.percentage_increase / 100);
     text += `${isOn ? "✅" : "⬜"} <b>${m.name_ar || m.name}</b> (+${m.percentage_increase}%)`;
-    if (isOn) text += ` → +$${addCost.toFixed(2)}`;
+    if (isOn) text += ` → +${fmtPrice(addCost)}`;
     text += `\n`;
     if (m.description) text += `   <i>${m.description}</i>\n`;
   });
 
   if (price.modPct > 0) {
     text += `\n━━━━━━━━━━━━━━━━━━\n`;
-    text += `📈 إجمالي الزيادة: <b>+${price.modPct}%</b> (+$${price.modAmt.toFixed(2)})\n`;
-    text += `💰 السعر النهائي: <b>$${price.final.toFixed(2)}</b>\n`;
+    text += `📈 إجمالي الزيادة: <b>+${price.modPct}%</b> (+${fmtPrice(price.modAmt)})\n`;
+    text += `💰 السعر النهائي: <b>${fmtPrice(price.final)}</b>\n`;
   }
 
   const btns = mods.map((m: any) => {
@@ -629,19 +636,19 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 
   text += `💲 <b>تفاصيل السعر:</b>\n`;
-  text += `   📊 ${fmtNum(qty)} × $${service.base_price} × ${service.difficulty_multiplier} = <b>$${price.base.toFixed(2)}</b>\n`;
+  text += `   📊 ${fmtNum(qty)} × ${fmtPrice(+service.base_price)} × ${service.difficulty_multiplier} = <b>${fmtPrice(price.base)}</b>\n`;
 
   if (activeMods.length > 0) {
     text += `\n   ⚡ <b>الإضافات:</b>\n`;
     activeMods.forEach((m: any) => {
       const cost = price.base * (+m.percentage_increase / 100);
-      text += `   • ${m.name_ar || m.name} (+${m.percentage_increase}%) = +$${cost.toFixed(2)}\n`;
+      text += `   • ${m.name_ar || m.name} (+${m.percentage_increase}%) = +${fmtPrice(cost)}\n`;
     });
-    text += `   📈 إجمالي الإضافات: +$${price.modAmt.toFixed(2)}\n`;
+    text += `   📈 إجمالي الإضافات: +${fmtPrice(price.modAmt)}\n`;
   }
 
   text += `\n━━━━━━━━━━━━━━━━━━\n`;
-  text += `💰 <b>السعر النهائي: $${price.final.toFixed(2)}</b>\n`;
+  text += `💰 <b>السعر النهائي: ${fmtPrice(price.final)}</b>\n`;
   text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 
@@ -748,7 +755,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
         `🎮 اللعبة: <b>${gameName}</b>\n` +
         `⚡ الخدمة: <b>${service.name}</b>\n` +
         `📦 الكمية: <b>${fmtNum(qty)} ${service.unit_label}</b>${modNames}\n` +
-        `💰 الربح: <b>$${price.boosterProfit.toFixed(2)}</b>\n` +
+        `💰 الربح: <b>${fmtPrice(price.boosterProfit)}</b>\n` +
         `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
         `⚡ سارع بقبول الطلب!`;
       for (const b of boosters) {
@@ -768,7 +775,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   confirmText += `🎮 ${gameName} → ${service.name}\n`;
   confirmText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
   if (activeMods.length) confirmText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
-  confirmText += `💰 $${price.final.toFixed(2)}\n`;
+  confirmText += `💰 ${fmtPrice(price.final)}\n`;
   confirmText += `⏱ ~${price.estHours} ساعة\n`;
   confirmText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
   confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;
@@ -835,7 +842,7 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
     const emoji = statusEmoji[o.status] || "📦";
     const assigned = o.assigned_booster_id ? "✅ معيّن" : "🔓 متاح";
     text += `${i + 1}. ${emoji} <b>${o.packages?.name || "باقة"}</b>\n`;
-    text += `   🎮 ${o.packages?.games?.name || "-"} | 💲 $${isBooster ? (o.booster_profit || 0) : o.final_price}\n`;
+    text += `   🎮 ${o.packages?.games?.name || "-"} | 💲 ${fmtPrice(isBooster ? (o.booster_profit || 0) : o.final_price, 0)}\n`;
     text += `   📌 ${statusLabel[o.status] || o.status}${isBooster ? ` | ${assigned}` : ""}\n\n`;
 
     // Booster can accept unassigned orders
@@ -874,7 +881,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
   text += `📋 الرقم: <code>${order.id.slice(0, 8)}</code>\n`;
   text += `🎮 اللعبة: ${order.packages?.games?.name || "-"}\n`;
   text += `📦 الباقة: ${order.packages?.name || "-"}\n`;
-  text += `💲 السعر: $${order.final_price}\n`;
+  text += `💲 السعر: ${fmtPrice(+order.final_price)}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
   if (order.assigned_booster) {
     text += `🎮 المعزز: ${order.assigned_booster.first_name || order.assigned_booster.username || "-"}\n`;
@@ -883,7 +890,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
   text += `📅 التاريخ: ${new Date(order.created_at).toLocaleDateString("ar")}\n`;
 
   if (userType === "booster") {
-    text += `\n💰 ربحك: <b>$${order.booster_profit}</b>\n`;
+    text += `\n💰 ربحك: <b>${fmtPrice(+order.booster_profit)}</b>\n`;
   }
 
   const btns: any[][] = [];

@@ -37,6 +37,7 @@ import {
   UserCheck,
   UserX,
 } from "lucide-react";
+import { useCurrency } from "@/hooks/useCurrency";
 
 interface Marketer {
   id: string;
@@ -57,6 +58,7 @@ interface Marketer {
 }
 
 const AdminMarketers = () => {
+  const { format } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [marketers, setMarketers] = useState<Marketer[]>([]);
   const [search, setSearch] = useState("");
@@ -307,7 +309,7 @@ const AdminMarketers = () => {
             },
             {
               label: "إجمالي الأرباح المدفوعة",
-              value: `$${stats.totalEarnings.toFixed(2)}`,
+              value: format(stats.totalEarnings),
               icon: DollarSign,
               color: "text-amber-400",
               bg: "bg-amber-500/10",
@@ -444,7 +446,7 @@ const AdminMarketers = () => {
                         </TableCell>
                         <TableCell>
                           <span className="font-display font-bold text-gaming-green">
-                            ${(m.total_earnings || 0).toFixed(2)}
+                            {format(m.total_earnings || 0)}
                           </span>
                         </TableCell>
                         <TableCell>

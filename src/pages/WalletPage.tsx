@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { Wallet, ArrowDownCircle, ArrowUpCircle, DollarSign, Clock, CheckCircle, XCircle, RefreshCw } from "lucide-react";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   pending: { label: "قيد الانتظار", color: "bg-gaming-orange/20 text-gaming-orange", icon: Clock },
@@ -19,6 +20,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: typeof 
 };
 
 const WalletPage = () => {
+  const { format } = useCurrency();
   const [wallets, setWallets] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [filter, setFilter] = useState("all");
@@ -166,7 +168,7 @@ const WalletPage = () => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي الأرباح</p>
-                <p className="font-display text-2xl font-bold">${totalEarned.toFixed(2)}</p>
+                <p className="font-display text-2xl font-bold">{format(totalEarned)}</p>
               </div>
             </CardContent>
           </Card>
@@ -177,7 +179,7 @@ const WalletPage = () => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">الرصيد المتاح</p>
-                <p className="font-display text-2xl font-bold">${totalBalance.toFixed(2)}</p>
+                <p className="font-display text-2xl font-bold">{format(totalBalance)}</p>
               </div>
             </CardContent>
           </Card>
@@ -188,7 +190,7 @@ const WalletPage = () => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">تم السحب</p>
-                <p className="font-display text-2xl font-bold">${totalWithdrawn.toFixed(2)}</p>
+                <p className="font-display text-2xl font-bold">{format(totalWithdrawn)}</p>
               </div>
             </CardContent>
           </Card>
@@ -234,10 +236,10 @@ const WalletPage = () => {
                 ) : wallets.map((w) => (
                   <TableRow key={w.id}>
                     <TableCell className="font-medium">{w.bot_users?.first_name || w.bot_users?.username || "-"}</TableCell>
-                    <TableCell className="font-bold text-gaming-green">${Number(w.balance).toFixed(2)}</TableCell>
-                    <TableCell>${Number(w.total_earned).toFixed(2)}</TableCell>
-                    <TableCell>${Number(w.total_withdrawn).toFixed(2)}</TableCell>
-                    <TableCell>${Number(w.pending_withdrawal).toFixed(2)}</TableCell>
+                    <TableCell className="font-bold text-gaming-green">{format(Number(w.balance))}</TableCell>
+                    <TableCell>{format(Number(w.total_earned))}</TableCell>
+                    <TableCell>{format(Number(w.total_withdrawn))}</TableCell>
+                    <TableCell>{format(Number(w.pending_withdrawal))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -289,7 +291,7 @@ const WalletPage = () => {
                   return (
                     <TableRow key={wr.id}>
                       <TableCell className="font-medium">{wr.bot_users?.first_name || wr.bot_users?.username || "-"}</TableCell>
-                      <TableCell className="font-bold">${Number(wr.amount).toFixed(2)}</TableCell>
+                      <TableCell className="font-bold">{format(Number(wr.amount))}</TableCell>
                       <TableCell>{wr.payment_method || "-"}</TableCell>
                       <TableCell>
                         <Badge className={`${sc.color}`} variant="secondary">{sc.label}</Badge>
@@ -327,7 +329,7 @@ const WalletPage = () => {
                   </div>
                   <div className="rounded-lg bg-secondary/50 p-3">
                     <p className="text-xs text-muted-foreground">المبلغ</p>
-                    <p className="font-bold text-primary">${Number(selectedRequest.amount).toFixed(2)}</p>
+                    <p className="font-bold text-primary">{format(Number(selectedRequest.amount))}</p>
                   </div>
                   <div className="rounded-lg bg-secondary/50 p-3">
                     <p className="text-xs text-muted-foreground">طريقة الدفع</p>
@@ -335,7 +337,7 @@ const WalletPage = () => {
                   </div>
                   <div className="rounded-lg bg-secondary/50 p-3">
                     <p className="text-xs text-muted-foreground">الرصيد الحالي</p>
-                    <p className="font-bold">${Number(selectedRequest.wallets?.balance || 0).toFixed(2)}</p>
+                    <p className="font-bold">{format(Number(selectedRequest.wallets?.balance || 0))}</p>
                   </div>
                 </div>
                 {selectedRequest.payment_details && (

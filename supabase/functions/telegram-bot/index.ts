@@ -1870,7 +1870,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       await send(chatId, "❌ يرجى إرسال مبلغ صحيح:");
       return;
     }
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
     // Redirect to payment method selection (we send as new msg since no msgId)
     const { walletId, botUserId: buid } = state;
     const { data: wallet } = await supabase.from("wallets").select("balance").eq("id", walletId).single();

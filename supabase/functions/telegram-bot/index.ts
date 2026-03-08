@@ -1876,12 +1876,26 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       full_name: text.trim(),
       status: "pending",
     }, { onConflict: "bot_user_id" });
-    userStates[chatId] = { ...state, step: "kyc_email" };
-    await send(chatId, `✅ تم حفظ الاسم: <b>${text.trim()}</b>\n\n📧 <b>أرسل الآن الإيميل:</b>`);
+    userStates[chatId] = { ...state, step: "kyc_name_confirm", name: text.trim() };
+    await send(chatId,
+      `📝 <b>الخطوة 1/4 — تأكيد الاسم</b>\n\n` +
+      `الاسم: <b>${text.trim()}</b>\n\n` +
+      `هل هذا صحيح؟`,
+      { inline_keyboard: [
+        [inlineBtn("✅ نعم، صحيح", "kyc_confirm_name"), inlineBtn("✏️ تعديل", "kyc_redo_name")],
+      ]}
+    );
   } else if (state.step === "kyc_email") {
     await supabase.from("kyc_verifications").update({ email: text.trim() }).eq("bot_user_id", state.botUserId);
-    userStates[chatId] = { ...state, step: "kyc_id_photo" };
-    await send(chatId, `✅ تم حفظ الإيميل.\n\n📸 <b>أرسل الآن صورة الهوية:</b>`);
+    userStates[chatId] = { ...state, step: "kyc_email_confirm", email: text.trim() };
+    await send(chatId,
+      `📧 <b>الخطوة 2/4 — تأكيد الإيميل</b>\n\n` +
+      `الإيميل: <b>${text.trim()}</b>\n\n` +
+      `هل هذا صحيح؟`,
+      { inline_keyboard: [
+        [inlineBtn("✅ نعم، صحيح", "kyc_confirm_email"), inlineBtn("✏️ تعديل", "kyc_redo_email")],
+      ]}
+    );
   } else if (state.step === "link_email") {
     const email = text.trim().toLowerCase();
     const { data: profile } = await supabase.from("profiles").select("user_id").eq("display_name", email).single();

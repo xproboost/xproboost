@@ -2453,38 +2453,39 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       ]}
     );
   } else if (state.step === "link_email") {
-    // FIX: Search by email in auth.users via profiles or user_metadata
     const email = text.trim().toLowerCase();
-    
-    // First try to find by email in profiles (display_name might be email)
     let linkedUserId: string | null = null;
     
-    // Search in auth users via manage-users edge function or directly
-    const { data: profiles } = await supabase.from("profiles").select("user_id, display_name").ilike("display_name", email);
+    // Search in auth users via admin API
+    const { data: authUsers } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+    if (authUsers?.users) {
+      const found = authUsers.users.find(u => u.email?.toLowerCase() === email);
+      if (found) linkedUserId = found.id;
+    }
     
-    if (profiles?.length) {
-      linkedUserId = profiles[0].user_id;
-    } else {
-      // Also check if any auth user has this email by querying admin
-      const { data: authUsers } = await supabase.auth.admin.listUsers();
-      if (authUsers?.users) {
-        const found = authUsers.users.find(u => u.email?.toLowerCase() === email);
-        if (found) linkedUserId = found.id;
-      }
+    // Fallback: search profiles by display_name matching email
+    if (!linkedUserId) {
+      const { data: profiles } = await supabase.from("profiles").select("user_id, display_name").ilike("display_name", email);
+      if (profiles?.length) linkedUserId = profiles[0].user_id;
     }
     
     if (linkedUserId) {
       await supabase.from("bot_users").update({ linked_auth_user_id: linkedUserId }).eq("id", state.botUserId);
       await clearPersistedState(chatId);
+      
+      // Re-fetch current user type
+      const { data: currentBu } = await supabase.from("bot_users").select("user_type").eq("id", state.botUserId).single();
+      const userType = currentBu?.user_type || botUser.user_type || "client";
+      
       await send(chatId, 
         `✅ <b>تم ربط حسابك بالموقع بنجاح!</b>\n\nالآن يمكنك رؤية طلباتك ومحادثاتك من الموقع أيضاً.`, 
-        getMenuKeyboard(botUser.user_type || "client")
+        getMenuKeyboard(userType)
       );
     } else {
+      await clearPersistedState(chatId);
       await send(chatId, `⚠️ لم يتم العثور على حساب بهذا الإيميل.\n\nتأكد من التسجيل أولاً في الموقع:\n🌐 https://xproboost.lovable.app/login`,
         { inline_keyboard: [[inlineBtn("🔄 محاولة أخرى", "settings_link"), inlineBtn("⏭️ تخطي", "skip_link")]] }
       );
-      await clearPersistedState(chatId);
     }
   }
   if (userStates[chatId]) await saveState(chatId);

@@ -2238,24 +2238,27 @@ Deno.serve(async (req) => {
       else if (data === "kyc_confirm_selfie") {
         const state = userStates[chatId];
         if (state) {
-          userStates[chatId] = { ...state, step: "kyc_review" };
-          // Get KYC data for summary
-          const { data: kyc } = await supabase.from("kyc_verifications").select("*").eq("bot_user_id", state.botUserId).single();
-          await send(chatId,
-            `🔍 <b>مراجعة بيانات التحقق</b>\n\n` +
-            `👤 الاسم: <b>${kyc?.full_name || "-"}</b>\n` +
-            `📧 الإيميل: <b>${kyc?.email || "-"}</b>\n` +
-            `📸 صورة الهوية: ✅ تم الرفع\n` +
-            `🤳 السيلفي: ✅ تم الرفع\n\n` +
-            `━━━━━━━━━━━━━━━━━━\n` +
-            `تأكد من صحة جميع البيانات قبل الإرسال.\n` +
-            `بعد الإرسال سيتم مراجعة طلبك من الإدارة.`,
-            { inline_keyboard: [
-              [inlineBtn("✅ انتهيت من التحقق — إرسال الطلب", "kyc_submit_final")],
-              [inlineBtn("🔄 إعادة من البداية", "kyc_begin")],
-              [inlineBtn("❌ إلغاء", "menu_main")],
-            ]}
-          );
+          // Show game selection step
+          userStates[chatId] = { ...state, step: "kyc_games" };
+          const { data: allGames } = await supabase.from("games").select("id, name").eq("is_active", true).order("name");
+          const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", state.botUserId);
+          const myGameIds = new Set((myGames || []).map(g => g.game_id));
+          
+          let text = `🎮 <b>الخطوة 5 — اختيار ألعابك</b>\n\n`;
+          text += `اختر الألعاب التي تستطيع التعزيز فيها:\n`;
+          text += `(اضغط على اللعبة لإضافتها أو إزالتها)\n\n`;
+          if (myGames?.length) {
+            text += `الألعاب المختارة: ${myGames.length}\n`;
+          }
+          
+          const btns = (allGames || []).map(g => {
+            const isSelected = myGameIds.has(g.id);
+            return [inlineBtn(`${isSelected ? "✅" : "➕"} ${g.name}`, `kyc_toggle_game_${g.id}`)];
+          });
+          btns.push([inlineBtn("✅ انتهيت من اختيار الألعاب", "kyc_games_done")]);
+          btns.push([inlineBtn("🔄 إعادة السيلفي", "kyc_redo_selfie")]);
+          
+          await send(chatId, text, { inline_keyboard: btns });
         }
       }
       else if (data === "kyc_redo_selfie") {

@@ -113,6 +113,42 @@ export type Database = {
           },
         ]
       }
+      booster_games: {
+        Row: {
+          bot_user_id: string
+          created_at: string
+          game_id: string
+          id: string
+        }
+        Insert: {
+          bot_user_id: string
+          created_at?: string
+          game_id: string
+          id?: string
+        }
+        Update: {
+          bot_user_id?: string
+          created_at?: string
+          game_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booster_games_bot_user_id_fkey"
+            columns: ["bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booster_games_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booster_gamification: {
         Row: {
           badge: string
@@ -170,8 +206,10 @@ export type Database = {
           id: string
           is_blocked: boolean
           last_name: string | null
+          linked_auth_user_id: string | null
           telegram_id: number
           updated_at: string
+          user_type: string
           username: string | null
         }
         Insert: {
@@ -180,8 +218,10 @@ export type Database = {
           id?: string
           is_blocked?: boolean
           last_name?: string | null
+          linked_auth_user_id?: string | null
           telegram_id: number
           updated_at?: string
+          user_type?: string
           username?: string | null
         }
         Update: {
@@ -190,8 +230,10 @@ export type Database = {
           id?: string
           is_blocked?: boolean
           last_name?: string | null
+          linked_auth_user_id?: string | null
           telegram_id?: number
           updated_at?: string
+          user_type?: string
           username?: string | null
         }
         Relationships: []
@@ -502,6 +544,53 @@ export type Database = {
         }
         Relationships: []
       }
+      kyc_verifications: {
+        Row: {
+          admin_notes: string | null
+          bot_user_id: string
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          id_photo_url: string | null
+          selfie_photo_url: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          bot_user_id: string
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          id_photo_url?: string | null
+          selfie_photo_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_notes?: string | null
+          bot_user_id?: string
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+          id_photo_url?: string | null
+          selfie_photo_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kyc_verifications_bot_user_id_fkey"
+            columns: ["bot_user_id"]
+            isOneToOne: true
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketplace_accounts: {
         Row: {
           account_details: Json | null
@@ -590,6 +679,7 @@ export type Database = {
           notes: string | null
           package_id: string
           quantity: number
+          referred_by_bot_user_id: string | null
           selected_modifiers: Json | null
           service_id: string | null
           status: string
@@ -609,6 +699,7 @@ export type Database = {
           notes?: string | null
           package_id: string
           quantity?: number
+          referred_by_bot_user_id?: string | null
           selected_modifiers?: Json | null
           service_id?: string | null
           status?: string
@@ -628,6 +719,7 @@ export type Database = {
           notes?: string | null
           package_id?: string
           quantity?: number
+          referred_by_bot_user_id?: string | null
           selected_modifiers?: Json | null
           service_id?: string | null
           status?: string
@@ -653,6 +745,13 @@ export type Database = {
             columns: ["package_id"]
             isOneToOne: false
             referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_referred_by_bot_user_id_fkey"
+            columns: ["referred_by_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
             referencedColumns: ["id"]
           },
           {
@@ -728,6 +827,132 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      referral_codes: {
+        Row: {
+          bot_user_id: string
+          code: string
+          commission_rate: number
+          created_at: string
+          id: string
+          is_active: boolean
+        }
+        Insert: {
+          bot_user_id: string
+          code: string
+          commission_rate?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+        }
+        Update: {
+          bot_user_id?: string
+          code?: string
+          commission_rate?: number
+          created_at?: string
+          id?: string
+          is_active?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_codes_bot_user_id_fkey"
+            columns: ["bot_user_id"]
+            isOneToOne: true
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referral_earnings: {
+        Row: {
+          account_id: string | null
+          amount: number
+          commission_rate: number
+          created_at: string
+          id: string
+          order_id: string | null
+          referrer_bot_user_id: string
+          source_type: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount?: number
+          commission_rate?: number
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          referrer_bot_user_id: string
+          source_type?: string
+        }
+        Update: {
+          account_id?: string | null
+          amount?: number
+          commission_rate?: number
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          referrer_bot_user_id?: string
+          source_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_earnings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_earnings_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_earnings_referrer_bot_user_id_fkey"
+            columns: ["referrer_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referrals: {
+        Row: {
+          created_at: string
+          id: string
+          referred_bot_user_id: string
+          referrer_bot_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          referred_bot_user_id: string
+          referrer_bot_user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          referred_bot_user_id?: string
+          referrer_bot_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_referred_bot_user_id_fkey"
+            columns: ["referred_bot_user_id"]
+            isOneToOne: true
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_bot_user_id_fkey"
+            columns: ["referrer_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       services: {
         Row: {
@@ -930,7 +1155,13 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "booster" | "client" | "seller" | "employee"
+      app_role:
+        | "admin"
+        | "booster"
+        | "client"
+        | "seller"
+        | "employee"
+        | "marketer"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1058,7 +1289,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "booster", "client", "seller", "employee"],
+      app_role: [
+        "admin",
+        "booster",
+        "client",
+        "seller",
+        "employee",
+        "marketer",
+      ],
     },
   },
 } as const

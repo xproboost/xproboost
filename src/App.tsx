@@ -37,6 +37,10 @@ import EmployeeBoosters from "./pages/employee/EmployeeBoosters";
 import EmployeeClients from "./pages/employee/EmployeeClients";
 import EmployeeActivity from "./pages/employee/EmployeeActivity";
 import EmployeeChat from "./pages/employee/EmployeeChat";
+import MarketerDashboard from "./pages/marketer/MarketerDashboard";
+import MarketerReferrals from "./pages/marketer/MarketerReferrals";
+import MarketerEarnings from "./pages/marketer/MarketerEarnings";
+import MarketerLinks from "./pages/marketer/MarketerLinks";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -50,10 +54,10 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode;
   );
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles && role && !allowedRoles.includes(role)) {
-    // Redirect to correct dashboard
     if (role === "client") return <Navigate to="/client" replace />;
     if (role === "booster") return <Navigate to="/booster" replace />;
     if (role === "employee") return <Navigate to="/employee" replace />;
+    if (role === "marketer") return <Navigate to="/marketer" replace />;
     return <Navigate to="/dashboard" replace />;
   }
   return <>{children}</>;
@@ -81,6 +85,12 @@ const App = () => (
             <Route path="/booster/wallet" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterWallet /></ProtectedRoute>} />
             <Route path="/booster/achievements" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterAchievements /></ProtectedRoute>} />
             <Route path="/booster/chat" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterChat /></ProtectedRoute>} />
+
+            {/* Marketer Routes */}
+            <Route path="/marketer" element={<ProtectedRoute allowedRoles={["marketer"]}><MarketerDashboard /></ProtectedRoute>} />
+            <Route path="/marketer/referrals" element={<ProtectedRoute allowedRoles={["marketer"]}><MarketerReferrals /></ProtectedRoute>} />
+            <Route path="/marketer/earnings" element={<ProtectedRoute allowedRoles={["marketer"]}><MarketerEarnings /></ProtectedRoute>} />
+            <Route path="/marketer/links" element={<ProtectedRoute allowedRoles={["marketer"]}><MarketerLinks /></ProtectedRoute>} />
 
             {/* Employee Routes */}
             <Route path="/employee" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeDashboard /></ProtectedRoute>} />

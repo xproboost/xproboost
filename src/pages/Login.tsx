@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,9 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, ArrowRight } from "lucide-react";
+import { Loader2, ArrowRight, Gamepad2, User, Megaphone } from "lucide-react";
 import { motion } from "framer-motion";
 import xproLogo from "@/assets/xpro-logo.png";
+
+type UserType = "client" | "booster" | "marketer";
+
+const roleConfig: Record<UserType, { label: string; icon: any; color: string; appRole: string }> = {
+  client: { label: "عميل", icon: User, color: "border-blue-500/50 bg-blue-500/10 text-blue-400", appRole: "client" },
+  booster: { label: "معزز", icon: Gamepad2, color: "border-gaming-green/50 bg-gaming-green/10 text-gaming-green", appRole: "booster" },
+  marketer: { label: "مسوّق", icon: Megaphone, color: "border-purple-500/50 bg-purple-500/10 text-purple-400", appRole: "marketer" },
+};
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -17,7 +25,18 @@ const Login = () => {
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [selectedType, setSelectedType] = useState<UserType>("client");
+  const [searchParams] = useSearchParams();
+  const refCode = searchParams.get("ref") || "";
   const navigate = useNavigate();
+
+  const navigateByRole = (role: string) => {
+    if (role === "client") navigate("/client");
+    else if (role === "booster") navigate("/booster");
+    else if (role === "marketer") navigate("/marketer");
+    else if (role === "employee") navigate("/employee");
+    else navigate("/dashboard");
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,20 +44,12 @@ const Login = () => {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      // Role-based redirect handled by AuthContext + ProtectedRoute
       const { data: roleData } = await supabase
         .from("user_roles")
         .select("role")
         .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "")
         .single();
-      
-      if (roleData?.role === "client") {
-        navigate("/client");
-      } else if (roleData?.role === "booster") {
-        navigate("/booster");
-      } else {
-        navigate("/dashboard");
-      }
+      navigateByRole(roleData?.role || "client");
     } catch (error: any) {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
     } finally {
@@ -50,26 +61,32 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
+      const appRole = roleConfig[selectedType].appRole;
       const { data: signUpData, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: window.location.origin,
-          data: { display_name: displayName },
+          data: { display_name: displayName, user_type: selectedType },
         },
       });
       if (error) throw error;
 
-      // Assign client role
       if (signUpData.user) {
         await supabase.from("user_roles").insert({
           user_id: signUpData.user.id,
-          role: "client" as any,
+          role: appRole as any,
         });
       }
 
-      toast({ title: "تم إنشاء الحساب!", description: "مرحباً بك في XproBOOST" });
-      navigate("/client");
+      const messages: Record<UserType, string> = {
+        client: "مرحباً بك! يمكنك الآن طلب الخدمات ومتابعة طلباتك.",
+        booster: "مرحباً بك كمعزز! يرجى إكمال التحقق من الهوية عبر البوت على تلجرام.",
+        marketer: "مرحباً بك كمسوّق! ستحصل على رابط وكود إحالة خاص بك.",
+      };
+
+      toast({ title: "تم إنشاء الحساب!", description: messages[selectedType] });
+      navigateByRole(appRole);
     } catch (error: any) {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
     } finally {
@@ -124,6 +141,33 @@ const Login = () => {
 
               <TabsContent value="register">
                 <form onSubmit={handleRegister} className="space-y-4">
+                  {/* User Type Selection */}
+                  <div className="space-y-2">
+                    <Label>نوع الحساب</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(Object.keys(roleConfig) as UserType[]).map((type) => {
+                        const cfg = roleConfig[type];
+                        const Icon = cfg.icon;
+                        const isSelected = selectedType === type;
+                        return (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={() => setSelectedType(type)}
+                            className={`flex flex-col items-center gap-1 p-3 rounded-lg border-2 transition-all ${
+                              isSelected
+                                ? cfg.color + " border-current"
+                                : "border-border/30 bg-secondary/30 text-muted-foreground hover:bg-secondary/50"
+                            }`}
+                          >
+                            <Icon className="h-5 w-5" />
+                            <span className="text-xs font-medium">{cfg.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="reg-name">الاسم</Label>
                     <Input id="reg-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="اسمك" required className="bg-secondary/50 border-border/50 focus:border-primary/50" />
@@ -136,9 +180,22 @@ const Login = () => {
                     <Label htmlFor="reg-password">كلمة المرور</Label>
                     <Input id="reg-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required dir="ltr" className="bg-secondary/50 border-border/50 focus:border-primary/50" />
                   </div>
+
+                  {refCode && (
+                    <div className="text-xs text-muted-foreground bg-secondary/50 p-2 rounded-lg text-center">
+                      🎁 كود الإحالة: <span className="text-primary font-mono">{refCode}</span>
+                    </div>
+                  )}
+
+                  {selectedType === "booster" && (
+                    <div className="text-xs text-muted-foreground bg-yellow-500/10 border border-yellow-500/20 p-2 rounded-lg">
+                      ⚠️ كمعزز، ستحتاج لإكمال التحقق من الهوية (KYC) عبر بوت تلجرام قبل استلام الطلبات.
+                    </div>
+                  )}
+
                   <Button type="submit" className="w-full glow-primary font-display text-base" disabled={loading}>
                     {loading && <Loader2 className="animate-spin ml-2" />}
-                    إنشاء حساب
+                    إنشاء حساب {roleConfig[selectedType].label}
                   </Button>
                 </form>
               </TabsContent>

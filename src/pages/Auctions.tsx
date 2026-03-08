@@ -189,7 +189,7 @@ const Auctions = () => {
                   <SelectTrigger><SelectValue placeholder="اختر طلباً..." /></SelectTrigger>
                   <SelectContent>
                     {orders.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>{o.packages?.name || o.id.slice(0, 8)} - ${Number(o.final_price).toFixed(0)}</SelectItem>
+                      <SelectItem key={o.id} value={o.id}>{o.packages?.name || o.id.slice(0, 8)} - {format(Number(o.final_price))}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

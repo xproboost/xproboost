@@ -539,7 +539,25 @@ async function getDiscountForQuantity(qty: number): Promise<{ name: string; disc
   return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
 }
 
-// ─── New Order Flow ────────────────────────────────────
+// ─── Coupon Validation ─────────────────────────────────
+async function validateCoupon(code: string, orderAmount: number): Promise<{ valid: boolean; error?: string; coupon?: any; discountAmount?: number }> {
+  const { data, error } = await supabase.from("discount_coupons")
+    .select("*").eq("code", code.toUpperCase().trim()).eq("is_active", true).single();
+  if (error || !data) return { valid: false, error: "❌ كود غير صالح أو غير موجود" };
+  if (data.expires_at && new Date(data.expires_at) < new Date()) return { valid: false, error: "⏰ هذا الكوبون منتهي الصلاحية" };
+  if (data.max_uses !== null && data.used_count >= data.max_uses) return { valid: false, error: "🚫 تم استنفاذ عدد الاستخدامات" };
+  if (data.min_order_amount > 0 && orderAmount < +data.min_order_amount) return { valid: false, error: `💰 الحد الأدنى للطلب: ${fmtPrice(+data.min_order_amount)}` };
+  
+  let discountAmount = 0;
+  if (data.discount_type === "percentage") {
+    discountAmount = orderAmount * (+data.discount_value / 100);
+    if (data.max_discount_amount && discountAmount > +data.max_discount_amount) discountAmount = +data.max_discount_amount;
+  } else {
+    discountAmount = Math.min(+data.discount_value, orderAmount);
+  }
+  return { valid: true, coupon: data, discountAmount };
+}
+
 async function showOrderServices(chatId: number, msgId: number, gameId: string) {
   console.log(`[showOrderServices] START gameId=${gameId} chatId=${chatId} msgId=${msgId}`);
   try {
@@ -691,7 +709,21 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
   const discount = await getDiscountForQuantity(qty);
-  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+  let price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+
+  // Apply coupon if exists
+  let couponDiscount = 0;
+  const couponCode = state?.couponCode;
+  let couponInfo = "";
+  if (couponCode) {
+    const cv = await validateCoupon(couponCode, price.final);
+    if (cv.valid && cv.discountAmount) {
+      couponDiscount = cv.discountAmount;
+      const afterCoupon = Math.max(price.final - couponDiscount, 5);
+      couponInfo = `\n   🎟 <b>كوبون (${couponCode}):</b> -${fmtPrice(couponDiscount)}\n`;
+      price = { ...price, final: afterCoupon };
+    }
+  }
 
   let text = `🛒 <b>ملخص الطلب</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
@@ -716,9 +748,12 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     text += `\n   🏷 <b>خصم الكمية (${discount.name}):</b> -${discount.discount_percentage}% = -${fmtPrice(price.discountAmt)}\n`;
   }
 
+  if (couponInfo) text += couponInfo;
+
   text += `\n━━━━━━━━━━━━━━━━━━\n`;
   text += `💰 <b>السعر النهائي: ${fmtPrice(price.final)}</b>\n`;
-  if (discount.discount_percentage > 0) text += `🏷 وفّرت: <b>${fmtPrice(price.discountAmt)}</b>\n`;
+  const totalSaved = price.discountAmt + couponDiscount;
+  if (totalSaved > 0) text += `🏷 وفّرت: <b>${fmtPrice(totalSaved)}</b>\n`;
   text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 
@@ -729,13 +764,17 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   text += `⚠️ <b>هل تؤكد الطلب؟</b>\n`;
   text += `💳 بعد التأكيد، سيتم إرسال تفاصيل الدفع.`;
 
-  await editMsg(chatId, msgId, text, {
-    inline_keyboard: [
-      [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
-      [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
-      [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
-    ],
-  });
+  const btns: any[][] = [
+    [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
+    [inlineBtn(couponCode ? `🎟 تغيير الكوبون (${couponCode})` : "🎟 إدخال كوبون خصم", `ocoupon_${gameId}_${serviceId}`)],
+    [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
+    [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
+  ];
+  if (couponCode) {
+    btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orcoupon_${gameId}_${serviceId}`)]);
+  }
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string) {
@@ -749,7 +788,23 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
   const discount = await getDiscountForQuantity(qty);
-  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+  let price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+
+  // Apply coupon
+  let couponDiscount = 0;
+  const couponCode = state?.couponCode || null;
+  if (couponCode) {
+    const cv = await validateCoupon(couponCode, price.final);
+    if (cv.valid && cv.discountAmount) {
+      couponDiscount = cv.discountAmount;
+      const afterCoupon = Math.max(price.final - couponDiscount, 5);
+      const commRate = +service.commission_rate / 100;
+      const commission = afterCoupon * commRate;
+      price = { ...price, final: afterCoupon, commission, boosterProfit: afterCoupon - commission };
+      // Increment used_count
+      await supabase.from("discount_coupons").update({ used_count: cv.coupon.used_count + 1 }).eq("id", cv.coupon.id);
+    }
+  }
 
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;
@@ -776,7 +831,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     bot_user_id: botUserId,
     package_id: pkgId,
     service_id: serviceId,
-    status: "pending_payment",  // NEW: starts as pending payment
+    status: "pending_payment",
     quantity: qty,
     selected_modifiers: selectedModIds,
     base_amount: price.base,
@@ -786,6 +841,8 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     booster_profit: price.boosterProfit,
     estimated_hours: price.estHours,
     notes: state?.notes || null,
+    coupon_code: couponCode,
+    coupon_discount: couponDiscount,
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 
@@ -2465,6 +2522,38 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
+  // Smart order: enter coupon code
+  if (state.step === "order_enter_coupon") {
+    const code = text.trim().toUpperCase();
+    // Calculate current price to validate coupon
+    const { data: service } = await supabase.from("services").select("*").eq("id", state.serviceId).single();
+    if (!service) { await send(chatId, "❌ خطأ في الخدمة."); return; }
+    const qty = state.quantity || 1;
+    const selectedModIds = state.selectedModifiers || [];
+    const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
+    const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
+    const disc = await getDiscountForQuantity(qty);
+    const price = calcPrice(service, qty, activeMods, disc.discount_percentage);
+
+    const result = await validateCoupon(code, price.final);
+    if (!result.valid) {
+      await send(chatId, `${result.error}\n\nأرسل كود آخر أو اضغط تخطي:`,
+        { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${state.gameId}_${state.serviceId}`)]] });
+      return;
+    }
+
+    userStates[chatId] = { ...state, step: "order_qty", couponCode: code };
+    await saveState(chatId);
+    await send(chatId,
+      `✅ <b>تم تطبيق الكوبون!</b>\n\n` +
+      `🎟 الكود: <code>${code}</code>\n` +
+      `💰 الخصم: <b>${fmtPrice(result.discountAmount || 0)}</b>\n` +
+      `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.final - (result.discountAmount || 0), 5))}</b>`,
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+    );
+    return;
+  }
+
   // KYC flow
   if (state.step === "kyc_name") {
     await supabase.from("kyc_verifications").upsert({
@@ -2976,6 +3065,25 @@ Deno.serve(async (req) => {
           const parts = data.replace("onote_", "").split("_");
           await editMsg(chatId, msgId, `📝 <b>إضافة ملاحظة</b>\n\nاكتب ملاحظتك (مثلاً: الرانك الحالي، معلومات الحساب):`,
             { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+        }
+      }
+      else if (data.startsWith("ocoupon_")) {
+        const state = userStates[chatId];
+        if (state) {
+          const parts = data.replace("ocoupon_", "").split("_");
+          userStates[chatId] = { ...state, step: "order_enter_coupon" };
+          await saveState(chatId);
+          await editMsg(chatId, msgId, `🎟 <b>إدخال كوبون خصم</b>\n\nأرسل كود الكوبون:`,
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+        }
+      }
+      else if (data.startsWith("orcoupon_")) {
+        const state = userStates[chatId];
+        if (state) {
+          const parts = data.replace("orcoupon_", "").split("_");
+          userStates[chatId] = { ...state, couponCode: null };
+          await saveState(chatId);
+          await showOrderSummary(chatId, msgId, parts[0], parts[1]);
         }
       }
       else if (data.startsWith("oconfirm_")) {

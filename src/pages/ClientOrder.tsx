@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, ArrowLeft, Gamepad2, Package, ShoppingCart, Loader2,
   CheckCircle, Zap, Settings2, SlidersHorizontal, DollarSign, Hash,
-  Info, Star, ChevronLeft
+  Info, Star, ChevronLeft, Ticket, Check, X
 } from "lucide-react";
 import { getGameImage } from "@/lib/gameImages";
 import xproLogo from "@/assets/xpro-logo.png";
@@ -64,6 +64,10 @@ const ClientOrder = () => {
   const [quantity, setQuantity] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [couponData, setCouponData] = useState<any>(null);
+  const [couponError, setCouponError] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   // Load games
   useEffect(() => {
@@ -88,6 +92,44 @@ const ClientOrder = () => {
     });
   }, []);
 
+  // Coupon validation
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setCheckingCoupon(true);
+    setCouponError("");
+    setCouponData(null);
+    const { data, error } = await supabase
+      .from("discount_coupons")
+      .select("*")
+      .eq("code", couponCode.toUpperCase().trim())
+      .eq("is_active", true)
+      .single();
+    
+    if (error || !data) {
+      setCouponError("كود غير صالح أو غير موجود");
+      setCheckingCoupon(false);
+      return;
+    }
+    if (data.expires_at && new Date(data.expires_at) < new Date()) {
+      setCouponError("هذا الكوبون منتهي الصلاحية");
+      setCheckingCoupon(false);
+      return;
+    }
+    if (data.max_uses !== null && data.used_count >= data.max_uses) {
+      setCouponError("تم استنفاذ عدد الاستخدامات لهذا الكوبون");
+      setCheckingCoupon(false);
+      return;
+    }
+    setCouponData(data);
+    setCheckingCoupon(false);
+  };
+
+  const removeCoupon = () => {
+    setCouponData(null);
+    setCouponCode("");
+    setCouponError("");
+  };
+
   // Group services by type
   const groupedServices = useMemo(() => {
     const groups: Record<string, any[]> = {};
@@ -101,7 +143,7 @@ const ClientOrder = () => {
 
   // Calculate price
   const calculatedPrice = useMemo(() => {
-    if (!selectedService) return { base: 0, modifierTotal: 0, final: 0, commission: 0, boosterProfit: 0 };
+    if (!selectedService) return { base: 0, modifierTotal: 0, couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0, subtotalBeforeCoupon: 0 };
     
     let base = selectedService.base_price;
     
@@ -121,12 +163,30 @@ const ClientOrder = () => {
       if (mod) modifierPercent += mod.percentage_increase;
     });
     const modifierTotal = base * (modifierPercent / 100);
-    const final = base + modifierTotal;
+    const subtotalBeforeCoupon = base + modifierTotal;
+
+    // Apply coupon
+    let couponDiscount = 0;
+    if (couponData) {
+      if (couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount) {
+        // Doesn't meet minimum — no discount
+      } else if (couponData.discount_type === "percentage") {
+        couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
+        if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount) {
+          couponDiscount = couponData.max_discount_amount;
+        }
+      } else {
+        couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
+      }
+    }
+
+    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
     const boosterProfit = final - commission;
 
-    return { base: Math.round(base * 100) / 100, modifierTotal: Math.round(modifierTotal * 100) / 100, final: Math.round(final * 100) / 100, commission: Math.round(commission * 100) / 100, boosterProfit: Math.round(boosterProfit * 100) / 100 };
-  }, [selectedService, quantity, selectedModifiers, modifiers]);
+    const r = (n: number) => Math.round(n * 100) / 100;
+    return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
+  }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
 
   const handleOrder = async () => {
     if (!user || !selectedService || !selectedGame) return;
@@ -164,7 +224,7 @@ const ClientOrder = () => {
         }).select().single();
         if (pkgErr) throw pkgErr;
         
-        const { error } = await supabase.from("orders").insert({
+        const orderPayload: any = {
           bot_user_id: botUserId,
           package_id: newPkg.id,
           service_id: selectedService.id,
@@ -177,10 +237,18 @@ const ClientOrder = () => {
           booster_profit: calculatedPrice.boosterProfit,
           notes: notes || null,
           status: "new",
-        });
+          coupon_code: couponData?.code || null,
+          coupon_discount: calculatedPrice.couponDiscount,
+        };
+        const { error } = await supabase.from("orders").insert(orderPayload);
         if (error) throw error;
+        
+        // Increment coupon used_count
+        if (couponData) {
+          await supabase.from("discount_coupons").update({ used_count: couponData.used_count + 1 }).eq("id", couponData.id);
+        }
       } else {
-        const { error } = await supabase.from("orders").insert({
+        const orderPayload2: any = {
           bot_user_id: botUserId,
           package_id: pkg.id,
           service_id: selectedService.id,
@@ -193,8 +261,16 @@ const ClientOrder = () => {
           booster_profit: calculatedPrice.boosterProfit,
           notes: notes || null,
           status: "new",
-        });
+          coupon_code: couponData?.code || null,
+          coupon_discount: calculatedPrice.couponDiscount,
+        };
+        const { error } = await supabase.from("orders").insert(orderPayload2);
         if (error) throw error;
+        
+        // Increment coupon used_count
+        if (couponData) {
+          await supabase.from("discount_coupons").update({ used_count: couponData.used_count + 1 }).eq("id", couponData.id);
+        }
       }
 
       toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
@@ -515,6 +591,48 @@ const ClientOrder = () => {
                 </CardContent>
               </Card>
 
+              {/* Coupon Code */}
+              <Card className="glass-card">
+                <CardHeader>
+                  <CardTitle className="font-display text-lg flex items-center gap-2">
+                    <Ticket className="h-5 w-5 text-primary" />
+                    كوبون خصم
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {couponData ? (
+                    <div className="flex items-center justify-between bg-primary/10 border border-primary/30 rounded-lg p-3">
+                      <div className="flex items-center gap-2">
+                        <Check className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-mono font-bold text-sm">{couponData.code}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {couponData.discount_type === "percentage" ? `${couponData.discount_value}%` : `$${couponData.discount_value}`} خصم
+                            {calculatedPrice.couponDiscount > 0 && ` (وفّرت $${calculatedPrice.couponDiscount})`}
+                          </p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={removeCoupon} className="text-destructive">
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        value={couponCode}
+                        onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(""); }}
+                        placeholder="أدخل كود الخصم"
+                        className="font-mono bg-secondary/30 border-border/30"
+                      />
+                      <Button variant="outline" onClick={applyCoupon} disabled={!couponCode.trim() || checkingCoupon}>
+                        {checkingCoupon ? <Loader2 className="h-4 w-4 animate-spin" /> : "تطبيق"}
+                      </Button>
+                    </div>
+                  )}
+                  {couponError && <p className="text-xs text-destructive">{couponError}</p>}
+                </CardContent>
+              </Card>
+
               {/* Live Price Preview */}
               <Card className="glass-card border-primary/30">
                 <CardContent className="p-4">
@@ -525,10 +643,13 @@ const ClientOrder = () => {
                     </div>
                     <p className="font-display text-2xl font-bold text-primary">${calculatedPrice.final}</p>
                   </div>
-                  {calculatedPrice.modifierTotal > 0 && (
-                    <p className="text-xs text-muted-foreground mt-1">
-                      (الأساسي: ${calculatedPrice.base} + الإضافات: ${calculatedPrice.modifierTotal})
-                    </p>
+                  {(calculatedPrice.modifierTotal > 0 || calculatedPrice.couponDiscount > 0) && (
+                    <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                      <p>(الأساسي: ${calculatedPrice.base}{calculatedPrice.modifierTotal > 0 ? ` + الإضافات: $${calculatedPrice.modifierTotal}` : ""})</p>
+                      {calculatedPrice.couponDiscount > 0 && (
+                        <p className="text-primary">🎟️ خصم الكوبون: -${calculatedPrice.couponDiscount}</p>
+                      )}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -594,6 +715,15 @@ const ClientOrder = () => {
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-muted-foreground">الإضافات</span>
                         <span className="font-display font-bold text-yellow-400">+${calculatedPrice.modifierTotal}</span>
+                      </div>
+                    )}
+                    {calculatedPrice.couponDiscount > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
+                          <Ticket className="h-3.5 w-3.5" />
+                          كوبون ({couponData?.code})
+                        </span>
+                        <span className="font-display font-bold text-primary">-${calculatedPrice.couponDiscount}</span>
                       </div>
                     )}
                     <div className="border-t border-border/30 pt-3 flex justify-between items-center">

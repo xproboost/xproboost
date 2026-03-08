@@ -205,8 +205,8 @@ const ProfitDashboard = () => {
                       <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString("ar")}</p>
                     </div>
                     <div className="text-right space-y-0.5">
-                      <p className="text-gaming-green font-mono font-bold">${(+o.final_price).toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">عمولة: ${(+o.commission_amount).toFixed(2)}</p>
+                      <p className="text-gaming-green font-mono font-bold">{format(+o.final_price)}</p>
+                      <p className="text-xs text-muted-foreground">عمولة: {format(+o.commission_amount)}</p>
                     </div>
                   </div>
                 ))}

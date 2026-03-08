@@ -177,6 +177,21 @@ const Orders = () => {
                         ) : <span className="text-xs text-muted-foreground">—</span>}
                       </TableCell>
                       <TableCell>
+                        {order.payment_proof_url ? (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
+                                <Image className="h-3.5 w-3.5 text-primary" />
+                                عرض
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-lg">
+                              <img src={order.payment_proof_url} alt="إثبات الدفع" className="w-full rounded-lg" />
+                            </DialogContent>
+                          </Dialog>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}
                         </Badge>

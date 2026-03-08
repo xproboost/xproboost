@@ -119,7 +119,7 @@ const ProfitDashboard = () => {
                   <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                   <Tooltip
                     contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8 }}
-                    formatter={(v: any) => [`$${(+v).toFixed(2)}`, "إيرادات"]}
+                    formatter={(v: any) => [format(+v), "إيرادات"]}
                   />
                   <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 </BarChart>

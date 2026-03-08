@@ -5,6 +5,7 @@ import BoosterLayout from "@/components/BoosterLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
 import { ShoppingCart, Clock, CheckCircle, Wallet, Trophy, Zap, Loader2 } from "lucide-react";
 
 const statusLabels: Record<string, string> = {

@@ -15,7 +15,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useCurrency } from "@/hooks/useCurrency";
 import {
   Calculator, Zap, TrendingUp, Clock, DollarSign, ChevronUp, ChevronDown,
-  Gamepad2, BarChart2, Sparkles, Check, Target, Shield, Star, Copy, Receipt
+  Gamepad2, BarChart2, Sparkles, Check, Target, Shield, Star, Copy, Receipt,
+  Tag, Loader2, X, TicketPercent
 } from "lucide-react";
 import { toast } from "sonner";
 

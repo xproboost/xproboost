@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Gavel, Clock, Trophy, Users, Plus } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const typeLabels: Record<string, string> = { open: "مفتوح", elite: "إليت فقط", vip: "VIP" };
 const statusLabels: Record<string, string> = { active: "نشط", ended: "منتهي", cancelled: "ملغي", awarded: "تم التعيين" };

@@ -452,8 +452,41 @@ async function placeOrder(chatId: number, msgId: number, packageId: string, botU
     });
   }
 
+  // Notify boosters who play this game
+  const gameId = pkg.game_id;
+  const gameName = pkg.games?.name || "";
+  const { data: boosterGames } = await supabase
+    .from("booster_games")
+    .select("bot_user_id")
+    .eq("game_id", gameId);
+
+  if (boosterGames && boosterGames.length > 0) {
+    const boosterIds = boosterGames.map((bg: any) => bg.bot_user_id);
+    const { data: boosters } = await supabase
+      .from("bot_users")
+      .select("telegram_id")
+      .in("id", boosterIds)
+      .eq("user_type", "booster")
+      .eq("is_blocked", false);
+
+    if (boosters) {
+      const notifyMsg = `🔔 <b>طلب جديد متاح!</b>\n\n` +
+        `🎮 اللعبة: <b>${gameName}</b>\n` +
+        `📦 الباقة: <b>${pkg.name}</b>\n` +
+        `💰 الربح: <b>$${(pkg.price - commission).toFixed(2)}</b>\n\n` +
+        `⚡ سارع بقبول الطلب!`;
+      for (const b of boosters) {
+        try {
+          await send(b.telegram_id, notifyMsg, {
+            inline_keyboard: [[inlineBtn("📋 عرض الطلبات", "menu_my_orders")]]
+          });
+        } catch (_) { /* skip */ }
+      }
+    }
+  }
+
   await editMsg(chatId, msgId,
-    `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n🎮 ${pkg.games?.name} — ${pkg.name}\n💲 $${pkg.price}\n📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\nسيتم تعيين معزز لطلبك قريباً.`,
+    `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n🎮 ${gameName} — ${pkg.name}\n💲 $${pkg.price}\n📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\nسيتم تعيين معزز لطلبك قريباً.`,
     { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
   );
 }

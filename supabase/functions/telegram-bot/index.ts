@@ -12,8 +12,34 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const API = `https://api.telegram.org/bot${BOT_TOKEN}`;
 
-// ─── State management (in-memory per function invocation) ──
+// ─── State management (DB-backed for persistence across invocations) ──
+// In-memory cache for current invocation, synced to/from DB
 const userStates: Record<number, any> = {};
+
+async function loadState(chatId: number): Promise<any> {
+  if (userStates[chatId]) return userStates[chatId];
+  const { data } = await supabase.from("bot_user_states").select("state").eq("chat_id", chatId).single();
+  if (data?.state && Object.keys(data.state).length > 0) {
+    userStates[chatId] = data.state;
+    return data.state;
+  }
+  return null;
+}
+
+async function saveState(chatId: number): Promise<void> {
+  const state = userStates[chatId];
+  if (state) {
+    await supabase.from("bot_user_states").upsert(
+      { chat_id: chatId, state, updated_at: new Date().toISOString() },
+      { onConflict: "chat_id" }
+    );
+  }
+}
+
+async function clearPersistedState(chatId: number): Promise<void> {
+  delete userStates[chatId];
+  await supabase.from("bot_user_states").delete().eq("chat_id", chatId);
+}
 
 // ─── Helpers ───────────────────────────────────────────
 async function tg(method: string, body: Record<string, any>) {
@@ -130,6 +156,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       { inline_keyboard: [[inlineBtn("⏭️ تخطي الربط", "skip_link")]] }
     );
     userStates[chatId] = { step: "link_email", botUserId };
+    await saveState(chatId);
   } else {
     await editMsg(
       chatId, msgId,
@@ -138,6 +165,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       { inline_keyboard: [[inlineBtn("⏭️ تخطي", "skip_link"), inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
     );
     userStates[chatId] = { step: "link_email", botUserId };
+    await saveState(chatId);
   }
 }
 
@@ -1781,6 +1809,7 @@ async function handleNotify(body: any) {
 
 // ─── Handle text messages (KYC flow, link email, sell, dispute, withdraw) ──
 async function handleTextMessage(chatId: number, from: any, text: string, botUser: any) {
+  await loadState(chatId);
   const state = userStates[chatId];
   if (!state) return;
 
@@ -1822,7 +1851,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       return;
     }
     const { auctionId, botUserId: buid } = state;
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
 
     const { data: auction } = await supabase.from("auctions").select("current_bid, min_bid, status").eq("id", auctionId).single();
     if (!auction || auction.status !== "active") return send(chatId, "❌ المزاد غير متاح.");
@@ -1843,7 +1872,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       await send(chatId, "❌ يرجى إرسال مبلغ صحيح:");
       return;
     }
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
     // Redirect to payment method selection (we send as new msg since no msgId)
     const { walletId, botUserId: buid } = state;
     const { data: wallet } = await supabase.from("wallets").select("balance").eq("id", walletId).single();
@@ -1864,7 +1893,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   // Order note flow
   if (state.step === "order_note") {
     await supabase.from("orders").update({ notes: text.trim() }).eq("id", state.orderId);
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
     return;
   }
@@ -1907,12 +1936,15 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
         { inline_keyboard: [[inlineBtn("⏭️ تخطي", "skip_link")]] }
       );
     }
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
   }
+  // Persist any state changes
+  if (userStates[chatId]) await saveState(chatId);
 }
 
 // ─── Handle photo messages (KYC photos) ────────────────
 async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
+  await loadState(chatId);
   const state = userStates[chatId];
   if (!state) return;
 
@@ -1944,6 +1976,8 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       ]}
     );
   }
+  // Persist any state changes
+  if (userStates[chatId]) await saveState(chatId);
 }
 
 // ─── Main Handler ──────────────────────────────────────
@@ -2093,6 +2127,7 @@ Deno.serve(async (req) => {
       }
 
       await answerCb(callback.id);
+      await loadState(chatId);
 
       // ── Registration ──
       if (data.startsWith("reg_type_")) {
@@ -2100,7 +2135,7 @@ Deno.serve(async (req) => {
         await setUserType(chatId, msgId, cbUser.id, type);
       }
       else if (data === "skip_link") {
-        delete userStates[chatId];
+        await clearPersistedState(chatId);
         await editMsg(chatId, msgId, `✅ تم تخطي ربط الحساب.`, mainMenuKeyboard(cbUser.user_type || "client"));
       }
       else if (data === "start_kyc" || data === "kyc_begin") {
@@ -2195,7 +2230,7 @@ Deno.serve(async (req) => {
         }
       }
       else if (data === "kyc_submit_final") {
-        delete userStates[chatId];
+        await clearPersistedState(chatId);
         // Notify admin about new KYC submission
         const ADMIN_TG_ID = 6995704837;
         const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();
@@ -2227,7 +2262,7 @@ Deno.serve(async (req) => {
 
       // ── Navigation ──
       else if (data === "menu_main") {
-        delete userStates[chatId];
+        await clearPersistedState(chatId);
         const adminFlag = await isAdmin(cbUser.id);
         await editMsg(chatId, msgId,
           `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>\n\nاختر من القائمة:`,
@@ -2473,6 +2508,8 @@ Deno.serve(async (req) => {
       else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
+      // Persist state changes
+      if (userStates[chatId]) await saveState(chatId);
       return new Response("OK", { headers: corsHeaders });
     }
 

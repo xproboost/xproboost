@@ -287,6 +287,24 @@ export type Database = {
           },
         ]
       }
+      bot_user_states: {
+        Row: {
+          chat_id: number
+          state: Json
+          updated_at: string
+        }
+        Insert: {
+          chat_id: number
+          state?: Json
+          updated_at?: string
+        }
+        Update: {
+          chat_id?: number
+          state?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       bot_users: {
         Row: {
           created_at: string

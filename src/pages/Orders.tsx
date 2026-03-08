@@ -10,15 +10,19 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { UserCheck, Star } from "lucide-react";
 
 const statusColors: Record<string, string> = {
-  new: "bg-gaming-orange/20 text-gaming-orange",
+  pending_payment: "bg-orange-500/20 text-orange-400",
+  new: "bg-blue-500/20 text-blue-400",
   in_progress: "bg-primary/20 text-primary",
+  delivered: "bg-purple-500/20 text-purple-400",
   completed: "bg-gaming-green/20 text-gaming-green",
   cancelled: "bg-destructive/20 text-destructive",
 };
 
 const statusLabels: Record<string, string> = {
+  pending_payment: "بانتظار الدفع",
   new: "جديد",
   in_progress: "قيد التنفيذ",
+  delivered: "تم التسليم",
   completed: "مكتمل",
   cancelled: "ملغي",
 };
@@ -123,8 +127,10 @@ const Orders = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">الكل</SelectItem>
+              <SelectItem value="pending_payment">بانتظار الدفع</SelectItem>
               <SelectItem value="new">جديد</SelectItem>
               <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
+              <SelectItem value="delivered">تم التسليم</SelectItem>
               <SelectItem value="completed">مكتمل</SelectItem>
               <SelectItem value="cancelled">ملغي</SelectItem>
             </SelectContent>
@@ -160,7 +166,7 @@ const Orders = () => {
                       <TableCell>{order.bot_users?.first_name || order.bot_users?.username || "-"}</TableCell>
                       <TableCell>{order.packages?.games?.name || "-"}</TableCell>
                       <TableCell>{order.packages?.name || "-"}</TableCell>
-                      <TableCell className="font-display">{format(order.packages?.price || 0)}</TableCell>
+                      <TableCell className="font-display">{format(order.final_price || order.packages?.price || 0)}</TableCell>
                       <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}
@@ -213,8 +219,10 @@ const Orders = () => {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="new">جديد</SelectItem>
+                            <SelectItem value="pending_payment">بانتظار الدفع</SelectItem>
+                            <SelectItem value="new">جديد (دفع مؤكد)</SelectItem>
                             <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
+                            <SelectItem value="delivered">تم التسليم</SelectItem>
                             <SelectItem value="completed">مكتمل</SelectItem>
                             <SelectItem value="cancelled">ملغي</SelectItem>
                           </SelectContent>

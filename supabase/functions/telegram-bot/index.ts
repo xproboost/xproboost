@@ -171,14 +171,16 @@ function mainMenuKeyboard(userType: string, showAdmin = false) {
   return { inline_keyboard: base };
 }
 
-async function sendMainMenu(chatId: number, name: string, userType: string) {
+async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {
   const typeLabels: Record<string, string> = { booster: "معزز", client: "عميل", marketer: "مسوّق", seller: "بائع" };
+  const showAdmin = botUserId ? await isAdmin(botUserId) : false;
   await send(
     chatId,
     `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +
-    `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n\n` +
-    `اختر من القائمة:`,
-    mainMenuKeyboard(userType)
+    `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n` +
+    (showAdmin ? `🛡️ <b>صلاحيات الأدمن مفعّلة</b>\n` : "") +
+    `\nاختر من القائمة:`,
+    mainMenuKeyboard(userType, showAdmin)
   );
 }
 

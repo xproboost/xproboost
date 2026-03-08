@@ -511,17 +511,32 @@ function fmtPrice(usd: number, decimals = 2) {
   return `$${usd.toFixed(decimals)} (${egp} ج.م)`;
 }
 
-function calcPrice(service: any, qty: number, mods: any[]) {
+function calcPrice(service: any, qty: number, mods: any[], discountPct = 0) {
   const base = +service.base_price * qty * +service.difficulty_multiplier;
   const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);
   const modAmt = base * (modPct / 100);
-  const raw = base + modAmt;
+  const subtotal = base + modAmt;
+  const discountAmt = subtotal * (discountPct / 100);
+  const raw = subtotal - discountAmt;
   const final = Math.max(raw, 5);
   const commRate = +service.commission_rate / 100;
   const commission = final * commRate;
   const boosterProfit = final - commission;
   const estHours = Math.ceil(qty * +service.difficulty_multiplier * (mods.length > 0 ? 0.8 : 1) * 6);
-  return { base, modAmt, modPct, final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+  return { base, modAmt, modPct, discountPct, discountAmt, subtotal, final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+}
+
+async function getDiscountForQuantity(qty: number): Promise<{ name: string; discount_percentage: number }> {
+  const { data } = await supabase.from("discount_tiers")
+    .select("name, discount_percentage, min_quantity, max_quantity")
+    .eq("is_active", true)
+    .lte("min_quantity", qty)
+    .order("min_quantity", { ascending: false })
+    .limit(10);
+  if (!data?.length) return { name: "", discount_percentage: 0 };
+  // Find the tier where qty is within range
+  const tier = data.find((t: any) => qty >= +t.min_quantity && (t.max_quantity === null || qty <= +t.max_quantity));
+  return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
 }
 
 // ─── New Order Flow ────────────────────────────────────

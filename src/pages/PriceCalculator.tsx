@@ -79,6 +79,10 @@ const PriceCalculator = () => {
   const [quantityInput, setQuantityInput] = useState("1");
   const [notes, setNotes] = useState("");
   const [showComparison, setShowComparison] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
+  const [couponError, setCouponError] = useState("");
 
   const MIN_ORDER = 5;
   const currentStep = !selectedGame ? 1 : !selectedService ? 2 : 3;

@@ -1432,6 +1432,18 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
 
+    // Set webhook action
+    if (body.action === "set_webhook") {
+      const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
+      const res = await fetch(`${API}/setWebhook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: webhookUrl }),
+      });
+      const result = await res.json();
+      return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     // Admin notify action
     if (body.action === "notify") {
       return handleNotify(body);

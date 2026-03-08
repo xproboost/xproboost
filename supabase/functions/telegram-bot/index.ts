@@ -2259,6 +2259,47 @@ Deno.serve(async (req) => {
         await editMsg(chatId, msgId, `✅ اللغة الحالية: العربية`, backBtn("menu_settings"));
       }
 
+      // ── Admin Panel ──
+      else if (data === "admin_panel") { await showAdminPanel(chatId, msgId, cbUser.id); }
+      else if (data === "adm_orders") { await adminShowOrders(chatId, msgId); }
+      else if (data.startsWith("adm_orders_f_")) { await adminShowOrders(chatId, msgId, data.replace("adm_orders_f_", "")); }
+      else if (data.startsWith("adm_orders_p_")) {
+        const parts = data.replace("adm_orders_p_", "").split("_");
+        await adminShowOrders(chatId, msgId, parts[0], parseInt(parts[1]));
+      }
+      else if (data.startsWith("adm_order_status_")) {
+        const parts = data.replace("adm_order_status_", "").split("_");
+        const status = parts.pop()!;
+        const orderId = parts.join("_");
+        await adminChangeOrderStatus(chatId, msgId, orderId, status);
+      }
+      else if (data.startsWith("adm_order_assign_")) { await adminAssignBooster(chatId, msgId, data.replace("adm_order_assign_", "")); }
+      else if (data.startsWith("adm_assign_")) {
+        const rest = data.replace("adm_assign_", "");
+        const lastUnderscore = rest.lastIndexOf("_");
+        // UUID format: both orderId and boosterId are UUIDs separated by _
+        // Split at 36 chars (UUID length)
+        const orderId = rest.slice(0, 36);
+        const boosterId = rest.slice(37);
+        await adminConfirmAssign(chatId, msgId, orderId, boosterId);
+      }
+      else if (data.startsWith("adm_order_")) { await adminOrderDetail(chatId, msgId, data.replace("adm_order_", "")); }
+      else if (data === "adm_users") { await adminShowUsers(chatId, msgId); }
+      else if (data.startsWith("adm_users_f_")) { await adminShowUsers(chatId, msgId, data.replace("adm_users_f_", "")); }
+      else if (data.startsWith("adm_users_p_")) {
+        const parts = data.replace("adm_users_p_", "").split("_");
+        await adminShowUsers(chatId, msgId, parts[0], parseInt(parts[1]));
+      }
+      else if (data.startsWith("adm_user_block_")) { await adminToggleBlock(chatId, msgId, data.replace("adm_user_block_", "")); }
+      else if (data.startsWith("adm_user_msg_")) { await adminSendMsgPrompt(chatId, msgId, data.replace("adm_user_msg_", "")); }
+      else if (data.startsWith("adm_user_")) { await adminUserDetail(chatId, msgId, data.replace("adm_user_", "")); }
+      else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
+      else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
+      else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
+      else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true); }
+      else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
+      else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
+
       return new Response("OK", { headers: corsHeaders });
     }
 

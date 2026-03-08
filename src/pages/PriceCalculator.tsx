@@ -66,6 +66,7 @@ const getQuantityConfig = (service: any) => {
 const formatNumber = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString();
 
 const PriceCalculator = () => {
+  const { format, formatBoth } = useCurrency();
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [modifiers, setModifiers] = useState<any[]>([]);

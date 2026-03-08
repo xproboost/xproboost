@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { motion } from "framer-motion";
 import { toast } from "@/hooks/use-toast";
+import { useCurrency } from "@/hooks/useCurrency";
 import { DollarSign, Users, Link2, Copy, Loader2, TrendingUp, Megaphone } from "lucide-react";
 
 const MarketerDashboard = () => {

@@ -782,7 +782,33 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string) {
+// ─── Payment Method Selection ─────────────────────────
+async function showPaymentMethodSelection(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const { data: methods } = await supabase.from("payment_methods")
+    .select("id, name, name_ar, icon, type").eq("is_active", true).order("sort_order");
+
+  if (!methods?.length) {
+    // No payment methods configured, place order directly
+    const state = userStates[chatId];
+    return placeSmartOrder(chatId, msgId, gameId, serviceId, "", null);
+  }
+
+  let text = `💳 <b>اختر طريقة الدفع</b>\n\n`;
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+  methods.forEach(m => {
+    const typeBadge = m.type === "online" ? "🌐 أونلاين" : "📱 تحويل يدوي";
+    text += `${m.icon} <b>${m.name_ar}</b> — ${typeBadge}\n`;
+  });
+  text += `━━━━━━━━━━━━━━━━━━\n`;
+
+  // Use short callback: opm_{methodId} (max 4+36=40 bytes)
+  const btns = methods.map(m => [inlineBtn(`${m.icon} ${m.name_ar}`, `opm_${m.id}`)]);
+  btns.push([inlineBtn("🔙 ملخص الطلب", `ou_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")]);
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string, paymentMethodId: string | null = null) {
   const state = userStates[chatId];
   const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
   const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();

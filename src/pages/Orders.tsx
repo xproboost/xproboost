@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { UserCheck } from "lucide-react";
+import { UserCheck, Star } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   new: "bg-gaming-orange/20 text-gaming-orange",
@@ -25,6 +25,7 @@ const statusLabels: Record<string, string> = {
 const Orders = () => {
   const [orders, setOrders] = useState<any[]>([]);
   const [boosters, setBoosters] = useState<any[]>([]);
+  const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
 
   const fetchOrders = async () => {
@@ -43,9 +44,17 @@ const Orders = () => {
     setBoosters(data || []);
   };
 
+  const fetchRatings = async () => {
+    const { data } = await supabase.from("booster_ratings").select("order_id, rating");
+    const map: Record<string, number> = {};
+    (data || []).forEach((r: any) => { map[r.order_id] = r.rating; });
+    setRatings(map);
+  };
+
   useEffect(() => {
     fetchOrders();
     fetchBoosters();
+    fetchRatings();
   }, [filter]);
 
   const updateStatus = async (orderId: string, newStatus: string, telegramId?: number) => {
@@ -110,15 +119,16 @@ const Orders = () => {
                   <TableHead>الباقة</TableHead>
                   <TableHead>السعر</TableHead>
                   <TableHead>الحالة</TableHead>
-                  <TableHead>المعزز</TableHead>
-                  <TableHead>التاريخ</TableHead>
+                   <TableHead>المعزز</TableHead>
+                   <TableHead>التقييم</TableHead>
+                   <TableHead>التاريخ</TableHead>
                   <TableHead>تغيير الحالة</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {orders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                       لا توجد طلبات
                     </TableCell>
                   </TableRow>
@@ -153,6 +163,20 @@ const Orders = () => {
                               ))}
                             </SelectContent>
                           </Select>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {ratings[order.id] ? (
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: ratings[order.id] }).map((_, i) => (
+                              <Star key={i} className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
+                            ))}
+                            <span className="text-xs text-muted-foreground mr-1">({ratings[order.id]})</span>
+                          </div>
+                        ) : order.status === "completed" ? (
+                          <span className="text-xs text-muted-foreground">بدون تقييم</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">

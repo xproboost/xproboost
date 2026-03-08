@@ -149,8 +149,8 @@ const Auctions = () => {
                   <TableRow key={a.id}>
                     <TableCell className="font-medium">{a.orders?.packages?.name || a.order_id?.slice(0, 8)}</TableCell>
                     <TableCell><Badge variant="outline">{typeLabels[a.type] || a.type}</Badge></TableCell>
-                    <TableCell>${Number(a.min_bid).toFixed(0)}</TableCell>
-                    <TableCell className="font-bold text-primary">{a.current_bid ? `$${Number(a.current_bid).toFixed(0)}` : "-"}</TableCell>
+                    <TableCell>{format(Number(a.min_bid))}</TableCell>
+                    <TableCell className="font-bold text-primary">{a.current_bid ? format(Number(a.current_bid)) : "-"}</TableCell>
                     <TableCell>
                       {a.status === "active" && (
                         <div className="space-y-1">

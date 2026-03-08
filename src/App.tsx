@@ -22,6 +22,7 @@ import Auctions from "./pages/Auctions";
 import Disputes from "./pages/Disputes";
 import AIEngine from "./pages/AIEngine";
 import AdminChat from "./pages/AdminChat";
+import RoleManagement from "./pages/RoleManagement";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientOrder from "./pages/ClientOrder";
 import ClientChat from "./pages/ClientChat";
@@ -94,6 +95,7 @@ const App = () => (
             <Route path="/dashboard/disputes" element={<ProtectedRoute allowedRoles={["admin"]}><Disputes /></ProtectedRoute>} />
             <Route path="/dashboard/ai-engine" element={<ProtectedRoute allowedRoles={["admin"]}><AIEngine /></ProtectedRoute>} />
             <Route path="/dashboard/chat" element={<ProtectedRoute allowedRoles={["admin"]}><AdminChat /></ProtectedRoute>} />
+            <Route path="/dashboard/roles" element={<ProtectedRoute allowedRoles={["admin"]}><RoleManagement /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

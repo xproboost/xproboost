@@ -149,6 +149,7 @@ const Orders = () => {
                   <TableHead>الباقة</TableHead>
                    <TableHead>السعر</TableHead>
                    <TableHead>الدفع</TableHead>
+                   <TableHead>الإثبات</TableHead>
                    <TableHead>الحالة</TableHead>
                    <TableHead>المعزز</TableHead>
                    <TableHead>التقييم</TableHead>

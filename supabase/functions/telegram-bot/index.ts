@@ -2260,7 +2260,7 @@ Deno.serve(async (req) => {
 
       // ── Navigation ──
       else if (data === "menu_main") {
-        delete userStates[chatId];
+        await clearPersistedState(chatId);
         const adminFlag = await isAdmin(cbUser.id);
         await editMsg(chatId, msgId,
           `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>\n\nاختر من القائمة:`,

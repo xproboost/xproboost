@@ -874,6 +874,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     notes: state?.notes || null,
     coupon_code: couponCode,
     coupon_discount: couponDiscount,
+    payment_method_id: paymentMethodId || null,
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
+import { UserCheck } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   new: "bg-gaming-orange/20 text-gaming-orange",
@@ -24,24 +24,28 @@ const statusLabels: Record<string, string> = {
 
 const Orders = () => {
   const [orders, setOrders] = useState<any[]>([]);
+  const [boosters, setBoosters] = useState<any[]>([]);
   const [filter, setFilter] = useState("all");
 
   const fetchOrders = async () => {
     let query = supabase
       .from("orders")
-      .select("*, bot_users(telegram_id, username, first_name), packages(name, price, games(name))")
+      .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, username, first_name), assigned_booster:bot_users!orders_assigned_booster_id_fkey(id, username, first_name), packages(name, price, games(name))")
       .order("created_at", { ascending: false });
 
-    if (filter !== "all") {
-      query = query.eq("status", filter);
-    }
-
+    if (filter !== "all") query = query.eq("status", filter);
     const { data } = await query;
     setOrders(data || []);
   };
 
+  const fetchBoosters = async () => {
+    const { data } = await supabase.from("bot_users").select("id, username, first_name").eq("is_blocked", false).order("first_name");
+    setBoosters(data || []);
+  };
+
   useEffect(() => {
     fetchOrders();
+    fetchBoosters();
   }, [filter]);
 
   const updateStatus = async (orderId: string, newStatus: string, telegramId?: number) => {
@@ -50,16 +54,27 @@ const Orders = () => {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
       return;
     }
-
-    // Send notification via edge function
     if (telegramId) {
       const statusMsg = statusLabels[newStatus] || newStatus;
       await supabase.functions.invoke("telegram-bot", {
         body: { action: "notify", telegram_id: telegramId, message: `📦 تم تحديث حالة طلبك إلى: ${statusMsg}` },
       });
     }
+    toast({ title: "تم التحديث" });
+    fetchOrders();
+  };
 
-    toast({ title: "تم التحديث", description: "تم تحديث حالة الطلب بنجاح" });
+  const assignBooster = async (orderId: string, boosterId: string) => {
+    const { error } = await supabase
+      .from("orders")
+      .update({ assigned_booster_id: boosterId, status: "in_progress" })
+      .eq("id", orderId);
+
+    if (error) {
+      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "تم التعيين", description: "تم تعيين المعزز وإرسال إشعار تلقائي" });
     fetchOrders();
   };
 
@@ -69,7 +84,7 @@ const Orders = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold">إدارة الطلبات</h1>
-            <p className="text-muted-foreground">عرض وإدارة جميع طلبات التعزيز</p>
+            <p className="text-muted-foreground">عرض وإدارة جميع طلبات التعزيز وتعيين المعززين</p>
           </div>
           <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="w-40">
@@ -90,19 +105,20 @@ const Orders = () => {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>المستخدم</TableHead>
+                  <TableHead>العميل</TableHead>
                   <TableHead>اللعبة</TableHead>
                   <TableHead>الباقة</TableHead>
                   <TableHead>السعر</TableHead>
                   <TableHead>الحالة</TableHead>
+                  <TableHead>المعزز</TableHead>
                   <TableHead>التاريخ</TableHead>
-                  <TableHead>إجراءات</TableHead>
+                  <TableHead>تغيير الحالة</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {orders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       لا توجد طلبات
                     </TableCell>
                   </TableRow>
@@ -112,11 +128,32 @@ const Orders = () => {
                       <TableCell>{order.bot_users?.first_name || order.bot_users?.username || "-"}</TableCell>
                       <TableCell>{order.packages?.games?.name || "-"}</TableCell>
                       <TableCell>{order.packages?.name || "-"}</TableCell>
-                      <TableCell>${order.packages?.price || 0}</TableCell>
+                      <TableCell className="font-display">${order.packages?.price || 0}</TableCell>
                       <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {order.assigned_booster ? (
+                          <Badge variant="outline" className="bg-gaming-green/10 text-gaming-green border-gaming-green/30">
+                            <UserCheck className="h-3 w-3 ml-1" />
+                            {order.assigned_booster.username || order.assigned_booster.first_name}
+                          </Badge>
+                        ) : (
+                          <Select onValueChange={(val) => assignBooster(order.id, val)}>
+                            <SelectTrigger className="w-32 h-8 text-xs border-dashed border-primary/30">
+                              <SelectValue placeholder="تعيين معزز" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {boosters.map(b => (
+                                <SelectItem key={b.id} value={b.id}>
+                                  {b.username || b.first_name || b.id.slice(0, 8)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {new Date(order.created_at).toLocaleDateString("ar")}

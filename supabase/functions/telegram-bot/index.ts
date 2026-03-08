@@ -137,8 +137,16 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
   }
 }
 
+// ─── Check if user is admin ────────────────────────────
+async function isAdmin(botUserId: string): Promise<boolean> {
+  const { data: bu } = await supabase.from("bot_users").select("linked_auth_user_id").eq("id", botUserId).single();
+  if (!bu?.linked_auth_user_id) return false;
+  const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
+  return !!role;
+}
+
 // ─── Main Menu ─────────────────────────────────────────
-function mainMenuKeyboard(userType: string) {
+function mainMenuKeyboard(userType: string, showAdmin = false) {
   const base = [
     [inlineBtn("🎮 الخدمات والأسعار", "menu_services"), inlineBtn("📦 طلب جديد", "menu_new_order")],
     [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("💰 محفظتي", "menu_wallet")],
@@ -156,6 +164,9 @@ function mainMenuKeyboard(userType: string) {
     base.push([inlineBtn("📝 عرض حساب للبيع", "menu_sell_account")]);
   }
   base.push([inlineBtn("⚖️ النزاعات", "menu_disputes"), inlineBtn("⚙️ الإعدادات", "menu_settings")]);
+  if (showAdmin) {
+    base.push([inlineBtn("🛡️ لوحة تحكم الأدمن", "admin_panel")]);
+  }
   base.push([inlineBtn("ℹ️ المساعدة", "menu_help")]);
   return { inline_keyboard: base };
 }

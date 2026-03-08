@@ -933,13 +933,14 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;
   confirmText += pmInfo + `\n`;
   confirmText += `⚠️ <b>بعد الدفع:</b>\n`;
-  confirmText += `1️⃣ اضغط "تأكيد الدفع" أدناه\n`;
-  confirmText += `2️⃣ سيقوم الأدمن بالتحقق\n`;
-  confirmText += `3️⃣ بعد التأكيد، يتم تعيين معزز لطلبك\n`;
+  confirmText += `1️⃣ اضغط "📸 إرسال إثبات الدفع" أدناه\n`;
+  confirmText += `2️⃣ أرسل صورة إيصال التحويل\n`;
+  confirmText += `3️⃣ سيقوم الأدمن بالتحقق وتعيين معزز\n`;
 
   await editMsg(chatId, msgId, confirmText, {
     inline_keyboard: [
-      [inlineBtn("💳 تأكيد الدفع", `payment_confirm_${order!.id}`)],
+      [inlineBtn("📸 إرسال إثبات الدفع", `pp_upload_${order!.id}`)],
+      [inlineBtn("💳 تأكيد بدون إثبات", `payment_confirm_${order!.id}`)],
       [inlineBtn("💬 تواصل مع الدعم", "menu_chat")],
       [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
     ],

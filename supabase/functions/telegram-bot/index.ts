@@ -1833,6 +1833,52 @@ function showHelp(chatId: number, msgId: number) {
   );
 }
 
+// ─── Submit Rating helper ────────────────────────────────
+async function submitRating(chatId: number, msgId: number | null, orderId: string, ratingValue: number, clientBotUserId: string, comment: string | null) {
+  const { data: order } = await supabase.from("orders")
+    .select("assigned_booster_id, bot_user_id").eq("id", orderId).single();
+
+  if (order && order.assigned_booster_id) {
+    const insertData: any = {
+      order_id: orderId,
+      booster_bot_user_id: order.assigned_booster_id,
+      client_bot_user_id: clientBotUserId,
+      rating: ratingValue,
+    };
+    if (comment) insertData.comment = comment;
+
+    const { error } = await supabase.from("booster_ratings").insert(insertData);
+
+    const stars = "⭐".repeat(ratingValue);
+    const commentText = comment ? `\n💬 تعليقك: "${comment}"` : "";
+
+    if (!error) {
+      const successMsg = `✅ <b>شكراً لتقييمك!</b>\n\n${stars} (${ratingValue}/5)${commentText}\n\nنقدّر رأيك ونسعى دائماً لتحسين الخدمة.`;
+      const kb = { inline_keyboard: [[inlineBtn("📦 طلب جديد", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]] };
+
+      if (msgId) {
+        await editMsg(chatId, msgId, successMsg, kb);
+      } else {
+        await send(chatId, successMsg, kb);
+      }
+
+      // Notify booster
+      const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", order.assigned_booster_id).single();
+      if (booster?.telegram_id) {
+        const boosterComment = comment ? `\n💬 التعليق: "${comment}"` : "";
+        await send(booster.telegram_id,
+          `⭐ <b>تقييم جديد!</b>\n\nحصلت على تقييم ${stars} (${ratingValue}/5) من عميل.${boosterComment}\nاستمر في العمل الرائع! 💪`,
+        );
+      }
+    } else {
+      const errMsg = `✅ تم تأكيد الاستلام! (تم التقييم مسبقاً)`;
+      const kb = { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] };
+      if (msgId) await editMsg(chatId, msgId, errMsg, kb);
+      else await send(chatId, errMsg, kb);
+    }
+  }
+}
+
 // ─── Notify handler ────────────────────────────────────
 async function handleNotify(body: any) {
   const { telegram_id, message } = body;
@@ -1853,6 +1899,15 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   if (state.step?.startsWith("sell_")) {
     const handled = await handleSellFlow(chatId, text);
     if (handled) return;
+  }
+
+  // Rating comment flow
+  if (state.step === "rating_comment") {
+    const { orderId, ratingValue, clientBotUserId } = state;
+    const comment = text.trim().substring(0, 500);
+    await clearPersistedState(chatId);
+    await submitRating(chatId, null, orderId, ratingValue, clientBotUserId, comment);
+    return;
   }
 
   // Withdraw details flow
@@ -2423,36 +2478,24 @@ Deno.serve(async (req) => {
         const ratingValue = parseInt(parts[parts.length - 1]);
         const rOrderId = parts.slice(1, -1).join("_");
         
-        const { data: order } = await supabase.from("orders")
-          .select("assigned_booster_id, bot_user_id").eq("id", rOrderId).single();
+        // Save state and ask for optional comment
+        userStates[chatId] = { step: "rating_comment", orderId: rOrderId, ratingValue, clientBotUserId: cbUser.id };
+        await saveState(chatId);
         
-        if (order && order.assigned_booster_id) {
-          const { error } = await supabase.from("booster_ratings").insert({
-            order_id: rOrderId,
-            booster_bot_user_id: order.assigned_booster_id,
-            client_bot_user_id: cbUser.id,
-            rating: ratingValue,
-          });
-          
-          if (!error) {
-            const stars = "⭐".repeat(ratingValue);
-            await editMsg(chatId, msgId,
-              `✅ <b>شكراً لتقييمك!</b>\n\n${stars} (${ratingValue}/5)\n\nنقدّر رأيك ونسعى دائماً لتحسين الخدمة.`,
-              { inline_keyboard: [[inlineBtn("📦 طلب جديد", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
-            );
-            
-            // Notify booster about the rating
-            const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", order.assigned_booster_id).single();
-            if (booster?.telegram_id) {
-              await send(booster.telegram_id,
-                `⭐ <b>تقييم جديد!</b>\n\nحصلت على تقييم ${stars} (${ratingValue}/5) من عميل.\nاستمر في العمل الرائع! 💪`,
-              );
-            }
-          } else {
-            await editMsg(chatId, msgId, `✅ تم تأكيد الاستلام! (تم التقييم مسبقاً)`,
-              { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] });
-          }
-        }
+        const stars = "⭐".repeat(ratingValue);
+        await editMsg(chatId, msgId,
+          `${stars} (${ratingValue}/5)\n\n📝 <b>هل تريد إضافة تعليق؟</b>\n\nاكتب تعليقك أو اضغط "تخطي" لإرسال التقييم بدون تعليق.`,
+          { inline_keyboard: [[inlineBtn("⏭ تخطي", `rate_skip_${rOrderId}_${ratingValue}`)]] }
+        );
+      }
+      // ── Rating skip (no comment) ──
+      else if (data.startsWith("rate_skip_")) {
+        const parts = data.split("_"); // rate_skip_<orderId>_<rating>
+        const ratingValue = parseInt(parts[parts.length - 1]);
+        const rOrderId = parts.slice(2, -1).join("_");
+        
+        await clearPersistedState(chatId);
+        await submitRating(chatId, msgId, rOrderId, ratingValue, cbUser.id, null);
       }
 
       // ── Wallet ──

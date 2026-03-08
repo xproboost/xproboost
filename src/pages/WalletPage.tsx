@@ -236,10 +236,10 @@ const WalletPage = () => {
                 ) : wallets.map((w) => (
                   <TableRow key={w.id}>
                     <TableCell className="font-medium">{w.bot_users?.first_name || w.bot_users?.username || "-"}</TableCell>
-                    <TableCell className="font-bold text-gaming-green">${Number(w.balance).toFixed(2)}</TableCell>
-                    <TableCell>${Number(w.total_earned).toFixed(2)}</TableCell>
-                    <TableCell>${Number(w.total_withdrawn).toFixed(2)}</TableCell>
-                    <TableCell>${Number(w.pending_withdrawal).toFixed(2)}</TableCell>
+                    <TableCell className="font-bold text-gaming-green">{format(Number(w.balance))}</TableCell>
+                    <TableCell>{format(Number(w.total_earned))}</TableCell>
+                    <TableCell>{format(Number(w.total_withdrawn))}</TableCell>
+                    <TableCell>{format(Number(w.pending_withdrawal))}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

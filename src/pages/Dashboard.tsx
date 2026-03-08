@@ -261,7 +261,7 @@ const Dashboard = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-semibold">${order.final_price}</span>
+                      <span className="text-sm font-semibold">{format(order.final_price)}</span>
                       <Badge className={statusColors[order.status] || ""} variant="secondary">
                         {statusLabels[order.status] || order.status}
                       </Badge>

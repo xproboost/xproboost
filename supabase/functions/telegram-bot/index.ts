@@ -1974,6 +1974,8 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       ]}
     );
   }
+  // Persist any state changes
+  if (userStates[chatId]) await saveState(chatId);
 }
 
 // ─── Main Handler ──────────────────────────────────────

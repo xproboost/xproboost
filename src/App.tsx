@@ -24,6 +24,7 @@ import AIEngine from "./pages/AIEngine";
 import AdminChat from "./pages/AdminChat";
 import RoleManagement from "./pages/RoleManagement";
 import AdminMarketers from "./pages/AdminMarketers";
+import AdminKYC from "./pages/AdminKYC";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientOrder from "./pages/ClientOrder";
 import ClientChat from "./pages/ClientChat";
@@ -120,6 +121,7 @@ const App = () => (
             <Route path="/dashboard/chat" element={<ProtectedRoute allowedRoles={["admin"]}><AdminChat /></ProtectedRoute>} />
             <Route path="/dashboard/roles" element={<ProtectedRoute allowedRoles={["admin"]}><RoleManagement /></ProtectedRoute>} />
             <Route path="/dashboard/marketers" element={<ProtectedRoute allowedRoles={["admin"]}><AdminMarketers /></ProtectedRoute>} />
+            <Route path="/dashboard/kyc" element={<ProtectedRoute allowedRoles={["admin"]}><AdminKYC /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

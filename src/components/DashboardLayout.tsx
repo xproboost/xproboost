@@ -24,6 +24,7 @@ import {
   MessageCircle,
   Shield,
   Megaphone,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ const navItems = [
   { label: "محرك الذكاء", icon: Brain, path: "/dashboard/ai-engine" },
   { label: "المحادثات", icon: MessageCircle, path: "/dashboard/chat" },
   { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
+  { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
   { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
 ];
 

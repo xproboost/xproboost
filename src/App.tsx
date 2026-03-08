@@ -16,6 +16,7 @@ import Services from "./pages/Services";
 import PriceCalculator from "./pages/PriceCalculator";
 import ProfitDashboard from "./pages/ProfitDashboard";
 import Modifiers from "./pages/Modifiers";
+import DiscountTiers from "./pages/DiscountTiers";
 import Gamification from "./pages/Gamification";
 import WalletPage from "./pages/WalletPage";
 import Marketplace from "./pages/Marketplace";

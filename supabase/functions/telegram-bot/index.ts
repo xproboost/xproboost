@@ -574,6 +574,10 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
         backBtn("menu_new_order"));
     }
 
+    // Store gameId and services map in state for later use
+    userStates[chatId] = { ...userStates[chatId], orderGameId: gameId, orderGameName: game?.name || "" };
+    await saveState(chatId);
+
     const typeIcons: Record<string, string> = {
       rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
       trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
@@ -591,9 +595,10 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
       text += `\n`;
     });
 
+    // Use short callback: os_{serviceId} (max 3+36=39 bytes, under 64 limit)
     const btns = services.map(s => {
       const icon = typeIcons[s.service_type] || "⚡";
-      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `osvc_${gameId}_${s.id}`)];
+      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `os_${s.id}`)];
     });
     btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 

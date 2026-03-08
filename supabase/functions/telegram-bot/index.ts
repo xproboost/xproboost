@@ -2268,6 +2268,67 @@ Deno.serve(async (req) => {
           await send(chatId, `🔄 أعد إرسال السيلفي (تأكد أن وجهك والوثيقة واضحين):`);
         }
       }
+      // ── KYC Game Toggle during verification ──
+      else if (data.startsWith("kyc_toggle_game_")) {
+        const gameId = data.replace("kyc_toggle_game_", "");
+        const state = userStates[chatId];
+        if (state) {
+          const { data: existing } = await supabase.from("booster_games").select("id").eq("bot_user_id", state.botUserId).eq("game_id", gameId).single();
+          if (existing) {
+            await supabase.from("booster_games").delete().eq("id", existing.id);
+          } else {
+            await supabase.from("booster_games").insert({ bot_user_id: state.botUserId, game_id: gameId });
+          }
+          // Refresh game list
+          const { data: allGames } = await supabase.from("games").select("id, name").eq("is_active", true).order("name");
+          const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", state.botUserId);
+          const myGameIds = new Set((myGames || []).map(g => g.game_id));
+          
+          let text = `🎮 <b>الخطوة 5 — اختيار ألعابك</b>\n\n`;
+          text += `اختر الألعاب التي تستطيع التعزيز فيها:\n`;
+          text += `✅ الألعاب المختارة: <b>${myGames?.length || 0}</b>\n`;
+          
+          const btns = (allGames || []).map(g => {
+            const isSelected = myGameIds.has(g.id);
+            return [inlineBtn(`${isSelected ? "✅" : "➕"} ${g.name}`, `kyc_toggle_game_${g.id}`)];
+          });
+          btns.push([inlineBtn("✅ انتهيت من اختيار الألعاب", "kyc_games_done")]);
+          
+          await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+        }
+      }
+      else if (data === "kyc_games_done") {
+        const state = userStates[chatId];
+        if (state) {
+          // Check they selected at least 1 game
+          const { data: myGames } = await supabase.from("booster_games").select("game_id, games:game_id(name)").eq("bot_user_id", state.botUserId);
+          if (!myGames?.length) {
+            await answerCb(callback.id, "⚠️ يجب اختيار لعبة واحدة على الأقل!");
+            return new Response("OK", { headers: corsHeaders });
+          }
+          
+          userStates[chatId] = { ...state, step: "kyc_review" };
+          const { data: kyc } = await supabase.from("kyc_verifications").select("*").eq("bot_user_id", state.botUserId).single();
+          const gameNames = myGames.map((g: any) => g.games?.name || "لعبة").join("، ");
+          
+          await send(chatId,
+            `🔍 <b>مراجعة بيانات التحقق</b>\n\n` +
+            `👤 الاسم: <b>${kyc?.full_name || "-"}</b>\n` +
+            `📧 الإيميل: <b>${kyc?.email || "-"}</b>\n` +
+            `📸 صورة الهوية: ✅ تم الرفع\n` +
+            `🤳 السيلفي: ✅ تم الرفع\n` +
+            `🎮 الألعاب: <b>${gameNames}</b>\n\n` +
+            `━━━━━━━━━━━━━━━━━━\n` +
+            `تأكد من صحة جميع البيانات قبل الإرسال.\n` +
+            `بعد الإرسال سيتم مراجعة طلبك من الإدارة.`,
+            { inline_keyboard: [
+              [inlineBtn("✅ انتهيت من التحقق — إرسال الطلب", "kyc_submit_final")],
+              [inlineBtn("🔄 إعادة من البداية", "kyc_begin")],
+              [inlineBtn("❌ إلغاء", "menu_main")],
+            ]}
+          );
+        }
+      }
       else if (data === "kyc_submit_final") {
         await clearPersistedState(chatId);
         // Notify admin about new KYC submission

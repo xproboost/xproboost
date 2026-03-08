@@ -158,6 +158,49 @@ const PriceCalculator = () => {
     return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
   };
 
+  const validateCoupon = async () => {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) { setCouponError("أدخل كود الكوبون"); return; }
+    setCouponLoading(true);
+    setCouponError("");
+    try {
+      const { data, error } = await supabase
+        .from("discount_coupons")
+        .select("*")
+        .eq("code", code)
+        .eq("is_active", true)
+        .single();
+      if (error || !data) { setCouponError("كوبون غير صالح"); setCouponLoading(false); return; }
+      if (data.expires_at && new Date(data.expires_at) < new Date()) { setCouponError("الكوبون منتهي الصلاحية"); setCouponLoading(false); return; }
+      if (data.max_uses && data.used_count >= data.max_uses) { setCouponError("الكوبون استُنفد بالكامل"); setCouponLoading(false); return; }
+      setAppliedCoupon(data);
+      setCouponError("");
+      toast.success("تم تطبيق الكوبون بنجاح!");
+    } catch { setCouponError("حدث خطأ"); }
+    setCouponLoading(false);
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode("");
+    setCouponError("");
+  };
+
+  const getCouponDiscount = (amountAfterQtyDiscount: number) => {
+    if (!appliedCoupon) return 0;
+    if (appliedCoupon.min_order_amount && amountAfterQtyDiscount < +appliedCoupon.min_order_amount) return 0;
+    let disc = 0;
+    if (appliedCoupon.discount_type === "percentage") {
+      disc = amountAfterQtyDiscount * (+appliedCoupon.discount_value / 100);
+    } else {
+      disc = +appliedCoupon.discount_value;
+    }
+    if (appliedCoupon.max_discount_amount && disc > +appliedCoupon.max_discount_amount) {
+      disc = +appliedCoupon.max_discount_amount;
+    }
+    return Math.min(disc, amountAfterQtyDiscount);
+  };
+
   const computePrice = (svc?: any, qty?: number, mods?: string[]) => {
     const service = svc || selectedService;
     const q = qty ?? quantity;

@@ -577,6 +577,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          assigned_booster_id: string | null
           base_amount: number
           booster_profit: number
           bot_user_id: string
@@ -595,6 +596,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          assigned_booster_id?: string | null
           base_amount?: number
           booster_profit?: number
           bot_user_id: string
@@ -613,6 +615,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          assigned_booster_id?: string | null
           base_amount?: number
           booster_profit?: number
           bot_user_id?: string
@@ -631,6 +634,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "orders_assigned_booster_id_fkey"
+            columns: ["assigned_booster_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "orders_bot_user_id_fkey"
             columns: ["bot_user_id"]

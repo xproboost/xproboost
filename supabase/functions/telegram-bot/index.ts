@@ -901,6 +901,27 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const gameName = game?.name || "";
   const egpPrice = Math.round(price.final * EGP_RATE);
 
+  // Get selected payment method details
+  let pmInfo = "";
+  if (paymentMethodId) {
+    const { data: pm } = await supabase.from("payment_methods").select("*").eq("id", paymentMethodId).single();
+    if (pm) {
+      pmInfo += `💳 <b>طريقة الدفع: ${pm.icon} ${pm.name_ar}</b>\n`;
+      const details = pm.details as Record<string, string>;
+      if (details && Object.keys(details).length > 0) {
+        Object.entries(details).forEach(([k, v]) => {
+          pmInfo += `   📌 ${k}: <code>${v}</code>\n`;
+        });
+      }
+      if (pm.instructions_ar) pmInfo += `\n📝 ${pm.instructions_ar}\n`;
+      pmInfo += `\n💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n`;
+    }
+  }
+  if (!pmInfo) {
+    pmInfo += `💳 <b>تفاصيل الدفع:</b>\n`;
+    pmInfo += `💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n`;
+  }
+
   // Show payment instructions to client
   let confirmText = `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n`;
   confirmText += `━━━━━━━━━━━━━━━━━━\n`;
@@ -910,10 +931,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   confirmText += `💰 ${fmtPrice(price.final)}\n`;
   confirmText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
   confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;
-  confirmText += `💳 <b>طرق الدفع:</b>\n`;
-  confirmText += `📱 فودافون كاش: <code>01XXXXXXXXX</code>\n`;
-  confirmText += `📱 انستاباي: <code>01XXXXXXXXX</code>\n`;
-  confirmText += `💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n\n`;
+  confirmText += pmInfo + `\n`;
   confirmText += `⚠️ <b>بعد الدفع:</b>\n`;
   confirmText += `1️⃣ اضغط "تأكيد الدفع" أدناه\n`;
   confirmText += `2️⃣ سيقوم الأدمن بالتحقق\n`;

@@ -1255,16 +1255,21 @@ async function submitDispute(chatId: number, reason: string) {
 // ─── Settings ──────────────────────────────────────────
 async function showSettings(chatId: number, msgId: number, botUserId: string, userType: string) {
   const { data: botUser } = await supabase.from("bot_users").select("*").eq("id", botUserId).single();
+  const changesLeft = 2 - (botUser?.type_changes_count || 0);
 
   let text = `⚙️ <b>الإعدادات</b>\n\n`;
   text += `👤 الاسم: ${botUser?.first_name || "-"} ${botUser?.last_name || ""}\n`;
   text += `📱 يوزر: @${botUser?.username || "-"}\n`;
   text += `📌 النوع: ${userType}\n`;
   text += `🔗 مربوط بالموقع: ${botUser?.linked_auth_user_id ? "✅" : "❌"}\n`;
+  text += `🔄 تغييرات النوع المتبقية: <b>${Math.max(changesLeft, 0)}/2</b>\n`;
 
   const btns: any[][] = [];
   if (!botUser?.linked_auth_user_id) {
     btns.push([inlineBtn("🔗 ربط حساب الموقع", "settings_link")]);
+  }
+  if (changesLeft > 0) {
+    btns.push([inlineBtn("🔄 تغيير نوع الحساب", "settings_change_type")]);
   }
   if (userType === "client") {
     btns.push([inlineBtn("🔄 تحويل لبائع", "settings_become_seller")]);

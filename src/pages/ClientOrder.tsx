@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { ArrowRight, Gamepad2, Package, ShoppingCart, Loader2, CheckCircle } from "lucide-react";
+import { getGameImage } from "@/lib/gameImages";
 import xproLogo from "@/assets/xpro-logo.png";
 import { cn } from "@/lib/utils";
 
@@ -142,7 +143,11 @@ const ClientOrder = () => {
                         : "border-border/30 bg-secondary/30"
                     )}
                   >
-                    <Gamepad2 className={cn("h-8 w-8 mx-auto mb-2", selectedGame === game.id ? "text-primary" : "text-muted-foreground")} />
+                    {getGameImage(game.name) ? (
+                      <img src={getGameImage(game.name)!} alt={game.name} className="h-12 w-12 mx-auto mb-2 rounded-lg object-contain" />
+                    ) : (
+                      <Gamepad2 className={cn("h-8 w-8 mx-auto mb-2", selectedGame === game.id ? "text-primary" : "text-muted-foreground")} />
+                    )}
                     <p className="font-display font-bold text-sm">{game.name}</p>
                   </button>
                 ))}

@@ -23,6 +23,7 @@ import Disputes from "./pages/Disputes";
 import AIEngine from "./pages/AIEngine";
 import AdminChat from "./pages/AdminChat";
 import RoleManagement from "./pages/RoleManagement";
+import AdminMarketers from "./pages/AdminMarketers";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientOrder from "./pages/ClientOrder";
 import ClientChat from "./pages/ClientChat";

@@ -1882,11 +1882,12 @@ async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: st
 
     // If status changed to "new" (payment confirmed), notify boosters about available order
     if (newStatus === "new") {
-      const gameId = order.packages?.games?.name ? undefined : undefined; // We need game_id
-      // Get game_id from package
-      const { data: pkg } = await supabase.from("packages").select("game_id").eq("name", order.packages?.name || "").single();
-      if (pkg?.game_id) {
-        const { data: boosterGames } = await supabase.from("booster_games").select("bot_user_id").eq("game_id", pkg.game_id);
+      // Get game_id from the order's package
+      const { data: orderPkg } = await supabase.from("orders")
+        .select("package_id, packages(game_id)").eq("id", orderId).single();
+      const gameId = orderPkg?.packages?.game_id;
+      if (gameId) {
+        const { data: boosterGames } = await supabase.from("booster_games").select("bot_user_id").eq("game_id", gameId);
         if (boosterGames?.length) {
           const boosterIds = boosterGames.map((bg: any) => bg.bot_user_id);
           const { data: boosters } = await supabase.from("bot_users")

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
+import { useCurrency } from "@/hooks/useCurrency";
 import { UserCheck, Star } from "lucide-react";
 
 const statusColors: Record<string, string> = {
@@ -23,6 +24,7 @@ const statusLabels: Record<string, string> = {
 };
 
 const Orders = () => {
+  const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [boosters, setBoosters] = useState<any[]>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});
@@ -158,7 +160,7 @@ const Orders = () => {
                       <TableCell>{order.bot_users?.first_name || order.bot_users?.username || "-"}</TableCell>
                       <TableCell>{order.packages?.games?.name || "-"}</TableCell>
                       <TableCell>{order.packages?.name || "-"}</TableCell>
-                      <TableCell className="font-display">${order.packages?.price || 0}</TableCell>
+                      <TableCell className="font-display">{format(order.packages?.price || 0)}</TableCell>
                       <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}

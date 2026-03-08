@@ -12,14 +12,14 @@ import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign } from "lucide-react"
 import ServiceFormDialog from "@/components/services/ServiceFormDialog";
 
 const serviceTypeLabels: Record<string, string> = {
-  rank_boost: "🏆 Rank Boost",
-  trophy_push: "🎯 Trophy Push",
-  coaching: "🎓 Coaching",
-  accounts: "🛒 Accounts",
-  farming: "⛏️ Farming",
-  challenge: "⚔️ Challenge",
-  placement: "📋 Placement",
-  event: "🎪 Event",
+  rank_boost: "🏆 تعزيز رانك",
+  trophy_push: "🎯 دفع كؤوس",
+  coaching: "🎓 تدريب",
+  accounts: "🛒 حسابات",
+  farming: "⛏️ تجميع",
+  challenge: "⚔️ تحديات",
+  placement: "📋 تصنيف",
+  event: "🎪 فعاليات",
 };
 
 const pricingTypeLabels: Record<string, string> = {
@@ -188,9 +188,9 @@ const Services = () => {
                         <Badge variant="outline" className="text-xs">{serviceTypeLabels[s.service_type] || s.service_type}</Badge>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{pricingTypeLabels[s.pricing_type]}</TableCell>
-                      <TableCell className="font-mono text-gaming-green">${+s.base_price}</TableCell>
+                      <TableCell className="font-mono text-gaming-green">{`$${+s.base_price}`}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        ${+s.min_price} {s.max_price ? `– $${+s.max_price}` : ""}
+                        {`$${+s.min_price}`} {s.max_price ? `– $${+s.max_price}` : ""}
                       </TableCell>
                       <TableCell>
                         <Badge className="bg-gaming-orange/20 text-gaming-orange border-0">{s.commission_rate}%</Badge>

@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { motion, AnimatePresence } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
 import {
   Calculator, Zap, TrendingUp, Clock, DollarSign, ChevronUp, ChevronDown,
   Gamepad2, BarChart2, Sparkles, Check, Target, Shield, Star, Copy, Receipt
@@ -65,6 +66,7 @@ const getQuantityConfig = (service: any) => {
 const formatNumber = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString();
 
 const PriceCalculator = () => {
+  const { format, formatBoth } = useCurrency();
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [modifiers, setModifiers] = useState<any[]>([]);
@@ -176,7 +178,7 @@ const PriceCalculator = () => {
 
   const copyReceipt = () => {
     if (!calc || !selectedService) return;
-    const text = `🎮 ${selectedGameName}\n⚡ ${selectedService.name}\n📊 الكمية: ${formatNumber(quantity)} ${selectedService.unit_label}\n💰 السعر: $${calc.finalPrice.toFixed(2)}\n⏱ الوقت: ~${calc.estHours} ساعة${notes ? `\n📝 ملاحظات: ${notes}` : ""}`;
+    const text = `🎮 ${selectedGameName}\n⚡ ${selectedService.name}\n📊 الكمية: ${formatNumber(quantity)} ${selectedService.unit_label}\n💰 السعر: ${formatBoth(calc.finalPrice)}\n⏱ الوقت: ~${calc.estHours} ساعة${notes ? `\n📝 ملاحظات: ${notes}` : ""}`;
     navigator.clipboard.writeText(text);
     toast.success("تم نسخ الملخص");
   };
@@ -214,7 +216,7 @@ const PriceCalculator = () => {
               className="hidden md:flex items-center gap-2 px-5 py-3 rounded-2xl bg-primary/10 border border-primary/30"
             >
               <DollarSign className="h-5 w-5 text-primary" />
-              <span className="font-display text-2xl font-black text-primary">${calc.finalPrice.toFixed(2)}</span>
+              <span className="font-display text-2xl font-black text-primary">{format(calc.finalPrice)}</span>
             </motion.div>
           )}
         </motion.div>

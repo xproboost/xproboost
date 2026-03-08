@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
+import CurrencyToggle from "@/components/CurrencyToggle";
 import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle } from "lucide-react";
 import xproLogo from "@/assets/xpro-logo.png";
 
@@ -18,6 +20,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: any }> 
 
 const ClientDashboard = () => {
   const { user, signOut } = useAuth();
+  const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
@@ -53,6 +56,7 @@ const ClientDashboard = () => {
             <img src={xproLogo} alt="XproBOOST" className="h-9" />
           </Link>
           <div className="flex items-center gap-3">
+            <CurrencyToggle />
             <span className="text-sm text-muted-foreground">{profile?.display_name || user?.email}</span>
             <Button variant="ghost" size="sm" onClick={signOut} className="text-muted-foreground hover:text-destructive">
               <LogOut className="h-4 w-4" />
@@ -176,7 +180,7 @@ const ClientDashboard = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-display font-bold text-primary">${order.final_price}</span>
+                        <span className="font-display font-bold text-primary">{format(order.final_price)}</span>
                         <Badge variant="outline" className={status.color}>{status.label}</Badge>
                       </div>
                     </motion.div>

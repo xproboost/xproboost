@@ -3,12 +3,14 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useCurrency } from "@/hooks/useCurrency";
 import { TrendingUp, DollarSign, ShoppingCart, Star, BarChart2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 
 const COLORS = ["hsl(var(--primary))", "#F97316", "#22C55E", "#A855F7", "#EAB308", "#06B6D4"];
 
 const ProfitDashboard = () => {
+  const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -98,10 +100,10 @@ const ProfitDashboard = () => {
 
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="إجمالي الإيرادات" value={`$${totalRevenue.toFixed(2)}`} icon={DollarSign} color="gaming-green" />
-          <StatCard title="عمولة المنصة" value={`$${totalCommission.toFixed(2)}`} icon={TrendingUp} color="primary" />
-          <StatCard title="أرباح البوسترز" value={`$${totalBoosterProfit.toFixed(2)}`} icon={Star} color="gaming-orange" />
-          <StatCard title="متوسط قيمة الطلب" value={`$${avgOrderValue.toFixed(2)}`} sub={`${orders.length} طلب إجمالي`} icon={ShoppingCart} color="primary" />
+          <StatCard title="إجمالي الإيرادات" value={format(totalRevenue)} icon={DollarSign} color="gaming-green" />
+          <StatCard title="عمولة المنصة" value={format(totalCommission)} icon={TrendingUp} color="primary" />
+          <StatCard title="أرباح المعززين" value={format(totalBoosterProfit)} icon={Star} color="gaming-orange" />
+          <StatCard title="متوسط قيمة الطلب" value={format(avgOrderValue)} sub={`${orders.length} طلب إجمالي`} icon={ShoppingCart} color="primary" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -117,7 +119,7 @@ const ProfitDashboard = () => {
                   <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                   <Tooltip
                     contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8 }}
-                    formatter={(v: any) => [`$${(+v).toFixed(2)}`, "إيرادات"]}
+                    formatter={(v: any) => [format(+v), "إيرادات"]}
                   />
                   <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -166,7 +168,7 @@ const ProfitDashboard = () => {
                         <span>{t.label}</span>
                         <div className="flex gap-3">
                           <Badge variant="outline" className="text-xs">{t.count} طلب</Badge>
-                          <span className="font-mono text-gaming-green">${t.revenue.toFixed(2)}</span>
+                          <span className="font-mono text-gaming-green">{format(t.revenue)}</span>
                         </div>
                       </div>
                       <div className="h-2 bg-muted rounded-full overflow-hidden">
@@ -203,8 +205,8 @@ const ProfitDashboard = () => {
                       <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString("ar")}</p>
                     </div>
                     <div className="text-right space-y-0.5">
-                      <p className="text-gaming-green font-mono font-bold">${(+o.final_price).toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">عمولة: ${(+o.commission_amount).toFixed(2)}</p>
+                      <p className="text-gaming-green font-mono font-bold">{format(+o.final_price)}</p>
+                      <p className="text-xs text-muted-foreground">عمولة: {format(+o.commission_amount)}</p>
                     </div>
                   </div>
                 ))}

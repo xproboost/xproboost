@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useCurrency } from "@/hooks/useCurrency";
 import {
   Users, ShoppingCart, CheckCircle, Clock, DollarSign, TrendingUp,
   Wallet, AlertTriangle, Gavel, Store, UserCheck, ArrowUpRight, ArrowDownRight
@@ -41,6 +42,7 @@ const statusLabels: Record<string, string> = {
 const PIE_COLORS = ["hsl(var(--gaming-orange))", "hsl(var(--primary))", "hsl(var(--gaming-green))", "hsl(var(--destructive))"];
 
 const Dashboard = () => {
+  const { format } = useCurrency();
   const [stats, setStats] = useState({
     users: 0, boosters: 0, clients: 0,
     newOrders: 0, completed: 0, inProgress: 0, cancelled: 0, totalOrders: 0,
@@ -161,8 +163,8 @@ const Dashboard = () => {
           </h2>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
             <StatCard title="طلبات اليوم" value={stats.todayOrders} icon={ShoppingCart} color="bg-gaming-orange/20 text-gaming-orange" />
-            <StatCard title="إيرادات اليوم" value={`$${stats.todayRevenue.toFixed(0)}`} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
-            <StatCard title="عمولة اليوم" value={`$${stats.todayCommission.toFixed(0)}`} icon={TrendingUp} color="bg-primary/20 text-primary" />
+            <StatCard title="إيرادات اليوم" value={format(stats.todayRevenue)} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
+            <StatCard title="عمولة اليوم" value={format(stats.todayCommission)} icon={TrendingUp} color="bg-primary/20 text-primary" />
             <StatCard title="المستخدمين" value={stats.users} icon={Users} color="bg-accent/20 text-accent" subtitle={`${stats.boosters} معزز · ${stats.clients} عميل`} />
           </div>
         </div>
@@ -173,9 +175,9 @@ const Dashboard = () => {
             <DollarSign className="h-5 w-5 text-gaming-green" /> الإيرادات الشهرية
           </h2>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-            <StatCard title="إجمالي الإيرادات" value={`$${stats.monthRevenue.toFixed(0)}`} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
-            <StatCard title="العمولات" value={`$${stats.monthCommission.toFixed(0)}`} icon={TrendingUp} color="bg-primary/20 text-primary" />
-            <StatCard title="مدفوعات المعززين" value={`$${stats.monthBoosterPayout.toFixed(0)}`} icon={Wallet} color="bg-gaming-orange/20 text-gaming-orange" />
+            <StatCard title="إجمالي الإيرادات" value={format(stats.monthRevenue)} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
+            <StatCard title="العمولات" value={format(stats.monthCommission)} icon={TrendingUp} color="bg-primary/20 text-primary" />
+            <StatCard title="مدفوعات المعززين" value={format(stats.monthBoosterPayout)} icon={Wallet} color="bg-gaming-orange/20 text-gaming-orange" />
             <StatCard title="إجمالي الطلبات" value={stats.totalOrders} icon={ShoppingCart} color="bg-accent/20 text-accent" />
           </div>
         </div>
@@ -184,7 +186,7 @@ const Dashboard = () => {
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
           <StatCard title="طلبات جديدة" value={stats.newOrders} icon={Clock} color="bg-gaming-orange/20 text-gaming-orange" />
           <StatCard title="سحوبات معلقة" value={stats.pendingWithdrawals} icon={Wallet} color="bg-destructive/20 text-destructive" />
-          <StatCard title="KYC معلق" value={stats.pendingKYC} icon={UserCheck} color="bg-accent/20 text-accent" />
+          <StatCard title="توثيق معلق" value={stats.pendingKYC} icon={UserCheck} color="bg-accent/20 text-accent" />
           <StatCard title="نزاعات مفتوحة" value={stats.openDisputes} icon={AlertTriangle} color="bg-destructive/20 text-destructive" />
           <StatCard title="مزادات نشطة" value={stats.activeAuctions} icon={Gavel} color="bg-primary/20 text-primary" />
         </div>
@@ -204,7 +206,7 @@ const Dashboard = () => {
                     <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }}
-                      formatter={(value: number, name: string) => [name === "orders" ? value : `$${value}`, name === "orders" ? "طلبات" : "إيرادات"]}
+                      formatter={(value: number, name: string) => [name === "orders" ? value : format(value), name === "orders" ? "طلبات" : "إيرادات"]}
                     />
                     <Bar dataKey="orders" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="revenue" fill="hsl(var(--gaming-green))" radius={[4, 4, 0, 0]} />
@@ -259,7 +261,7 @@ const Dashboard = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-semibold">${order.final_price}</span>
+                      <span className="text-sm font-semibold">{format(order.final_price)}</span>
                       <Badge className={statusColors[order.status] || ""} variant="secondary">
                         {statusLabels[order.status] || order.status}
                       </Badge>

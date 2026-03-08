@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import CurrencyToggle from "@/components/CurrencyToggle";
 import xproLogo from "@/assets/xpro-logo.png";
 
 const navItems = [
@@ -42,7 +43,7 @@ const navItems = [
   { label: "المعدّلات", icon: Gamepad2, path: "/dashboard/modifiers" },
   { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
-  { label: "Gamification", icon: Trophy, path: "/dashboard/gamification" },
+  { label: "نظام التحفيز", icon: Trophy, path: "/dashboard/gamification" },
   { label: "ترتيب المعززين", icon: Crown, path: "/dashboard/leaderboard" },
   { label: "المحفظة", icon: Wallet, path: "/dashboard/wallet" },
   { label: "سوق الحسابات", icon: Store, path: "/dashboard/marketplace" },
@@ -67,6 +68,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     <>
       <div className="flex h-16 items-center gap-3 border-b border-border/50 px-4">
         <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto" />
+        <CurrencyToggle className="mr-auto" />
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
         {navItems.map((item, i) => {

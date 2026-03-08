@@ -90,13 +90,32 @@ const BotUsers = () => {
     }
   };
 
+  const logActivity = async (actionType: string, user: any, oldValue?: string, newValue?: string, details?: string) => {
+    try {
+      await supabase.from("activity_logs" as any).insert({
+        action_type: actionType,
+        target_user_id: user.id,
+        target_username: user.username || user.first_name || "مجهول",
+        old_value: oldValue || null,
+        new_value: newValue || null,
+        performed_by: "Admin",
+        details: details || null,
+      });
+    } catch {}
+  };
+
   const changeUserType = async (user: any, newType: string) => {
     setChangingType(user.id);
     try {
+      const oldType = user.user_type;
       const { error } = await supabase.from("bot_users").update({ user_type: newType }).eq("id", user.id);
       if (error) throw error;
 
       const label = userTypeLabels[newType] || newType;
+      const oldLabel = userTypeLabels[oldType] || oldType;
+
+      await logActivity("user_type_change", user, oldLabel, label, `تغيير من ${oldLabel} إلى ${label}`);
+
       await supabase.functions.invoke("telegram-bot", {
         body: {
           action: "notify",

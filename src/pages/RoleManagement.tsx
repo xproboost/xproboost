@@ -116,6 +116,7 @@ const RoleManagement = () => {
     employees: users.filter((u) => u.role === "employee").length,
     boosters: users.filter((u) => u.role === "booster").length,
     clients: users.filter((u) => u.role === "client").length,
+    marketers: users.filter((u) => u.role === "marketer").length,
   };
 
   return (

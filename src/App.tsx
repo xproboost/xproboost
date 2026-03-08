@@ -25,6 +25,7 @@ import AdminChat from "./pages/AdminChat";
 import RoleManagement from "./pages/RoleManagement";
 import AdminMarketers from "./pages/AdminMarketers";
 import AdminKYC from "./pages/AdminKYC";
+import ActivityLogs from "./pages/ActivityLogs";
 import ClientDashboard from "./pages/ClientDashboard";
 import Leaderboard from "./pages/Leaderboard";
 import ClientOrder from "./pages/ClientOrder";

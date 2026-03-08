@@ -864,6 +864,8 @@ export type Database = {
           id: string
           notes: string | null
           package_id: string
+          payment_method_id: string | null
+          payment_proof_url: string | null
           quantity: number
           referred_by_bot_user_id: string | null
           selected_modifiers: Json | null
@@ -886,6 +888,8 @@ export type Database = {
           id?: string
           notes?: string | null
           package_id: string
+          payment_method_id?: string | null
+          payment_proof_url?: string | null
           quantity?: number
           referred_by_bot_user_id?: string | null
           selected_modifiers?: Json | null
@@ -908,6 +912,8 @@ export type Database = {
           id?: string
           notes?: string | null
           package_id?: string
+          payment_method_id?: string | null
+          payment_proof_url?: string | null
           quantity?: number
           referred_by_bot_user_id?: string | null
           selected_modifiers?: Json | null
@@ -935,6 +941,13 @@ export type Database = {
             columns: ["package_id"]
             isOneToOne: false
             referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_payment_method_id_fkey"
+            columns: ["payment_method_id"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
             referencedColumns: ["id"]
           },
           {
@@ -993,6 +1006,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      payment_methods: {
+        Row: {
+          created_at: string
+          details: Json
+          icon: string | null
+          id: string
+          instructions: string | null
+          instructions_ar: string | null
+          is_active: boolean
+          name: string
+          name_ar: string
+          sort_order: number
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          icon?: string | null
+          id?: string
+          instructions?: string | null
+          instructions_ar?: string | null
+          is_active?: boolean
+          name: string
+          name_ar: string
+          sort_order?: number
+          type?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          icon?: string | null
+          id?: string
+          instructions?: string | null
+          instructions_ar?: string | null
+          is_active?: boolean
+          name?: string
+          name_ar?: string
+          sort_order?: number
+          type?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {

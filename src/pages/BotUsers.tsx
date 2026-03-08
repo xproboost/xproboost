@@ -24,6 +24,8 @@ import {
 import { MessageSquare, Trash2, Loader2, ShieldCheck, ShieldX, RotateCcw } from "lucide-react";
 
 const userTypeLabels: Record<string, string> = {
+  admin: "أدمن",
+  employee: "موظف",
   client: "عميل",
   booster: "معزز",
   marketer: "مسوّق",
@@ -228,7 +230,9 @@ const BotUsers = () => {
                           <SelectTrigger className="h-8 w-28 text-xs">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent>
+                            <SelectContent>
+                            <SelectItem value="admin">🛡️ أدمن</SelectItem>
+                            <SelectItem value="employee">💼 موظف</SelectItem>
                             <SelectItem value="client">👤 عميل</SelectItem>
                             <SelectItem value="booster">🎮 معزز</SelectItem>
                             <SelectItem value="marketer">📢 مسوّق</SelectItem>

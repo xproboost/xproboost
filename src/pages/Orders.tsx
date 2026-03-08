@@ -169,6 +169,11 @@ const Orders = () => {
                       <TableCell>{order.packages?.name || "-"}</TableCell>
                       <TableCell className="font-display">{format(order.final_price || order.packages?.price || 0)}</TableCell>
                       <TableCell>
+                        {order.payment_methods ? (
+                          <span className="text-xs">{order.payment_methods.icon} {order.payment_methods.name_ar}</span>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}
                         </Badge>

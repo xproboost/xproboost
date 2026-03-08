@@ -24,6 +24,7 @@ const statusLabels: Record<string, string> = {
 };
 
 const Orders = () => {
+  const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [boosters, setBoosters] = useState<any[]>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});

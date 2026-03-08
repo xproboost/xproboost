@@ -1940,6 +1940,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
 // ─── Handle photo messages (KYC photos) ────────────────
 async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
+  await loadState(chatId);
   const state = userStates[chatId];
   if (!state) return;
 

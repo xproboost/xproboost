@@ -574,6 +574,10 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
         backBtn("menu_new_order"));
     }
 
+    // Store gameId and services map in state for later use
+    userStates[chatId] = { ...userStates[chatId], orderGameId: gameId, orderGameName: game?.name || "" };
+    await saveState(chatId);
+
     const typeIcons: Record<string, string> = {
       rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
       trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
@@ -591,9 +595,10 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
       text += `\n`;
     });
 
+    // Use short callback: os_{serviceId} (max 3+36=39 bytes, under 64 limit)
     const btns = services.map(s => {
       const icon = typeIcons[s.service_type] || "⚡";
-      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `osvc_${gameId}_${s.id}`)];
+      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `os_${s.id}`)];
     });
     btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
@@ -644,7 +649,7 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
     );
   }
   presetBtns.push([inlineBtn("✏️ كمية مخصصة", `oqty_custom`)]);
-  presetBtns.push([inlineBtn("⚡ التالي — الإضافات", `omod_${gameId}_${serviceId}`)]);
+  presetBtns.push([inlineBtn("⚡ التالي — الإضافات", `om_${serviceId}`)]);
   presetBtns.push([inlineBtn("🔙 الخدمات", `game_order_${gameId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: presetBtns });
@@ -692,8 +697,8 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
     const isOn = selectedMods.includes(m.id);
     return [inlineBtn(`${isOn ? "✅" : "➕"} ${m.name_ar || m.name} (+${m.percentage_increase}%)`, `otoggle_${m.id}`)];
   });
-  btns.push([inlineBtn("📋 التالي — ملخص الطلب", `osum_${gameId}_${serviceId}`)]);
-  btns.push([inlineBtn("🔙 الكمية", `osvc_${gameId}_${serviceId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
+  btns.push([inlineBtn("📋 التالي — ملخص الطلب", `ou_${serviceId}`)]);
+  btns.push([inlineBtn("🔙 الكمية", `os_${serviceId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
@@ -765,13 +770,13 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   text += `💳 بعد التأكيد، سيتم إرسال تفاصيل الدفع.`;
 
   const btns: any[][] = [
-    [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
-    [inlineBtn(couponCode ? `🎟 تغيير الكوبون (${couponCode})` : "🎟 إدخال كوبون خصم", `ocoupon_${gameId}_${serviceId}`)],
-    [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
-    [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
+    [inlineBtn("📝 إضافة ملاحظة", `on_${serviceId}`)],
+    [inlineBtn(couponCode ? `🎟 تغيير الكوبون (${couponCode})` : "🎟 إدخال كوبون خصم", `ocp_${serviceId}`)],
+    [inlineBtn("✅ تأكيد الطلب", `oc_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
+    [inlineBtn("🔙 الإضافات", `om_${serviceId}`)],
   ];
   if (couponCode) {
-    btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orcoupon_${gameId}_${serviceId}`)]);
+    btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orc_${serviceId}`)]);
   }
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
@@ -2503,9 +2508,9 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
       `اختر الخطوة التالية:`,
       { inline_keyboard: [
-        [inlineBtn("⚡ الإضافات", `omod_${state.gameId}_${state.serviceId}`)],
-        [inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)],
-        [inlineBtn("🔙 تغيير الكمية", `osvc_${state.gameId}_${state.serviceId}`)],
+        [inlineBtn("⚡ الإضافات", `om_${state.serviceId}`)],
+        [inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)],
+        [inlineBtn("🔙 تغيير الكمية", `os_${state.serviceId}`)],
       ]}
     );
     return;
@@ -2517,7 +2522,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     await saveState(chatId);
     await send(chatId,
       `✅ تم إضافة الملاحظة: <i>"${text.trim().substring(0, 100)}"</i>`,
-      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)]] }
     );
     return;
   }
@@ -2538,7 +2543,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     const result = await validateCoupon(code, price.final);
     if (!result.valid) {
       await send(chatId, `${result.error}\n\nأرسل كود آخر أو اضغط تخطي:`,
-        { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${state.gameId}_${state.serviceId}`)]] });
+        { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${state.serviceId}`)]] });
       return;
     }
 
@@ -2549,7 +2554,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       `🎟 الكود: <code>${code}</code>\n` +
       `💰 الخصم: <b>${fmtPrice(result.discountAmount || 0)}</b>\n` +
       `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.final - (result.discountAmount || 0), 5))}</b>`,
-      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)]] }
     );
     return;
   }
@@ -3012,10 +3017,13 @@ Deno.serve(async (req) => {
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
       else if (data.startsWith("game_order_")) { console.log(`[CB] game_order_ detected, data=${data}`); await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
-      // ── Smart order flow ──
-      else if (data.startsWith("osvc_")) {
-        const parts = data.replace("osvc_", "").split("_");
-        await showOrderQuantity(chatId, msgId, parts[0], parts[1]);
+      // ── Smart order flow (short callbacks to stay under 64-byte Telegram limit) ──
+      // os_{serviceId} = select service & show quantity
+      else if (data.startsWith("os_")) {
+        const serviceId = data.replace("os_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await showOrderQuantity(chatId, msgId, gameId, serviceId);
       }
       else if (data.startsWith("oqty_")) {
         const val = data.replace("oqty_", "");
@@ -3036,9 +3044,12 @@ Deno.serve(async (req) => {
           }
         }
       }
-      else if (data.startsWith("omod_")) {
-        const parts = data.replace("omod_", "").split("_");
-        await showOrderModifiers(chatId, msgId, parts[0], parts[1]);
+      // om_{serviceId} = show modifiers
+      else if (data.startsWith("om_")) {
+        const serviceId = data.replace("om_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await showOrderModifiers(chatId, msgId, gameId, serviceId);
       }
       else if (data.startsWith("otoggle_")) {
         const modId = data.replace("otoggle_", "");
@@ -3053,42 +3064,52 @@ Deno.serve(async (req) => {
           await showOrderModifiers(chatId, msgId, state.gameId, state.serviceId);
         }
       }
-      else if (data.startsWith("osum_")) {
-        const parts = data.replace("osum_", "").split("_");
-        await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+      // ou_{serviceId} = show order summary
+      else if (data.startsWith("ou_")) {
+        const serviceId = data.replace("ou_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await showOrderSummary(chatId, msgId, gameId, serviceId);
       }
-      else if (data.startsWith("onote_")) {
+      // on_{serviceId} = add note
+      else if (data.startsWith("on_")) {
+        const serviceId = data.replace("on_", "");
         const state = userStates[chatId];
         if (state) {
           userStates[chatId] = { ...state, step: "order_add_note" };
           await saveState(chatId);
-          const parts = data.replace("onote_", "").split("_");
           await editMsg(chatId, msgId, `📝 <b>إضافة ملاحظة</b>\n\nاكتب ملاحظتك (مثلاً: الرانك الحالي، معلومات الحساب):`,
-            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${serviceId}`)]] });
         }
       }
-      else if (data.startsWith("ocoupon_")) {
+      // ocp_{serviceId} = enter coupon
+      else if (data.startsWith("ocp_")) {
+        const serviceId = data.replace("ocp_", "");
         const state = userStates[chatId];
         if (state) {
-          const parts = data.replace("ocoupon_", "").split("_");
           userStates[chatId] = { ...state, step: "order_enter_coupon" };
           await saveState(chatId);
           await editMsg(chatId, msgId, `🎟 <b>إدخال كوبون خصم</b>\n\nأرسل كود الكوبون:`,
-            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${serviceId}`)]] });
         }
       }
-      else if (data.startsWith("orcoupon_")) {
+      // orc_{serviceId} = remove coupon
+      else if (data.startsWith("orc_")) {
+        const serviceId = data.replace("orc_", "");
         const state = userStates[chatId];
         if (state) {
-          const parts = data.replace("orcoupon_", "").split("_");
+          const gameId = state.orderGameId || state.gameId;
           userStates[chatId] = { ...state, couponCode: null };
           await saveState(chatId);
-          await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+          if (gameId) await showOrderSummary(chatId, msgId, gameId, serviceId);
         }
       }
-      else if (data.startsWith("oconfirm_")) {
-        const parts = data.replace("oconfirm_", "").split("_");
-        await placeSmartOrder(chatId, msgId, parts[0], parts[1], cbUser.id);
+      // oc_{serviceId} = confirm order
+      else if (data.startsWith("oc_")) {
+        const serviceId = data.replace("oc_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id);
       }
       // ── Payment confirmation ──
       else if (data.startsWith("payment_confirm_")) {

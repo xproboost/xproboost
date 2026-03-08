@@ -325,6 +325,33 @@ const BotUsers = () => {
             </div>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={!!adminConfirm} onOpenChange={(open) => !open && setAdminConfirm(null)}>
+          <AlertDialogContent dir="rtl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>⚠️ تأكيد تعيين أدمن</AlertDialogTitle>
+              <AlertDialogDescription>
+                هل أنت متأكد من تعيين <strong>{adminConfirm?.user?.first_name || adminConfirm?.user?.username || "هذا المستخدم"}</strong> كأدمن؟
+                <br />
+                سيحصل على صلاحيات كاملة للتحكم في المنصة.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-row-reverse gap-2">
+              <AlertDialogCancel>إلغاء</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (adminConfirm) {
+                    changeUserType(adminConfirm.user, adminConfirm.type);
+                  }
+                  setAdminConfirm(null);
+                }}
+              >
+                نعم، تعيين كأدمن
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

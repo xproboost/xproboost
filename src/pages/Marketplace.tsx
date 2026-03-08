@@ -38,6 +38,7 @@ const escrowStatusLabels: Record<string, string> = {
 };
 
 const Marketplace = () => {
+  const { format } = useCurrency();
   const [accounts, setAccounts] = useState<any[]>([]);
   const [escrows, setEscrows] = useState<any[]>([]);
   const [games, setGames] = useState<any[]>([]);

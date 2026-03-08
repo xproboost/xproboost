@@ -510,7 +510,7 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
     const icon = typeIcons[s.service_type] || "⚡";
     const qc = getQuantityConfig(s);
     text += `${icon} <b>${s.name}</b>\n`;
-    text += `   💲 $${s.base_price}/${s.unit_label || "وحدة"}`;
+    text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"}`;
     text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
     if (s.description) text += `   📝 <i>${s.description}</i>\n`;
     text += `\n`;
@@ -518,7 +518,7 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string) 
 
   const btns = services.map(s => {
     const icon = typeIcons[s.service_type] || "⚡";
-    return [inlineBtn(`${icon} ${s.name} — $${s.base_price}`, `osvc_${gameId}_${s.id}`)];
+    return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `osvc_${gameId}_${s.id}`)];
   });
   btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 

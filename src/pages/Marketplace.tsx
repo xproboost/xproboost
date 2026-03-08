@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Store, Eye, CheckCircle, XCircle, DollarSign, ShieldCheck, AlertTriangle, Star } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const statusLabels: Record<string, string> = {
   pending_review: "بانتظار المراجعة",

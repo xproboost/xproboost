@@ -544,13 +544,13 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
 
   let text = `📊 <b>حدد الكمية</b>\n\n`;
   text += `🎮 ${game?.name} → ${service.name}\n`;
-  text += `💲 سعر الوحدة: $${service.base_price}/${service.unit_label}\n`;
+  text += `💲 سعر الوحدة: ${fmtPrice(+service.base_price)}/${service.unit_label}\n`;
   text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
   const price = calcPrice(service, defaultQty, []);
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `📦 الكمية: <b>${fmtNum(defaultQty)} ${service.unit_label}</b>\n`;
-  text += `💰 السعر: <b>$${price.final.toFixed(2)}</b>\n`;
+  text += `💰 السعر: <b>${fmtPrice(price.final)}</b>\n`;
   text += `⏱ الوقت: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
   text += `🔢 اختر كمية سريعة أو أرسل رقم مخصص:`;

@@ -149,6 +149,7 @@ const RoleManagement = () => {
             { label: "موظفين", value: stats.employees, color: "text-blue-400" },
             { label: "معززين", value: stats.boosters, color: "text-gaming-green" },
             { label: "عملاء", value: stats.clients, color: "text-yellow-400" },
+            { label: "مسوّقين", value: stats.marketers, color: "text-orange-400" },
           ].map((s, i) => (
             <motion.div
               key={s.label}

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 interface ChatRoomListProps {
   onSelectRoom: (roomId: string, title: string) => void;
   selectedRoomId?: string;
-  filterByRole?: "client" | "assigned";
+  filterByRole?: "client" | "assigned" | "booster";
 }
 
 const ChatRoomList = ({ onSelectRoom, selectedRoomId, filterByRole }: ChatRoomListProps) => {

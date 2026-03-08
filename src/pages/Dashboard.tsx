@@ -42,6 +42,7 @@ const statusLabels: Record<string, string> = {
 const PIE_COLORS = ["hsl(var(--gaming-orange))", "hsl(var(--primary))", "hsl(var(--gaming-green))", "hsl(var(--destructive))"];
 
 const Dashboard = () => {
+  const { format } = useCurrency();
   const [stats, setStats] = useState({
     users: 0, boosters: 0, clients: 0,
     newOrders: 0, completed: 0, inProgress: 0, cancelled: 0, totalOrders: 0,

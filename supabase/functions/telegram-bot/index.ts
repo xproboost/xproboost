@@ -539,7 +539,25 @@ async function getDiscountForQuantity(qty: number): Promise<{ name: string; disc
   return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
 }
 
-// ─── New Order Flow ────────────────────────────────────
+// ─── Coupon Validation ─────────────────────────────────
+async function validateCoupon(code: string, orderAmount: number): Promise<{ valid: boolean; error?: string; coupon?: any; discountAmount?: number }> {
+  const { data, error } = await supabase.from("discount_coupons")
+    .select("*").eq("code", code.toUpperCase().trim()).eq("is_active", true).single();
+  if (error || !data) return { valid: false, error: "❌ كود غير صالح أو غير موجود" };
+  if (data.expires_at && new Date(data.expires_at) < new Date()) return { valid: false, error: "⏰ هذا الكوبون منتهي الصلاحية" };
+  if (data.max_uses !== null && data.used_count >= data.max_uses) return { valid: false, error: "🚫 تم استنفاذ عدد الاستخدامات" };
+  if (data.min_order_amount > 0 && orderAmount < +data.min_order_amount) return { valid: false, error: `💰 الحد الأدنى للطلب: ${fmtPrice(+data.min_order_amount)}` };
+  
+  let discountAmount = 0;
+  if (data.discount_type === "percentage") {
+    discountAmount = orderAmount * (+data.discount_value / 100);
+    if (data.max_discount_amount && discountAmount > +data.max_discount_amount) discountAmount = +data.max_discount_amount;
+  } else {
+    discountAmount = Math.min(+data.discount_value, orderAmount);
+  }
+  return { valid: true, coupon: data, discountAmount };
+}
+
 async function showOrderServices(chatId: number, msgId: number, gameId: string) {
   console.log(`[showOrderServices] START gameId=${gameId} chatId=${chatId} msgId=${msgId}`);
   try {

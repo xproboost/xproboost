@@ -127,7 +127,7 @@ const MarketerDashboard = () => {
                   <DollarSign className="h-6 w-6 text-gaming-green" />
                 </div>
                 <div>
-                  <p className="text-2xl font-display font-bold">${stats.totalEarnings.toFixed(2)}</p>
+                  <p className="text-2xl font-display font-bold">{format(stats.totalEarnings)}</p>
                   <p className="text-sm text-muted-foreground">إجمالي الأرباح</p>
                 </div>
               </CardContent>

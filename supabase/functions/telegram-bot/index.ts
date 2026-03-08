@@ -2508,9 +2508,9 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
       `اختر الخطوة التالية:`,
       { inline_keyboard: [
-        [inlineBtn("⚡ الإضافات", `omod_${state.gameId}_${state.serviceId}`)],
-        [inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)],
-        [inlineBtn("🔙 تغيير الكمية", `osvc_${state.gameId}_${state.serviceId}`)],
+        [inlineBtn("⚡ الإضافات", `om_${state.serviceId}`)],
+        [inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)],
+        [inlineBtn("🔙 تغيير الكمية", `os_${state.serviceId}`)],
       ]}
     );
     return;

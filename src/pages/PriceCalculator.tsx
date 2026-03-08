@@ -84,12 +84,14 @@ const PriceCalculator = () => {
 
   useEffect(() => {
     const load = async () => {
-      const [{ data: g }, { data: m }] = await Promise.all([
+      const [{ data: g }, { data: m }, { data: dt }] = await Promise.all([
         supabase.from("games").select("id, name").eq("is_active", true).order("name"),
         supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
+        supabase.from("discount_tiers").select("*").eq("is_active", true).order("sort_order"),
       ]);
       setGames(g || []);
       setModifiers(m || []);
+      setDiscountTiers(dt || []);
     };
     load();
   }, []);

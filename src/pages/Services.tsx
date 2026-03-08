@@ -4,14 +4,12 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign } from "lucide-react";
+import ServiceFormDialog from "@/components/services/ServiceFormDialog";
 
 const serviceTypeLabels: Record<string, string> = {
   rank_boost: "🏆 Rank Boost",
@@ -28,22 +26,6 @@ const pricingTypeLabels: Record<string, string> = {
   fixed: "ثابت",
   perUnit: "لكل وحدة",
   range: "نطاق",
-};
-
-const emptyForm = {
-  game_id: "",
-  name: "",
-  service_type: "rank_boost",
-  pricing_type: "fixed",
-  base_price: 0,
-  min_price: 0,
-  max_price: 0,
-  unit_label: "rank",
-  commission_rate: 15,
-  difficulty_multiplier: 1.0,
-  is_dynamic: true,
-  is_active: true,
-  sort_order: 0,
 };
 
 const Services = () => {

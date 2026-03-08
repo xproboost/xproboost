@@ -70,6 +70,7 @@ const PriceCalculator = () => {
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [modifiers, setModifiers] = useState<any[]>([]);
+  const [discountTiers, setDiscountTiers] = useState<any[]>([]);
   const [selectedGame, setSelectedGame] = useState("");
   const [selectedService, setSelectedService] = useState<any>(null);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);

@@ -742,11 +742,25 @@ const PriceCalculator = () => {
                             </div>
                           </>
                         )}
+                        {calc.discountPct > 0 && (
+                          <>
+                            <Separator className="bg-border/20" />
+                            <div className="flex justify-between font-medium text-green-500">
+                              <span>🏷 {calc.discountName} (-{calc.discountPct}%)</span>
+                              <span className="font-mono">-${calc.discountAmount.toFixed(2)}</span>
+                            </div>
+                          </>
+                        )}
                         <Separator className="bg-primary/20" />
                         <div className="flex justify-between font-bold text-foreground text-base">
                           <span>الإجمالي</span>
                           <span className="font-mono text-primary">${calc.finalPrice.toFixed(2)}</span>
                         </div>
+                        {calc.discountPct > 0 && (
+                          <div className="text-center text-xs text-green-500 font-medium">
+                            💰 وفّرت ${calc.discountAmount.toFixed(2)}!
+                          </div>
+                        )}
                       </div>
 
                       {/* Modifier progress */}

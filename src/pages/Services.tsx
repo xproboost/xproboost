@@ -34,7 +34,6 @@ const Services = () => {
   const [selectedGame, setSelectedGame] = useState("all");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
-  const [form, setForm] = useState({ ...emptyForm });
 
   const fetchData = async () => {
     const [{ data: gamesData }, { data: servicesData }] = await Promise.all([
@@ -55,27 +54,11 @@ const Services = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ ...emptyForm });
     setOpen(true);
   };
 
   const openEdit = (s: any) => {
     setEditing(s);
-    setForm({
-      game_id: s.game_id,
-      name: s.name,
-      service_type: s.service_type,
-      pricing_type: s.pricing_type,
-      base_price: s.base_price,
-      min_price: s.min_price,
-      max_price: s.max_price || 0,
-      unit_label: s.unit_label || "rank",
-      commission_rate: s.commission_rate,
-      difficulty_multiplier: s.difficulty_multiplier,
-      is_dynamic: s.is_dynamic,
-      is_active: s.is_active,
-      sort_order: s.sort_order,
-    });
     setOpen(true);
   };
 

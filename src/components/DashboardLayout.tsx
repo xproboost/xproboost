@@ -61,6 +61,7 @@ const navItems = [
   { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
   { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
   { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
+  { label: "طرق الدفع", icon: CreditCard, path: "/dashboard/payment-methods" },
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {

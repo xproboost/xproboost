@@ -216,7 +216,7 @@ const PriceCalculator = () => {
               className="hidden md:flex items-center gap-2 px-5 py-3 rounded-2xl bg-primary/10 border border-primary/30"
             >
               <DollarSign className="h-5 w-5 text-primary" />
-              <span className="font-display text-2xl font-black text-primary">${calc.finalPrice.toFixed(2)}</span>
+              <span className="font-display text-2xl font-black text-primary">{format(calc.finalPrice)}</span>
             </motion.div>
           )}
         </motion.div>

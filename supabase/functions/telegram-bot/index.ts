@@ -178,6 +178,15 @@ async function isAdmin(botUserId: string): Promise<boolean> {
 }
 
 // ─── Main Menu ─────────────────────────────────────────
+function boosterPendingMenuKeyboard() {
+  return { inline_keyboard: [
+    [inlineBtn("🔑 حالة التحقق", "menu_kyc_status")],
+    [inlineBtn("🎮 الخدمات والأسعار", "menu_services")],
+    [inlineBtn("⚙️ الإعدادات", "menu_settings")],
+    [inlineBtn("ℹ️ المساعدة", "menu_help")],
+  ]};
+}
+
 function mainMenuKeyboard(userType: string, showAdmin = false) {
   const base = [
     [inlineBtn("🎮 الخدمات والأسعار", "menu_services"), inlineBtn("📦 طلب جديد", "menu_new_order")],
@@ -203,9 +212,36 @@ function mainMenuKeyboard(userType: string, showAdmin = false) {
   return { inline_keyboard: base };
 }
 
+async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
+  const { data } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).single();
+  return data?.status || null;
+}
+
 async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {
   const typeLabels: Record<string, string> = { booster: "معزز", client: "عميل", marketer: "مسوّق", seller: "بائع" };
   const showAdmin = botUserId ? await isAdmin(botUserId) : false;
+
+  // Check if booster has approved KYC
+  if (userType === "booster" && botUserId) {
+    const kycStatus = await getBoosterKycStatus(botUserId);
+    if (kycStatus !== "approved") {
+      const statusMsg = !kycStatus
+        ? `\n\n⚠️ <b>يجب إتمام التحقق (KYC) لتفعيل حسابك كمعزز.</b>\nاضغط "حالة التحقق" للبدء.`
+        : kycStatus === "pending"
+        ? `\n\n⏳ <b>طلب التحقق قيد المراجعة...</b>\nسيتم إشعارك فور اتخاذ القرار.`
+        : `\n\n❌ <b>تم رفض طلب التحقق.</b>\nيمكنك إعادة التقديم من "حالة التحقق".`;
+      
+      await send(
+        chatId,
+        `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +
+        `📌 نوع الحساب: <b>${typeLabels[userType]}</b>` +
+        statusMsg,
+        boosterPendingMenuKeyboard()
+      );
+      return;
+    }
+  }
+
   await send(
     chatId,
     `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +
@@ -2202,15 +2238,86 @@ Deno.serve(async (req) => {
       else if (data === "kyc_confirm_selfie") {
         const state = userStates[chatId];
         if (state) {
+          // Show game selection step
+          userStates[chatId] = { ...state, step: "kyc_games" };
+          const { data: allGames } = await supabase.from("games").select("id, name").eq("is_active", true).order("name");
+          const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", state.botUserId);
+          const myGameIds = new Set((myGames || []).map(g => g.game_id));
+          
+          let text = `🎮 <b>الخطوة 5 — اختيار ألعابك</b>\n\n`;
+          text += `اختر الألعاب التي تستطيع التعزيز فيها:\n`;
+          text += `(اضغط على اللعبة لإضافتها أو إزالتها)\n\n`;
+          if (myGames?.length) {
+            text += `الألعاب المختارة: ${myGames.length}\n`;
+          }
+          
+          const btns = (allGames || []).map(g => {
+            const isSelected = myGameIds.has(g.id);
+            return [inlineBtn(`${isSelected ? "✅" : "➕"} ${g.name}`, `kyc_toggle_game_${g.id}`)];
+          });
+          btns.push([inlineBtn("✅ انتهيت من اختيار الألعاب", "kyc_games_done")]);
+          btns.push([inlineBtn("🔄 إعادة السيلفي", "kyc_redo_selfie")]);
+          
+          await send(chatId, text, { inline_keyboard: btns });
+        }
+      }
+      else if (data === "kyc_redo_selfie") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_selfie" };
+          await send(chatId, `🔄 أعد إرسال السيلفي (تأكد أن وجهك والوثيقة واضحين):`);
+        }
+      }
+      // ── KYC Game Toggle during verification ──
+      else if (data.startsWith("kyc_toggle_game_")) {
+        const gameId = data.replace("kyc_toggle_game_", "");
+        const state = userStates[chatId];
+        if (state) {
+          const { data: existing } = await supabase.from("booster_games").select("id").eq("bot_user_id", state.botUserId).eq("game_id", gameId).single();
+          if (existing) {
+            await supabase.from("booster_games").delete().eq("id", existing.id);
+          } else {
+            await supabase.from("booster_games").insert({ bot_user_id: state.botUserId, game_id: gameId });
+          }
+          // Refresh game list
+          const { data: allGames } = await supabase.from("games").select("id, name").eq("is_active", true).order("name");
+          const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", state.botUserId);
+          const myGameIds = new Set((myGames || []).map(g => g.game_id));
+          
+          let text = `🎮 <b>الخطوة 5 — اختيار ألعابك</b>\n\n`;
+          text += `اختر الألعاب التي تستطيع التعزيز فيها:\n`;
+          text += `✅ الألعاب المختارة: <b>${myGames?.length || 0}</b>\n`;
+          
+          const btns = (allGames || []).map(g => {
+            const isSelected = myGameIds.has(g.id);
+            return [inlineBtn(`${isSelected ? "✅" : "➕"} ${g.name}`, `kyc_toggle_game_${g.id}`)];
+          });
+          btns.push([inlineBtn("✅ انتهيت من اختيار الألعاب", "kyc_games_done")]);
+          
+          await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+        }
+      }
+      else if (data === "kyc_games_done") {
+        const state = userStates[chatId];
+        if (state) {
+          // Check they selected at least 1 game
+          const { data: myGames } = await supabase.from("booster_games").select("game_id, games:game_id(name)").eq("bot_user_id", state.botUserId);
+          if (!myGames?.length) {
+            await answerCb(callback.id, "⚠️ يجب اختيار لعبة واحدة على الأقل!");
+            return new Response("OK", { headers: corsHeaders });
+          }
+          
           userStates[chatId] = { ...state, step: "kyc_review" };
-          // Get KYC data for summary
           const { data: kyc } = await supabase.from("kyc_verifications").select("*").eq("bot_user_id", state.botUserId).single();
+          const gameNames = myGames.map((g: any) => g.games?.name || "لعبة").join("، ");
+          
           await send(chatId,
             `🔍 <b>مراجعة بيانات التحقق</b>\n\n` +
             `👤 الاسم: <b>${kyc?.full_name || "-"}</b>\n` +
             `📧 الإيميل: <b>${kyc?.email || "-"}</b>\n` +
             `📸 صورة الهوية: ✅ تم الرفع\n` +
-            `🤳 السيلفي: ✅ تم الرفع\n\n` +
+            `🤳 السيلفي: ✅ تم الرفع\n` +
+            `🎮 الألعاب: <b>${gameNames}</b>\n\n` +
             `━━━━━━━━━━━━━━━━━━\n` +
             `تأكد من صحة جميع البيانات قبل الإرسال.\n` +
             `بعد الإرسال سيتم مراجعة طلبك من الإدارة.`,
@@ -2220,13 +2327,6 @@ Deno.serve(async (req) => {
               [inlineBtn("❌ إلغاء", "menu_main")],
             ]}
           );
-        }
-      }
-      else if (data === "kyc_redo_selfie") {
-        const state = userStates[chatId];
-        if (state) {
-          userStates[chatId] = { ...state, step: "kyc_selfie" };
-          await send(chatId, `🔄 أعد إرسال السيلفي (تأكد أن وجهك والوثيقة واضحين):`);
         }
       }
       else if (data === "kyc_submit_final") {
@@ -2263,10 +2363,30 @@ Deno.serve(async (req) => {
       // ── Navigation ──
       else if (data === "menu_main") {
         await clearPersistedState(chatId);
+        const userType = cbUser.user_type || "client";
+        
+        // Check KYC for boosters
+        if (userType === "booster") {
+          const kycStatus = await getBoosterKycStatus(cbUser.id);
+          if (kycStatus !== "approved") {
+            const statusMsg = !kycStatus
+              ? `\n\n⚠️ <b>يجب إتمام التحقق (KYC) لتفعيل حسابك كمعزز.</b>`
+              : kycStatus === "pending"
+              ? `\n\n⏳ <b>طلب التحقق قيد المراجعة...</b>`
+              : `\n\n❌ <b>تم رفض طلب التحقق.</b> يمكنك إعادة التقديم.`;
+            
+            await editMsg(chatId, msgId,
+              `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>` + statusMsg,
+              boosterPendingMenuKeyboard()
+            );
+            return new Response("OK", { headers: corsHeaders });
+          }
+        }
+        
         const adminFlag = await isAdmin(cbUser.id);
         await editMsg(chatId, msgId,
           `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>\n\nاختر من القائمة:`,
-          mainMenuKeyboard(cbUser.user_type || "client", adminFlag)
+          mainMenuKeyboard(userType, adminFlag)
         );
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }

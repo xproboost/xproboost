@@ -42,6 +42,7 @@ const BotUsers = () => {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [blocking, setBlocking] = useState<string | null>(null);
   const [changingType, setChangingType] = useState<string | null>(null);
+  const [adminConfirm, setAdminConfirm] = useState<{ user: any; type: string } | null>(null);
 
   const fetchUsers = async () => {
     const { data } = await supabase

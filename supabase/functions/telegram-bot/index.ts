@@ -690,7 +690,8 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   const selectedModIds = state?.selectedModifiers || [];
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
-  const price = calcPrice(service, qty, activeMods);
+  const discount = await getDiscountForQuantity(qty);
+  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   let text = `🛒 <b>ملخص الطلب</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
@@ -711,8 +712,13 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     text += `   📈 إجمالي الإضافات: +${fmtPrice(price.modAmt)}\n`;
   }
 
+  if (discount.discount_percentage > 0) {
+    text += `\n   🏷 <b>خصم الكمية (${discount.name}):</b> -${discount.discount_percentage}% = -${fmtPrice(price.discountAmt)}\n`;
+  }
+
   text += `\n━━━━━━━━━━━━━━━━━━\n`;
   text += `💰 <b>السعر النهائي: ${fmtPrice(price.final)}</b>\n`;
+  if (discount.discount_percentage > 0) text += `🏷 وفّرت: <b>${fmtPrice(price.discountAmt)}</b>\n`;
   text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 

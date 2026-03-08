@@ -81,6 +81,19 @@ const BotUsers = () => {
         });
       }
 
+      // Log block/unblock activity
+      await (async () => {
+        try {
+          await supabase.from("activity_logs" as any).insert({
+            action_type: newState ? "user_blocked" : "user_unblocked",
+            target_user_id: user.id,
+            target_username: user.username || user.first_name || "مجهول",
+            performed_by: "Admin",
+            details: newState ? "تم حظر المستخدم" : "تم رفع الحظر عن المستخدم",
+          });
+        } catch {}
+      })();
+
       toast({ title: newState ? "تم حظر المستخدم" : "تم رفع الحظر" });
       fetchUsers();
     } catch (err: any) {

@@ -1923,14 +1923,25 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
 
   if (state.step === "kyc_id_photo") {
     await supabase.from("kyc_verifications").update({ id_photo_url: fileUrl }).eq("bot_user_id", state.botUserId);
-    userStates[chatId] = { ...state, step: "kyc_selfie" };
-    await send(chatId, `✅ تم حفظ صورة الهوية.\n\n🤳 <b>أرسل الآن سيلفي وأنت تمسك بالوثيقة:</b>`);
+    userStates[chatId] = { ...state, step: "kyc_id_photo_confirm" };
+    await send(chatId,
+      `📸 <b>الخطوة 3/4 — تأكيد صورة الهوية</b>\n\n` +
+      `✅ تم استلام الصورة.\n\n` +
+      `هل الصورة واضحة ومقروءة؟`,
+      { inline_keyboard: [
+        [inlineBtn("✅ نعم، واضحة", "kyc_confirm_id_photo"), inlineBtn("🔄 إعادة الإرسال", "kyc_redo_id_photo")],
+      ]}
+    );
   } else if (state.step === "kyc_selfie") {
     await supabase.from("kyc_verifications").update({ selfie_photo_url: fileUrl }).eq("bot_user_id", state.botUserId);
-    delete userStates[chatId];
+    userStates[chatId] = { ...state, step: "kyc_selfie_confirm" };
     await send(chatId,
-      `✅ <b>تم إرسال طلب التحقق بنجاح!</b>\n\nسيتم مراجعة طلبك من قبل الإدارة. ⏳`,
-      mainMenuKeyboard("booster")
+      `🤳 <b>الخطوة 4/4 — تأكيد السيلفي</b>\n\n` +
+      `✅ تم استلام السيلفي.\n\n` +
+      `هل الصورة واضحة وتظهر وجهك مع الوثيقة؟`,
+      { inline_keyboard: [
+        [inlineBtn("✅ نعم، واضحة", "kyc_confirm_selfie"), inlineBtn("🔄 إعادة الإرسال", "kyc_redo_selfie")],
+      ]}
     );
   }
 }

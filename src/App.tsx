@@ -75,6 +75,13 @@ const App = () => (
             <Route path="/client/order" element={<ProtectedRoute allowedRoles={["client"]}><ClientOrder /></ProtectedRoute>} />
             <Route path="/client/chat" element={<ProtectedRoute allowedRoles={["client"]}><ClientChat /></ProtectedRoute>} />
 
+            {/* Booster Routes */}
+            <Route path="/booster" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterDashboard /></ProtectedRoute>} />
+            <Route path="/booster/orders" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterOrders /></ProtectedRoute>} />
+            <Route path="/booster/wallet" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterWallet /></ProtectedRoute>} />
+            <Route path="/booster/achievements" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterAchievements /></ProtectedRoute>} />
+            <Route path="/booster/chat" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterChat /></ProtectedRoute>} />
+
             {/* Employee Routes */}
             <Route path="/employee" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeDashboard /></ProtectedRoute>} />
             <Route path="/employee/orders" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeOrders /></ProtectedRoute>} />

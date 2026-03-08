@@ -165,6 +165,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       { inline_keyboard: [[inlineBtn("⏭️ تخطي", "skip_link"), inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
     );
     userStates[chatId] = { step: "link_email", botUserId };
+    await saveState(chatId);
   }
 }
 

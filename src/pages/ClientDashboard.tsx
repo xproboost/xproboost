@@ -28,7 +28,7 @@ const ClientDashboard = () => {
     const fetchData = async () => {
       const [profileRes, ordersRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("user_id", user.id).single(),
-        supabase.from("orders").select("*, packages(name, game_id, games:game_id(name))").order("created_at", { ascending: false }),
+        supabase.from("orders").select("*, packages(name, game_id, games:game_id(name)), services:service_id(name, unit_label, pricing_type)").order("created_at", { ascending: false }),
       ]);
       setProfile(profileRes.data);
       setOrders(ordersRes.data || []);

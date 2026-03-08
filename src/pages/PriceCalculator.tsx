@@ -902,14 +902,23 @@ const PriceCalculator = () => {
                             </div>
                           </>
                         )}
+                        {calc.couponDiscount > 0 && appliedCoupon && (
+                          <>
+                            <Separator className="bg-border/20" />
+                            <div className="flex justify-between font-medium text-green-500">
+                              <span>🎟 كوبون {appliedCoupon.code} ({appliedCoupon.discount_type === "percentage" ? `-${appliedCoupon.discount_value}%` : `-$${appliedCoupon.discount_value}`})</span>
+                              <span className="font-mono">-${calc.couponDiscount.toFixed(2)}</span>
+                            </div>
+                          </>
+                        )}
                         <Separator className="bg-primary/20" />
                         <div className="flex justify-between font-bold text-foreground text-base">
                           <span>الإجمالي</span>
                           <span className="font-mono text-primary">${calc.finalPrice.toFixed(2)}</span>
                         </div>
-                        {calc.discountPct > 0 && (
+                        {(calc.discountAmount > 0 || calc.couponDiscount > 0) && (
                           <div className="text-center text-xs text-green-500 font-medium">
-                            💰 وفّرت ${calc.discountAmount.toFixed(2)}!
+                            💰 وفّرت ${(calc.discountAmount + calc.couponDiscount).toFixed(2)}!
                           </div>
                         )}
                       </div>

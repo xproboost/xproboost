@@ -450,6 +450,48 @@ export type Database = {
           },
         ]
       }
+      discount_coupons: {
+        Row: {
+          code: string
+          created_at: string
+          discount_type: string
+          discount_value: number
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          max_discount_amount: number | null
+          max_uses: number | null
+          min_order_amount: number
+          used_count: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_discount_amount?: number | null
+          max_uses?: number | null
+          min_order_amount?: number
+          used_count?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          max_discount_amount?: number | null
+          max_uses?: number | null
+          min_order_amount?: number
+          used_count?: number
+        }
+        Relationships: []
+      }
       discount_tiers: {
         Row: {
           created_at: string
@@ -814,6 +856,8 @@ export type Database = {
           bot_user_id: string
           commission_amount: number
           commission_rate: number
+          coupon_code: string | null
+          coupon_discount: number
           created_at: string
           estimated_hours: number | null
           final_price: number
@@ -834,6 +878,8 @@ export type Database = {
           bot_user_id: string
           commission_amount?: number
           commission_rate?: number
+          coupon_code?: string | null
+          coupon_discount?: number
           created_at?: string
           estimated_hours?: number | null
           final_price?: number
@@ -854,6 +900,8 @@ export type Database = {
           bot_user_id?: string
           commission_amount?: number
           commission_rate?: number
+          coupon_code?: string | null
+          coupon_discount?: number
           created_at?: string
           estimated_hours?: number | null
           final_price?: number

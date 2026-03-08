@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { ArrowRight, Gamepad2, Package, ShoppingCart, Loader2, CheckCircle } from "lucide-react";
+import { getGameImage } from "@/lib/gameImages";
 import xproLogo from "@/assets/xpro-logo.png";
 import { cn } from "@/lib/utils";
 

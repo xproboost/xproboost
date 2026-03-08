@@ -199,6 +199,58 @@ export type Database = {
           },
         ]
       }
+      booster_ratings: {
+        Row: {
+          booster_bot_user_id: string
+          client_bot_user_id: string
+          comment: string | null
+          created_at: string
+          id: string
+          order_id: string
+          rating: number
+        }
+        Insert: {
+          booster_bot_user_id: string
+          client_bot_user_id: string
+          comment?: string | null
+          created_at?: string
+          id?: string
+          order_id: string
+          rating: number
+        }
+        Update: {
+          booster_bot_user_id?: string
+          client_bot_user_id?: string
+          comment?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          rating?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booster_ratings_booster_bot_user_id_fkey"
+            columns: ["booster_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booster_ratings_client_bot_user_id_fkey"
+            columns: ["client_bot_user_id"]
+            isOneToOne: false
+            referencedRelation: "bot_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booster_ratings_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bot_users: {
         Row: {
           created_at: string

@@ -748,7 +748,8 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const selectedModIds = state?.selectedModifiers || [];
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
-  const price = calcPrice(service, qty, activeMods);
+  const discount = await getDiscountForQuantity(qty);
+  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;

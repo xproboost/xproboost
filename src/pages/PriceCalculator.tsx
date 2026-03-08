@@ -70,6 +70,7 @@ const PriceCalculator = () => {
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [modifiers, setModifiers] = useState<any[]>([]);
+  const [discountTiers, setDiscountTiers] = useState<any[]>([]);
   const [selectedGame, setSelectedGame] = useState("");
   const [selectedService, setSelectedService] = useState<any>(null);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
@@ -83,12 +84,14 @@ const PriceCalculator = () => {
 
   useEffect(() => {
     const load = async () => {
-      const [{ data: g }, { data: m }] = await Promise.all([
+      const [{ data: g }, { data: m }, { data: dt }] = await Promise.all([
         supabase.from("games").select("id, name").eq("is_active", true).order("name"),
         supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
+        supabase.from("discount_tiers").select("*").eq("is_active", true).order("sort_order"),
       ]);
       setGames(g || []);
       setModifiers(m || []);
+      setDiscountTiers(dt || []);
     };
     load();
   }, []);
@@ -140,6 +143,13 @@ const PriceCalculator = () => {
     setSelectedModifiers((prev) => prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]);
   };
 
+  const getDiscountForQty = (qty: number) => {
+    if (!discountTiers.length) return { name: "", discount_percentage: 0 };
+    const sorted = [...discountTiers].sort((a, b) => +b.min_quantity - +a.min_quantity);
+    const tier = sorted.find((t: any) => qty >= +t.min_quantity && (t.max_quantity === null || qty <= +t.max_quantity));
+    return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
+  };
+
   const computePrice = (svc?: any, qty?: number, mods?: string[]) => {
     const service = svc || selectedService;
     const q = qty ?? quantity;
@@ -150,7 +160,10 @@ const PriceCalculator = () => {
     const activeModifiers = modifiers.filter((m) => selMods.includes(m.id));
     const totalModPct = activeModifiers.reduce((acc: number, m: any) => acc + +m.percentage_increase, 0);
     const modAmount = base * (totalModPct / 100);
-    const rawFinal = base + modAmount;
+    const subtotal = base + modAmount;
+    const discount = getDiscountForQty(q);
+    const discountAmount = subtotal * (discount.discount_percentage / 100);
+    const rawFinal = subtotal - discountAmount;
     const finalPrice = Math.max(rawFinal, MIN_ORDER);
     const commRate = +service.commission_rate / 100;
     const commissionAmount = finalPrice * commRate;
@@ -158,7 +171,7 @@ const PriceCalculator = () => {
     const estHours = Math.ceil(q * +service.difficulty_multiplier * (selMods.length > 0 ? 0.8 : 1) * 6);
     const perUnit = q > 0 ? finalPrice / q : 0;
 
-    return { base, modAmount, modPct: totalModPct, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
+    return { base, modAmount, modPct: totalModPct, subtotal, discountName: discount.name, discountPct: discount.discount_percentage, discountAmount, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
   };
 
   const calc = computePrice();
@@ -515,7 +528,48 @@ const PriceCalculator = () => {
                     </CardContent>
                   </Card>
 
-                  {/* Modifiers — always shown if there are active modifiers */}
+                  {/* Discount Tiers */}
+                  {discountTiers.length > 0 && (
+                    <Card className="border-border/50 bg-card/80 overflow-hidden">
+                      <CardHeader className="pb-3 bg-gradient-to-l from-green-500/5 to-transparent">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <span className="text-lg">🏷</span>
+                          خصومات الكمية
+                          {calc?.discountPct > 0 && (
+                            <Badge variant="secondary" className="mr-auto bg-green-500/20 text-green-500 border-green-500/30">
+                              -{calc.discountPct}% مفعّل
+                            </Badge>
+                          )}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                          {discountTiers.map((tier) => {
+                            const isActive = calc && quantity >= +tier.min_quantity && (tier.max_quantity === null || quantity <= +tier.max_quantity);
+                            return (
+                              <div
+                                key={tier.id}
+                                className={`text-center p-3 rounded-xl border-2 transition-all ${
+                                  isActive
+                                    ? "border-green-500/50 bg-green-500/10 shadow-[0_0_15px_rgba(34,197,94,0.15)]"
+                                    : "border-border/40 bg-muted/10"
+                                }`}
+                              >
+                                <div className={`text-lg font-black ${isActive ? "text-green-500" : "text-muted-foreground"}`}>
+                                  {+tier.discount_percentage > 0 ? `-${tier.discount_percentage}%` : "—"}
+                                </div>
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  {formatNumber(+tier.min_quantity)}{tier.max_quantity ? `-${formatNumber(+tier.max_quantity)}` : "+"} وحدة
+                                </div>
+                                {isActive && <div className="text-[10px] text-green-500 font-medium mt-0.5">✓ مفعّل</div>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
                   {modifiers.length > 0 && (
                     <Card className="border-border/50 bg-card/80 overflow-hidden">
                       <CardHeader className="pb-3 bg-gradient-to-l from-accent/5 to-transparent">
@@ -729,11 +783,25 @@ const PriceCalculator = () => {
                             </div>
                           </>
                         )}
+                        {calc.discountPct > 0 && (
+                          <>
+                            <Separator className="bg-border/20" />
+                            <div className="flex justify-between font-medium text-green-500">
+                              <span>🏷 {calc.discountName} (-{calc.discountPct}%)</span>
+                              <span className="font-mono">-${calc.discountAmount.toFixed(2)}</span>
+                            </div>
+                          </>
+                        )}
                         <Separator className="bg-primary/20" />
                         <div className="flex justify-between font-bold text-foreground text-base">
                           <span>الإجمالي</span>
                           <span className="font-mono text-primary">${calc.finalPrice.toFixed(2)}</span>
                         </div>
+                        {calc.discountPct > 0 && (
+                          <div className="text-center text-xs text-green-500 font-medium">
+                            💰 وفّرت ${calc.discountAmount.toFixed(2)}!
+                          </div>
+                        )}
                       </div>
 
                       {/* Modifier progress */}

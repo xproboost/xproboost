@@ -450,6 +450,39 @@ export type Database = {
           },
         ]
       }
+      discount_tiers: {
+        Row: {
+          created_at: string
+          discount_percentage: number
+          id: string
+          is_active: boolean
+          max_quantity: number | null
+          min_quantity: number
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          discount_percentage?: number
+          id?: string
+          is_active?: boolean
+          max_quantity?: number | null
+          min_quantity?: number
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          discount_percentage?: number
+          id?: string
+          is_active?: boolean
+          max_quantity?: number | null
+          min_quantity?: number
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       disputes: {
         Row: {
           admin_decision: string | null

@@ -16,6 +16,7 @@ import Services from "./pages/Services";
 import PriceCalculator from "./pages/PriceCalculator";
 import ProfitDashboard from "./pages/ProfitDashboard";
 import Modifiers from "./pages/Modifiers";
+import DiscountTiers from "./pages/DiscountTiers";
 import Gamification from "./pages/Gamification";
 import WalletPage from "./pages/WalletPage";
 import Marketplace from "./pages/Marketplace";
@@ -117,6 +118,7 @@ const App = () => (
             <Route path="/dashboard/calculator" element={<ProtectedRoute allowedRoles={["admin"]}><PriceCalculator /></ProtectedRoute>} />
             <Route path="/dashboard/profits" element={<ProtectedRoute allowedRoles={["admin"]}><ProfitDashboard /></ProtectedRoute>} />
             <Route path="/dashboard/modifiers" element={<ProtectedRoute allowedRoles={["admin"]}><Modifiers /></ProtectedRoute>} />
+            <Route path="/dashboard/discounts" element={<ProtectedRoute allowedRoles={["admin"]}><DiscountTiers /></ProtectedRoute>} />
             <Route path="/dashboard/gamification" element={<ProtectedRoute allowedRoles={["admin"]}><Gamification /></ProtectedRoute>} />
             <Route path="/dashboard/leaderboard" element={<ProtectedRoute allowedRoles={["admin"]}><Leaderboard /></ProtectedRoute>} />
             <Route path="/dashboard/wallet" element={<ProtectedRoute allowedRoles={["admin"]}><WalletPage /></ProtectedRoute>} />

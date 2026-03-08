@@ -511,17 +511,32 @@ function fmtPrice(usd: number, decimals = 2) {
   return `$${usd.toFixed(decimals)} (${egp} ج.م)`;
 }
 
-function calcPrice(service: any, qty: number, mods: any[]) {
+function calcPrice(service: any, qty: number, mods: any[], discountPct = 0) {
   const base = +service.base_price * qty * +service.difficulty_multiplier;
   const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);
   const modAmt = base * (modPct / 100);
-  const raw = base + modAmt;
+  const subtotal = base + modAmt;
+  const discountAmt = subtotal * (discountPct / 100);
+  const raw = subtotal - discountAmt;
   const final = Math.max(raw, 5);
   const commRate = +service.commission_rate / 100;
   const commission = final * commRate;
   const boosterProfit = final - commission;
   const estHours = Math.ceil(qty * +service.difficulty_multiplier * (mods.length > 0 ? 0.8 : 1) * 6);
-  return { base, modAmt, modPct, final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+  return { base, modAmt, modPct, discountPct, discountAmt, subtotal, final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+}
+
+async function getDiscountForQuantity(qty: number): Promise<{ name: string; discount_percentage: number }> {
+  const { data } = await supabase.from("discount_tiers")
+    .select("name, discount_percentage, min_quantity, max_quantity")
+    .eq("is_active", true)
+    .lte("min_quantity", qty)
+    .order("min_quantity", { ascending: false })
+    .limit(10);
+  if (!data?.length) return { name: "", discount_percentage: 0 };
+  // Find the tier where qty is within range
+  const tier = data.find((t: any) => qty >= +t.min_quantity && (t.max_quantity === null || qty <= +t.max_quantity));
+  return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
 }
 
 // ─── New Order Flow ────────────────────────────────────
@@ -594,9 +609,11 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
   text += `💲 سعر الوحدة: ${fmtPrice(+service.base_price)}/${service.unit_label}\n`;
   text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
-  const price = calcPrice(service, defaultQty, []);
+  const discount = await getDiscountForQuantity(defaultQty);
+  const price = calcPrice(service, defaultQty, [], discount.discount_percentage);
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `📦 الكمية: <b>${fmtNum(defaultQty)} ${service.unit_label}</b>\n`;
+  if (discount.discount_percentage > 0) text += `🏷 خصم الكمية: <b>-${discount.discount_percentage}%</b>\n`;
   text += `💰 السعر: <b>${fmtPrice(price.final)}</b>\n`;
   text += `⏱ الوقت: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
@@ -627,11 +644,13 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
   const qty = state?.quantity || 1;
   const selectedMods = state?.selectedModifiers || [];
   const activeMods = mods.filter((m: any) => selectedMods.includes(m.id));
-  const price = calcPrice(service, qty, activeMods);
+  const discount = await getDiscountForQuantity(qty);
+  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   let text = `⚡ <b>إضافات ومعدّلات</b>\n\n`;
   text += `🎮 ${state?.gameName || ""} → ${service.name}\n`;
   text += `📦 الكمية: ${fmtNum(qty)} ${service.unit_label}\n`;
+  if (discount.discount_percentage > 0) text += `🏷 خصم: <b>-${discount.discount_percentage}%</b>\n`;
   text += `💰 السعر الحالي: <b>${fmtPrice(price.final)}</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `اختر الإضافات المطلوبة:\n\n`;
@@ -671,7 +690,8 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   const selectedModIds = state?.selectedModifiers || [];
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
-  const price = calcPrice(service, qty, activeMods);
+  const discount = await getDiscountForQuantity(qty);
+  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   let text = `🛒 <b>ملخص الطلب</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
@@ -692,8 +712,13 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     text += `   📈 إجمالي الإضافات: +${fmtPrice(price.modAmt)}\n`;
   }
 
+  if (discount.discount_percentage > 0) {
+    text += `\n   🏷 <b>خصم الكمية (${discount.name}):</b> -${discount.discount_percentage}% = -${fmtPrice(price.discountAmt)}\n`;
+  }
+
   text += `\n━━━━━━━━━━━━━━━━━━\n`;
   text += `💰 <b>السعر النهائي: ${fmtPrice(price.final)}</b>\n`;
+  if (discount.discount_percentage > 0) text += `🏷 وفّرت: <b>${fmtPrice(price.discountAmt)}</b>\n`;
   text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 
@@ -723,7 +748,8 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const selectedModIds = state?.selectedModifiers || [];
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
-  const price = calcPrice(service, qty, activeMods);
+  const discount = await getDiscountForQuantity(qty);
+  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;
@@ -2411,9 +2437,11 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     }
     userStates[chatId] = { ...state, step: "order_qty", quantity: num };
     await saveState(chatId);
-    const price = calcPrice(state.service, num, []);
+    const disc = await getDiscountForQuantity(num);
+    const price = calcPrice(state.service, num, [], disc.discount_percentage);
     await send(chatId,
       `✅ الكمية: <b>${fmtNum(num)} ${state.service?.unit_label || ""}</b>\n` +
+      (disc.discount_percentage > 0 ? `🏷 خصم: <b>-${disc.discount_percentage}%</b>\n` : "") +
       `💰 السعر: <b>${fmtPrice(price.final)}</b>\n` +
       `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
       `اختر الخطوة التالية:`,

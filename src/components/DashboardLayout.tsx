@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   ClipboardList,
   Star,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ const navItems = [
   { label: "حاسبة الأسعار", icon: Calculator, path: "/dashboard/calculator" },
   { label: "لوحة الأرباح", icon: BarChart2, path: "/dashboard/profits" },
   { label: "المعدّلات", icon: Gamepad2, path: "/dashboard/modifiers" },
+  { label: "خصومات الكمية", icon: Tag, path: "/dashboard/discounts" },
   { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
   { label: "نظام التحفيز", icon: Trophy, path: "/dashboard/gamification" },

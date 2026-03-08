@@ -1478,11 +1478,20 @@ Deno.serve(async (req) => {
     // Set webhook action
     if (body.action === "set_webhook") {
       const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
+      // First delete existing webhook, then set new one with allowed_updates
+      await fetch(`${API}/deleteWebhook`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       const res = await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query", "edited_message"] }),
       });
+      const result = await res.json();
+      return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    // Get webhook info (for debugging)
+    if (body.action === "get_webhook_info") {
+      const res = await fetch(`${API}/getWebhookInfo`);
       const result = await res.json();
       return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }

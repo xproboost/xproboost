@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 interface ChatRoomListProps {
   onSelectRoom: (roomId: string, title: string) => void;
   selectedRoomId?: string;
-  filterByRole?: "client" | "assigned";
+  filterByRole?: "client" | "assigned" | "booster";
 }
 
 const ChatRoomList = ({ onSelectRoom, selectedRoomId, filterByRole }: ChatRoomListProps) => {
@@ -29,7 +29,7 @@ const ChatRoomList = ({ onSelectRoom, selectedRoomId, filterByRole }: ChatRoomLi
     let filtered = data || [];
     if (filterByRole === "client") {
       filtered = filtered.filter(r => r.client_user_id === user.id);
-    } else if (filterByRole === "assigned") {
+    } else if (filterByRole === "assigned" || filterByRole === "booster") {
       filtered = filtered.filter(r => r.assigned_user_id === user.id);
     }
 

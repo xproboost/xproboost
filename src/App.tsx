@@ -26,6 +26,11 @@ import RoleManagement from "./pages/RoleManagement";
 import ClientDashboard from "./pages/ClientDashboard";
 import ClientOrder from "./pages/ClientOrder";
 import ClientChat from "./pages/ClientChat";
+import BoosterDashboard from "./pages/booster/BoosterDashboard";
+import BoosterOrders from "./pages/booster/BoosterOrders";
+import BoosterWallet from "./pages/booster/BoosterWallet";
+import BoosterAchievements from "./pages/booster/BoosterAchievements";
+import BoosterChat from "./pages/booster/BoosterChat";
 import EmployeeDashboard from "./pages/employee/EmployeeDashboard";
 import EmployeeOrders from "./pages/employee/EmployeeOrders";
 import EmployeeBoosters from "./pages/employee/EmployeeBoosters";
@@ -69,6 +74,13 @@ const App = () => (
             <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><ClientDashboard /></ProtectedRoute>} />
             <Route path="/client/order" element={<ProtectedRoute allowedRoles={["client"]}><ClientOrder /></ProtectedRoute>} />
             <Route path="/client/chat" element={<ProtectedRoute allowedRoles={["client"]}><ClientChat /></ProtectedRoute>} />
+
+            {/* Booster Routes */}
+            <Route path="/booster" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterDashboard /></ProtectedRoute>} />
+            <Route path="/booster/orders" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterOrders /></ProtectedRoute>} />
+            <Route path="/booster/wallet" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterWallet /></ProtectedRoute>} />
+            <Route path="/booster/achievements" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterAchievements /></ProtectedRoute>} />
+            <Route path="/booster/chat" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterChat /></ProtectedRoute>} />
 
             {/* Employee Routes */}
             <Route path="/employee" element={<ProtectedRoute allowedRoles={["employee"]}><EmployeeDashboard /></ProtectedRoute>} />

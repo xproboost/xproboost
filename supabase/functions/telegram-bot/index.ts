@@ -2506,6 +2506,8 @@ Deno.serve(async (req) => {
       else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
+      // Persist state changes
+      if (userStates[chatId]) await saveState(chatId);
       return new Response("OK", { headers: corsHeaders });
     }
 

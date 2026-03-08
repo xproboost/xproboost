@@ -644,11 +644,13 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
   const qty = state?.quantity || 1;
   const selectedMods = state?.selectedModifiers || [];
   const activeMods = mods.filter((m: any) => selectedMods.includes(m.id));
-  const price = calcPrice(service, qty, activeMods);
+  const discount = await getDiscountForQuantity(qty);
+  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   let text = `⚡ <b>إضافات ومعدّلات</b>\n\n`;
   text += `🎮 ${state?.gameName || ""} → ${service.name}\n`;
   text += `📦 الكمية: ${fmtNum(qty)} ${service.unit_label}\n`;
+  if (discount.discount_percentage > 0) text += `🏷 خصم: <b>-${discount.discount_percentage}%</b>\n`;
   text += `💰 السعر الحالي: <b>${fmtPrice(price.final)}</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `اختر الإضافات المطلوبة:\n\n`;

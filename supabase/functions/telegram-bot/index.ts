@@ -2363,10 +2363,30 @@ Deno.serve(async (req) => {
       // ── Navigation ──
       else if (data === "menu_main") {
         await clearPersistedState(chatId);
+        const userType = cbUser.user_type || "client";
+        
+        // Check KYC for boosters
+        if (userType === "booster") {
+          const kycStatus = await getBoosterKycStatus(cbUser.id);
+          if (kycStatus !== "approved") {
+            const statusMsg = !kycStatus
+              ? `\n\n⚠️ <b>يجب إتمام التحقق (KYC) لتفعيل حسابك كمعزز.</b>`
+              : kycStatus === "pending"
+              ? `\n\n⏳ <b>طلب التحقق قيد المراجعة...</b>`
+              : `\n\n❌ <b>تم رفض طلب التحقق.</b> يمكنك إعادة التقديم.`;
+            
+            await editMsg(chatId, msgId,
+              `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>` + statusMsg,
+              boosterPendingMenuKeyboard()
+            );
+            return new Response("OK", { headers: corsHeaders });
+          }
+        }
+        
         const adminFlag = await isAdmin(cbUser.id);
         await editMsg(chatId, msgId,
           `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>\n\nاختر من القائمة:`,
-          mainMenuKeyboard(cbUser.user_type || "client", adminFlag)
+          mainMenuKeyboard(userType, adminFlag)
         );
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }

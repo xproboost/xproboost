@@ -210,8 +210,8 @@ const Marketplace = () => {
                     <TableCell>{e.marketplace_accounts?.title || "-"}</TableCell>
                     <TableCell>{e.buyer?.first_name || e.buyer?.username || "-"}</TableCell>
                     <TableCell>{e.seller?.first_name || e.seller?.username || "-"}</TableCell>
-                    <TableCell className="font-bold">${Number(e.amount).toFixed(2)}</TableCell>
-                    <TableCell>${Number(e.commission_amount).toFixed(2)}</TableCell>
+                    <TableCell className="font-bold">{format(Number(e.amount))}</TableCell>
+                    <TableCell>{format(Number(e.commission_amount))}</TableCell>
                     <TableCell>
                       <Badge className={e.status === "held" ? "bg-yellow-500/20 text-yellow-400" : e.status === "released" ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}>
                         {escrowStatusLabels[e.status] || e.status}

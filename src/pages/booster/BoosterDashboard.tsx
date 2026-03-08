@@ -36,6 +36,7 @@ const StatCard = ({ title, value, icon: Icon, color, delay = 0 }: any) => (
 
 const BoosterDashboard = () => {
   const { user } = useAuth();
+  const { format } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
   const [stats, setStats] = useState({ total: 0, active: 0, completed: 0, earnings: 0, level: 1, xp: 0 });

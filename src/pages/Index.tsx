@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Zap, Shield, Clock, Trophy, Gamepad2, Star, ArrowLeft, CheckCircle } from "lucide-react";
+import { getGameImage } from "@/lib/gameImages";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import xproLogo from "@/assets/xpro-logo.png";

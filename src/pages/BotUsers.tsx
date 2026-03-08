@@ -24,6 +24,8 @@ import {
 import { MessageSquare, Trash2, Loader2, ShieldCheck, ShieldX, RotateCcw } from "lucide-react";
 
 const userTypeLabels: Record<string, string> = {
+  admin: "أدمن",
+  employee: "موظف",
   client: "عميل",
   booster: "معزز",
   marketer: "مسوّق",

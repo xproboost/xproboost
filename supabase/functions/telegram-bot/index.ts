@@ -1807,6 +1807,7 @@ async function handleNotify(body: any) {
 
 // ─── Handle text messages (KYC flow, link email, sell, dispute, withdraw) ──
 async function handleTextMessage(chatId: number, from: any, text: string, botUser: any) {
+  await loadState(chatId);
   const state = userStates[chatId];
   if (!state) return;
 

@@ -1796,6 +1796,18 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
+  // Admin: send message to user
+  if (state.step === "admin_send_msg") {
+    await adminSendMsg(chatId, text);
+    return;
+  }
+
+  // Admin: broadcast
+  if (state.step === "admin_broadcast") {
+    await adminSendBroadcast(chatId, text);
+    return;
+  }
+
   // Custom auction bid
   if (state.step === "auc_custom_amount") {
     const amount = parseFloat(text.trim());

@@ -3229,6 +3229,18 @@ Deno.serve(async (req) => {
         const serviceId = state?.serviceId;
         if (gameId && serviceId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id, methodId);
       }
+      // ── Payment proof upload ──
+      else if (data.startsWith("pp_upload_")) {
+        const orderId = data.replace("pp_upload_", "");
+        userStates[chatId] = { ...userStates[chatId], step: "payment_proof_upload", paymentProofOrderId: orderId };
+        await saveState(chatId);
+        await editMsg(chatId, msgId,
+          `📸 <b>إرسال إثبات الدفع</b>\n\n` +
+          `📋 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\n\n` +
+          `📌 أرسل صورة إيصال التحويل أو لقطة شاشة للتحويل الآن:`,
+          { inline_keyboard: [[inlineBtn("❌ إلغاء", "menu_my_orders")]] }
+        );
+      }
       // ── Payment confirmation ──
       else if (data.startsWith("payment_confirm_")) {
         const orderId = data.replace("payment_confirm_", "");

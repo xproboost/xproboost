@@ -12,6 +12,7 @@ import { Slider } from "@/components/ui/slider";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { motion, AnimatePresence } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
 import {
   Calculator, Zap, TrendingUp, Clock, DollarSign, ChevronUp, ChevronDown,
   Gamepad2, BarChart2, Sparkles, Check, Target, Shield, Star, Copy, Receipt

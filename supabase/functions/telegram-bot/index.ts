@@ -755,7 +755,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
         `🎮 اللعبة: <b>${gameName}</b>\n` +
         `⚡ الخدمة: <b>${service.name}</b>\n` +
         `📦 الكمية: <b>${fmtNum(qty)} ${service.unit_label}</b>${modNames}\n` +
-        `💰 الربح: <b>$${price.boosterProfit.toFixed(2)}</b>\n` +
+        `💰 الربح: <b>${fmtPrice(price.boosterProfit)}</b>\n` +
         `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
         `⚡ سارع بقبول الطلب!`;
       for (const b of boosters) {

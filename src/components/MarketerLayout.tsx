@@ -59,7 +59,8 @@ const MarketerLayout = ({ children }: { children: ReactNode }) => {
           );
         })}
       </nav>
-      <div className="border-t border-border/50 p-3">
+      <div className="border-t border-border/50 p-3 space-y-2">
+        <CurrencyToggle className="w-full" />
         <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={signOut}>
           <LogOut className="h-4 w-4" />
           تسجيل الخروج

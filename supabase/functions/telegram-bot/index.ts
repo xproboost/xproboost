@@ -788,7 +788,23 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
   const discount = await getDiscountForQuantity(qty);
-  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+  let price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+
+  // Apply coupon
+  let couponDiscount = 0;
+  const couponCode = state?.couponCode || null;
+  if (couponCode) {
+    const cv = await validateCoupon(couponCode, price.final);
+    if (cv.valid && cv.discountAmount) {
+      couponDiscount = cv.discountAmount;
+      const afterCoupon = Math.max(price.final - couponDiscount, 5);
+      const commRate = +service.commission_rate / 100;
+      const commission = afterCoupon * commRate;
+      price = { ...price, final: afterCoupon, commission, boosterProfit: afterCoupon - commission };
+      // Increment used_count
+      await supabase.from("discount_coupons").update({ used_count: cv.coupon.used_count + 1 }).eq("id", cv.coupon.id);
+    }
+  }
 
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;
@@ -815,7 +831,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     bot_user_id: botUserId,
     package_id: pkgId,
     service_id: serviceId,
-    status: "pending_payment",  // NEW: starts as pending payment
+    status: "pending_payment",
     quantity: qty,
     selected_modifiers: selectedModIds,
     base_amount: price.base,
@@ -825,6 +841,8 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     booster_profit: price.boosterProfit,
     estimated_hours: price.estHours,
     notes: state?.notes || null,
+    coupon_code: couponCode,
+    coupon_discount: couponDiscount,
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 

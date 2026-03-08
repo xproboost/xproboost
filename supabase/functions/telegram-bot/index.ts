@@ -2708,6 +2708,70 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
         [inlineBtn("✅ نعم، واضحة", "kyc_confirm_selfie"), inlineBtn("🔄 إعادة الإرسال", "kyc_redo_selfie")],
       ]}
     );
+  } else if (state.step === "payment_proof_upload") {
+    // Upload photo to Supabase storage
+    const orderId = state.paymentProofOrderId;
+    try {
+      const fileRes = await fetch(fileUrl);
+      const fileBlob = await fileRes.arrayBuffer();
+      const ext = filePath?.split(".").pop() || "jpg";
+      const storagePath = `${orderId}/${Date.now()}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from("payment-proofs")
+        .upload(storagePath, fileBlob, { contentType: `image/${ext}`, upsert: true });
+
+      if (uploadErr) {
+        await send(chatId, `❌ فشل رفع الصورة: ${uploadErr.message}`);
+        return;
+      }
+
+      const { data: publicUrl } = supabase.storage.from("payment-proofs").getPublicUrl(storagePath);
+      
+      // Save proof URL to order
+      await supabase.from("orders").update({ 
+        payment_proof_url: publicUrl.publicUrl, 
+        status: "new" 
+      }).eq("id", orderId);
+
+      // Clear state
+      delete userStates[chatId];
+      await supabase.from("bot_user_states").delete().eq("chat_id", chatId);
+
+      await send(chatId,
+        `✅ <b>تم إرسال إثبات الدفع بنجاح!</b>\n\n` +
+        `📋 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\n\n` +
+        `⏳ يقوم الأدمن الآن بالتحقق من الدفع.\n` +
+        `سيتم إشعارك فور التأكيد وتعيين معزز لطلبك.`,
+        { inline_keyboard: [
+          [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
+        ]}
+      );
+
+      // Notify admin with proof
+      const ADMIN_TG_ID = 6995704837;
+      const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUser.id).single();
+      const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
+      const { data: ord } = await supabase.from("orders").select("final_price, packages(name, games:game_id(name))").eq("id", orderId).single();
+
+      await send(ADMIN_TG_ID,
+        `💳 <b>إثبات دفع جديد!</b>\n\n` +
+        `👤 ${clientName}\n` +
+        `📦 ${ord?.packages?.name || "طلب"}\n` +
+        `🎮 ${ord?.packages?.games?.name || "-"}\n` +
+        `💰 ${fmtPrice(+(ord?.final_price || 0))}\n` +
+        `📋 <code>${orderId.slice(0, 8)}</code>\n` +
+        `📸 <a href="${publicUrl.publicUrl}">عرض الإثبات</a>\n\n` +
+        `⚡ يرجى التحقق وتعيين معزز.`,
+        { inline_keyboard: [
+          [inlineBtn("⚙️ عرض الطلب", `adm_order_${orderId}`)],
+          [inlineBtn("📦 كل الطلبات", "adm_orders")],
+        ]}
+      );
+    } catch (err: any) {
+      await send(chatId, `❌ حدث خطأ أثناء رفع الإثبات: ${err.message}`);
+    }
+    return;
   }
   if (userStates[chatId]) await saveState(chatId);
 }

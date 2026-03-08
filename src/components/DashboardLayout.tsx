@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   Gamepad2,
+  Crown,
   Users,
   Send,
   LogOut,

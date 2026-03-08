@@ -178,6 +178,15 @@ async function isAdmin(botUserId: string): Promise<boolean> {
 }
 
 // ─── Main Menu ─────────────────────────────────────────
+function boosterPendingMenuKeyboard() {
+  return { inline_keyboard: [
+    [inlineBtn("🔑 حالة التحقق", "menu_kyc_status")],
+    [inlineBtn("🎮 الخدمات والأسعار", "menu_services")],
+    [inlineBtn("⚙️ الإعدادات", "menu_settings")],
+    [inlineBtn("ℹ️ المساعدة", "menu_help")],
+  ]};
+}
+
 function mainMenuKeyboard(userType: string, showAdmin = false) {
   const base = [
     [inlineBtn("🎮 الخدمات والأسعار", "menu_services"), inlineBtn("📦 طلب جديد", "menu_new_order")],
@@ -203,9 +212,36 @@ function mainMenuKeyboard(userType: string, showAdmin = false) {
   return { inline_keyboard: base };
 }
 
+async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
+  const { data } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).single();
+  return data?.status || null;
+}
+
 async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {
   const typeLabels: Record<string, string> = { booster: "معزز", client: "عميل", marketer: "مسوّق", seller: "بائع" };
   const showAdmin = botUserId ? await isAdmin(botUserId) : false;
+
+  // Check if booster has approved KYC
+  if (userType === "booster" && botUserId) {
+    const kycStatus = await getBoosterKycStatus(botUserId);
+    if (kycStatus !== "approved") {
+      const statusMsg = !kycStatus
+        ? `\n\n⚠️ <b>يجب إتمام التحقق (KYC) لتفعيل حسابك كمعزز.</b>\nاضغط "حالة التحقق" للبدء.`
+        : kycStatus === "pending"
+        ? `\n\n⏳ <b>طلب التحقق قيد المراجعة...</b>\nسيتم إشعارك فور اتخاذ القرار.`
+        : `\n\n❌ <b>تم رفض طلب التحقق.</b>\nيمكنك إعادة التقديم من "حالة التحقق".`;
+      
+      await send(
+        chatId,
+        `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +
+        `📌 نوع الحساب: <b>${typeLabels[userType]}</b>` +
+        statusMsg,
+        boosterPendingMenuKeyboard()
+      );
+      return;
+    }
+  }
+
   await send(
     chatId,
     `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +

@@ -43,6 +43,7 @@ function getXpProgress(xp: number): number {
 }
 
 const Gamification = () => {
+  const { format } = useCurrency();
   const [boosters, setBoosters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 

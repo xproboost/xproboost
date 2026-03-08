@@ -767,7 +767,7 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   }
 
   text += `⚠️ <b>هل تؤكد الطلب؟</b>\n`;
-  text += `💳 بعد التأكيد، سيتم إرسال تفاصيل الدفع.`;
+  text += `💳 بعد التأكيد، ستختار طريقة الدفع.`;
 
   const btns: any[][] = [
     [inlineBtn("📝 إضافة ملاحظة", `on_${serviceId}`)],

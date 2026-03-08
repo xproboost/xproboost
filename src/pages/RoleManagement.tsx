@@ -17,6 +17,7 @@ const roleLabels: Record<string, string> = {
   booster: "معزز",
   client: "عميل",
   seller: "بائع",
+  marketer: "مسوّق",
 };
 
 const roleColors: Record<string, string> = {
@@ -25,6 +26,7 @@ const roleColors: Record<string, string> = {
   booster: "bg-gaming-green/20 text-gaming-green",
   client: "bg-yellow-500/20 text-yellow-400",
   seller: "bg-purple-500/20 text-purple-400",
+  marketer: "bg-orange-500/20 text-orange-400",
 };
 
 type UserWithRole = {
@@ -114,6 +116,7 @@ const RoleManagement = () => {
     employees: users.filter((u) => u.role === "employee").length,
     boosters: users.filter((u) => u.role === "booster").length,
     clients: users.filter((u) => u.role === "client").length,
+    marketers: users.filter((u) => u.role === "marketer").length,
   };
 
   return (
@@ -139,13 +142,14 @@ const RoleManagement = () => {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[
             { label: "الكل", value: stats.total, color: "text-foreground" },
             { label: "مدراء", value: stats.admins, color: "text-primary" },
             { label: "موظفين", value: stats.employees, color: "text-blue-400" },
             { label: "معززين", value: stats.boosters, color: "text-gaming-green" },
             { label: "عملاء", value: stats.clients, color: "text-yellow-400" },
+            { label: "مسوّقين", value: stats.marketers, color: "text-orange-400" },
           ].map((s, i) => (
             <motion.div
               key={s.label}
@@ -221,6 +225,7 @@ const RoleManagement = () => {
                                 <SelectItem value="booster">معزز</SelectItem>
                                 <SelectItem value="client">عميل</SelectItem>
                                 <SelectItem value="seller">بائع</SelectItem>
+                                <SelectItem value="marketer">مسوّق</SelectItem>
                               </SelectContent>
                             </Select>
                             {updatingId === user.user_id && (

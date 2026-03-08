@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { Trophy, Star, Flame, Medal, TrendingUp, Zap } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const badgeConfig: Record<string, { label: string; color: string; icon: typeof Trophy; minXp: number }> = {
   bronze: { label: "برونزي", color: "bg-amber-700/20 text-amber-500 border-amber-700/40", icon: Medal, minXp: 0 },
@@ -42,6 +43,7 @@ function getXpProgress(xp: number): number {
 }
 
 const Gamification = () => {
+  const { format } = useCurrency();
   const [boosters, setBoosters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -211,7 +213,7 @@ const Gamification = () => {
                       </div>
                       <div className="rounded-lg bg-secondary/50 p-2">
                         <p className="text-muted-foreground">أرباح</p>
-                        <p className="font-bold">${Number(b.total_earnings).toFixed(0)}</p>
+                        <p className="font-bold">{format(Number(b.total_earnings))}</p>
                       </div>
                     </div>
                   </CardContent>
@@ -275,7 +277,7 @@ const Gamification = () => {
                       </div>
                       <div className="text-center min-w-[70px]">
                         <p className="text-xs text-muted-foreground">أرباح</p>
-                        <p className="font-bold">${Number(b.total_earnings).toFixed(0)}</p>
+                        <p className="font-bold">{format(Number(b.total_earnings))}</p>
                       </div>
                     </div>
                   );

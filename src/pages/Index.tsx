@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import xproLogo from "@/assets/xpro-logo.png";
 import TestimonialsSection from "@/components/landing/TestimonialsSection";
+import FAQSection from "@/components/landing/FAQSection";
 
 const features = [
   { icon: Clock, title: "تعزيز سريع", desc: "تعزيز في أقل من 24 ساعة بأيدي خبراء محترفين" },
@@ -212,6 +213,9 @@ const Index = () => {
 
       {/* Testimonials */}
       <TestimonialsSection />
+
+      {/* FAQ */}
+      <FAQSection />
 
       {/* CTA */}
       <section className="relative z-10 max-w-4xl mx-auto px-6 py-20 text-center">

@@ -1481,7 +1481,7 @@ Deno.serve(async (req) => {
       const res = await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl }),
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query", "edited_message"] }),
       });
       const result = await res.json();
       return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });

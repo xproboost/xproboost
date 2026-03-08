@@ -37,6 +37,7 @@ import {
   UserCheck,
   UserX,
 } from "lucide-react";
+import { useCurrency } from "@/hooks/useCurrency";
 
 interface Marketer {
   id: string;

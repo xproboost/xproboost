@@ -464,6 +464,13 @@ function getQuantityConfig(service: any) {
 
 function fmtNum(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString(); }
 
+// Dual currency display: shows USD + EGP estimate (rate ~50)
+const EGP_RATE = 50;
+function fmtPrice(usd: number, decimals = 2) {
+  const egp = Math.round(usd * EGP_RATE);
+  return `$${usd.toFixed(decimals)} (${egp} ج.م)`;
+}
+
 function calcPrice(service: any, qty: number, mods: any[]) {
   const base = +service.base_price * qty * +service.difficulty_multiplier;
   const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);

@@ -649,7 +649,7 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
     );
   }
   presetBtns.push([inlineBtn("✏️ كمية مخصصة", `oqty_custom`)]);
-  presetBtns.push([inlineBtn("⚡ التالي — الإضافات", `omod_${gameId}_${serviceId}`)]);
+  presetBtns.push([inlineBtn("⚡ التالي — الإضافات", `om_${serviceId}`)]);
   presetBtns.push([inlineBtn("🔙 الخدمات", `game_order_${gameId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: presetBtns });

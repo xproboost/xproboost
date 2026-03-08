@@ -2230,7 +2230,7 @@ Deno.serve(async (req) => {
         const { data: bu } = await supabase.from("bot_users").select("type_changes_count, user_type").eq("id", cbUser.id).single();
         const changesLeft = 2 - (bu?.type_changes_count || 0);
         if (changesLeft <= 0) {
-          await editMsg(chatId, msgId, `❌ لقد استنفدت محاولات تغيير النوع (2/2).`, backBtn("menu_settings"));
+          await editMsg(chatId, msgId, `❌ لقد استنفدت محاولات تغيير النوع (2/2).\n\n📩 تواصل مع الأدمن لتغيير النوع:`, { inline_keyboard: [[inlineBtn("📩 تواصل مع الأدمن", "settings_contact_admin_type")], [inlineBtn("🔙 رجوع", "menu_settings")]] });
         } else {
           const currentType = bu?.user_type || "client";
           const types = [

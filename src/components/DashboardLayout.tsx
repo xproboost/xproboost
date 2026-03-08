@@ -23,6 +23,7 @@ import {
   Brain,
   MessageCircle,
   Shield,
+  Megaphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ const navItems = [
   { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
   { label: "محرك الذكاء", icon: Brain, path: "/dashboard/ai-engine" },
   { label: "المحادثات", icon: MessageCircle, path: "/dashboard/chat" },
+  { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
   { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
 ];
 

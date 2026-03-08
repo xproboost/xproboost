@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import {
   AlertDialog,
@@ -20,7 +21,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { MessageSquare, Ban, Trash2, Loader2, ShieldCheck, ShieldX } from "lucide-react";
+import { MessageSquare, Trash2, Loader2, ShieldCheck, ShieldX, RotateCcw } from "lucide-react";
+
+const userTypeLabels: Record<string, string> = {
+  client: "عميل",
+  booster: "معزز",
+  marketer: "مسوّق",
+  seller: "بائع",
+  pending: "معلّق",
+};
 
 const BotUsers = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -30,6 +39,7 @@ const BotUsers = () => {
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
   const [blocking, setBlocking] = useState<string | null>(null);
+  const [changingType, setChangingType] = useState<string | null>(null);
 
   const fetchUsers = async () => {
     const { data } = await supabase
@@ -58,7 +68,6 @@ const BotUsers = () => {
       const { error } = await supabase.from("bot_users").update({ is_blocked: newState }).eq("id", user.id);
       if (error) throw error;
 
-      // Notify user via telegram
       if (newState) {
         await supabase.functions.invoke("telegram-bot", {
           body: { action: "notify", telegram_id: user.telegram_id, message: "⛔ <b>تم حظر حسابك</b>\n\nلقد تم حظرك من استخدام XproBOOST.\nتواصل مع الإدارة إذا كنت تعتقد أن هذا خطأ." },
@@ -69,12 +78,56 @@ const BotUsers = () => {
         });
       }
 
-      toast({ title: newState ? "تم حظر المستخدم" : "تم رفع الحظر", description: newState ? "لن يتمكن من استخدام البوت" : "يمكنه الآن استخدام البوت" });
+      toast({ title: newState ? "تم حظر المستخدم" : "تم رفع الحظر" });
       fetchUsers();
     } catch (err: any) {
       toast({ title: "خطأ", description: err.message, variant: "destructive" });
     } finally {
       setBlocking(null);
+    }
+  };
+
+  const changeUserType = async (user: any, newType: string) => {
+    setChangingType(user.id);
+    try {
+      const { error } = await supabase.from("bot_users").update({ user_type: newType }).eq("id", user.id);
+      if (error) throw error;
+
+      const label = userTypeLabels[newType] || newType;
+      await supabase.functions.invoke("telegram-bot", {
+        body: {
+          action: "notify",
+          telegram_id: user.telegram_id,
+          message: `🔄 <b>تم تغيير نوع حسابك بواسطة الإدارة</b>\n\nالنوع الجديد: <b>${label}</b>`,
+        },
+      });
+
+      toast({ title: "تم التغيير", description: `تم تغيير نوع ${user.first_name || user.username} إلى ${label}` });
+      fetchUsers();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    } finally {
+      setChangingType(null);
+    }
+  };
+
+  const resetTypeChanges = async (user: any) => {
+    try {
+      const { error } = await supabase.from("bot_users").update({ type_changes_count: 0 }).eq("id", user.id);
+      if (error) throw error;
+
+      await supabase.functions.invoke("telegram-bot", {
+        body: {
+          action: "notify",
+          telegram_id: user.telegram_id,
+          message: `✅ <b>تم إعادة تعيين محاولات تغيير النوع</b>\n\nيمكنك الآن تغيير نوع حسابك مرة أخرى من الإعدادات.`,
+        },
+      });
+
+      toast({ title: "تم إعادة التعيين", description: `تم إعادة محاولات تغيير النوع لـ ${user.first_name || user.username}` });
+      fetchUsers();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
     }
   };
 
@@ -84,11 +137,10 @@ const BotUsers = () => {
       const { data, error } = await supabase.functions.invoke("manage-users", {
         body: { action: "delete_bot_user", bot_user_id: user.id },
       });
-
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      toast({ title: "تم حذف المستخدم", description: `تم حذف ${user.first_name || user.username || "المستخدم"} وجميع بياناته. يمكنه التسجيل من جديد.` });
+      toast({ title: "تم حذف المستخدم", description: `تم حذف ${user.first_name || user.username || "المستخدم"} وجميع بياناته.` });
       fetchUsers();
     } catch (err: any) {
       toast({ title: "خطأ في الحذف", description: err.message, variant: "destructive" });
@@ -101,34 +153,15 @@ const BotUsers = () => {
     (u.username || u.first_name || "").toLowerCase().includes(search.toLowerCase())
   );
 
-  const userTypeLabels: Record<string, string> = {
-    client: "عميل",
-    booster: "معزز",
-    marketer: "مسوّق",
-    pending: "معلّق",
-  };
-
-  const userTypeColors: Record<string, string> = {
-    client: "bg-blue-500/20 text-blue-400",
-    booster: "bg-gaming-green/20 text-gaming-green",
-    marketer: "bg-purple-500/20 text-purple-400",
-    pending: "bg-yellow-500/20 text-yellow-400",
-  };
-
   return (
     <DashboardLayout>
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold">المستخدمين</h1>
-            <p className="text-muted-foreground">إدارة مستخدمي البوت — الحظر يمنع الاستخدام، الحذف يمسح البيانات بالكامل</p>
+            <p className="text-muted-foreground">إدارة مستخدمي البوت — تغيير النوع، الحظر، الحذف</p>
           </div>
-          <Input
-            placeholder="بحث..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-64"
-          />
+          <Input placeholder="بحث..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-64" />
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -167,6 +200,7 @@ const BotUsers = () => {
                   <TableHead>اسم المستخدم</TableHead>
                   <TableHead>Telegram ID</TableHead>
                   <TableHead>النوع</TableHead>
+                  <TableHead>المحاولات</TableHead>
                   <TableHead>الحالة</TableHead>
                   <TableHead>تاريخ التسجيل</TableHead>
                   <TableHead>إجراءات</TableHead>
@@ -175,7 +209,7 @@ const BotUsers = () => {
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       لا يوجد مستخدمين
                     </TableCell>
                   </TableRow>
@@ -186,9 +220,39 @@ const BotUsers = () => {
                       <TableCell dir="ltr">@{user.username || "-"}</TableCell>
                       <TableCell dir="ltr">{user.telegram_id}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={userTypeColors[user.user_type] || "bg-muted/20 text-muted-foreground"}>
-                          {userTypeLabels[user.user_type] || user.user_type || "غير محدد"}
-                        </Badge>
+                        <Select
+                          value={user.user_type}
+                          onValueChange={(val) => changeUserType(user, val)}
+                          disabled={changingType === user.id}
+                        >
+                          <SelectTrigger className="h-8 w-28 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="client">👤 عميل</SelectItem>
+                            <SelectItem value="booster">🎮 معزز</SelectItem>
+                            <SelectItem value="marketer">📢 مسوّق</SelectItem>
+                            <SelectItem value="seller">🛒 بائع</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Badge variant="outline" className="text-xs">
+                            {user.type_changes_count || 0}/2
+                          </Badge>
+                          {(user.type_changes_count || 0) >= 2 && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              title="إعادة تعيين المحاولات"
+                              onClick={() => resetTypeChanges(user)}
+                            >
+                              <RotateCcw className="h-3 w-3 text-primary" />
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className={user.is_blocked ? "bg-destructive/20 text-destructive" : "bg-gaming-green/20 text-gaming-green"}>
@@ -200,47 +264,16 @@ const BotUsers = () => {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1">
-                          {/* Send Message */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="إرسال رسالة"
-                            onClick={() => { setSelectedUser(user); setMessageDialog(true); }}
-                          >
+                          <Button variant="ghost" size="icon" title="إرسال رسالة" onClick={() => { setSelectedUser(user); setMessageDialog(true); }}>
                             <MessageSquare className="h-4 w-4" />
                           </Button>
-
-                          {/* Block/Unblock */}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={user.is_blocked ? "رفع الحظر" : "حظر"}
-                            onClick={() => toggleBlock(user)}
-                            disabled={blocking === user.id}
-                          >
-                            {blocking === user.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : user.is_blocked ? (
-                              <ShieldCheck className="h-4 w-4 text-gaming-green" />
-                            ) : (
-                              <ShieldX className="h-4 w-4 text-destructive" />
-                            )}
+                          <Button variant="ghost" size="icon" title={user.is_blocked ? "رفع الحظر" : "حظر"} onClick={() => toggleBlock(user)} disabled={blocking === user.id}>
+                            {blocking === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : user.is_blocked ? <ShieldCheck className="h-4 w-4 text-gaming-green" /> : <ShieldX className="h-4 w-4 text-destructive" />}
                           </Button>
-
-                          {/* Delete */}
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title="حذف المستخدم"
-                                disabled={deleting === user.id}
-                              >
-                                {deleting === user.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                )}
+                              <Button variant="ghost" size="icon" title="حذف المستخدم" disabled={deleting === user.id}>
+                                {deleting === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive" />}
                               </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent dir="rtl">
@@ -248,20 +281,13 @@ const BotUsers = () => {
                                 <AlertDialogTitle>⚠️ تأكيد حذف المستخدم</AlertDialogTitle>
                                 <AlertDialogDescription>
                                   هل أنت متأكد من حذف <strong>{user.first_name || user.username || "هذا المستخدم"}</strong>؟
-                                  <br /><br />
-                                  سيتم مسح جميع بياناته بالكامل (طلبات، محفظة، إنجازات، إلخ).
-                                  <br />
-                                  <strong>يمكنه التسجيل من جديد كمستخدم جديد.</strong>
-                                  <br /><br />
-                                  💡 إذا كنت تريد منعه فقط، استخدم <strong>الحظر</strong> بدلاً من الحذف.
+                                  <br /><br />سيتم مسح جميع بياناته بالكامل.
+                                  <br /><strong>يمكنه التسجيل من جديد كمستخدم جديد.</strong>
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => deleteUser(user)}
-                                  className="bg-destructive hover:bg-destructive/90"
-                                >
+                                <AlertDialogAction onClick={() => deleteUser(user)} className="bg-destructive hover:bg-destructive/90">
                                   🗑️ حذف نهائي
                                 </AlertDialogAction>
                               </AlertDialogFooter>
@@ -277,7 +303,6 @@ const BotUsers = () => {
           </CardContent>
         </Card>
 
-        {/* Send Message Dialog */}
         <Dialog open={messageDialog} onOpenChange={setMessageDialog}>
           <DialogContent dir="rtl">
             <DialogHeader>

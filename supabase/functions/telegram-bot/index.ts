@@ -97,14 +97,18 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
     await editMsg(
       chatId, msgId,
       `🎮 <b>مرحباً بك كمعزز!</b>\n\n` +
-      `لإكمال التسجيل، يرجى:\n` +
-      `1️⃣ إرسال اسمك الكامل\n` +
-      `2️⃣ إرسال الإيميل المسجل به في الموقع\n` +
-      `3️⃣ إرسال صورة البطاقة/جواز السفر/رخصة القيادة\n` +
-      `4️⃣ إرسال سيلفي مع الوثيقة\n\n` +
-      `📝 <b>أرسل اسمك الكامل الآن:</b>`,
+      `لإكمال التسجيل وقبولك في فريق XproBOOST، يجب إتمام عملية التحقق من هويتك.\n\n` +
+      `📋 <b>خطوات التحقق:</b>\n` +
+      `1️⃣ الاسم الكامل\n` +
+      `2️⃣ البريد الإلكتروني\n` +
+      `3️⃣ صورة الهوية / جواز السفر\n` +
+      `4️⃣ سيلفي مع الوثيقة\n\n` +
+      `⚡ <b>هل أنت مستعد للبدء؟</b>`,
+      { inline_keyboard: [
+        [inlineBtn("✅ نعم، ابدأ التحقق", "kyc_begin")],
+        [inlineBtn("⏭️ لاحقاً", "skip_link")],
+      ]}
     );
-    userStates[chatId] = { step: "kyc_name", botUserId };
   } else if (userType === "marketer") {
     const code = `XP${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     await supabase.from("referral_codes").upsert({

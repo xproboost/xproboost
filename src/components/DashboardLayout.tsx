@@ -55,6 +55,7 @@ const navItems = [
   { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
   { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
   { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
+  { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {

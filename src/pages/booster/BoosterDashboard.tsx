@@ -100,7 +100,7 @@ const BoosterDashboard = () => {
           <StatCard title="إجمالي الطلبات" value={stats.total} icon={ShoppingCart} color="text-primary" delay={0} />
           <StatCard title="طلبات نشطة" value={stats.active} icon={Clock} color="text-yellow-400" delay={0.05} />
           <StatCard title="مكتملة" value={stats.completed} icon={CheckCircle} color="text-gaming-green" delay={0.1} />
-          <StatCard title="الأرباح" value={`$${stats.earnings}`} icon={Wallet} color="text-primary" delay={0.15} />
+          <StatCard title="الأرباح" value={format(stats.earnings)} icon={Wallet} color="text-primary" delay={0.15} />
         </div>
 
         {/* Recent Orders */}

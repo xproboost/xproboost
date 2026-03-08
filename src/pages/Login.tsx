@@ -61,6 +61,7 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
+      const appRole = roleConfig[selectedType].appRole;
       const { data: signUpData, error } = await supabase.auth.signUp({
         email,
         password,
@@ -72,16 +73,10 @@ const Login = () => {
       if (error) throw error;
 
       if (signUpData.user) {
-        // Assign role based on selected type
-        const appRole = roleConfig[selectedType].appRole;
         await supabase.from("user_roles").insert({
           user_id: signUpData.user.id,
           role: appRole as any,
         });
-
-        // If there's a referral code, track it
-        // Update profile role
-        await supabase.from("profiles").update({ role: roleConfig[selectedType].appRole }).eq("user_id", signUpData.user.id);
       }
 
       const messages: Record<UserType, string> = {

@@ -461,7 +461,7 @@ async function showMyOrders(chatId: number, msgId: number, botUserId: string, us
   return formatOrders(chatId, msgId, orders || [], userType === "booster");
 }
 
-function formatOrders(chatId: number, msgId: number, orders: any[], isBooster: boolean) {
+async function formatOrders(chatId: number, msgId: number, orders: any[], isBooster: boolean) {
   if (!orders.length) return editMsg(chatId, msgId, "📋 لا توجد طلبات.", backBtn("menu_main"));
 
   const statusEmoji: Record<string, string> = { new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌" };

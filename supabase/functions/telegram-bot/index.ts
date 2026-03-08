@@ -1283,6 +1283,8 @@ async function showSettings(chatId: number, msgId: number, botUserId: string, us
   }
   if (changesLeft > 0) {
     btns.push([inlineBtn("🔄 تغيير نوع الحساب", "settings_change_type")]);
+  } else {
+    btns.push([inlineBtn("📩 تواصل مع الأدمن لتغيير النوع", "settings_contact_admin_type")]);
   }
   if (userType === "client") {
     btns.push([inlineBtn("🔄 تحويل لبائع", "settings_become_seller")]);
@@ -2228,7 +2230,7 @@ Deno.serve(async (req) => {
         const { data: bu } = await supabase.from("bot_users").select("type_changes_count, user_type").eq("id", cbUser.id).single();
         const changesLeft = 2 - (bu?.type_changes_count || 0);
         if (changesLeft <= 0) {
-          await editMsg(chatId, msgId, `❌ لقد استنفدت محاولات تغيير النوع (2/2).`, backBtn("menu_settings"));
+          await editMsg(chatId, msgId, `❌ لقد استنفدت محاولات تغيير النوع (2/2).\n\n📩 تواصل مع الأدمن لتغيير النوع:`, { inline_keyboard: [[inlineBtn("📩 تواصل مع الأدمن", "settings_contact_admin_type")], [inlineBtn("🔙 رجوع", "menu_settings")]] });
         } else {
           const currentType = bu?.user_type || "client";
           const types = [
@@ -2263,6 +2265,19 @@ Deno.serve(async (req) => {
             { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
           );
         }
+      }
+      else if (data === "settings_contact_admin_type") {
+        // Send request to admin
+        const { data: bu } = await supabase.from("bot_users").select("username, first_name, user_type, telegram_id").eq("id", cbUser.id).single();
+        const ADMIN_TG_ID = 6995704837;
+        const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
+        await send(ADMIN_TG_ID,
+          `📩 <b>طلب تغيير نوع حساب</b>\n\n👤 المستخدم: ${userName}\n🆔 Telegram: <code>${bu?.telegram_id}</code>\n📌 النوع الحالي: ${bu?.user_type}\n\nالمستخدم استنفد محاولاته ويطلب تغيير النوع.\nيمكنك تغييره من لوحة التحكم → المستخدمين.`
+        );
+        await editMsg(chatId, msgId,
+          `✅ <b>تم إرسال طلبك للأدمن</b>\n\nسيقوم الأدمن بتغيير نوع حسابك في أقرب وقت.\nسيصلك إشعار عند التغيير.`,
+          { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
+        );
       }
       else if (data === "settings_lang_en") {
         await editMsg(chatId, msgId, `🌐 English support coming soon!\n\nCurrently, the bot operates in Arabic.`, backBtn("menu_settings"));

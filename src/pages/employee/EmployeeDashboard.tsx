@@ -37,6 +37,7 @@ const StatCard = ({ title, value, icon: Icon, color, delay = 0 }: any) => (
 );
 
 const EmployeeDashboard = () => {
+  const { format } = useCurrency();
   const [stats, setStats] = useState({ totalOrders: 0, activeOrders: 0, completedOrders: 0, totalBoosters: 0, totalClients: 0 });
   const [recentOrders, setRecentOrders] = useState<any[]>([]);
   const [recentActivity, setRecentActivity] = useState<any[]>([]);

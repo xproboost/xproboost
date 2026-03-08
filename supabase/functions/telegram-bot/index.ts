@@ -2197,11 +2197,48 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
-  // Order note flow
+  // Order note flow (existing order)
   if (state.step === "order_note") {
     await supabase.from("orders").update({ notes: text.trim() }).eq("id", state.orderId);
     await clearPersistedState(chatId);
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
+    return;
+  }
+
+  // ── Smart order: custom quantity ──
+  if (state.step === "order_custom_qty") {
+    const num = parseInt(text.trim());
+    const qc = getQuantityConfig(state.service);
+    if (isNaN(num) || num < qc.min || num > qc.max) {
+      await send(chatId, `❌ يرجى إرسال رقم بين <b>${fmtNum(qc.min)}</b> و <b>${fmtNum(qc.max)}</b>:`, undefined);
+      return;
+    }
+    userStates[chatId] = { ...state, step: "order_qty", quantity: num };
+    await saveState(chatId);
+    // Show updated quantity view
+    const price = calcPrice(state.service, num, []);
+    await send(chatId,
+      `✅ الكمية: <b>${fmtNum(num)} ${state.service?.unit_label || ""}</b>\n` +
+      `💰 السعر: <b>$${price.final.toFixed(2)}</b>\n` +
+      `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
+      `اختر الخطوة التالية:`,
+      { inline_keyboard: [
+        [inlineBtn("⚡ الإضافات", `omod_${state.gameId}_${state.serviceId}`)],
+        [inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)],
+        [inlineBtn("🔙 تغيير الكمية", `osvc_${state.gameId}_${state.serviceId}`)],
+      ]}
+    );
+    return;
+  }
+
+  // ── Smart order: add note ──
+  if (state.step === "order_add_note") {
+    userStates[chatId] = { ...state, step: "order_qty", notes: text.trim().substring(0, 500) };
+    await saveState(chatId);
+    await send(chatId,
+      `✅ تم إضافة الملاحظة: <i>"${text.trim().substring(0, 100)}"</i>`,
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+    );
     return;
   }
 

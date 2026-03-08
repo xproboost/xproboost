@@ -770,13 +770,13 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   text += `💳 بعد التأكيد، سيتم إرسال تفاصيل الدفع.`;
 
   const btns: any[][] = [
-    [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
-    [inlineBtn(couponCode ? `🎟 تغيير الكوبون (${couponCode})` : "🎟 إدخال كوبون خصم", `ocoupon_${gameId}_${serviceId}`)],
-    [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
-    [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
+    [inlineBtn("📝 إضافة ملاحظة", `on_${serviceId}`)],
+    [inlineBtn(couponCode ? `🎟 تغيير الكوبون (${couponCode})` : "🎟 إدخال كوبون خصم", `ocp_${serviceId}`)],
+    [inlineBtn("✅ تأكيد الطلب", `oc_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
+    [inlineBtn("🔙 الإضافات", `om_${serviceId}`)],
   ];
   if (couponCode) {
-    btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orcoupon_${gameId}_${serviceId}`)]);
+    btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orc_${serviceId}`)]);
   }
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });

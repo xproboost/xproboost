@@ -224,7 +224,7 @@ const ClientOrder = () => {
         }).select().single();
         if (pkgErr) throw pkgErr;
         
-        const { error } = await supabase.from("orders").insert({
+        const orderPayload: any = {
           bot_user_id: botUserId,
           package_id: newPkg.id,
           service_id: selectedService.id,
@@ -237,8 +237,16 @@ const ClientOrder = () => {
           booster_profit: calculatedPrice.boosterProfit,
           notes: notes || null,
           status: "new",
-        });
+          coupon_code: couponData?.code || null,
+          coupon_discount: calculatedPrice.couponDiscount,
+        };
+        const { error } = await supabase.from("orders").insert(orderPayload);
         if (error) throw error;
+        
+        // Increment coupon used_count
+        if (couponData) {
+          await supabase.from("discount_coupons").update({ used_count: couponData.used_count + 1 }).eq("id", couponData.id);
+        }
       } else {
         const { error } = await supabase.from("orders").insert({
           bot_user_id: botUserId,

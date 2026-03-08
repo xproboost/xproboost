@@ -62,9 +62,6 @@ const Services = () => {
     setOpen(true);
   };
 
-  const saveService = async () => {
-    // handled by ServiceFormDialog
-  };
 
   const toggleService = async (id: string, active: boolean) => {
     await supabase.from("services").update({ is_active: active }).eq("id", id);

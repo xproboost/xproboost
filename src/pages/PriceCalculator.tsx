@@ -178,7 +178,7 @@ const PriceCalculator = () => {
 
   const copyReceipt = () => {
     if (!calc || !selectedService) return;
-    const text = `🎮 ${selectedGameName}\n⚡ ${selectedService.name}\n📊 الكمية: ${formatNumber(quantity)} ${selectedService.unit_label}\n💰 السعر: $${calc.finalPrice.toFixed(2)}\n⏱ الوقت: ~${calc.estHours} ساعة${notes ? `\n📝 ملاحظات: ${notes}` : ""}`;
+    const text = `🎮 ${selectedGameName}\n⚡ ${selectedService.name}\n📊 الكمية: ${formatNumber(quantity)} ${selectedService.unit_label}\n💰 السعر: ${formatBoth(calc.finalPrice)}\n⏱ الوقت: ~${calc.estHours} ساعة${notes ? `\n📝 ملاحظات: ${notes}` : ""}`;
     navigator.clipboard.writeText(text);
     toast.success("تم نسخ الملخص");
   };

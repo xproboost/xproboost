@@ -73,6 +73,13 @@ const Orders = () => {
   }, [filter]);
 
   const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
+    // Get order details for better notification context
+    const { data: orderData } = await supabase
+      .from("orders")
+      .select("*, packages(name, games(name))")
+      .eq("id", orderId)
+      .single();
+
     const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
     if (error) {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
@@ -82,9 +89,16 @@ const Orders = () => {
     const notifications: Promise<any>[] = [];
 
     if (clientTelegramId) {
+      // Custom message for payment confirmation
+      let clientMsg = `📦 <b>تحديث طلبك</b>\n\nتم تغيير حالة طلبك إلى: <b>${statusMsg}</b>`;
+      
+      if (orderData?.status === "pending_payment" && newStatus === "new") {
+        clientMsg = `✅ <b>تم تأكيد الدفع!</b>\n\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\nجاري تعيين معزز لطلبك. سنخبرك فور البدء بالعمل! 🚀`;
+      }
+      
       notifications.push(
         supabase.functions.invoke("telegram-bot", {
-          body: { action: "notify", telegram_id: clientTelegramId, message: `📦 <b>تحديث طلبك</b>\n\nتم تغيير حالة طلبك إلى: <b>${statusMsg}</b>` },
+          body: { action: "notify", telegram_id: clientTelegramId, message: clientMsg },
         })
       );
     }

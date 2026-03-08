@@ -260,6 +260,7 @@ export type Database = {
           last_name: string | null
           linked_auth_user_id: string | null
           telegram_id: number
+          type_changes_count: number
           updated_at: string
           user_type: string
           username: string | null
@@ -272,6 +273,7 @@ export type Database = {
           last_name?: string | null
           linked_auth_user_id?: string | null
           telegram_id: number
+          type_changes_count?: number
           updated_at?: string
           user_type?: string
           username?: string | null
@@ -284,6 +286,7 @@ export type Database = {
           last_name?: string | null
           linked_auth_user_id?: string | null
           telegram_id?: number
+          type_changes_count?: number
           updated_at?: string
           user_type?: string
           username?: string | null

@@ -2125,6 +2125,7 @@ Deno.serve(async (req) => {
       }
 
       await answerCb(callback.id);
+      await loadState(chatId);
 
       // ── Registration ──
       if (data.startsWith("reg_type_")) {

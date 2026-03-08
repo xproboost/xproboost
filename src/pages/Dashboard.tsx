@@ -186,7 +186,7 @@ const Dashboard = () => {
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
           <StatCard title="طلبات جديدة" value={stats.newOrders} icon={Clock} color="bg-gaming-orange/20 text-gaming-orange" />
           <StatCard title="سحوبات معلقة" value={stats.pendingWithdrawals} icon={Wallet} color="bg-destructive/20 text-destructive" />
-          <StatCard title="KYC معلق" value={stats.pendingKYC} icon={UserCheck} color="bg-accent/20 text-accent" />
+          <StatCard title="توثيق معلق" value={stats.pendingKYC} icon={UserCheck} color="bg-accent/20 text-accent" />
           <StatCard title="نزاعات مفتوحة" value={stats.openDisputes} icon={AlertTriangle} color="bg-destructive/20 text-destructive" />
           <StatCard title="مزادات نشطة" value={stats.activeAuctions} icon={Gavel} color="bg-primary/20 text-primary" />
         </div>

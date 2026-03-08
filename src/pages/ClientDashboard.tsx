@@ -12,8 +12,10 @@ import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft,
 import xproLogo from "@/assets/xpro-logo.png";
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+  pending_payment: { label: "بانتظار الدفع", color: "bg-orange-500/20 text-orange-400", icon: Clock },
   new: { label: "جديد", color: "bg-blue-500/20 text-blue-400", icon: Clock },
   in_progress: { label: "قيد التنفيذ", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },
+  delivered: { label: "تم التسليم", color: "bg-purple-500/20 text-purple-400", icon: CheckCircle },
   completed: { label: "مكتمل", color: "bg-green-500/20 text-green-400", icon: CheckCircle },
   cancelled: { label: "ملغي", color: "bg-red-500/20 text-red-400", icon: XCircle },
 };

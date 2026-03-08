@@ -881,7 +881,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
   text += `📋 الرقم: <code>${order.id.slice(0, 8)}</code>\n`;
   text += `🎮 اللعبة: ${order.packages?.games?.name || "-"}\n`;
   text += `📦 الباقة: ${order.packages?.name || "-"}\n`;
-  text += `💲 السعر: $${order.final_price}\n`;
+  text += `💲 السعر: ${fmtPrice(+order.final_price)}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
   if (order.assigned_booster) {
     text += `🎮 المعزز: ${order.assigned_booster.first_name || order.assigned_booster.username || "-"}\n`;
@@ -890,7 +890,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
   text += `📅 التاريخ: ${new Date(order.created_at).toLocaleDateString("ar")}\n`;
 
   if (userType === "booster") {
-    text += `\n💰 ربحك: <b>$${order.booster_profit}</b>\n`;
+    text += `\n💰 ربحك: <b>${fmtPrice(+order.booster_profit)}</b>\n`;
   }
 
   const btns: any[][] = [];

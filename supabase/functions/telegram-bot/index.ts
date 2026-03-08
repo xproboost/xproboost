@@ -2522,7 +2522,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     await saveState(chatId);
     await send(chatId,
       `✅ تم إضافة الملاحظة: <i>"${text.trim().substring(0, 100)}"</i>`,
-      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)]] }
     );
     return;
   }

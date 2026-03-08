@@ -2437,9 +2437,11 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     }
     userStates[chatId] = { ...state, step: "order_qty", quantity: num };
     await saveState(chatId);
-    const price = calcPrice(state.service, num, []);
+    const disc = await getDiscountForQuantity(num);
+    const price = calcPrice(state.service, num, [], disc.discount_percentage);
     await send(chatId,
       `✅ الكمية: <b>${fmtNum(num)} ${state.service?.unit_label || ""}</b>\n` +
+      (disc.discount_percentage > 0 ? `🏷 خصم: <b>-${disc.discount_percentage}%</b>\n` : "") +
       `💰 السعر: <b>${fmtPrice(price.final)}</b>\n` +
       `⏱ الوقت: ~${price.estHours} ساعة\n\n` +
       `اختر الخطوة التالية:`,

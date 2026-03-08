@@ -143,7 +143,11 @@ const ClientOrder = () => {
                         : "border-border/30 bg-secondary/30"
                     )}
                   >
-                    <Gamepad2 className={cn("h-8 w-8 mx-auto mb-2", selectedGame === game.id ? "text-primary" : "text-muted-foreground")} />
+                    {getGameImage(game.name) ? (
+                      <img src={getGameImage(game.name)!} alt={game.name} className="h-12 w-12 mx-auto mb-2 rounded-lg object-contain" />
+                    ) : (
+                      <Gamepad2 className={cn("h-8 w-8 mx-auto mb-2", selectedGame === game.id ? "text-primary" : "text-muted-foreground")} />
+                    )}
                     <p className="font-display font-bold text-sm">{game.name}</p>
                   </button>
                 ))}

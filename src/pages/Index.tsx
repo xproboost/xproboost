@@ -91,8 +91,12 @@ const Index = () => {
         {/* Games ribbon */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.5 }} className="mt-12 flex flex-wrap justify-center gap-3">
           {gameNames.map((game) => (
-            <span key={game} className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary/60 border border-border/50 text-sm text-muted-foreground">
-              <CheckCircle className="h-3.5 w-3.5 text-primary" />
+            <span key={game} className="flex items-center gap-2 px-4 py-2 rounded-full bg-secondary/60 border border-border/50 text-sm text-muted-foreground">
+              {getGameImage(game) ? (
+                <img src={getGameImage(game)!} alt={game} className="h-6 w-6 rounded object-contain" />
+              ) : (
+                <CheckCircle className="h-3.5 w-3.5 text-primary" />
+              )}
               {game}
             </span>
           ))}

@@ -133,7 +133,11 @@ const Packages = () => {
               {games.map((game) => (
                 <div key={game.id} className="flex items-center justify-between rounded-lg bg-secondary/50 p-4">
                   <div className="flex items-center gap-3">
-                    <Gamepad2 className="h-5 w-5 text-primary" />
+                    {getGameImage(game.name) ? (
+                      <img src={getGameImage(game.name)!} alt={game.name} className="h-10 w-10 rounded-lg object-contain" />
+                    ) : (
+                      <Gamepad2 className="h-5 w-5 text-primary" />
+                    )}
                     <div>
                       <p className="font-medium">{game.name}</p>
                       <p className="text-xs text-muted-foreground">{game.description}</p>

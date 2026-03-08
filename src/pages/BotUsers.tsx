@@ -81,6 +81,19 @@ const BotUsers = () => {
         });
       }
 
+      // Log block/unblock activity
+      await (async () => {
+        try {
+          await supabase.from("activity_logs" as any).insert({
+            action_type: newState ? "user_blocked" : "user_unblocked",
+            target_user_id: user.id,
+            target_username: user.username || user.first_name || "مجهول",
+            performed_by: "Admin",
+            details: newState ? "تم حظر المستخدم" : "تم رفع الحظر عن المستخدم",
+          });
+        } catch {}
+      })();
+
       toast({ title: newState ? "تم حظر المستخدم" : "تم رفع الحظر" });
       fetchUsers();
     } catch (err: any) {
@@ -90,13 +103,32 @@ const BotUsers = () => {
     }
   };
 
+  const logActivity = async (actionType: string, user: any, oldValue?: string, newValue?: string, details?: string) => {
+    try {
+      await supabase.from("activity_logs" as any).insert({
+        action_type: actionType,
+        target_user_id: user.id,
+        target_username: user.username || user.first_name || "مجهول",
+        old_value: oldValue || null,
+        new_value: newValue || null,
+        performed_by: "Admin",
+        details: details || null,
+      });
+    } catch {}
+  };
+
   const changeUserType = async (user: any, newType: string) => {
     setChangingType(user.id);
     try {
+      const oldType = user.user_type;
       const { error } = await supabase.from("bot_users").update({ user_type: newType }).eq("id", user.id);
       if (error) throw error;
 
       const label = userTypeLabels[newType] || newType;
+      const oldLabel = userTypeLabels[oldType] || oldType;
+
+      await logActivity("user_type_change", user, oldLabel, label, `تغيير من ${oldLabel} إلى ${label}`);
+
       await supabase.functions.invoke("telegram-bot", {
         body: {
           action: "notify",
@@ -137,6 +169,17 @@ const BotUsers = () => {
   const deleteUser = async (user: any) => {
     setDeleting(user.id);
     try {
+      // Log before delete since user data will be gone
+      try {
+        await supabase.from("activity_logs" as any).insert({
+          action_type: "user_deleted",
+          target_user_id: user.id,
+          target_username: user.username || user.first_name || "مجهول",
+          performed_by: "Admin",
+          details: `حذف المستخدم ${user.username || user.first_name || "مجهول"} (${user.user_type})`,
+        });
+      } catch {}
+
       const { data, error } = await supabase.functions.invoke("manage-users", {
         body: { action: "delete_bot_user", bot_user_id: user.id },
       });

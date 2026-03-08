@@ -135,6 +135,7 @@ const App = () => (
             <Route path="/dashboard/kyc" element={<ProtectedRoute allowedRoles={["admin"]}><AdminKYC /></ProtectedRoute>} />
             <Route path="/dashboard/activity-logs" element={<ProtectedRoute allowedRoles={["admin"]}><ActivityLogs /></ProtectedRoute>} />
             <Route path="/dashboard/ratings" element={<ProtectedRoute allowedRoles={["admin"]}><Ratings /></ProtectedRoute>} />
+            <Route path="/dashboard/payment-methods" element={<ProtectedRoute allowedRoles={["admin"]}><PaymentMethods /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

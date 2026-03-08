@@ -137,8 +137,16 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
   }
 }
 
+// ─── Check if user is admin ────────────────────────────
+async function isAdmin(botUserId: string): Promise<boolean> {
+  const { data: bu } = await supabase.from("bot_users").select("linked_auth_user_id").eq("id", botUserId).single();
+  if (!bu?.linked_auth_user_id) return false;
+  const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
+  return !!role;
+}
+
 // ─── Main Menu ─────────────────────────────────────────
-function mainMenuKeyboard(userType: string) {
+function mainMenuKeyboard(userType: string, showAdmin = false) {
   const base = [
     [inlineBtn("🎮 الخدمات والأسعار", "menu_services"), inlineBtn("📦 طلب جديد", "menu_new_order")],
     [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("💰 محفظتي", "menu_wallet")],
@@ -156,18 +164,23 @@ function mainMenuKeyboard(userType: string) {
     base.push([inlineBtn("📝 عرض حساب للبيع", "menu_sell_account")]);
   }
   base.push([inlineBtn("⚖️ النزاعات", "menu_disputes"), inlineBtn("⚙️ الإعدادات", "menu_settings")]);
+  if (showAdmin) {
+    base.push([inlineBtn("🛡️ لوحة تحكم الأدمن", "admin_panel")]);
+  }
   base.push([inlineBtn("ℹ️ المساعدة", "menu_help")]);
   return { inline_keyboard: base };
 }
 
-async function sendMainMenu(chatId: number, name: string, userType: string) {
+async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {
   const typeLabels: Record<string, string> = { booster: "معزز", client: "عميل", marketer: "مسوّق", seller: "بائع" };
+  const showAdmin = botUserId ? await isAdmin(botUserId) : false;
   await send(
     chatId,
     `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +
-    `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n\n` +
-    `اختر من القائمة:`,
-    mainMenuKeyboard(userType)
+    `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n` +
+    (showAdmin ? `🛡️ <b>صلاحيات الأدمن مفعّلة</b>\n` : "") +
+    `\nاختر من القائمة:`,
+    mainMenuKeyboard(userType, showAdmin)
   );
 }
 
@@ -1311,6 +1324,425 @@ async function showAchievements(chatId: number, msgId: number, botUserId: string
   );
 }
 
+// ─── Admin Panel ───────────────────────────────────────
+async function showAdminPanel(chatId: number, msgId: number, botUserId: string) {
+  if (!await isAdmin(botUserId)) return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("menu_main"));
+
+  // Fetch quick stats
+  const [ordersRes, usersRes, pendingRes, disputesRes] = await Promise.all([
+    supabase.from("orders").select("id", { count: "exact", head: true }),
+    supabase.from("bot_users").select("id", { count: "exact", head: true }),
+    supabase.from("withdraw_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
+  ]);
+
+  const text = `🛡️ <b>لوحة تحكم الأدمن</b>\n\n` +
+    `📦 الطلبات: <b>${ordersRes.count || 0}</b>\n` +
+    `👥 المستخدمين: <b>${usersRes.count || 0}</b>\n` +
+    `💳 سحوبات معلقة: <b>${pendingRes.count || 0}</b>\n` +
+    `⚖️ نزاعات مفتوحة: <b>${disputesRes.count || 0}</b>`;
+
+  await editMsg(chatId, msgId, text, {
+    inline_keyboard: [
+      [inlineBtn("📦 إدارة الطلبات", "adm_orders"), inlineBtn("👥 إدارة المستخدمين", "adm_users")],
+      [inlineBtn("📢 رسالة جماعية", "adm_broadcast"), inlineBtn("💳 طلبات السحب", "adm_withdrawals")],
+      [inlineBtn("📊 إحصائيات", "adm_stats")],
+      [inlineBtn("🏠 الرئيسية", "menu_main")],
+    ],
+  });
+}
+
+// ─── Admin: Orders Management ──────────────────────────
+async function adminShowOrders(chatId: number, msgId: number, filter = "all", page = 1) {
+  const PAGE_SIZE = 5;
+  let query = supabase.from("orders")
+    .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))")
+    .order("created_at", { ascending: false });
+
+  if (filter !== "all") query = query.eq("status", filter);
+
+  const { data: orders } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+
+  if (!orders?.length) return editMsg(chatId, msgId, "📦 لا توجد طلبات.", backBtn("admin_panel"));
+
+  const statusEmoji: Record<string, string> = { new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌", delivered: "📬" };
+  const statusLabel: Record<string, string> = { new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي", delivered: "تم التسليم" };
+
+  let text = `📦 <b>إدارة الطلبات</b> ${filter !== "all" ? `(${statusLabel[filter] || filter})` : ""}\n\n`;
+  const btns: any[][] = [];
+
+  orders.forEach((o, i) => {
+    text += `${i + 1}. ${statusEmoji[o.status] || "📦"} <b>${o.packages?.name || "باقة"}</b>\n`;
+    text += `   🎮 ${o.packages?.games?.name || "-"} | 💲 $${o.final_price} | ${statusLabel[o.status] || o.status}\n`;
+    text += `   📅 ${new Date(o.created_at).toLocaleDateString("ar")}\n\n`;
+    btns.push([inlineBtn(`⚙️ #${o.id.slice(0, 6)} — ${o.packages?.name?.slice(0, 15) || ""}`, `adm_order_${o.id}`)]);
+  });
+
+  // Filter buttons
+  btns.push([
+    inlineBtn("🆕", "adm_orders_f_new"),
+    inlineBtn("⏳", "adm_orders_f_in_progress"),
+    inlineBtn("✅", "adm_orders_f_completed"),
+    inlineBtn("📦 الكل", "adm_orders"),
+  ]);
+
+  // Pagination
+  const navRow: any[] = [];
+  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_orders_p_${filter}_${page - 1}`));
+  if (orders.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_orders_p_${filter}_${page + 1}`));
+  if (navRow.length) btns.push(navRow);
+
+  btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function adminOrderDetail(chatId: number, msgId: number, orderId: string) {
+  const { data: order } = await supabase.from("orders")
+    .select("*, packages(name, price, games:game_id(name)), client:bot_user_id(first_name, username, telegram_id), booster:assigned_booster_id(first_name, username, telegram_id)")
+    .eq("id", orderId).single();
+
+  if (!order) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_orders"));
+
+  const statusLabel: Record<string, string> = { new: "🆕 جديد", in_progress: "⏳ قيد التنفيذ", completed: "✅ مكتمل", cancelled: "❌ ملغي", delivered: "📬 تم التسليم" };
+
+  let text = `📋 <b>تفاصيل الطلب (أدمن)</b>\n\n`;
+  text += `📋 ID: <code>${order.id.slice(0, 8)}</code>\n`;
+  text += `🎮 ${order.packages?.games?.name || "-"} — ${order.packages?.name || "-"}\n`;
+  text += `💲 السعر: $${order.final_price} | ربح المعزز: $${order.booster_profit}\n`;
+  text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
+  text += `👤 العميل: ${order.client?.first_name || order.client?.username || "-"}\n`;
+  text += `🎮 المعزز: ${order.booster?.first_name || order.booster?.username || "غير معيّن"}\n`;
+  text += `📅 ${new Date(order.created_at).toLocaleDateString("ar")}\n`;
+  if (order.notes) text += `📝 ${order.notes}\n`;
+
+  const btns: any[][] = [];
+
+  // Status change buttons
+  if (order.status !== "completed" && order.status !== "cancelled") {
+    const statusOptions: { label: string; value: string }[] = [];
+    if (order.status !== "in_progress") statusOptions.push({ label: "⏳ قيد التنفيذ", value: "in_progress" });
+    if (order.status !== "delivered") statusOptions.push({ label: "📬 تسليم", value: "delivered" });
+    statusOptions.push({ label: "✅ مكتمل", value: "completed" });
+    statusOptions.push({ label: "❌ إلغاء", value: "cancelled" });
+    btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_order_status_${orderId}_${s.value}`)));
+  }
+
+  // Assign booster
+  if (!order.assigned_booster_id) {
+    btns.push([inlineBtn("🎮 تعيين معزز", `adm_order_assign_${orderId}`)]);
+  }
+
+  btns.push([inlineBtn("🔙 الطلبات", "adm_orders"), inlineBtn("🛡️ التحكم", "admin_panel")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: string, newStatus: string) {
+  const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
+  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("adm_orders"));
+
+  // Notify client
+  const { data: order } = await supabase.from("orders")
+    .select("bot_user_id, packages(name), assigned_booster_id").eq("id", orderId).single();
+  if (order) {
+    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
+    const statusLabel: Record<string, string> = { in_progress: "قيد التنفيذ ⏳", completed: "مكتمل ✅", cancelled: "ملغي ❌", delivered: "تم التسليم 📬" };
+    if (client?.telegram_id) {
+      await send(client.telegram_id, `📦 <b>تحديث الطلب</b>\n\n${order.packages?.name || "طلب"}\nالحالة الجديدة: <b>${statusLabel[newStatus] || newStatus}</b>`);
+    }
+  }
+
+  await adminOrderDetail(chatId, msgId, orderId);
+}
+
+async function adminAssignBooster(chatId: number, msgId: number, orderId: string) {
+  // Get order's game to find relevant boosters
+  const { data: order } = await supabase.from("orders").select("packages(game_id)").eq("id", orderId).single();
+  const gameId = order?.packages?.game_id;
+
+  let boosterIds: string[] = [];
+  if (gameId) {
+    const { data: bg } = await supabase.from("booster_games").select("bot_user_id").eq("game_id", gameId);
+    boosterIds = (bg || []).map(b => b.bot_user_id);
+  }
+
+  let query = supabase.from("bot_users").select("id, first_name, username").eq("user_type", "booster").eq("is_blocked", false);
+  if (boosterIds.length > 0) query = query.in("id", boosterIds);
+  const { data: boosters } = await query.limit(10);
+
+  if (!boosters?.length) return editMsg(chatId, msgId, "❌ لا يوجد معززون متاحون.", backBtn(`adm_order_${orderId}`));
+
+  const btns = boosters.map(b => [inlineBtn(`🎮 ${b.first_name || b.username || b.id.slice(0, 6)}`, `adm_assign_${orderId}_${b.id}`)]);
+  btns.push([inlineBtn("🔙 الطلب", `adm_order_${orderId}`)]);
+
+  await editMsg(chatId, msgId, `🎮 <b>اختر معزز للتعيين:</b>`, { inline_keyboard: btns });
+}
+
+async function adminConfirmAssign(chatId: number, msgId: number, orderId: string, boosterId: string) {
+  await supabase.from("orders").update({ assigned_booster_id: boosterId, status: "in_progress" }).eq("id", orderId);
+
+  // Notify booster
+  const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", boosterId).single();
+  const { data: order } = await supabase.from("orders").select("booster_profit, packages(name, games:game_id(name))").eq("id", orderId).single();
+  if (booster?.telegram_id && order) {
+    await send(booster.telegram_id,
+      `🎉 <b>تم تعيينك لطلب جديد!</b>\n\n🎮 ${order.packages?.games?.name || "-"}\n📦 ${order.packages?.name || "-"}\n💰 الربح: $${order.booster_profit}`,
+      { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
+    );
+  }
+
+  await adminOrderDetail(chatId, msgId, orderId);
+}
+
+// ─── Admin: Users Management ───────────────────────────
+async function adminShowUsers(chatId: number, msgId: number, filter = "all", page = 1) {
+  const PAGE_SIZE = 8;
+  let query = supabase.from("bot_users")
+    .select("id, first_name, username, telegram_id, user_type, is_blocked, created_at")
+    .order("created_at", { ascending: false });
+
+  if (filter !== "all") query = query.eq("user_type", filter);
+
+  const { data: users } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+
+  if (!users?.length) return editMsg(chatId, msgId, "👥 لا يوجد مستخدمون.", backBtn("admin_panel"));
+
+  const typeLabels: Record<string, string> = { booster: "🎮", client: "👤", marketer: "📢", seller: "🏪", pending: "⏳" };
+
+  let text = `👥 <b>المستخدمون</b> ${filter !== "all" ? `(${filter})` : ""}\n\n`;
+  const btns: any[][] = [];
+
+  users.forEach((u, i) => {
+    const blocked = u.is_blocked ? "🚫" : "";
+    text += `${i + 1}. ${typeLabels[u.user_type] || "👤"} ${blocked} <b>${u.first_name || u.username || "مستخدم"}</b>\n`;
+    text += `   @${u.username || "-"} | ${u.user_type}\n\n`;
+    btns.push([inlineBtn(`${typeLabels[u.user_type] || "👤"} ${u.first_name || u.username || u.id.slice(0, 6)}`, `adm_user_${u.id}`)]);
+  });
+
+  // Filter
+  btns.push([
+    inlineBtn("🎮 معززين", "adm_users_f_booster"),
+    inlineBtn("👤 عملاء", "adm_users_f_client"),
+    inlineBtn("📢 مسوقين", "adm_users_f_marketer"),
+    inlineBtn("📦 الكل", "adm_users"),
+  ]);
+
+  const navRow: any[] = [];
+  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_users_p_${filter}_${page - 1}`));
+  if (users.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_users_p_${filter}_${page + 1}`));
+  if (navRow.length) btns.push(navRow);
+
+  btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function adminUserDetail(chatId: number, msgId: number, userId: string) {
+  const { data: user } = await supabase.from("bot_users").select("*").eq("id", userId).single();
+  if (!user) return editMsg(chatId, msgId, "❌ المستخدم غير موجود.", backBtn("adm_users"));
+
+  const { count: orderCount } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("bot_user_id", userId);
+  const { data: wallet } = await supabase.from("wallets").select("balance, total_earned").eq("bot_user_id", userId).single();
+
+  const typeLabels: Record<string, string> = { booster: "معزز 🎮", client: "عميل 👤", marketer: "مسوّق 📢", seller: "بائع 🏪" };
+
+  let text = `👤 <b>تفاصيل المستخدم</b>\n\n`;
+  text += `📌 الاسم: ${user.first_name || "-"} ${user.last_name || ""}\n`;
+  text += `📱 يوزر: @${user.username || "-"}\n`;
+  text += `🆔 Telegram: <code>${user.telegram_id}</code>\n`;
+  text += `📌 النوع: ${typeLabels[user.user_type] || user.user_type}\n`;
+  text += `${user.is_blocked ? "🚫 محظور" : "✅ نشط"}\n`;
+  text += `📦 طلبات: ${orderCount || 0}\n`;
+  if (wallet) text += `💰 رصيد: $${wallet.balance} | أرباح: $${wallet.total_earned}\n`;
+  text += `📅 التسجيل: ${new Date(user.created_at).toLocaleDateString("ar")}\n`;
+
+  const btns: any[][] = [];
+  btns.push([inlineBtn(user.is_blocked ? "✅ إلغاء الحظر" : "🚫 حظر", `adm_user_block_${userId}`)]);
+  btns.push([inlineBtn("📩 إرسال رسالة", `adm_user_msg_${userId}`)]);
+  btns.push([inlineBtn("🔙 المستخدمون", "adm_users"), inlineBtn("🛡️ التحكم", "admin_panel")]);
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function adminToggleBlock(chatId: number, msgId: number, userId: string) {
+  const { data: user } = await supabase.from("bot_users").select("is_blocked, telegram_id").eq("id", userId).single();
+  if (!user) return;
+  const newBlocked = !user.is_blocked;
+  await supabase.from("bot_users").update({ is_blocked: newBlocked }).eq("id", userId);
+
+  if (user.telegram_id) {
+    await send(user.telegram_id, newBlocked ? "⛔ تم حظر حسابك من قبل الإدارة." : "✅ تم إلغاء حظر حسابك. يمكنك استخدام البوت مجدداً.");
+  }
+
+  await adminUserDetail(chatId, msgId, userId);
+}
+
+async function adminSendMsgPrompt(chatId: number, msgId: number, userId: string) {
+  userStates[chatId] = { step: "admin_send_msg", targetUserId: userId };
+  await editMsg(chatId, msgId, `📩 <b>إرسال رسالة</b>\n\nاكتب الرسالة التي تريد إرسالها لهذا المستخدم:`);
+}
+
+async function adminSendMsg(chatId: number, text: string) {
+  const state = userStates[chatId];
+  if (!state || state.step !== "admin_send_msg") return;
+
+  const { targetUserId } = state;
+  delete userStates[chatId];
+
+  const { data: target } = await supabase.from("bot_users").select("telegram_id, first_name").eq("id", targetUserId).single();
+  if (!target?.telegram_id) return send(chatId, "❌ لم يتم العثور على المستخدم.");
+
+  await send(target.telegram_id, `📩 <b>رسالة من الإدارة:</b>\n\n${text.trim()}`);
+  await send(chatId, `✅ تم إرسال الرسالة إلى ${target.first_name || "المستخدم"}.`,
+    { inline_keyboard: [[inlineBtn("👥 المستخدمون", "adm_users"), inlineBtn("🛡️ التحكم", "admin_panel")]] }
+  );
+}
+
+// ─── Admin: Broadcast ──────────────────────────────────
+async function adminBroadcastPrompt(chatId: number, msgId: number) {
+  userStates[chatId] = { step: "admin_broadcast" };
+  await editMsg(chatId, msgId, `📢 <b>رسالة جماعية</b>\n\nاكتب الرسالة التي تريد إرسالها لجميع المستخدمين:`);
+}
+
+async function adminSendBroadcast(chatId: number, text: string) {
+  const state = userStates[chatId];
+  if (!state || state.step !== "admin_broadcast") return;
+  delete userStates[chatId];
+
+  const { data: users } = await supabase.from("bot_users").select("telegram_id").eq("is_blocked", false);
+  if (!users?.length) return send(chatId, "❌ لا يوجد مستخدمون.");
+
+  // Save to broadcasts table
+  await supabase.from("broadcasts").insert({
+    message: text.trim(),
+    total_count: users.length,
+    sent_count: 0,
+    status: "sending",
+  });
+
+  let sent = 0;
+  for (const u of users) {
+    try {
+      await send(u.telegram_id, `📢 <b>إعلان:</b>\n\n${text.trim()}`);
+      sent++;
+    } catch (_) { /* skip */ }
+  }
+
+  // Update broadcast record
+  await supabase.from("broadcasts").update({ sent_count: sent, status: "sent" })
+    .eq("message", text.trim()).eq("status", "sending");
+
+  await send(chatId,
+    `✅ <b>تم إرسال الرسالة الجماعية!</b>\n\n📨 وصلت لـ ${sent}/${users.length} مستخدم.`,
+    { inline_keyboard: [[inlineBtn("🛡️ لوحة التحكم", "admin_panel")]] }
+  );
+}
+
+// ─── Admin: Withdrawals ────────────────────────────────
+async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
+  const PAGE_SIZE = 5;
+  const { data: requests } = await supabase.from("withdraw_requests")
+    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+
+  if (!requests?.length) return editMsg(chatId, msgId, "💳 لا توجد طلبات سحب معلقة.", backBtn("admin_panel"));
+
+  const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT" };
+
+  let text = `💳 <b>طلبات السحب المعلقة:</b>\n\n`;
+  const btns: any[][] = [];
+
+  requests.forEach((r, i) => {
+    const user = (r as any).bot_users;
+    text += `${i + 1}. <b>$${r.amount}</b> — ${methodLabels[r.payment_method || ""] || r.payment_method || "-"}\n`;
+    text += `   👤 ${user?.first_name || user?.username || "-"}\n`;
+    text += `   📅 ${new Date(r.created_at).toLocaleDateString("ar")}\n\n`;
+    btns.push([
+      inlineBtn(`✅ قبول $${r.amount}`, `adm_wd_approve_${r.id}`),
+      inlineBtn(`❌ رفض`, `adm_wd_reject_${r.id}`),
+    ]);
+  });
+
+  const navRow: any[] = [];
+  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_wd_p_${page - 1}`));
+  if (requests.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_wd_p_${page + 1}`));
+  if (navRow.length) btns.push(navRow);
+
+  btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
+
+async function adminHandleWithdrawal(chatId: number, msgId: number, requestId: string, approve: boolean) {
+  const newStatus = approve ? "approved" : "rejected";
+  const { data: req } = await supabase.from("withdraw_requests")
+    .select("amount, bot_user_id, wallet_id").eq("id", requestId).single();
+
+  if (!req) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_withdrawals"));
+
+  await supabase.from("withdraw_requests").update({
+    status: newStatus,
+    processed_at: new Date().toISOString(),
+  }).eq("id", requestId);
+
+  if (!approve) {
+    // Return balance
+    const { data: wallet } = await supabase.from("wallets").select("balance, pending_withdrawal").eq("id", req.wallet_id).single();
+    if (wallet) {
+      await supabase.from("wallets").update({
+        balance: wallet.balance + req.amount,
+        pending_withdrawal: Math.max(0, wallet.pending_withdrawal - req.amount),
+      }).eq("id", req.wallet_id);
+    }
+  } else {
+    // Deduct pending
+    const { data: wallet } = await supabase.from("wallets").select("pending_withdrawal, total_withdrawn").eq("id", req.wallet_id).single();
+    if (wallet) {
+      await supabase.from("wallets").update({
+        pending_withdrawal: Math.max(0, wallet.pending_withdrawal - req.amount),
+        total_withdrawn: wallet.total_withdrawn + req.amount,
+      }).eq("id", req.wallet_id);
+    }
+  }
+
+  // Notify user
+  const { data: user } = await supabase.from("bot_users").select("telegram_id").eq("id", req.bot_user_id).single();
+  if (user?.telegram_id) {
+    const msg = approve
+      ? `✅ <b>تمت الموافقة على طلب السحب!</b>\n\n💵 $${req.amount}\nسيتم التحويل قريباً.`
+      : `❌ <b>تم رفض طلب السحب</b>\n\n💵 $${req.amount}\nتم إرجاع المبلغ لمحفظتك.`;
+    await send(user.telegram_id, msg);
+  }
+
+  await adminShowWithdrawals(chatId, msgId);
+}
+
+// ─── Admin: Stats ──────────────────────────────────────
+async function adminShowStats(chatId: number, msgId: number) {
+  const [ordersAll, ordersNew, ordersCompleted, usersAll, revenue, wallets] = await Promise.all([
+    supabase.from("orders").select("id", { count: "exact", head: true }),
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "new"),
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "completed"),
+    supabase.from("bot_users").select("id", { count: "exact", head: true }),
+    supabase.from("orders").select("final_price, commission_amount").eq("status", "completed"),
+    supabase.from("wallets").select("balance, total_earned, total_withdrawn"),
+  ]);
+
+  const totalRevenue = (revenue.data || []).reduce((s: number, o: any) => s + (o.final_price || 0), 0);
+  const totalCommission = (revenue.data || []).reduce((s: number, o: any) => s + (o.commission_amount || 0), 0);
+  const totalWalletBalance = (wallets.data || []).reduce((s: number, w: any) => s + (w.balance || 0), 0);
+
+  const text = `📊 <b>إحصائيات المنصة</b>\n\n` +
+    `📦 إجمالي الطلبات: <b>${ordersAll.count || 0}</b>\n` +
+    `🆕 طلبات جديدة: <b>${ordersNew.count || 0}</b>\n` +
+    `✅ مكتملة: <b>${ordersCompleted.count || 0}</b>\n\n` +
+    `👥 إجمالي المستخدمين: <b>${usersAll.count || 0}</b>\n\n` +
+    `💰 إجمالي الإيرادات: <b>$${totalRevenue.toFixed(2)}</b>\n` +
+    `💵 إجمالي العمولات: <b>$${totalCommission.toFixed(2)}</b>\n` +
+    `🏦 أرصدة المحافظ: <b>$${totalWalletBalance.toFixed(2)}</b>`;
+
+  await editMsg(chatId, msgId, text, backBtn("admin_panel"));
+}
+
 // ─── Help ──────────────────────────────────────────────
 function showHelp(chatId: number, msgId: number) {
   return editMsg(chatId, msgId,
@@ -1361,6 +1793,18 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   // Dispute reason flow
   if (state.step === "dispute_reason") {
     await submitDispute(chatId, text);
+    return;
+  }
+
+  // Admin: send message to user
+  if (state.step === "admin_send_msg") {
+    await adminSendMsg(chatId, text);
+    return;
+  }
+
+  // Admin: broadcast
+  if (state.step === "admin_broadcast") {
+    await adminSendBroadcast(chatId, text);
     return;
   }
 
@@ -1577,7 +2021,7 @@ Deno.serve(async (req) => {
       if (user.user_type === "pending") {
         await showRegistration(message.chat.id, message.from.first_name || "صديقي");
       } else {
-        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type);
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
       }
       return new Response("OK", { headers: corsHeaders });
     }
@@ -1586,7 +2030,7 @@ Deno.serve(async (req) => {
     if (message?.text === "/menu") {
       const user = await ensureUser(message.from);
       if (user && !user.is_blocked) {
-        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type);
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
       }
       return new Response("OK", { headers: corsHeaders });
     }
@@ -1635,10 +2079,11 @@ Deno.serve(async (req) => {
 
       // ── Navigation ──
       else if (data === "menu_main") {
-        delete userStates[chatId]; // Clear any pending state
+        delete userStates[chatId];
+        const adminFlag = await isAdmin(cbUser.id);
         await editMsg(chatId, msgId,
           `🎮 <b>مرحباً ${callback.from.first_name || "صديقي"} في XproBOOST!</b>\n\nاختر من القائمة:`,
-          mainMenuKeyboard(cbUser.user_type || "client")
+          mainMenuKeyboard(cbUser.user_type || "client", adminFlag)
         );
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
@@ -1825,6 +2270,47 @@ Deno.serve(async (req) => {
       else if (data === "settings_lang_ar") {
         await editMsg(chatId, msgId, `✅ اللغة الحالية: العربية`, backBtn("menu_settings"));
       }
+
+      // ── Admin Panel ──
+      else if (data === "admin_panel") { await showAdminPanel(chatId, msgId, cbUser.id); }
+      else if (data === "adm_orders") { await adminShowOrders(chatId, msgId); }
+      else if (data.startsWith("adm_orders_f_")) { await adminShowOrders(chatId, msgId, data.replace("adm_orders_f_", "")); }
+      else if (data.startsWith("adm_orders_p_")) {
+        const parts = data.replace("adm_orders_p_", "").split("_");
+        await adminShowOrders(chatId, msgId, parts[0], parseInt(parts[1]));
+      }
+      else if (data.startsWith("adm_order_status_")) {
+        const parts = data.replace("adm_order_status_", "").split("_");
+        const status = parts.pop()!;
+        const orderId = parts.join("_");
+        await adminChangeOrderStatus(chatId, msgId, orderId, status);
+      }
+      else if (data.startsWith("adm_order_assign_")) { await adminAssignBooster(chatId, msgId, data.replace("adm_order_assign_", "")); }
+      else if (data.startsWith("adm_assign_")) {
+        const rest = data.replace("adm_assign_", "");
+        const lastUnderscore = rest.lastIndexOf("_");
+        // UUID format: both orderId and boosterId are UUIDs separated by _
+        // Split at 36 chars (UUID length)
+        const orderId = rest.slice(0, 36);
+        const boosterId = rest.slice(37);
+        await adminConfirmAssign(chatId, msgId, orderId, boosterId);
+      }
+      else if (data.startsWith("adm_order_")) { await adminOrderDetail(chatId, msgId, data.replace("adm_order_", "")); }
+      else if (data === "adm_users") { await adminShowUsers(chatId, msgId); }
+      else if (data.startsWith("adm_users_f_")) { await adminShowUsers(chatId, msgId, data.replace("adm_users_f_", "")); }
+      else if (data.startsWith("adm_users_p_")) {
+        const parts = data.replace("adm_users_p_", "").split("_");
+        await adminShowUsers(chatId, msgId, parts[0], parseInt(parts[1]));
+      }
+      else if (data.startsWith("adm_user_block_")) { await adminToggleBlock(chatId, msgId, data.replace("adm_user_block_", "")); }
+      else if (data.startsWith("adm_user_msg_")) { await adminSendMsgPrompt(chatId, msgId, data.replace("adm_user_msg_", "")); }
+      else if (data.startsWith("adm_user_")) { await adminUserDetail(chatId, msgId, data.replace("adm_user_", "")); }
+      else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
+      else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
+      else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
+      else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true); }
+      else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
+      else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
       return new Response("OK", { headers: corsHeaders });
     }

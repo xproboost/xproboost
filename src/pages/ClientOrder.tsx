@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, ArrowLeft, Gamepad2, Package, ShoppingCart, Loader2,
   CheckCircle, Zap, Settings2, SlidersHorizontal, DollarSign, Hash,
-  Info, Star, ChevronLeft
+  Info, Star, ChevronLeft, Ticket, Check, X
 } from "lucide-react";
 import { getGameImage } from "@/lib/gameImages";
 import xproLogo from "@/assets/xpro-logo.png";

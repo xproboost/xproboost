@@ -56,7 +56,7 @@ const Dashboard = () => {
     const fetchRecent = async () => {
       const { data } = await supabase
         .from("orders")
-        .select("*, bot_users(username, first_name), packages(name, games(name))")
+        .select("*, bot_users!orders_bot_user_id_fkey(username, first_name), packages(name, games(name))")
         .order("created_at", { ascending: false })
         .limit(5);
       setRecentOrders(data || []);

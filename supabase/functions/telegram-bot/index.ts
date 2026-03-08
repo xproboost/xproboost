@@ -2133,7 +2133,7 @@ Deno.serve(async (req) => {
         await setUserType(chatId, msgId, cbUser.id, type);
       }
       else if (data === "skip_link") {
-        delete userStates[chatId];
+        await clearPersistedState(chatId);
         await editMsg(chatId, msgId, `✅ تم تخطي ربط الحساب.`, mainMenuKeyboard(cbUser.user_type || "client"));
       }
       else if (data === "start_kyc" || data === "kyc_begin") {

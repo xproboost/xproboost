@@ -54,7 +54,7 @@ const Index = () => {
         <img src={xproLogo} alt="XproBOOST" className="h-12 w-auto" />
         <div className="flex gap-3">
           <Button variant="ghost" asChild className="text-muted-foreground hover:text-foreground">
-            <a href="https://t.me/XproBOOST_Bot" target="_blank" rel="noopener">بوت تلجرام</a>
+            <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">بوت تلجرام</a>
           </Button>
           <Button asChild variant="outline" className="border-primary/30 hover:bg-primary/10 font-display">
             <Link to="/login">تسجيل الدخول</Link>

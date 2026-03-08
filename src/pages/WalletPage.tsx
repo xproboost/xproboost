@@ -291,7 +291,7 @@ const WalletPage = () => {
                   return (
                     <TableRow key={wr.id}>
                       <TableCell className="font-medium">{wr.bot_users?.first_name || wr.bot_users?.username || "-"}</TableCell>
-                      <TableCell className="font-bold">${Number(wr.amount).toFixed(2)}</TableCell>
+                      <TableCell className="font-bold">{format(Number(wr.amount))}</TableCell>
                       <TableCell>{wr.payment_method || "-"}</TableCell>
                       <TableCell>
                         <Badge className={`${sc.color}`} variant="secondary">{sc.label}</Badge>

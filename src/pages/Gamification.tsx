@@ -213,7 +213,7 @@ const Gamification = () => {
                       </div>
                       <div className="rounded-lg bg-secondary/50 p-2">
                         <p className="text-muted-foreground">أرباح</p>
-                        <p className="font-bold">${Number(b.total_earnings).toFixed(0)}</p>
+                        <p className="font-bold">{format(Number(b.total_earnings))}</p>
                       </div>
                     </div>
                   </CardContent>

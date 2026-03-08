@@ -162,7 +162,7 @@ const Index = () => {
               </Link>
             </Button>
             <Button size="lg" variant="outline" className="border-primary/30 hover:bg-primary/10 font-display text-lg px-10 py-6" asChild>
-              <a href="https://t.me/XproBOOST_Bot" target="_blank" rel="noopener">
+              <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">
                 أو عبر تلجرام
               </a>
             </Button>

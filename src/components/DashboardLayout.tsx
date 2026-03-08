@@ -68,6 +68,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     <>
       <div className="flex h-16 items-center gap-3 border-b border-border/50 px-4">
         <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto" />
+        <CurrencyToggle className="mr-auto" />
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
         {navItems.map((item, i) => {

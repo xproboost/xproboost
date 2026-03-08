@@ -244,7 +244,7 @@ const Marketplace = () => {
                 <div><Label>الوصف</Label><p className="text-muted-foreground text-sm">{editItem.description || "لا يوجد"}</p></div>
                 <div className="flex gap-4">
                   <div><Label>اللعبة</Label><p>{editItem.games?.name}</p></div>
-                  <div><Label>السعر</Label><p className="text-primary font-bold">${Number(editItem.price).toFixed(2)}</p></div>
+                  <div><Label>السعر</Label><p className="text-primary font-bold">{format(Number(editItem.price))}</p></div>
                 </div>
                 <div><Label>البائع</Label><p>{editItem.seller?.first_name || editItem.seller?.username || "-"}</p></div>
                 {editItem.buyer && <div><Label>المشتري</Label><p>{editItem.buyer?.first_name || editItem.buyer?.username}</p></div>}

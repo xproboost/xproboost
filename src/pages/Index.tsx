@@ -280,9 +280,33 @@ const Index = () => {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-border/30 py-8 text-center">
-        <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto mx-auto mb-3 opacity-60" />
-        <p className="text-muted-foreground text-sm">© 2025 XproBOOST. جميع الحقوق محفوظة.</p>
+      <footer className="relative z-10 border-t border-border/30 py-10">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+            <div>
+              <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto mb-3 opacity-70" />
+              <p className="text-muted-foreground text-sm">أفضل منصة لتعزيز الألعاب في الشرق الأوسط. سريع، آمن، وموثوق.</p>
+            </div>
+            <div>
+              <h4 className="font-display font-bold text-foreground mb-3">روابط سريعة</h4>
+              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <Link to="/login" className="hover:text-primary transition-colors">تسجيل الدخول</Link>
+                <Link to="/login?tab=register" className="hover:text-primary transition-colors">إنشاء حساب</Link>
+                <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener" className="hover:text-primary transition-colors">بوت تلجرام</a>
+              </div>
+            </div>
+            <div>
+              <h4 className="font-display font-bold text-foreground mb-3">تواصل معنا</h4>
+              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener" className="hover:text-primary transition-colors">📱 تلجرام</a>
+                <span>📧 support@xproboost.com</span>
+              </div>
+            </div>
+          </div>
+          <div className="border-t border-border/20 pt-6 text-center">
+            <p className="text-muted-foreground text-sm">© 2025 XproBOOST. جميع الحقوق محفوظة.</p>
+          </div>
+        </div>
       </footer>
     </div>
   );

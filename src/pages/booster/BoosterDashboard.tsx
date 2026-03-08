@@ -134,7 +134,7 @@ const BoosterDashboard = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="font-display font-bold text-gaming-green">${order.booster_profit || 0}</span>
+                      <span className="font-display font-bold text-gaming-green">{format(order.booster_profit || 0)}</span>
                       <Badge variant="outline" className={statusColors[order.status]}>
                         {statusLabels[order.status] || order.status}
                       </Badge>

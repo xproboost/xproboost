@@ -148,7 +148,7 @@ const EmployeeDashboard = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-display font-bold text-sm text-primary">${order.final_price}</span>
+                      <span className="font-display font-bold text-sm text-primary">{format(order.final_price)}</span>
                       <Badge variant="outline" className={statusColors[order.status] || ""}>
                         {statusLabels[order.status] || order.status}
                       </Badge>

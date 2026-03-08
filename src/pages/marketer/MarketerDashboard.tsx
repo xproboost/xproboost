@@ -232,7 +232,7 @@ const MarketerDashboard = () => {
                         {e.orders?.packages?.name && <span className="mr-2 text-xs">{e.orders.packages.name}</span>}
                       </TableCell>
                       <TableCell>{e.commission_rate}%</TableCell>
-                      <TableCell className="font-display font-bold text-gaming-green">${e.amount}</TableCell>
+                      <TableCell className="font-display font-bold text-gaming-green">{format(e.amount)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {new Date(e.created_at).toLocaleDateString("ar")}
                       </TableCell>

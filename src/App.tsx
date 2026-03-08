@@ -30,6 +30,7 @@ import AdminMarketers from "./pages/AdminMarketers";
 import AdminKYC from "./pages/AdminKYC";
 import ActivityLogs from "./pages/ActivityLogs";
 import Ratings from "./pages/Ratings";
+import PaymentMethods from "./pages/PaymentMethods";
 import ClientDashboard from "./pages/ClientDashboard";
 import Leaderboard from "./pages/Leaderboard";
 import ClientOrder from "./pages/ClientOrder";

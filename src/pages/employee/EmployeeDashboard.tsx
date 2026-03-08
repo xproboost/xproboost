@@ -4,6 +4,7 @@ import EmployeeLayout from "@/components/EmployeeLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
 import { ShoppingCart, Users, UserCheck, Activity, Clock, CheckCircle, TrendingUp } from "lucide-react";
 
 const statusLabels: Record<string, string> = {

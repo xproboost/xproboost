@@ -56,6 +56,7 @@ const ClientDashboard = () => {
             <img src={xproLogo} alt="XproBOOST" className="h-9" />
           </Link>
           <div className="flex items-center gap-3">
+            <CurrencyToggle />
             <span className="text-sm text-muted-foreground">{profile?.display_name || user?.email}</span>
             <Button variant="ghost" size="sm" onClick={signOut} className="text-muted-foreground hover:text-destructive">
               <LogOut className="h-4 w-4" />

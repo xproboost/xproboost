@@ -7,7 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { useCurrency } from "@/hooks/useCurrency";
-import { UserCheck, Star } from "lucide-react";
+import { UserCheck, Star, Image } from "lucide-react";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-orange-500/20 text-orange-400",
@@ -147,6 +149,7 @@ const Orders = () => {
                   <TableHead>الباقة</TableHead>
                    <TableHead>السعر</TableHead>
                    <TableHead>الدفع</TableHead>
+                   <TableHead>الإثبات</TableHead>
                    <TableHead>الحالة</TableHead>
                    <TableHead>المعزز</TableHead>
                    <TableHead>التقييم</TableHead>
@@ -157,7 +160,7 @@ const Orders = () => {
               <TableBody>
                 {orders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                       لا توجد طلبات
                     </TableCell>
                   </TableRow>
@@ -171,6 +174,21 @@ const Orders = () => {
                       <TableCell>
                         {order.payment_methods ? (
                           <span className="text-xs">{order.payment_methods.icon} {order.payment_methods.name_ar}</span>
+                        ) : <span className="text-xs text-muted-foreground">—</span>}
+                      </TableCell>
+                      <TableCell>
+                        {order.payment_proof_url ? (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
+                                <Image className="h-3.5 w-3.5 text-primary" />
+                                عرض
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-lg">
+                              <img src={order.payment_proof_url} alt="إثبات الدفع" className="w-full rounded-lg" />
+                            </DialogContent>
+                          </Dialog>
                         ) : <span className="text-xs text-muted-foreground">—</span>}
                       </TableCell>
                       <TableCell>

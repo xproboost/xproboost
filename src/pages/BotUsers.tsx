@@ -169,6 +169,17 @@ const BotUsers = () => {
   const deleteUser = async (user: any) => {
     setDeleting(user.id);
     try {
+      // Log before delete since user data will be gone
+      try {
+        await supabase.from("activity_logs" as any).insert({
+          action_type: "user_deleted",
+          target_user_id: user.id,
+          target_username: user.username || user.first_name || "مجهول",
+          performed_by: "Admin",
+          details: `حذف المستخدم ${user.username || user.first_name || "مجهول"} (${user.user_type})`,
+        });
+      } catch {}
+
       const { data, error } = await supabase.functions.invoke("manage-users", {
         body: { action: "delete_bot_user", bot_user_id: user.id },
       });

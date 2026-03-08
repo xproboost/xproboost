@@ -17,6 +17,7 @@ const roleLabels: Record<string, string> = {
   booster: "معزز",
   client: "عميل",
   seller: "بائع",
+  marketer: "مسوّق",
 };
 
 const roleColors: Record<string, string> = {
@@ -25,6 +26,7 @@ const roleColors: Record<string, string> = {
   booster: "bg-gaming-green/20 text-gaming-green",
   client: "bg-yellow-500/20 text-yellow-400",
   seller: "bg-purple-500/20 text-purple-400",
+  marketer: "bg-orange-500/20 text-orange-400",
 };
 
 type UserWithRole = {

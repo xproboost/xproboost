@@ -1255,16 +1255,21 @@ async function submitDispute(chatId: number, reason: string) {
 // ─── Settings ──────────────────────────────────────────
 async function showSettings(chatId: number, msgId: number, botUserId: string, userType: string) {
   const { data: botUser } = await supabase.from("bot_users").select("*").eq("id", botUserId).single();
+  const changesLeft = 2 - (botUser?.type_changes_count || 0);
 
   let text = `⚙️ <b>الإعدادات</b>\n\n`;
   text += `👤 الاسم: ${botUser?.first_name || "-"} ${botUser?.last_name || ""}\n`;
   text += `📱 يوزر: @${botUser?.username || "-"}\n`;
   text += `📌 النوع: ${userType}\n`;
   text += `🔗 مربوط بالموقع: ${botUser?.linked_auth_user_id ? "✅" : "❌"}\n`;
+  text += `🔄 تغييرات النوع المتبقية: <b>${Math.max(changesLeft, 0)}/2</b>\n`;
 
   const btns: any[][] = [];
   if (!botUser?.linked_auth_user_id) {
     btns.push([inlineBtn("🔗 ربط حساب الموقع", "settings_link")]);
+  }
+  if (changesLeft > 0) {
+    btns.push([inlineBtn("🔄 تغيير نوع الحساب", "settings_change_type")]);
   }
   if (userType === "client") {
     btns.push([inlineBtn("🔄 تحويل لبائع", "settings_become_seller")]);
@@ -1774,6 +1779,46 @@ Deno.serve(async (req) => {
         await editMsg(chatId, msgId, `🔗 <b>ربط الحساب</b>\n\nأرسل الإيميل المسجل به في الموقع:`);
       }
       else if (data === "settings_become_seller") { await becomeSeller(chatId, msgId, cbUser.id); }
+      else if (data === "settings_change_type") {
+        const { data: bu } = await supabase.from("bot_users").select("type_changes_count, user_type").eq("id", cbUser.id).single();
+        const changesLeft = 2 - (bu?.type_changes_count || 0);
+        if (changesLeft <= 0) {
+          await editMsg(chatId, msgId, `❌ لقد استنفدت محاولات تغيير النوع (2/2).`, backBtn("menu_settings"));
+        } else {
+          const currentType = bu?.user_type || "client";
+          const types = [
+            { label: "🎮 معزز (Booster)", value: "booster" },
+            { label: "👤 عميل (Client)", value: "client" },
+            { label: "📢 مسوّق (Marketer)", value: "marketer" },
+          ].filter(t => t.value !== currentType);
+          await editMsg(chatId, msgId,
+            `🔄 <b>تغيير نوع الحساب</b>\n\nالنوع الحالي: <b>${currentType}</b>\nالمحاولات المتبقية: <b>${changesLeft}/2</b>\n\n⚠️ اختر النوع الجديد بعناية:`,
+            { inline_keyboard: [
+              ...types.map(t => [inlineBtn(t.label, `settings_set_type_${t.value}`)]),
+              [inlineBtn("❌ إلغاء", "menu_settings")],
+            ]}
+          );
+        }
+      }
+      else if (data.startsWith("settings_set_type_")) {
+        const newType = data.replace("settings_set_type_", "");
+        const { data: bu } = await supabase.from("bot_users").select("type_changes_count").eq("id", cbUser.id).single();
+        const changesLeft = 2 - (bu?.type_changes_count || 0);
+        if (changesLeft <= 0) {
+          await editMsg(chatId, msgId, `❌ لقد استنفدت محاولات تغيير النوع.`, backBtn("menu_settings"));
+        } else {
+          await supabase.from("bot_users").update({
+            user_type: newType,
+            type_changes_count: (bu?.type_changes_count || 0) + 1,
+          }).eq("id", cbUser.id);
+          const remaining = changesLeft - 1;
+          const typeLabels: Record<string, string> = { booster: "معزز", client: "عميل", marketer: "مسوّق", seller: "بائع" };
+          await editMsg(chatId, msgId,
+            `✅ <b>تم تغيير نوع حسابك إلى: ${typeLabels[newType] || newType}</b>\n\n🔄 المحاولات المتبقية: <b>${remaining}/2</b>`,
+            { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
+          );
+        }
+      }
       else if (data === "settings_lang_en") {
         await editMsg(chatId, msgId, `🌐 English support coming soon!\n\nCurrently, the bot operates in Arabic.`, backBtn("menu_settings"));
       }

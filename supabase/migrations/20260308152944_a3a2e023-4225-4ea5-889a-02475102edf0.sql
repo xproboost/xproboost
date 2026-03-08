@@ -1,0 +1,1 @@
+ALTER TABLE public.bot_users ADD COLUMN type_changes_count integer NOT NULL DEFAULT 0;

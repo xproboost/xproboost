@@ -121,6 +121,7 @@ const App = () => (
             <Route path="/dashboard/chat" element={<ProtectedRoute allowedRoles={["admin"]}><AdminChat /></ProtectedRoute>} />
             <Route path="/dashboard/roles" element={<ProtectedRoute allowedRoles={["admin"]}><RoleManagement /></ProtectedRoute>} />
             <Route path="/dashboard/marketers" element={<ProtectedRoute allowedRoles={["admin"]}><AdminMarketers /></ProtectedRoute>} />
+            <Route path="/dashboard/kyc" element={<ProtectedRoute allowedRoles={["admin"]}><AdminKYC /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />
           </Routes>

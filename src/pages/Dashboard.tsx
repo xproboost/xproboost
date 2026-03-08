@@ -163,8 +163,8 @@ const Dashboard = () => {
           </h2>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
             <StatCard title="طلبات اليوم" value={stats.todayOrders} icon={ShoppingCart} color="bg-gaming-orange/20 text-gaming-orange" />
-            <StatCard title="إيرادات اليوم" value={`$${stats.todayRevenue.toFixed(0)}`} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
-            <StatCard title="عمولة اليوم" value={`$${stats.todayCommission.toFixed(0)}`} icon={TrendingUp} color="bg-primary/20 text-primary" />
+            <StatCard title="إيرادات اليوم" value={format(stats.todayRevenue)} icon={DollarSign} color="bg-gaming-green/20 text-gaming-green" />
+            <StatCard title="عمولة اليوم" value={format(stats.todayCommission)} icon={TrendingUp} color="bg-primary/20 text-primary" />
             <StatCard title="المستخدمين" value={stats.users} icon={Users} color="bg-accent/20 text-accent" subtitle={`${stats.boosters} معزز · ${stats.clients} عميل`} />
           </div>
         </div>

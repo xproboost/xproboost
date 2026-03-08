@@ -1901,6 +1901,15 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     if (handled) return;
   }
 
+  // Rating comment flow
+  if (state.step === "rating_comment") {
+    const { orderId, ratingValue, clientBotUserId } = state;
+    const comment = text.trim().substring(0, 500);
+    await clearPersistedState(chatId);
+    await submitRating(chatId, null, orderId, ratingValue, clientBotUserId, comment);
+    return;
+  }
+
   // Withdraw details flow
   if (state.step === "withdraw_details") {
     await submitWithdrawRequest(chatId, text);

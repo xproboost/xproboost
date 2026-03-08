@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
+import CurrencyToggle from "@/components/CurrencyToggle";
 import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle } from "lucide-react";
 import xproLogo from "@/assets/xpro-logo.png";
 

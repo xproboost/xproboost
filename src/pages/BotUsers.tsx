@@ -225,7 +225,13 @@ const BotUsers = () => {
                       <TableCell>
                         <Select
                           value={user.user_type}
-                          onValueChange={(val) => changeUserType(user, val)}
+                          onValueChange={(val) => {
+                            if (val === "admin") {
+                              setAdminConfirm({ user, type: val });
+                            } else {
+                              changeUserType(user, val);
+                            }
+                          }}
                           disabled={changingType === user.id}
                         >
                           <SelectTrigger className="h-8 w-28 text-xs">

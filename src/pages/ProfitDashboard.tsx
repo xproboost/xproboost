@@ -100,10 +100,10 @@ const ProfitDashboard = () => {
 
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard title="إجمالي الإيرادات" value={`$${totalRevenue.toFixed(2)}`} icon={DollarSign} color="gaming-green" />
-          <StatCard title="عمولة المنصة" value={`$${totalCommission.toFixed(2)}`} icon={TrendingUp} color="primary" />
-          <StatCard title="أرباح البوسترز" value={`$${totalBoosterProfit.toFixed(2)}`} icon={Star} color="gaming-orange" />
-          <StatCard title="متوسط قيمة الطلب" value={`$${avgOrderValue.toFixed(2)}`} sub={`${orders.length} طلب إجمالي`} icon={ShoppingCart} color="primary" />
+          <StatCard title="إجمالي الإيرادات" value={format(totalRevenue)} icon={DollarSign} color="gaming-green" />
+          <StatCard title="عمولة المنصة" value={format(totalCommission)} icon={TrendingUp} color="primary" />
+          <StatCard title="أرباح المعززين" value={format(totalBoosterProfit)} icon={Star} color="gaming-orange" />
+          <StatCard title="متوسط قيمة الطلب" value={format(avgOrderValue)} sub={`${orders.length} طلب إجمالي`} icon={ShoppingCart} color="primary" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

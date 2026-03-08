@@ -201,7 +201,7 @@ const Leaderboard = () => {
                         </div>
                         <div className="rounded-lg bg-secondary/50 p-2">
                           <p className="text-xs text-muted-foreground">أرباح</p>
-                          <p className="font-bold">${b.total_earnings.toFixed(0)}</p>
+                          <p className="font-bold">{b.total_earnings > 0 ? `$${b.total_earnings.toFixed(0)}` : "0"}</p>
                         </div>
                         <div className="rounded-lg bg-secondary/50 p-2">
                           <p className="text-xs text-muted-foreground">النقاط</p>

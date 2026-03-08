@@ -239,7 +239,7 @@ const Auctions = () => {
                 {auctionBids.map((b) => (
                   <TableRow key={b.id}>
                     <TableCell>{b.booster?.first_name || b.booster?.username || "-"}</TableCell>
-                    <TableCell className="font-bold text-primary">${Number(b.bid_amount).toFixed(0)}</TableCell>
+                    <TableCell className="font-bold text-primary">{format(Number(b.bid_amount))}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{b.message || "-"}</TableCell>
                     <TableCell>
                       {selectedAuction?.status === "active" && (

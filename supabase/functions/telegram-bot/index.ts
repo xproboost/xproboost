@@ -526,41 +526,51 @@ function calcPrice(service: any, qty: number, mods: any[]) {
 
 // ─── New Order Flow ────────────────────────────────────
 async function showOrderServices(chatId: number, msgId: number, gameId: string) {
-  const { data: services } = await supabase.from("services")
-    .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate")
-    .eq("game_id", gameId).eq("is_active", true).order("sort_order");
-  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+  console.log(`[showOrderServices] START gameId=${gameId} chatId=${chatId} msgId=${msgId}`);
+  try {
+    const { data: services, error: svcErr } = await supabase.from("services")
+      .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate")
+      .eq("game_id", gameId).eq("is_active", true).order("sort_order");
+    const { data: game, error: gameErr } = await supabase.from("games").select("name").eq("id", gameId).single();
 
-  if (!services?.length) {
-    return editMsg(chatId, msgId,
-      `❌ لا توجد خدمات متاحة لـ <b>${game?.name || "هذه اللعبة"}</b> حالياً.`,
-      backBtn("menu_new_order"));
+    console.log(`[showOrderServices] services=${services?.length || 0} svcErr=${JSON.stringify(svcErr)} gameErr=${JSON.stringify(gameErr)} game=${game?.name}`);
+
+    if (!services?.length) {
+      return editMsg(chatId, msgId,
+        `❌ لا توجد خدمات متاحة لـ <b>${game?.name || "هذه اللعبة"}</b> حالياً.`,
+        backBtn("menu_new_order"));
+    }
+
+    const typeIcons: Record<string, string> = {
+      rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
+      trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
+    };
+
+    let text = `🎮 <b>${game?.name} — اختر الخدمة</b>\n\n`;
+    text += `━━━━━━━━━━━━━━━━━━\n`;
+    services.forEach((s) => {
+      const icon = typeIcons[s.service_type] || "⚡";
+      const qc = getQuantityConfig(s);
+      text += `${icon} <b>${s.name}</b>\n`;
+      text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"}`;
+      text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
+      if (s.description) text += `   📝 <i>${s.description}</i>\n`;
+      text += `\n`;
+    });
+
+    const btns = services.map(s => {
+      const icon = typeIcons[s.service_type] || "⚡";
+      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `osvc_${gameId}_${s.id}`)];
+    });
+    btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
+
+    console.log(`[showOrderServices] text length=${text.length}, btns=${btns.length}`);
+    const result = await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+    console.log(`[showOrderServices] editMsg result ok=${result?.ok} desc=${result?.description}`);
+  } catch (err) {
+    console.error(`[showOrderServices] EXCEPTION:`, err);
+    await send(chatId, "❌ حدث خطأ أثناء تحميل الخدمات. حاول مرة أخرى.");
   }
-
-  const typeIcons: Record<string, string> = {
-    rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
-    trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
-  };
-
-  let text = `🎮 <b>${game?.name} — اختر الخدمة</b>\n\n`;
-  text += `━━━━━━━━━━━━━━━━━━\n`;
-  services.forEach((s) => {
-    const icon = typeIcons[s.service_type] || "⚡";
-    const qc = getQuantityConfig(s);
-    text += `${icon} <b>${s.name}</b>\n`;
-    text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"}`;
-    text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
-    if (s.description) text += `   📝 <i>${s.description}</i>\n`;
-    text += `\n`;
-  });
-
-  const btns = services.map(s => {
-    const icon = typeIcons[s.service_type] || "⚡";
-    return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `osvc_${gameId}_${s.id}`)];
-  });
-  btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
-
-  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 async function showOrderQuantity(chatId: number, msgId: number, gameId: string, serviceId: string) {

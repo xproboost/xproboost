@@ -72,6 +72,7 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode;
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
+      <CurrencyProvider>
       <TooltipProvider>
         <Toaster />
         <Sonner />

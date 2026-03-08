@@ -205,7 +205,7 @@ const Orders = () => {
                       <TableCell>
                         <Select
                           value={order.status}
-                          onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id)}
+                          onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
                         >
                           <SelectTrigger className="w-32 h-8 text-xs">
                             <SelectValue />

@@ -119,7 +119,7 @@ const Marketplace = () => {
           </CardContent></Card>
           <Card><CardContent className="flex items-center gap-3 pt-6">
             <ShieldCheck className="h-8 w-8 text-blue-400" />
-            <div><p className="text-sm text-muted-foreground">ضمان محتجز</p><p className="text-2xl font-bold">${heldEscrow.toFixed(0)}</p></div>
+            <div><p className="text-sm text-muted-foreground">ضمان محتجز</p><p className="text-2xl font-bold">{format(heldEscrow)}</p></div>
           </CardContent></Card>
         </div>
 

@@ -190,7 +190,7 @@ const Marketplace = () => {
 
         {/* Escrow Transactions */}
         <Card>
-          <CardHeader><CardTitle>معاملات الضمان (Escrow)</CardTitle></CardHeader>
+          <CardHeader><CardTitle>معاملات الضمان</CardTitle></CardHeader>
           <CardContent>
             <Table>
               <TableHeader>

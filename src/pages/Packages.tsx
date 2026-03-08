@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, Gamepad2 } from "lucide-react";
+import { getGameImage } from "@/lib/gameImages";
 
 const Packages = () => {
   const [games, setGames] = useState<any[]>([]);

@@ -214,7 +214,9 @@ const PriceCalculator = () => {
     const subtotal = base + modAmount;
     const discount = getDiscountForQty(q);
     const discountAmount = subtotal * (discount.discount_percentage / 100);
-    const rawFinal = subtotal - discountAmount;
+    const afterQtyDiscount = subtotal - discountAmount;
+    const couponDiscount = getCouponDiscount(afterQtyDiscount);
+    const rawFinal = afterQtyDiscount - couponDiscount;
     const finalPrice = Math.max(rawFinal, MIN_ORDER);
     const commRate = +service.commission_rate / 100;
     const commissionAmount = finalPrice * commRate;
@@ -222,7 +224,7 @@ const PriceCalculator = () => {
     const estHours = Math.ceil(q * +service.difficulty_multiplier * (selMods.length > 0 ? 0.8 : 1) * 6);
     const perUnit = q > 0 ? finalPrice / q : 0;
 
-    return { base, modAmount, modPct: totalModPct, subtotal, discountName: discount.name, discountPct: discount.discount_percentage, discountAmount, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
+    return { base, modAmount, modPct: totalModPct, subtotal, discountName: discount.name, discountPct: discount.discount_percentage, discountAmount, couponDiscount, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
   };
 
   const calc = computePrice();

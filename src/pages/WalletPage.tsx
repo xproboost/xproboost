@@ -168,7 +168,7 @@ const WalletPage = () => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">إجمالي الأرباح</p>
-                <p className="font-display text-2xl font-bold">${totalEarned.toFixed(2)}</p>
+                <p className="font-display text-2xl font-bold">{format(totalEarned)}</p>
               </div>
             </CardContent>
           </Card>

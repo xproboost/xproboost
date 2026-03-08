@@ -143,6 +143,13 @@ const PriceCalculator = () => {
     setSelectedModifiers((prev) => prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]);
   };
 
+  const getDiscountForQty = (qty: number) => {
+    if (!discountTiers.length) return { name: "", discount_percentage: 0 };
+    const sorted = [...discountTiers].sort((a, b) => +b.min_quantity - +a.min_quantity);
+    const tier = sorted.find((t: any) => qty >= +t.min_quantity && (t.max_quantity === null || qty <= +t.max_quantity));
+    return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
+  };
+
   const computePrice = (svc?: any, qty?: number, mods?: string[]) => {
     const service = svc || selectedService;
     const q = qty ?? quantity;
@@ -153,7 +160,10 @@ const PriceCalculator = () => {
     const activeModifiers = modifiers.filter((m) => selMods.includes(m.id));
     const totalModPct = activeModifiers.reduce((acc: number, m: any) => acc + +m.percentage_increase, 0);
     const modAmount = base * (totalModPct / 100);
-    const rawFinal = base + modAmount;
+    const subtotal = base + modAmount;
+    const discount = getDiscountForQty(q);
+    const discountAmount = subtotal * (discount.discount_percentage / 100);
+    const rawFinal = subtotal - discountAmount;
     const finalPrice = Math.max(rawFinal, MIN_ORDER);
     const commRate = +service.commission_rate / 100;
     const commissionAmount = finalPrice * commRate;
@@ -161,7 +171,7 @@ const PriceCalculator = () => {
     const estHours = Math.ceil(q * +service.difficulty_multiplier * (selMods.length > 0 ? 0.8 : 1) * 6);
     const perUnit = q > 0 ? finalPrice / q : 0;
 
-    return { base, modAmount, modPct: totalModPct, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
+    return { base, modAmount, modPct: totalModPct, subtotal, discountName: discount.name, discountPct: discount.discount_percentage, discountAmount, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
   };
 
   const calc = computePrice();

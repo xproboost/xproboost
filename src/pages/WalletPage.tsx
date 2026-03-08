@@ -337,7 +337,7 @@ const WalletPage = () => {
                   </div>
                   <div className="rounded-lg bg-secondary/50 p-3">
                     <p className="text-xs text-muted-foreground">الرصيد الحالي</p>
-                    <p className="font-bold">${Number(selectedRequest.wallets?.balance || 0).toFixed(2)}</p>
+                    <p className="font-bold">{format(Number(selectedRequest.wallets?.balance || 0))}</p>
                   </div>
                 </div>
                 {selectedRequest.payment_details && (

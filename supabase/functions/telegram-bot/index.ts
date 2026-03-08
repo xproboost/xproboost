@@ -3017,10 +3017,13 @@ Deno.serve(async (req) => {
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
       else if (data.startsWith("game_order_")) { console.log(`[CB] game_order_ detected, data=${data}`); await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
-      // ── Smart order flow ──
-      else if (data.startsWith("osvc_")) {
-        const parts = data.replace("osvc_", "").split("_");
-        await showOrderQuantity(chatId, msgId, parts[0], parts[1]);
+      // ── Smart order flow (short callbacks to stay under 64-byte Telegram limit) ──
+      // os_{serviceId} = select service & show quantity
+      else if (data.startsWith("os_")) {
+        const serviceId = data.replace("os_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await showOrderQuantity(chatId, msgId, gameId, serviceId);
       }
       else if (data.startsWith("oqty_")) {
         const val = data.replace("oqty_", "");
@@ -3041,9 +3044,12 @@ Deno.serve(async (req) => {
           }
         }
       }
-      else if (data.startsWith("omod_")) {
-        const parts = data.replace("omod_", "").split("_");
-        await showOrderModifiers(chatId, msgId, parts[0], parts[1]);
+      // om_{serviceId} = show modifiers
+      else if (data.startsWith("om_")) {
+        const serviceId = data.replace("om_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await showOrderModifiers(chatId, msgId, gameId, serviceId);
       }
       else if (data.startsWith("otoggle_")) {
         const modId = data.replace("otoggle_", "");
@@ -3058,42 +3064,52 @@ Deno.serve(async (req) => {
           await showOrderModifiers(chatId, msgId, state.gameId, state.serviceId);
         }
       }
-      else if (data.startsWith("osum_")) {
-        const parts = data.replace("osum_", "").split("_");
-        await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+      // ou_{serviceId} = show order summary
+      else if (data.startsWith("ou_")) {
+        const serviceId = data.replace("ou_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await showOrderSummary(chatId, msgId, gameId, serviceId);
       }
-      else if (data.startsWith("onote_")) {
+      // on_{serviceId} = add note
+      else if (data.startsWith("on_")) {
+        const serviceId = data.replace("on_", "");
         const state = userStates[chatId];
         if (state) {
           userStates[chatId] = { ...state, step: "order_add_note" };
           await saveState(chatId);
-          const parts = data.replace("onote_", "").split("_");
           await editMsg(chatId, msgId, `📝 <b>إضافة ملاحظة</b>\n\nاكتب ملاحظتك (مثلاً: الرانك الحالي، معلومات الحساب):`,
-            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${serviceId}`)]] });
         }
       }
-      else if (data.startsWith("ocoupon_")) {
+      // ocp_{serviceId} = enter coupon
+      else if (data.startsWith("ocp_")) {
+        const serviceId = data.replace("ocp_", "");
         const state = userStates[chatId];
         if (state) {
-          const parts = data.replace("ocoupon_", "").split("_");
           userStates[chatId] = { ...state, step: "order_enter_coupon" };
           await saveState(chatId);
           await editMsg(chatId, msgId, `🎟 <b>إدخال كوبون خصم</b>\n\nأرسل كود الكوبون:`,
-            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${serviceId}`)]] });
         }
       }
-      else if (data.startsWith("orcoupon_")) {
+      // orc_{serviceId} = remove coupon
+      else if (data.startsWith("orc_")) {
+        const serviceId = data.replace("orc_", "");
         const state = userStates[chatId];
         if (state) {
-          const parts = data.replace("orcoupon_", "").split("_");
+          const gameId = state.orderGameId || state.gameId;
           userStates[chatId] = { ...state, couponCode: null };
           await saveState(chatId);
-          await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+          if (gameId) await showOrderSummary(chatId, msgId, gameId, serviceId);
         }
       }
-      else if (data.startsWith("oconfirm_")) {
-        const parts = data.replace("oconfirm_", "").split("_");
-        await placeSmartOrder(chatId, msgId, parts[0], parts[1], cbUser.id);
+      // oc_{serviceId} = confirm order
+      else if (data.startsWith("oc_")) {
+        const serviceId = data.replace("oc_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        if (gameId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id);
       }
       // ── Payment confirmation ──
       else if (data.startsWith("payment_confirm_")) {

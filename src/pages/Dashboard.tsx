@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useCurrency } from "@/hooks/useCurrency";
 import {
   Users, ShoppingCart, CheckCircle, Clock, DollarSign, TrendingUp,
   Wallet, AlertTriangle, Gavel, Store, UserCheck, ArrowUpRight, ArrowDownRight

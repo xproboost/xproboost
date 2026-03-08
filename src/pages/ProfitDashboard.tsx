@@ -168,7 +168,7 @@ const ProfitDashboard = () => {
                         <span>{t.label}</span>
                         <div className="flex gap-3">
                           <Badge variant="outline" className="text-xs">{t.count} طلب</Badge>
-                          <span className="font-mono text-gaming-green">${t.revenue.toFixed(2)}</span>
+                          <span className="font-mono text-gaming-green">{format(t.revenue)}</span>
                         </div>
                       </div>
                       <div className="h-2 bg-muted rounded-full overflow-hidden">

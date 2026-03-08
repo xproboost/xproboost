@@ -12,8 +12,10 @@ import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft,
 import xproLogo from "@/assets/xpro-logo.png";
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+  pending_payment: { label: "بانتظار الدفع", color: "bg-orange-500/20 text-orange-400", icon: Clock },
   new: { label: "جديد", color: "bg-blue-500/20 text-blue-400", icon: Clock },
   in_progress: { label: "قيد التنفيذ", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },
+  delivered: { label: "تم التسليم", color: "bg-purple-500/20 text-purple-400", icon: CheckCircle },
   completed: { label: "مكتمل", color: "bg-green-500/20 text-green-400", icon: CheckCircle },
   cancelled: { label: "ملغي", color: "bg-red-500/20 text-red-400", icon: XCircle },
 };
@@ -29,12 +31,20 @@ const ClientDashboard = () => {
     if (!user) return;
 
     const fetchData = async () => {
-      const [profileRes, ordersRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("user_id", user.id).single(),
-        supabase.from("orders").select("*, packages(name, game_id, games:game_id(name)), services:service_id(name, unit_label, pricing_type)").order("created_at", { ascending: false }),
-      ]);
+      // First get profile
+      const profileRes = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
       setProfile(profileRes.data);
-      setOrders(ordersRes.data || []);
+
+      // Find linked bot_user to filter orders
+      const { data: botUser } = await supabase.from("bot_users").select("id").eq("linked_auth_user_id", user.id).single();
+      
+      if (botUser) {
+        const ordersRes = await supabase.from("orders")
+          .select("*, packages(name, game_id, games:game_id(name)), services:service_id(name, unit_label, pricing_type)")
+          .eq("bot_user_id", botUser.id)
+          .order("created_at", { ascending: false });
+        setOrders(ordersRes.data || []);
+      }
       setLoading(false);
     };
 

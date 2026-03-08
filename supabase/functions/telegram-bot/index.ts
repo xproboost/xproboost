@@ -2477,7 +2477,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       await clearPersistedState(chatId);
       await send(chatId, 
         `✅ <b>تم ربط حسابك بالموقع بنجاح!</b>\n\nالآن يمكنك رؤية طلباتك ومحادثاتك من الموقع أيضاً.`, 
-        getMenuKeyboard(botUser.user_type)
+        getMenuKeyboard(botUser.user_type || "client")
       );
     } else {
       await send(chatId, `⚠️ لم يتم العثور على حساب بهذا الإيميل.\n\nتأكد من التسجيل أولاً في الموقع:\n🌐 https://xproboost.lovable.app/login`,

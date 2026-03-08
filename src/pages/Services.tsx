@@ -63,25 +63,7 @@ const Services = () => {
   };
 
   const saveService = async () => {
-    if (!form.game_id || !form.name) {
-      toast({ title: "خطأ", description: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
-      return;
-    }
-    const payload = {
-      ...form,
-      max_price: form.max_price || null,
-    };
-    const { error } = editing
-      ? await supabase.from("services").update(payload).eq("id", editing.id)
-      : await supabase.from("services").insert(payload);
-
-    if (error) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
-      return;
-    }
-    toast({ title: "تم الحفظ", description: editing ? "تم تعديل الخدمة" : "تمت إضافة الخدمة" });
-    setOpen(false);
-    fetchData();
+    // handled by ServiceFormDialog
   };
 
   const toggleService = async (id: string, active: boolean) => {

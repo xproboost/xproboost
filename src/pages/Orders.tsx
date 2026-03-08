@@ -25,6 +25,7 @@ const statusLabels: Record<string, string> = {
 const Orders = () => {
   const [orders, setOrders] = useState<any[]>([]);
   const [boosters, setBoosters] = useState<any[]>([]);
+  const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
 
   const fetchOrders = async () => {

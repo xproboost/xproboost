@@ -260,11 +260,11 @@ const Marketplace = () => {
             {selectedEscrow && (
               <div className="space-y-4">
                 <div className="flex justify-between">
-                  <span>المبلغ: <strong>${Number(selectedEscrow.amount).toFixed(2)}</strong></span>
-                  <span>العمولة: <strong>${Number(selectedEscrow.commission_amount).toFixed(2)}</strong></span>
+                  <span>المبلغ: <strong>{format(Number(selectedEscrow.amount))}</strong></span>
+                  <span>العمولة: <strong>{format(Number(selectedEscrow.commission_amount))}</strong></span>
                 </div>
                 <div>
-                  <span>صافي البائع: <strong className="text-green-400">${Number(selectedEscrow.seller_payout).toFixed(2)}</strong></span>
+                  <span>صافي البائع: <strong className="text-green-400">{format(Number(selectedEscrow.seller_payout))}</strong></span>
                 </div>
                 <div>
                   <Label>ملاحظة الأدمن</Label>

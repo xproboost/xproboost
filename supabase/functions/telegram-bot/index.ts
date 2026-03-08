@@ -2103,9 +2103,126 @@ Deno.serve(async (req) => {
         delete userStates[chatId];
         await editMsg(chatId, msgId, `✅ تم تخطي ربط الحساب.`, mainMenuKeyboard(cbUser.user_type || "client"));
       }
-      else if (data === "start_kyc") {
+      else if (data === "start_kyc" || data === "kyc_begin") {
         userStates[chatId] = { step: "kyc_name", botUserId: cbUser.id };
-        await editMsg(chatId, msgId, `📝 <b>بدء التحقق</b>\n\nأرسل اسمك الكامل:`);
+        await editMsg(chatId, msgId,
+          `📝 <b>الخطوة 1/4 — الاسم الكامل</b>\n\n` +
+          `أرسل اسمك الكامل كما هو مكتوب في الهوية:`
+        );
+      }
+      // ── KYC Step Confirmations ──
+      else if (data === "kyc_confirm_name") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_email" };
+          await editMsg(chatId, msgId,
+            `✅ تم تأكيد الاسم: <b>${state.name}</b>\n\n` +
+            `📧 <b>الخطوة 2/4 — البريد الإلكتروني</b>\n\nأرسل بريدك الإلكتروني:`
+          );
+        }
+      }
+      else if (data === "kyc_redo_name") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_name" };
+          await editMsg(chatId, msgId, `✏️ أعد إرسال اسمك الكامل:`);
+        }
+      }
+      else if (data === "kyc_confirm_email") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_id_photo" };
+          await editMsg(chatId, msgId,
+            `✅ تم تأكيد الإيميل: <b>${state.email}</b>\n\n` +
+            `📸 <b>الخطوة 3/4 — صورة الهوية</b>\n\n` +
+            `أرسل صورة واضحة لهويتك / جواز سفرك / رخصة القيادة:`
+          );
+        }
+      }
+      else if (data === "kyc_redo_email") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_email" };
+          await editMsg(chatId, msgId, `✏️ أعد إرسال بريدك الإلكتروني:`);
+        }
+      }
+      else if (data === "kyc_confirm_id_photo") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_selfie" };
+          await send(chatId,
+            `✅ تم تأكيد صورة الهوية.\n\n` +
+            `🤳 <b>الخطوة 4/4 — السيلفي</b>\n\n` +
+            `أرسل سيلفي وأنت تمسك بالوثيقة بجانب وجهك:`
+          );
+        }
+      }
+      else if (data === "kyc_redo_id_photo") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_id_photo" };
+          await send(chatId, `🔄 أعد إرسال صورة الهوية (تأكد أنها واضحة ومقروءة):`);
+        }
+      }
+      else if (data === "kyc_confirm_selfie") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_review" };
+          // Get KYC data for summary
+          const { data: kyc } = await supabase.from("kyc_verifications").select("*").eq("bot_user_id", state.botUserId).single();
+          await send(chatId,
+            `🔍 <b>مراجعة بيانات التحقق</b>\n\n` +
+            `👤 الاسم: <b>${kyc?.full_name || "-"}</b>\n` +
+            `📧 الإيميل: <b>${kyc?.email || "-"}</b>\n` +
+            `📸 صورة الهوية: ✅ تم الرفع\n` +
+            `🤳 السيلفي: ✅ تم الرفع\n\n` +
+            `━━━━━━━━━━━━━━━━━━\n` +
+            `تأكد من صحة جميع البيانات قبل الإرسال.\n` +
+            `بعد الإرسال سيتم مراجعة طلبك من الإدارة.`,
+            { inline_keyboard: [
+              [inlineBtn("✅ انتهيت من التحقق — إرسال الطلب", "kyc_submit_final")],
+              [inlineBtn("🔄 إعادة من البداية", "kyc_begin")],
+              [inlineBtn("❌ إلغاء", "menu_main")],
+            ]}
+          );
+        }
+      }
+      else if (data === "kyc_redo_selfie") {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "kyc_selfie" };
+          await send(chatId, `🔄 أعد إرسال السيلفي (تأكد أن وجهك والوثيقة واضحين):`);
+        }
+      }
+      else if (data === "kyc_submit_final") {
+        delete userStates[chatId];
+        // Notify admin about new KYC submission
+        const ADMIN_TG_ID = 6995704837;
+        const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();
+        const userName = kyc?.bot_user?.username ? `@${kyc.bot_user.username}` : kyc?.bot_user?.first_name || "معزز جديد";
+        
+        await send(ADMIN_TG_ID,
+          `🔔 <b>طلب تحقق جديد (KYC)</b>\n\n` +
+          `👤 المعزز: <b>${userName}</b>\n` +
+          `🆔 Telegram: <code>${kyc?.bot_user?.telegram_id}</code>\n` +
+          `📝 الاسم: ${kyc?.full_name || "-"}\n` +
+          `📧 الإيميل: ${kyc?.email || "-"}\n` +
+          `📸 صورة الهوية: ${kyc?.id_photo_url ? "✅" : "❌"}\n` +
+          `🤳 السيلفي: ${kyc?.selfie_photo_url ? "✅" : "❌"}\n\n` +
+          `⚡ يرجى مراجعة الطلب من لوحة التحكم → إدارة التحقق.`,
+          { inline_keyboard: [[inlineBtn("🛡️ لوحة التحكم", "admin_panel")]] }
+        );
+
+        await send(chatId,
+          `✅ <b>تم إرسال طلب التحقق بنجاح!</b>\n\n` +
+          `📋 ملخص طلبك:\n` +
+          `👤 ${kyc?.full_name}\n` +
+          `📧 ${kyc?.email}\n\n` +
+          `⏳ سيتم مراجعة طلبك من قبل الإدارة.\n` +
+          `ستصلك رسالة فور اتخاذ القرار.\n\n` +
+          `💡 يمكنك متابعة حالة التحقق من القائمة الرئيسية.`,
+          mainMenuKeyboard("booster")
+        );
       }
 
       // ── Navigation ──

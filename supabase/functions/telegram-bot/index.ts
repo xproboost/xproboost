@@ -3104,12 +3104,20 @@ Deno.serve(async (req) => {
           if (gameId) await showOrderSummary(chatId, msgId, gameId, serviceId);
         }
       }
-      // oc_{serviceId} = confirm order
+      // oc_{serviceId} = show payment method selection
       else if (data.startsWith("oc_")) {
         const serviceId = data.replace("oc_", "");
         const state = userStates[chatId];
         const gameId = state?.orderGameId || state?.gameId;
-        if (gameId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id);
+        if (gameId) await showPaymentMethodSelection(chatId, msgId, gameId, serviceId);
+      }
+      // opm_{methodId} = confirm order with selected payment method
+      else if (data.startsWith("opm_")) {
+        const methodId = data.replace("opm_", "");
+        const state = userStates[chatId];
+        const gameId = state?.orderGameId || state?.gameId;
+        const serviceId = state?.serviceId;
+        if (gameId && serviceId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id, methodId);
       }
       // ── Payment confirmation ──
       else if (data.startsWith("payment_confirm_")) {

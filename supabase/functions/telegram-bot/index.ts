@@ -587,7 +587,7 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
   let text = `⚡ <b>إضافات ومعدّلات</b>\n\n`;
   text += `🎮 ${state?.gameName || ""} → ${service.name}\n`;
   text += `📦 الكمية: ${fmtNum(qty)} ${service.unit_label}\n`;
-  text += `💰 السعر الحالي: <b>$${price.final.toFixed(2)}</b>\n\n`;
+  text += `💰 السعر الحالي: <b>${fmtPrice(price.final)}</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `اختر الإضافات المطلوبة:\n\n`;
 
@@ -595,15 +595,15 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
     const isOn = selectedMods.includes(m.id);
     const addCost = price.base * (+m.percentage_increase / 100);
     text += `${isOn ? "✅" : "⬜"} <b>${m.name_ar || m.name}</b> (+${m.percentage_increase}%)`;
-    if (isOn) text += ` → +$${addCost.toFixed(2)}`;
+    if (isOn) text += ` → +${fmtPrice(addCost)}`;
     text += `\n`;
     if (m.description) text += `   <i>${m.description}</i>\n`;
   });
 
   if (price.modPct > 0) {
     text += `\n━━━━━━━━━━━━━━━━━━\n`;
-    text += `📈 إجمالي الزيادة: <b>+${price.modPct}%</b> (+$${price.modAmt.toFixed(2)})\n`;
-    text += `💰 السعر النهائي: <b>$${price.final.toFixed(2)}</b>\n`;
+    text += `📈 إجمالي الزيادة: <b>+${price.modPct}%</b> (+${fmtPrice(price.modAmt)})\n`;
+    text += `💰 السعر النهائي: <b>${fmtPrice(price.final)}</b>\n`;
   }
 
   const btns = mods.map((m: any) => {

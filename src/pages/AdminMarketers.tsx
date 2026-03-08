@@ -446,7 +446,7 @@ const AdminMarketers = () => {
                         </TableCell>
                         <TableCell>
                           <span className="font-display font-bold text-gaming-green">
-                            ${(m.total_earnings || 0).toFixed(2)}
+                            {format(m.total_earnings || 0)}
                           </span>
                         </TableCell>
                         <TableCell>

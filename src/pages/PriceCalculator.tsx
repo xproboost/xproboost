@@ -671,6 +671,63 @@ const PriceCalculator = () => {
                     </Card>
                   )}
 
+                  {/* Coupon Code */}
+                  <Card className="border-border/50 bg-card/80 overflow-hidden">
+                    <CardHeader className="pb-3 bg-gradient-to-l from-accent/5 to-transparent">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <TicketPercent className="h-5 w-5 text-primary" />
+                        كوبون خصم
+                        {appliedCoupon && (
+                          <Badge variant="outline" className="mr-auto border-green-500/50 text-green-500 text-xs">
+                            ✓ مطبّق
+                          </Badge>
+                        )}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      {appliedCoupon ? (
+                        <div className="flex items-center justify-between p-3 rounded-xl border-2 border-green-500/30 bg-green-500/5">
+                          <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center">
+                              <Tag className="h-5 w-5 text-green-500" />
+                            </div>
+                            <div>
+                              <p className="font-bold text-sm text-green-500">{appliedCoupon.code}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {appliedCoupon.discount_type === "percentage"
+                                  ? `خصم ${appliedCoupon.discount_value}%`
+                                  : `خصم $${appliedCoupon.discount_value}`}
+                                {appliedCoupon.max_discount_amount ? ` (حد أقصى $${appliedCoupon.max_discount_amount})` : ""}
+                              </p>
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="icon" onClick={removeCoupon} className="h-8 w-8 text-muted-foreground hover:text-destructive">
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="flex gap-2">
+                            <Input
+                              placeholder="أدخل كود الكوبون"
+                              value={couponCode}
+                              onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCouponError(""); }}
+                              onKeyDown={(e) => e.key === "Enter" && validateCoupon()}
+                              className="bg-muted/20 border-border/40 font-mono tracking-wider uppercase"
+                              maxLength={30}
+                            />
+                            <Button onClick={validateCoupon} disabled={couponLoading || !couponCode.trim()} className="shrink-0">
+                              {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "تطبيق"}
+                            </Button>
+                          </div>
+                          {couponError && (
+                            <p className="text-xs text-destructive">{couponError}</p>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
                   {/* Notes */}
                   <Card className="border-border/50 bg-card/80 overflow-hidden">
                     <CardHeader className="pb-3">

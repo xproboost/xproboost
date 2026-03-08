@@ -2266,6 +2266,19 @@ Deno.serve(async (req) => {
           );
         }
       }
+      else if (data === "settings_contact_admin_type") {
+        // Send request to admin
+        const { data: bu } = await supabase.from("bot_users").select("username, first_name, user_type, telegram_id").eq("id", cbUser.id).single();
+        const ADMIN_TG_ID = 6995704837;
+        const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
+        await send(ADMIN_TG_ID,
+          `📩 <b>طلب تغيير نوع حساب</b>\n\n👤 المستخدم: ${userName}\n🆔 Telegram: <code>${bu?.telegram_id}</code>\n📌 النوع الحالي: ${bu?.user_type}\n\nالمستخدم استنفد محاولاته ويطلب تغيير النوع.\nيمكنك تغييره من لوحة التحكم → المستخدمين.`
+        );
+        await editMsg(chatId, msgId,
+          `✅ <b>تم إرسال طلبك للأدمن</b>\n\nسيقوم الأدمن بتغيير نوع حسابك في أقرب وقت.\nسيصلك إشعار عند التغيير.`,
+          { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
+        );
+      }
       else if (data === "settings_lang_en") {
         await editMsg(chatId, msgId, `🌐 English support coming soon!\n\nCurrently, the bot operates in Arabic.`, backBtn("menu_settings"));
       }

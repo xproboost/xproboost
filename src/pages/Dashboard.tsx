@@ -206,7 +206,7 @@ const Dashboard = () => {
                     <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }}
-                      formatter={(value: number, name: string) => [name === "orders" ? value : `$${value}`, name === "orders" ? "طلبات" : "إيرادات"]}
+                      formatter={(value: number, name: string) => [name === "orders" ? value : format(value), name === "orders" ? "طلبات" : "إيرادات"]}
                     />
                     <Bar dataKey="orders" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="revenue" fill="hsl(var(--gaming-green))" radius={[4, 4, 0, 0]} />

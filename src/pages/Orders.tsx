@@ -44,9 +44,17 @@ const Orders = () => {
     setBoosters(data || []);
   };
 
+  const fetchRatings = async () => {
+    const { data } = await supabase.from("booster_ratings").select("order_id, rating");
+    const map: Record<string, number> = {};
+    (data || []).forEach((r: any) => { map[r.order_id] = r.rating; });
+    setRatings(map);
+  };
+
   useEffect(() => {
     fetchOrders();
     fetchBoosters();
+    fetchRatings();
   }, [filter]);
 
   const updateStatus = async (orderId: string, newStatus: string, telegramId?: number) => {

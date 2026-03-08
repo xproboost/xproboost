@@ -528,7 +528,48 @@ const PriceCalculator = () => {
                     </CardContent>
                   </Card>
 
-                  {/* Modifiers — always shown if there are active modifiers */}
+                  {/* Discount Tiers */}
+                  {discountTiers.length > 0 && (
+                    <Card className="border-border/50 bg-card/80 overflow-hidden">
+                      <CardHeader className="pb-3 bg-gradient-to-l from-green-500/5 to-transparent">
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <span className="text-lg">🏷</span>
+                          خصومات الكمية
+                          {calc?.discountPct > 0 && (
+                            <Badge variant="secondary" className="mr-auto bg-green-500/20 text-green-500 border-green-500/30">
+                              -{calc.discountPct}% مفعّل
+                            </Badge>
+                          )}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                          {discountTiers.map((tier) => {
+                            const isActive = calc && quantity >= +tier.min_quantity && (tier.max_quantity === null || quantity <= +tier.max_quantity);
+                            return (
+                              <div
+                                key={tier.id}
+                                className={`text-center p-3 rounded-xl border-2 transition-all ${
+                                  isActive
+                                    ? "border-green-500/50 bg-green-500/10 shadow-[0_0_15px_rgba(34,197,94,0.15)]"
+                                    : "border-border/40 bg-muted/10"
+                                }`}
+                              >
+                                <div className={`text-lg font-black ${isActive ? "text-green-500" : "text-muted-foreground"}`}>
+                                  {+tier.discount_percentage > 0 ? `-${tier.discount_percentage}%` : "—"}
+                                </div>
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  {formatNumber(+tier.min_quantity)}{tier.max_quantity ? `-${formatNumber(+tier.max_quantity)}` : "+"} وحدة
+                                </div>
+                                {isActive && <div className="text-[10px] text-green-500 font-medium mt-0.5">✓ مفعّل</div>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
                   {modifiers.length > 0 && (
                     <Card className="border-border/50 bg-card/80 overflow-hidden">
                       <CardHeader className="pb-3 bg-gradient-to-l from-accent/5 to-transparent">

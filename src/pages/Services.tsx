@@ -4,14 +4,12 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign } from "lucide-react";
+import ServiceFormDialog from "@/components/services/ServiceFormDialog";
 
 const serviceTypeLabels: Record<string, string> = {
   rank_boost: "🏆 Rank Boost",
@@ -30,29 +28,12 @@ const pricingTypeLabels: Record<string, string> = {
   range: "نطاق",
 };
 
-const emptyForm = {
-  game_id: "",
-  name: "",
-  service_type: "rank_boost",
-  pricing_type: "fixed",
-  base_price: 0,
-  min_price: 0,
-  max_price: 0,
-  unit_label: "rank",
-  commission_rate: 15,
-  difficulty_multiplier: 1.0,
-  is_dynamic: true,
-  is_active: true,
-  sort_order: 0,
-};
-
 const Services = () => {
   const [services, setServices] = useState<any[]>([]);
   const [games, setGames] = useState<any[]>([]);
   const [selectedGame, setSelectedGame] = useState("all");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
-  const [form, setForm] = useState({ ...emptyForm });
 
   const fetchData = async () => {
     const [{ data: gamesData }, { data: servicesData }] = await Promise.all([
@@ -73,51 +54,14 @@ const Services = () => {
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ ...emptyForm });
     setOpen(true);
   };
 
   const openEdit = (s: any) => {
     setEditing(s);
-    setForm({
-      game_id: s.game_id,
-      name: s.name,
-      service_type: s.service_type,
-      pricing_type: s.pricing_type,
-      base_price: s.base_price,
-      min_price: s.min_price,
-      max_price: s.max_price || 0,
-      unit_label: s.unit_label || "rank",
-      commission_rate: s.commission_rate,
-      difficulty_multiplier: s.difficulty_multiplier,
-      is_dynamic: s.is_dynamic,
-      is_active: s.is_active,
-      sort_order: s.sort_order,
-    });
     setOpen(true);
   };
 
-  const saveService = async () => {
-    if (!form.game_id || !form.name) {
-      toast({ title: "خطأ", description: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
-      return;
-    }
-    const payload = {
-      ...form,
-      max_price: form.max_price || null,
-    };
-    const { error } = editing
-      ? await supabase.from("services").update(payload).eq("id", editing.id)
-      : await supabase.from("services").insert(payload);
-
-    if (error) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
-      return;
-    }
-    toast({ title: "تم الحفظ", description: editing ? "تم تعديل الخدمة" : "تمت إضافة الخدمة" });
-    setOpen(false);
-    fetchData();
-  };
 
   const toggleService = async (id: string, active: boolean) => {
     await supabase.from("services").update({ is_active: active }).eq("id", id);
@@ -163,102 +107,20 @@ const Services = () => {
                 ))}
               </SelectContent>
             </Select>
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button onClick={openAdd} className="gap-2">
-                  <Plus size={16} /> إضافة خدمة
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>{editing ? "تعديل الخدمة" : "إضافة خدمة جديدة"}</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4 pt-2">
-                  {/* Game */}
-                  <div className="space-y-1">
-                    <Label>اللعبة *</Label>
-                    <Select value={form.game_id} onValueChange={(v) => setForm({ ...form, game_id: v })}>
-                      <SelectTrigger><SelectValue placeholder="اختر اللعبة" /></SelectTrigger>
-                      <SelectContent>
-                        {games.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {/* Name */}
-                  <div className="space-y-1">
-                    <Label>اسم الخدمة *</Label>
-                    <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Rank Boost – Bronze → Gold" />
-                  </div>
-                  {/* Service Type */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <Label>نوع الخدمة</Label>
-                      <Select value={form.service_type} onValueChange={(v) => setForm({ ...form, service_type: v })}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(serviceTypeLabels).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label>نوع التسعير</Label>
-                      <Select value={form.pricing_type} onValueChange={(v) => setForm({ ...form, pricing_type: v })}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fixed">ثابت Fixed</SelectItem>
-                          <SelectItem value="perUnit">لكل وحدة perUnit</SelectItem>
-                          <SelectItem value="range">نطاق Range</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  {/* Prices */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="space-y-1">
-                      <Label>السعر الأساسي $</Label>
-                      <Input type="number" step="0.5" min="0" value={form.base_price} onChange={(e) => setForm({ ...form, base_price: +e.target.value })} />
-                    </div>
-                    <div className="space-y-1">
-                      <Label>الحد الأدنى $</Label>
-                      <Input type="number" step="0.5" min="0" value={form.min_price} onChange={(e) => setForm({ ...form, min_price: +e.target.value })} />
-                    </div>
-                    <div className="space-y-1">
-                      <Label>الحد الأقصى $</Label>
-                      <Input type="number" step="0.5" min="0" value={form.max_price} onChange={(e) => setForm({ ...form, max_price: +e.target.value })} />
-                    </div>
-                  </div>
-                  {/* Unit + commission + difficulty */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="space-y-1">
-                      <Label>وحدة القياس</Label>
-                      <Input value={form.unit_label} onChange={(e) => setForm({ ...form, unit_label: e.target.value })} placeholder="rank / hour / star" />
-                    </div>
-                    <div className="space-y-1">
-                      <Label>عمولة % (15-20)</Label>
-                      <Input type="number" step="1" min="0" max="100" value={form.commission_rate} onChange={(e) => setForm({ ...form, commission_rate: +e.target.value })} />
-                    </div>
-                    <div className="space-y-1">
-                      <Label>معامل الصعوبة</Label>
-                      <Input type="number" step="0.1" min="1" max="3" value={form.difficulty_multiplier} onChange={(e) => setForm({ ...form, difficulty_multiplier: +e.target.value })} />
-                    </div>
-                  </div>
-                  {/* Toggles */}
-                  <div className="flex gap-6">
-                    <div className="flex items-center gap-2">
-                      <Switch checked={form.is_dynamic} onCheckedChange={(v) => setForm({ ...form, is_dynamic: v })} />
-                      <Label>تسعير ديناميكي</Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} />
-                      <Label>نشط</Label>
-                    </div>
-                  </div>
-                  <Button onClick={saveService} className="w-full">حفظ الخدمة</Button>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={openAdd} className="gap-2">
+              <Plus size={16} /> إضافة خدمة
+            </Button>
           </div>
         </div>
+
+        <ServiceFormDialog
+          open={open}
+          onOpenChange={setOpen}
+          editing={editing}
+          games={games}
+          onSaved={fetchData}
+        />
+
 
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4">

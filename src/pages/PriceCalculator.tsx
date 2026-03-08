@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,10 +14,55 @@ import { Textarea } from "@/components/ui/textarea";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calculator, Zap, TrendingUp, Clock, DollarSign, ChevronUp, ChevronDown,
-  Gamepad2, BarChart2, Sparkles, Check, ArrowLeft, ArrowRight, Receipt,
-  Target, Shield, Star, Copy
+  Gamepad2, BarChart2, Sparkles, Check, Target, Shield, Star, Copy, Receipt
 } from "lucide-react";
 import { toast } from "sonner";
+
+/* ─── Smart quantity config per service type ─── */
+const getQuantityConfig = (service: any) => {
+  if (!service) return { min: 1, max: 50, step: 1, presets: [1, 5, 10, 20, 50] };
+
+  const unitLabel = (service.unit_label || "").toLowerCase();
+  const serviceType = (service.service_type || "").toLowerCase();
+  const name = (service.name || "").toLowerCase();
+
+  // Trophy / كأس systems (Brawl Stars, etc.)
+  if (unitLabel.includes("كأس") || unitLabel.includes("trophy") || unitLabel.includes("trophies") || name.includes("كأس") || name.includes("trophy")) {
+    return { min: 100, max: 100000, step: 100, presets: [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000] };
+  }
+  // Stars / نجوم
+  if (unitLabel.includes("نجم") || unitLabel.includes("star") || name.includes("نجم") || name.includes("star")) {
+    return { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200, 500] };
+  }
+  // Rank / رانك / tier
+  if (unitLabel.includes("rank") || unitLabel.includes("رانك") || unitLabel.includes("tier") || serviceType === "rank_boost") {
+    return { min: 1, max: 30, step: 1, presets: [1, 2, 3, 5, 10, 15, 20, 30] };
+  }
+  // Wins / انتصارات
+  if (unitLabel.includes("win") || unitLabel.includes("انتصار") || unitLabel.includes("فوز")) {
+    return { min: 1, max: 200, step: 1, presets: [3, 5, 10, 20, 50, 100, 200] };
+  }
+  // Prestige / برستيج
+  if (unitLabel.includes("prestige") || unitLabel.includes("برستيج") || name.includes("prestige") || name.includes("برستيج")) {
+    return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20, 50, 100] };
+  }
+  // Levels / مستوى
+  if (unitLabel.includes("level") || unitLabel.includes("مستوى") || unitLabel.includes("لفل")) {
+    return { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200, 500] };
+  }
+  // Points / نقاط
+  if (unitLabel.includes("point") || unitLabel.includes("نقط") || unitLabel.includes("نقاط")) {
+    return { min: 10, max: 50000, step: 10, presets: [100, 500, 1000, 2500, 5000, 10000, 50000] };
+  }
+  // Matches / مباريات
+  if (unitLabel.includes("match") || unitLabel.includes("مبار")) {
+    return { min: 1, max: 100, step: 1, presets: [3, 5, 10, 15, 20, 30, 50, 100] };
+  }
+  // Generic fallback
+  return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20, 50, 100] };
+};
+
+const formatNumber = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString();
 
 const PriceCalculator = () => {
   const [games, setGames] = useState<any[]>([]);
@@ -26,12 +72,11 @@ const PriceCalculator = () => {
   const [selectedService, setSelectedService] = useState<any>(null);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
+  const [quantityInput, setQuantityInput] = useState("1");
   const [notes, setNotes] = useState("");
   const [showComparison, setShowComparison] = useState(false);
 
   const MIN_ORDER = 5;
-
-  // Current step (auto-calculated)
   const currentStep = !selectedGame ? 1 : !selectedService ? 2 : 3;
 
   useEffect(() => {
@@ -58,8 +103,36 @@ const PriceCalculator = () => {
     setSelectedService(null);
     setSelectedModifiers([]);
     setQuantity(1);
+    setQuantityInput("1");
     setNotes("");
   }, [selectedGame]);
+
+  const qConfig = useMemo(() => getQuantityConfig(selectedService), [selectedService]);
+
+  const setQty = (val: number) => {
+    const clamped = Math.max(qConfig.min, Math.min(qConfig.max, val));
+    setQuantity(clamped);
+    setQuantityInput(clamped.toString());
+  };
+
+  const handleQuantityInputChange = (val: string) => {
+    setQuantityInput(val);
+    const num = parseInt(val, 10);
+    if (!isNaN(num) && num >= qConfig.min && num <= qConfig.max) {
+      setQuantity(num);
+    }
+  };
+
+  const handleQuantityInputBlur = () => {
+    const num = parseInt(quantityInput, 10);
+    if (isNaN(num) || num < qConfig.min) {
+      setQty(qConfig.min);
+    } else if (num > qConfig.max) {
+      setQty(qConfig.max);
+    } else {
+      setQty(num);
+    }
+  };
 
   const toggleModifier = (id: string) => {
     setSelectedModifiers((prev) => prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]);
@@ -82,9 +155,8 @@ const PriceCalculator = () => {
     const boosterProfit = finalPrice - commissionAmount;
     const estHours = Math.ceil(q * +service.difficulty_multiplier * (selMods.length > 0 ? 0.8 : 1) * 6);
     const perUnit = q > 0 ? finalPrice / q : 0;
-    const savingsVsMax = service.max_price ? Math.max(0, +service.max_price - finalPrice) : 0;
 
-    return { base, modAmount, modPct: totalModPct, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit, savingsVsMax };
+    return { base, modAmount, modPct: totalModPct, finalPrice, commissionAmount, boosterProfit, commRate: +service.commission_rate, estHours, activeModifiers, perUnit };
   };
 
   const calc = computePrice();
@@ -99,15 +171,27 @@ const PriceCalculator = () => {
 
   const selectedGameName = games.find(g => g.id === selectedGame)?.name || "";
   const gameImg = getGameImage(selectedGameName);
-  const maxQuantity = selectedService?.max_price ? Math.ceil(+selectedService.max_price / +selectedService.base_price) : 50;
 
   const stepLabels = ["اللعبة", "الخدمة", "التفاصيل", "الملخص"];
 
   const copyReceipt = () => {
     if (!calc || !selectedService) return;
-    const text = `🎮 ${selectedGameName}\n⚡ ${selectedService.name}\n📊 الكمية: ${quantity} ${selectedService.unit_label}\n💰 السعر: $${calc.finalPrice.toFixed(2)}\n⏱ الوقت: ~${calc.estHours} ساعة${notes ? `\n📝 ملاحظات: ${notes}` : ""}`;
+    const text = `🎮 ${selectedGameName}\n⚡ ${selectedService.name}\n📊 الكمية: ${formatNumber(quantity)} ${selectedService.unit_label}\n💰 السعر: $${calc.finalPrice.toFixed(2)}\n⏱ الوقت: ~${calc.estHours} ساعة${notes ? `\n📝 ملاحظات: ${notes}` : ""}`;
     navigator.clipboard.writeText(text);
     toast.success("تم نسخ الملخص");
+  };
+
+  // Slider uses logarithmic scale for large ranges
+  const isLargeRange = qConfig.max > 1000;
+  const sliderToQuantity = (val: number) => {
+    if (!isLargeRange) return val;
+    const ratio = val / 100;
+    return Math.round((Math.pow(ratio, 2) * (qConfig.max - qConfig.min) + qConfig.min) / qConfig.step) * qConfig.step;
+  };
+  const quantityToSlider = (qty: number) => {
+    if (!isLargeRange) return qty;
+    const ratio = (qty - qConfig.min) / (qConfig.max - qConfig.min);
+    return Math.round(Math.sqrt(ratio) * 100);
   };
 
   return (
@@ -122,7 +206,6 @@ const PriceCalculator = () => {
             <h1 className="font-display text-3xl font-bold">حاسبة الأسعار الذكية</h1>
             <p className="text-muted-foreground text-sm">احسب السعر النهائي بخطوات بسيطة</p>
           </div>
-          {/* Live price badge */}
           {calc && (
             <motion.div
               key={calc.finalPrice}
@@ -166,7 +249,7 @@ const PriceCalculator = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          {/* Left Panel - 3 cols */}
+          {/* Left Panel */}
           <div className="lg:col-span-3 space-y-5">
             {/* Step 1: Game Selection */}
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
@@ -176,7 +259,7 @@ const PriceCalculator = () => {
                     <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">1</div>
                     <Gamepad2 className="h-5 w-5 text-primary" />
                     اختر اللعبة
-                    {selectedGame && <Badge variant="outline" className="mr-auto text-xs text-primary border-primary/30">{selectedGameName}</Badge>}
+                    {selectedGame && <span className="mr-auto text-xs text-primary border border-primary/30 rounded-full px-2 py-0.5">{selectedGameName}</span>}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -241,7 +324,7 @@ const PriceCalculator = () => {
                         </div>
                       ) : services.map((s, i) => {
                         const isSelected = selectedService?.id === s.id;
-                        const svcCalc = computePrice(s, 1, []);
+                        const svcConfig = getQuantityConfig(s);
                         return (
                           <motion.button
                             key={s.id}
@@ -249,7 +332,14 @@ const PriceCalculator = () => {
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: i * 0.05 }}
                             whileHover={{ x: -4 }}
-                            onClick={() => { setSelectedService(s); setSelectedModifiers([]); setQuantity(1); setNotes(""); }}
+                            onClick={() => {
+                              setSelectedService(s);
+                              setSelectedModifiers([]);
+                              const cfg = getQuantityConfig(s);
+                              setQuantity(cfg.min);
+                              setQuantityInput(cfg.min.toString());
+                              setNotes("");
+                            }}
                             className={`w-full p-4 rounded-xl border-2 text-right transition-all ${
                               isSelected
                                 ? "border-primary bg-primary/10 shadow-[0_0_20px_hsl(var(--primary)/0.15)]"
@@ -263,7 +353,9 @@ const PriceCalculator = () => {
                                 </div>
                                 <div className="text-right">
                                   <span className="font-medium text-sm block">{s.name}</span>
-                                  <span className="text-xs text-muted-foreground">لكل {s.unit_label}</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    لكل {s.unit_label} • {formatNumber(svcConfig.min)} - {formatNumber(svcConfig.max)}
+                                  </span>
                                 </div>
                               </div>
                               <div className="text-left">
@@ -284,7 +376,7 @@ const PriceCalculator = () => {
                                   </div>
                                   <div className="flex items-center gap-1 text-primary">
                                     <Clock className="h-3.5 w-3.5" />
-                                    <span>~{svcCalc?.estHours || 6}h</span>
+                                    <span>تنفيذ سريع</span>
                                   </div>
                                   <div className="flex items-center gap-1 text-primary">
                                     <Star className="h-3.5 w-3.5" />
@@ -313,79 +405,84 @@ const PriceCalculator = () => {
                         <div className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold text-primary">3</div>
                         <Sparkles className="h-5 w-5 text-primary" />
                         حدد الكمية
-                        <Badge variant="outline" className="mr-auto text-xs">{selectedService.unit_label}</Badge>
+                        <span className="mr-auto text-xs text-muted-foreground">
+                          {selectedService.unit_label} ({formatNumber(qConfig.min)} - {formatNumber(qConfig.max)})
+                        </span>
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                      {/* Animated quantity display with live price */}
-                      <div className="flex items-center justify-center gap-6">
+                      {/* Quantity display + direct input */}
+                      <div className="flex items-center justify-center gap-4">
                         <Button
                           variant="outline"
                           size="icon"
                           className="h-12 w-12 rounded-xl border-2 border-primary/30 hover:bg-primary/10"
-                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                          onClick={() => setQty(quantity - qConfig.step)}
                         >
                           <ChevronDown className="h-5 w-5" />
                         </Button>
-                        <div className="text-center min-w-[120px]">
-                          <motion.div
-                            key={quantity}
-                            initial={{ scale: 1.3, opacity: 0.4 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                            className="font-display text-6xl font-black text-primary drop-shadow-[0_0_10px_hsl(var(--primary)/0.3)]"
-                          >
-                            {quantity}
-                          </motion.div>
-                          <p className="text-muted-foreground text-sm mt-0.5">{selectedService.unit_label}</p>
+                        <div className="text-center min-w-[160px]">
+                          <Input
+                            type="text"
+                            inputMode="numeric"
+                            value={quantityInput}
+                            onChange={(e) => handleQuantityInputChange(e.target.value)}
+                            onBlur={handleQuantityInputBlur}
+                            onKeyDown={(e) => e.key === "Enter" && handleQuantityInputBlur()}
+                            className="text-center font-display text-4xl md:text-5xl font-black text-primary bg-transparent border-none shadow-none h-auto p-0 focus-visible:ring-0 drop-shadow-[0_0_10px_hsl(var(--primary)/0.3)]"
+                          />
+                          <p className="text-muted-foreground text-sm mt-1">{selectedService.unit_label}</p>
                         </div>
                         <Button
                           variant="outline"
                           size="icon"
                           className="h-12 w-12 rounded-xl border-2 border-primary/30 hover:bg-primary/10"
-                          onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
+                          onClick={() => setQty(quantity + qConfig.step)}
                         >
                           <ChevronUp className="h-5 w-5" />
                         </Button>
                       </div>
 
-                      {/* Slider with price labels */}
+                      {/* Slider */}
                       <div className="px-3 space-y-3">
                         <Slider
-                          value={[quantity]}
-                          onValueChange={([val]) => setQuantity(val)}
-                          min={1}
-                          max={maxQuantity}
-                          step={1}
+                          value={[isLargeRange ? quantityToSlider(quantity) : quantity]}
+                          onValueChange={([val]) => setQty(isLargeRange ? sliderToQuantity(val) : val)}
+                          min={isLargeRange ? 0 : qConfig.min}
+                          max={isLargeRange ? 100 : qConfig.max}
+                          step={isLargeRange ? 1 : qConfig.step}
                           className="w-full"
                         />
                         <div className="flex justify-between text-xs text-muted-foreground">
                           <div>
-                            <span className="block">1 {selectedService.unit_label}</span>
-                            <span className="text-primary font-mono">${(+selectedService.base_price * +selectedService.difficulty_multiplier).toFixed(0)}</span>
+                            <span className="block">{formatNumber(qConfig.min)} {selectedService.unit_label}</span>
+                            <span className="text-primary font-mono">
+                              ${(+selectedService.base_price * qConfig.min * +selectedService.difficulty_multiplier).toFixed(2)}
+                            </span>
                           </div>
                           <div className="text-center">
-                            <span className="block">{Math.floor(maxQuantity / 2)}</span>
-                            <span className="text-primary font-mono">${(+selectedService.base_price * Math.floor(maxQuantity / 2) * +selectedService.difficulty_multiplier).toFixed(0)}</span>
+                            <span className="block">{formatNumber(Math.round((qConfig.max + qConfig.min) / 2 / qConfig.step) * qConfig.step)}</span>
                           </div>
                           <div className="text-left">
-                            <span className="block">{maxQuantity}</span>
-                            <span className="text-primary font-mono">${(+selectedService.base_price * maxQuantity * +selectedService.difficulty_multiplier).toFixed(0)}</span>
+                            <span className="block">{formatNumber(qConfig.max)}</span>
+                            <span className="text-primary font-mono">
+                              ${formatNumber(Math.round(+selectedService.base_price * qConfig.max * +selectedService.difficulty_multiplier))}
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Quick amounts */}
+                      {/* Quick presets */}
                       <div className="flex flex-wrap gap-2 justify-center">
-                        {[1, 2, 3, 5, 10, 15, 20, 30].filter(v => v <= maxQuantity).map((v) => (
+                        {qConfig.presets.map((v) => (
                           <Button
                             key={v}
                             variant={quantity === v ? "default" : "outline"}
                             size="sm"
-                            onClick={() => setQuantity(v)}
-                            className={`min-w-[52px] transition-all ${quantity === v ? "glow-primary shadow-[0_0_10px_hsl(var(--primary)/0.3)]" : "border-border/50 hover:border-primary/40"}`}
+                            onClick={() => setQty(v)}
+                            className={`min-w-[56px] transition-all ${quantity === v ? "shadow-[0_0_10px_hsl(var(--primary)/0.3)]" : "border-border/50 hover:border-primary/40"}`}
                           >
-                            {v}
+                            {formatNumber(v)}
                           </Button>
                         ))}
                       </div>
@@ -399,7 +496,7 @@ const PriceCalculator = () => {
                         >
                           <div className="text-center">
                             <span className="text-xs text-muted-foreground block">لكل وحدة</span>
-                            <span className="font-mono font-bold text-foreground">${calc.perUnit.toFixed(2)}</span>
+                            <span className="font-mono font-bold text-foreground">${calc.perUnit.toFixed(4)}</span>
                           </div>
                           <Separator orientation="vertical" className="h-8 bg-border/50" />
                           <div className="text-center">
@@ -416,15 +513,15 @@ const PriceCalculator = () => {
                     </CardContent>
                   </Card>
 
-                  {/* Modifiers */}
-                  {selectedService.is_dynamic && modifiers.length > 0 && (
+                  {/* Modifiers — always shown if there are active modifiers */}
+                  {modifiers.length > 0 && (
                     <Card className="border-border/50 bg-card/80 overflow-hidden">
                       <CardHeader className="pb-3 bg-gradient-to-l from-accent/5 to-transparent">
                         <CardTitle className="text-base flex items-center gap-2">
                           <Zap className="h-5 w-5 text-primary" />
-                          إضافات اختيارية
+                          إضافات ومعدّلات
                           {selectedModifiers.length > 0 && (
-                            <Badge className="bg-primary/20 text-primary border-primary/30 text-xs mr-auto">{selectedModifiers.length} مفعّلة</Badge>
+                            <span className="mr-auto text-xs text-primary border border-primary/30 rounded-full px-2 py-0.5">{selectedModifiers.length} مفعّلة</span>
                           )}
                         </CardTitle>
                       </CardHeader>
@@ -447,13 +544,13 @@ const PriceCalculator = () => {
                                 <Checkbox checked={isActive} className="pointer-events-none" />
                                 <div>
                                   <p className="text-sm font-medium">{m.name_ar || m.name}</p>
-                                  <p className="text-xs text-muted-foreground">{m.description}</p>
+                                  {m.description && <p className="text-xs text-muted-foreground">{m.description}</p>}
                                 </div>
                               </div>
                               <div className="text-left shrink-0">
-                                <Badge className={isActive ? "bg-primary/20 text-primary border-primary/30" : "bg-muted text-muted-foreground"}>
+                                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${isActive ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
                                   +{m.percentage_increase}%
-                                </Badge>
+                                </span>
                                 {isActive && addedCost > 0 && (
                                   <p className="text-xs text-primary font-mono mt-1 text-center">+${addedCost.toFixed(2)}</p>
                                 )}
@@ -495,7 +592,7 @@ const PriceCalculator = () => {
                     <CardTitle className="text-base flex items-center gap-2">
                       <BarChart2 className="h-5 w-5 text-primary" />
                       مقارنة الأسعار
-                      <Badge variant="outline" className="mr-auto text-xs">{services.length} خدمات</Badge>
+                      <span className="mr-auto text-xs text-muted-foreground">{services.length} خدمات</span>
                       <ChevronUp className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${showComparison ? "" : "rotate-180"}`} />
                     </CardTitle>
                   </CardHeader>
@@ -509,7 +606,7 @@ const PriceCalculator = () => {
                                 <TableRow className="bg-muted/30">
                                   <TableHead className="text-right">الخدمة</TableHead>
                                   <TableHead className="text-center">السعر/وحدة</TableHead>
-                                  <TableHead className="text-center">×{quantity}</TableHead>
+                                  <TableHead className="text-center">×{formatNumber(quantity)}</TableHead>
                                   <TableHead className="text-center">العمولة</TableHead>
                                   <TableHead className="text-center">ربح المعزز</TableHead>
                                   <TableHead className="text-center">⏱</TableHead>
@@ -522,7 +619,12 @@ const PriceCalculator = () => {
                                     <TableRow
                                       key={row.service.id}
                                       className={`cursor-pointer transition-colors ${isCurrent ? "bg-primary/5" : "hover:bg-muted/20"}`}
-                                      onClick={() => { setSelectedService(row.service); }}
+                                      onClick={() => {
+                                        setSelectedService(row.service);
+                                        const cfg = getQuantityConfig(row.service);
+                                        if (quantity < cfg.min) setQty(cfg.min);
+                                        else if (quantity > cfg.max) setQty(cfg.max);
+                                      }}
                                     >
                                       <TableCell className="font-medium text-sm">
                                         <div className="flex items-center gap-2">
@@ -550,7 +652,7 @@ const PriceCalculator = () => {
             )}
           </div>
 
-          {/* Right Panel - Price Summary (2 cols) */}
+          {/* Right Panel - Price Summary */}
           <div className="lg:col-span-2 lg:sticky lg:top-6 h-fit space-y-4">
             <AnimatePresence mode="wait">
               {!calc ? (
@@ -566,11 +668,6 @@ const PriceCalculator = () => {
                         <p className="text-foreground font-display font-bold text-lg">اختر اللعبة والخدمة</p>
                         <p className="text-muted-foreground text-sm mt-1">لحساب السعر النهائي مع كل التفاصيل</p>
                       </div>
-                      <div className="flex gap-2">
-                        {[1, 2, 3].map(i => (
-                          <div key={i} className="h-2 w-8 rounded-full bg-muted/50" />
-                        ))}
-                      </div>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -579,7 +676,6 @@ const PriceCalculator = () => {
                   {/* Main Price */}
                   <Card className="border-primary/40 bg-gradient-to-br from-primary/10 via-card to-primary/5 overflow-hidden relative">
                     <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-primary/10 blur-[80px] pointer-events-none" />
-                    <div className="absolute bottom-0 left-0 w-24 h-24 rounded-full bg-primary/5 blur-[40px] pointer-events-none" />
                     <CardHeader className="pb-2 relative z-10">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-sm text-muted-foreground">السعر النهائي</CardTitle>
@@ -603,7 +699,7 @@ const PriceCalculator = () => {
                       </motion.div>
 
                       {calc.finalPrice === MIN_ORDER && (
-                        <Badge className="bg-primary/20 text-primary border-primary/30 text-xs">⚠️ الحد الأدنى $5</Badge>
+                        <span className="inline-flex items-center rounded-full bg-primary/20 text-primary border border-primary/30 text-xs px-2.5 py-0.5">⚠️ الحد الأدنى $5</span>
                       )}
 
                       {/* Receipt breakdown */}
@@ -613,7 +709,7 @@ const PriceCalculator = () => {
                         </div>
                         <Separator className="bg-border/20" />
                         <div className="flex justify-between text-muted-foreground">
-                          <span>{quantity} {selectedService.unit_label} × ${+selectedService.base_price} × {+selectedService.difficulty_multiplier}</span>
+                          <span>{formatNumber(quantity)} {selectedService.unit_label} × ${+selectedService.base_price} × {+selectedService.difficulty_multiplier}</span>
                           <span className="font-mono">${calc.base.toFixed(2)}</span>
                         </div>
                         {calc.activeModifiers.map((m: any) => (
@@ -688,7 +784,7 @@ const PriceCalculator = () => {
                             <div className="h-8 w-8 rounded-lg bg-muted/50 flex items-center justify-center"><Target size={15} className="text-muted-foreground" /></div>
                             <span className="text-sm">سعر الوحدة</span>
                           </div>
-                          <span className="font-mono text-foreground font-bold text-sm">${calc.perUnit.toFixed(2)}</span>
+                          <span className="font-mono text-foreground font-bold text-sm">${calc.perUnit.toFixed(4)}</span>
                         </div>
                       )}
                     </CardContent>

@@ -7,9 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { useCurrency } from "@/hooks/useCurrency";
-import { UserCheck, Star, Image } from "lucide-react";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { UserCheck, Star, Image, Trash2, Loader2, Undo2 } from "lucide-react";
+import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-orange-500/20 text-orange-400",
@@ -35,6 +38,10 @@ const Orders = () => {
   const [boosters, setBoosters] = useState<any[]>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
+  const [cancelOrder, setCancelOrder] = useState<any>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [refundToWallet, setRefundToWallet] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
 
   const fetchOrders = async () => {
     let query = supabase
@@ -74,7 +81,6 @@ const Orders = () => {
     const statusMsg = statusLabels[newStatus] || newStatus;
     const notifications: Promise<any>[] = [];
 
-    // Notify client
     if (clientTelegramId) {
       notifications.push(
         supabase.functions.invoke("telegram-bot", {
@@ -82,7 +88,6 @@ const Orders = () => {
         })
       );
     }
-    // Notify booster
     if (boosterTelegramId) {
       const boosterMsgs: Record<string, string> = {
         in_progress: "⚡ <b>طلب جاري!</b>\n\nتم تفعيل الطلب المعيّن إليك. ابدأ العمل الآن!",
@@ -113,6 +118,78 @@ const Orders = () => {
     }
     toast({ title: "تم التعيين", description: "تم تعيين المعزز وإرسال إشعار تلقائي" });
     fetchOrders();
+  };
+
+  const handleCancelAndRefund = async () => {
+    if (!cancelOrder) return;
+    setCancelling(true);
+    try {
+      // 1. Update order status to cancelled
+      const { error: updateErr } = await supabase.from("orders")
+        .update({ status: "cancelled", notes: cancelOrder.notes ? `${cancelOrder.notes}\n❌ إلغاء: ${cancelReason}` : `❌ إلغاء: ${cancelReason}` })
+        .eq("id", cancelOrder.id);
+      if (updateErr) throw updateErr;
+
+      // 2. Refund to wallet if enabled
+      if (refundToWallet && cancelOrder.final_price > 0) {
+        const { data: wallet } = await supabase.from("wallets")
+          .select("id, balance, total_earned")
+          .eq("bot_user_id", cancelOrder.bot_user_id)
+          .single();
+
+        if (wallet) {
+          await supabase.from("wallets").update({
+            balance: wallet.balance + cancelOrder.final_price,
+            total_earned: wallet.total_earned + cancelOrder.final_price,
+          }).eq("id", wallet.id);
+        } else {
+          // Create wallet with refunded amount
+          await supabase.from("wallets").insert({
+            bot_user_id: cancelOrder.bot_user_id,
+            balance: cancelOrder.final_price,
+            total_earned: cancelOrder.final_price,
+          });
+        }
+      }
+
+      // 3. Notify client via telegram
+      const clientTgId = cancelOrder.bot_users?.telegram_id;
+      if (clientTgId) {
+        const refundText = refundToWallet ? `\n💰 تم إرجاع <b>${cancelOrder.final_price}$</b> إلى محفظتك.` : "";
+        const reasonText = cancelReason ? `\n📝 السبب: ${cancelReason}` : "";
+        await supabase.functions.invoke("telegram-bot", {
+          body: {
+            action: "notify",
+            telegram_id: clientTgId,
+            message: `❌ <b>تم إلغاء طلبك</b>\n\n📦 ${cancelOrder.packages?.name || "طلب"}\n🎮 ${cancelOrder.packages?.games?.name || "-"}${reasonText}${refundText}\n\nللاستفسار تواصل مع الدعم.`,
+          },
+        });
+      }
+
+      // 4. Notify booster if assigned
+      const boosterTgId = cancelOrder.assigned_booster?.telegram_id;
+      if (boosterTgId) {
+        await supabase.functions.invoke("telegram-bot", {
+          body: {
+            action: "notify",
+            telegram_id: boosterTgId,
+            message: `❌ <b>تم إلغاء الطلب</b>\n\n📦 ${cancelOrder.packages?.name || "طلب"}\n\nالطلب المعيّن إليك تم إلغاؤه من الإدارة.`,
+          },
+        });
+      }
+
+      toast({
+        title: "تم الإلغاء",
+        description: refundToWallet ? `تم إلغاء الطلب وإرجاع ${cancelOrder.final_price}$ للمحفظة` : "تم إلغاء الطلب",
+      });
+      setCancelOrder(null);
+      setCancelReason("");
+      fetchOrders();
+    } catch (err: any) {
+      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    } finally {
+      setCancelling(false);
+    }
   };
 
   return (
@@ -147,14 +224,14 @@ const Orders = () => {
                   <TableHead>العميل</TableHead>
                   <TableHead>اللعبة</TableHead>
                   <TableHead>الباقة</TableHead>
-                   <TableHead>السعر</TableHead>
-                   <TableHead>الدفع</TableHead>
-                   <TableHead>الإثبات</TableHead>
-                   <TableHead>الحالة</TableHead>
-                   <TableHead>المعزز</TableHead>
-                   <TableHead>التقييم</TableHead>
-                   <TableHead>التاريخ</TableHead>
-                  <TableHead>تغيير الحالة</TableHead>
+                  <TableHead>السعر</TableHead>
+                  <TableHead>الدفع</TableHead>
+                  <TableHead>الإثبات</TableHead>
+                  <TableHead>الحالة</TableHead>
+                  <TableHead>المعزز</TableHead>
+                  <TableHead>التقييم</TableHead>
+                  <TableHead>التاريخ</TableHead>
+                  <TableHead>إجراءات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -235,22 +312,35 @@ const Orders = () => {
                         {new Date(order.created_at).toLocaleDateString("ar")}
                       </TableCell>
                       <TableCell>
-                        <Select
-                          value={order.status}
-                          onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
-                        >
-                          <SelectTrigger className="w-32 h-8 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending_payment">بانتظار الدفع</SelectItem>
-                            <SelectItem value="new">جديد (دفع مؤكد)</SelectItem>
-                            <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
-                            <SelectItem value="delivered">تم التسليم</SelectItem>
-                            <SelectItem value="completed">مكتمل</SelectItem>
-                            <SelectItem value="cancelled">ملغي</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <div className="flex gap-1 items-center">
+                          <Select
+                            value={order.status}
+                            onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
+                          >
+                            <SelectTrigger className="w-28 h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="pending_payment">بانتظار الدفع</SelectItem>
+                              <SelectItem value="new">جديد</SelectItem>
+                              <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
+                              <SelectItem value="delivered">تم التسليم</SelectItem>
+                              <SelectItem value="completed">مكتمل</SelectItem>
+                              <SelectItem value="cancelled">ملغي</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {order.status !== "cancelled" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                              onClick={() => { setCancelOrder(order); setCancelReason(""); setRefundToWallet(true); }}
+                              title="إلغاء وإرجاع المال"
+                            >
+                              <Undo2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
@@ -260,6 +350,80 @@ const Orders = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Cancel & Refund Dialog */}
+      <Dialog open={!!cancelOrder} onOpenChange={(open) => { if (!open) setCancelOrder(null); }}>
+        <DialogContent dir="rtl" className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              إلغاء الطلب وإرجاع المال
+            </DialogTitle>
+            <DialogDescription>
+              {cancelOrder && (
+                <span>
+                  هل تريد إلغاء طلب <strong>{cancelOrder.packages?.name}</strong> للعميل <strong>{cancelOrder.bot_users?.first_name || cancelOrder.bot_users?.username}</strong>؟
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+
+          {cancelOrder && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-border/50 bg-muted/30 p-3 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">الباقة:</span>
+                  <span className="font-medium">{cancelOrder.packages?.name}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">اللعبة:</span>
+                  <span>{cancelOrder.packages?.games?.name}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">المبلغ:</span>
+                  <span className="font-display font-bold text-primary">{format(cancelOrder.final_price)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">الحالة الحالية:</span>
+                  <Badge className={statusColors[cancelOrder.status]} variant="secondary">
+                    {statusLabels[cancelOrder.status]}
+                  </Badge>
+                </div>
+              </div>
+
+              <div>
+                <Label>سبب الإلغاء</Label>
+                <Textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="مثال: العميل طلب بالغلط / تم الاتفاق على الإلغاء..."
+                  rows={2}
+                />
+              </div>
+
+              <div className="flex items-center gap-3 rounded-lg border border-border/50 p-3">
+                <Switch checked={refundToWallet} onCheckedChange={setRefundToWallet} />
+                <div>
+                  <Label className="font-medium">إرجاع المال للمحفظة</Label>
+                  <p className="text-xs text-muted-foreground">
+                    سيتم إضافة <strong>{format(cancelOrder.final_price)}</strong> لمحفظة العميل
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setCancelOrder(null)} disabled={cancelling}>
+              تراجع
+            </Button>
+            <Button variant="destructive" onClick={handleCancelAndRefund} disabled={cancelling}>
+              {cancelling ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Trash2 className="h-4 w-4 ml-2" />}
+              إلغاء وإرجاع المال
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };

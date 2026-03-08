@@ -743,9 +743,19 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
     }
   }
 
+  // Prompt client to rate the booster
   await editMsg(chatId, msgId,
-    `✅ <b>تم تأكيد الاستلام!</b>\n\nشكراً لاستخدامك XproBOOST.`,
-    { inline_keyboard: [[inlineBtn("📦 طلب جديد", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
+    `✅ <b>تم تأكيد الاستلام!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
+    { inline_keyboard: [
+      [
+        inlineBtn("⭐ 1", `rate_${orderId}_1`),
+        inlineBtn("⭐ 2", `rate_${orderId}_2`),
+        inlineBtn("⭐ 3", `rate_${orderId}_3`),
+        inlineBtn("⭐ 4", `rate_${orderId}_4`),
+        inlineBtn("⭐ 5", `rate_${orderId}_5`),
+      ],
+      [inlineBtn("⏭️ تخطي", "menu_main")],
+    ]}
   );
 }
 

@@ -2018,7 +2018,7 @@ Deno.serve(async (req) => {
     if (message?.text === "/menu") {
       const user = await ensureUser(message.from);
       if (user && !user.is_blocked) {
-        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type);
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
       }
       return new Response("OK", { headers: corsHeaders });
     }

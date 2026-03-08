@@ -3035,6 +3035,25 @@ Deno.serve(async (req) => {
             { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
         }
       }
+      else if (data.startsWith("ocoupon_")) {
+        const state = userStates[chatId];
+        if (state) {
+          const parts = data.replace("ocoupon_", "").split("_");
+          userStates[chatId] = { ...state, step: "order_enter_coupon" };
+          await saveState(chatId);
+          await editMsg(chatId, msgId, `🎟 <b>إدخال كوبون خصم</b>\n\nأرسل كود الكوبون:`,
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+        }
+      }
+      else if (data.startsWith("orcoupon_")) {
+        const state = userStates[chatId];
+        if (state) {
+          const parts = data.replace("orcoupon_", "").split("_");
+          userStates[chatId] = { ...state, couponCode: null };
+          await saveState(chatId);
+          await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+        }
+      }
       else if (data.startsWith("oconfirm_")) {
         const parts = data.replace("oconfirm_", "").split("_");
         await placeSmartOrder(chatId, msgId, parts[0], parts[1], cbUser.id);

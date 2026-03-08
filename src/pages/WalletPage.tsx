@@ -20,6 +20,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: typeof 
 };
 
 const WalletPage = () => {
+  const { format } = useCurrency();
   const [wallets, setWallets] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [filter, setFilter] = useState("all");

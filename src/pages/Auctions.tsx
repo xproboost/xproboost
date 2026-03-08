@@ -18,6 +18,7 @@ const typeLabels: Record<string, string> = { open: "مفتوح", elite: "إلي�
 const statusLabels: Record<string, string> = { active: "نشط", ended: "منتهي", cancelled: "ملغي", awarded: "تم التعيين" };
 
 const Auctions = () => {
+  const { format } = useCurrency();
   const [auctions, setAuctions] = useState<any[]>([]);
   const [bids, setBids] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);

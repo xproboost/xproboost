@@ -2009,7 +2009,7 @@ Deno.serve(async (req) => {
       if (user.user_type === "pending") {
         await showRegistration(message.chat.id, message.from.first_name || "صديقي");
       } else {
-        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type);
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
       }
       return new Response("OK", { headers: corsHeaders });
     }

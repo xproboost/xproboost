@@ -80,10 +80,8 @@ const Login = () => {
         });
 
         // If there's a referral code, track it
-        if (refCode) {
-          // Store ref code in profile for later linking when bot_user is created
-          await supabase.from("profiles").update({ role: appRole }).eq("user_id", signUpData.user.id);
-        }
+        // Update profile role
+        await supabase.from("profiles").update({ role: roleConfig[selectedType].appRole }).eq("user_id", signUpData.user.id);
       }
 
       const messages: Record<UserType, string> = {

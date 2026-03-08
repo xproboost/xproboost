@@ -6,6 +6,7 @@ import { getGameImage } from "@/lib/gameImages";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import xproLogo from "@/assets/xpro-logo.png";
+import TestimonialsSection from "@/components/landing/TestimonialsSection";
 
 const features = [
   { icon: Clock, title: "تعزيز سريع", desc: "تعزيز في أقل من 24 ساعة بأيدي خبراء محترفين" },

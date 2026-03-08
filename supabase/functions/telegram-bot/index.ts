@@ -2554,7 +2554,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       `🎟 الكود: <code>${code}</code>\n` +
       `💰 الخصم: <b>${fmtPrice(result.discountAmount || 0)}</b>\n` +
       `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.final - (result.discountAmount || 0), 5))}</b>`,
-      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)]] }
     );
     return;
   }

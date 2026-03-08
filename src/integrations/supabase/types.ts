@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_logs: {
+        Row: {
+          action_type: string
+          created_at: string
+          details: string | null
+          id: string
+          new_value: string | null
+          old_value: string | null
+          performed_by: string
+          target_user_id: string
+          target_username: string | null
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          performed_by: string
+          target_user_id: string
+          target_username?: string | null
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          details?: string | null
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          performed_by?: string
+          target_user_id?: string
+          target_username?: string | null
+        }
+        Relationships: []
+      }
       auction_bids: {
         Row: {
           auction_id: string

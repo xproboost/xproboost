@@ -1891,7 +1891,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   // Order note flow
   if (state.step === "order_note") {
     await supabase.from("orders").update({ notes: text.trim() }).eq("id", state.orderId);
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
     return;
   }

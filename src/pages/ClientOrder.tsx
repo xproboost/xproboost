@@ -92,6 +92,44 @@ const ClientOrder = () => {
     });
   }, []);
 
+  // Coupon validation
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setCheckingCoupon(true);
+    setCouponError("");
+    setCouponData(null);
+    const { data, error } = await supabase
+      .from("discount_coupons")
+      .select("*")
+      .eq("code", couponCode.toUpperCase().trim())
+      .eq("is_active", true)
+      .single();
+    
+    if (error || !data) {
+      setCouponError("كود غير صالح أو غير موجود");
+      setCheckingCoupon(false);
+      return;
+    }
+    if (data.expires_at && new Date(data.expires_at) < new Date()) {
+      setCouponError("هذا الكوبون منتهي الصلاحية");
+      setCheckingCoupon(false);
+      return;
+    }
+    if (data.max_uses !== null && data.used_count >= data.max_uses) {
+      setCouponError("تم استنفاذ عدد الاستخدامات لهذا الكوبون");
+      setCheckingCoupon(false);
+      return;
+    }
+    setCouponData(data);
+    setCheckingCoupon(false);
+  };
+
+  const removeCoupon = () => {
+    setCouponData(null);
+    setCouponCode("");
+    setCouponError("");
+  };
+
   // Group services by type
   const groupedServices = useMemo(() => {
     const groups: Record<string, any[]> = {};

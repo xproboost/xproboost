@@ -2543,7 +2543,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     const result = await validateCoupon(code, price.final);
     if (!result.valid) {
       await send(chatId, `${result.error}\n\nأرسل كود آخر أو اضغط تخطي:`,
-        { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${state.gameId}_${state.serviceId}`)]] });
+        { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${state.serviceId}`)]] });
       return;
     }
 

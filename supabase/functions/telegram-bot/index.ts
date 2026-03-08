@@ -2894,7 +2894,7 @@ Deno.serve(async (req) => {
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
-      else if (data.startsWith("game_order_")) { await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
+      else if (data.startsWith("game_order_")) { console.log(`[CB] game_order_ detected, data=${data}`); await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
       // ── Smart order flow ──
       else if (data.startsWith("osvc_")) {
         const parts = data.replace("osvc_", "").split("_");

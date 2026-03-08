@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { UserCheck } from "lucide-react";
+import { UserCheck, Star } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   new: "bg-gaming-orange/20 text-gaming-orange",

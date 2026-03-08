@@ -42,6 +42,7 @@ const BotUsers = () => {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [blocking, setBlocking] = useState<string | null>(null);
   const [changingType, setChangingType] = useState<string | null>(null);
+  const [adminConfirm, setAdminConfirm] = useState<{ user: any; type: string } | null>(null);
 
   const fetchUsers = async () => {
     const { data } = await supabase
@@ -224,7 +225,13 @@ const BotUsers = () => {
                       <TableCell>
                         <Select
                           value={user.user_type}
-                          onValueChange={(val) => changeUserType(user, val)}
+                          onValueChange={(val) => {
+                            if (val === "admin") {
+                              setAdminConfirm({ user, type: val });
+                            } else {
+                              changeUserType(user, val);
+                            }
+                          }}
                           disabled={changingType === user.id}
                         >
                           <SelectTrigger className="h-8 w-28 text-xs">
@@ -318,6 +325,33 @@ const BotUsers = () => {
             </div>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={!!adminConfirm} onOpenChange={(open) => !open && setAdminConfirm(null)}>
+          <AlertDialogContent dir="rtl">
+            <AlertDialogHeader>
+              <AlertDialogTitle>⚠️ تأكيد تعيين أدمن</AlertDialogTitle>
+              <AlertDialogDescription>
+                هل أنت متأكد من تعيين <strong>{adminConfirm?.user?.first_name || adminConfirm?.user?.username || "هذا المستخدم"}</strong> كأدمن؟
+                <br />
+                سيحصل على صلاحيات كاملة للتحكم في المنصة.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-row-reverse gap-2">
+              <AlertDialogCancel>إلغاء</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (adminConfirm) {
+                    changeUserType(adminConfirm.user, adminConfirm.type);
+                  }
+                  setAdminConfirm(null);
+                }}
+              >
+                نعم، تعيين كأدمن
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </DashboardLayout>
   );

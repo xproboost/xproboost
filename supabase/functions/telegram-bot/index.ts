@@ -2522,6 +2522,38 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
+  // Smart order: enter coupon code
+  if (state.step === "order_enter_coupon") {
+    const code = text.trim().toUpperCase();
+    // Calculate current price to validate coupon
+    const { data: service } = await supabase.from("services").select("*").eq("id", state.serviceId).single();
+    if (!service) { await send(chatId, "❌ خطأ في الخدمة."); return; }
+    const qty = state.quantity || 1;
+    const selectedModIds = state.selectedModifiers || [];
+    const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
+    const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
+    const disc = await getDiscountForQuantity(qty);
+    const price = calcPrice(service, qty, activeMods, disc.discount_percentage);
+
+    const result = await validateCoupon(code, price.final);
+    if (!result.valid) {
+      await send(chatId, `${result.error}\n\nأرسل كود آخر أو اضغط تخطي:`,
+        { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${state.gameId}_${state.serviceId}`)]] });
+      return;
+    }
+
+    userStates[chatId] = { ...state, step: "order_qty", couponCode: code };
+    await saveState(chatId);
+    await send(chatId,
+      `✅ <b>تم تطبيق الكوبون!</b>\n\n` +
+      `🎟 الكود: <code>${code}</code>\n` +
+      `💰 الخصم: <b>${fmtPrice(result.discountAmount || 0)}</b>\n` +
+      `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.final - (result.discountAmount || 0), 5))}</b>`,
+      { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `osum_${state.gameId}_${state.serviceId}`)]] }
+    );
+    return;
+  }
+
   // KYC flow
   if (state.step === "kyc_name") {
     await supabase.from("kyc_verifications").upsert({

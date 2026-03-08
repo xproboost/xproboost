@@ -145,8 +145,9 @@ const Orders = () => {
                   <TableHead>العميل</TableHead>
                   <TableHead>اللعبة</TableHead>
                   <TableHead>الباقة</TableHead>
-                  <TableHead>السعر</TableHead>
-                  <TableHead>الحالة</TableHead>
+                   <TableHead>السعر</TableHead>
+                   <TableHead>الدفع</TableHead>
+                   <TableHead>الحالة</TableHead>
                    <TableHead>المعزز</TableHead>
                    <TableHead>التقييم</TableHead>
                    <TableHead>التاريخ</TableHead>

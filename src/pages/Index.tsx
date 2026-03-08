@@ -1,23 +1,30 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Zap, Shield, Clock, Trophy, Gamepad2, Star, ArrowLeft, CheckCircle } from "lucide-react";
+import { Zap, Shield, Clock, Trophy, Gamepad2, Star, ArrowLeft, CheckCircle, Users, MessageCircle } from "lucide-react";
 import { getGameImage } from "@/lib/gameImages";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import xproLogo from "@/assets/xpro-logo.png";
 
 const features = [
-  { icon: Clock, title: "تعزيز سريع", desc: "تعزيز في أقل من 24 ساعة", color: "text-gaming-orange" },
-  { icon: Shield, title: "حماية كاملة", desc: "حسابك محمي بنسبة 100%", color: "text-gaming-green" },
-  { icon: Zap, title: "أفضل الأسعار", desc: "أسعار منافسة وعروض مستمرة", color: "text-primary" },
-  { icon: Trophy, title: "نسبة نجاح 99%", desc: "فريق محترف بخبرة عالية", color: "text-yellow-400" },
+  { icon: Clock, title: "تعزيز سريع", desc: "تعزيز في أقل من 24 ساعة بأيدي خبراء محترفين" },
+  { icon: Shield, title: "حماية كاملة", desc: "حسابك محمي بنسبة 100% مع ضمان استرجاع" },
+  { icon: Zap, title: "أفضل الأسعار", desc: "أسعار منافسة وعروض مستمرة طوال العام" },
+  { icon: Trophy, title: "نسبة نجاح 99%", desc: "فريق محترف بخبرة عالية في جميع الألعاب" },
 ];
 
 const steps = [
-  { num: "1", icon: Gamepad2, title: "اختر لعبتك", desc: "تصفح الألعاب المدعومة" },
-  { num: "2", icon: Star, title: "حدد الرانك", desc: "اختر الرانك المطلوب" },
-  { num: "3", icon: Zap, title: "ابدأ التعزيز", desc: "نبدأ فوراً!" },
+  { num: "1", icon: Gamepad2, title: "اختر لعبتك", desc: "تصفح الألعاب المدعومة واختر اللعبة" },
+  { num: "2", icon: Star, title: "حدد الرانك", desc: "اختر الرانك الحالي والمطلوب" },
+  { num: "3", icon: Zap, title: "ابدأ التعزيز", desc: "نبدأ العمل فوراً على حسابك!" },
+];
+
+const stats = [
+  { value: "+5,000", label: "عميل سعيد", icon: Users },
+  { value: "+12,000", label: "طلب مكتمل", icon: CheckCircle },
+  { value: "99%", label: "نسبة نجاح", icon: Trophy },
+  { value: "24/7", label: "دعم متواصل", icon: MessageCircle },
 ];
 
 const fadeUp = {
@@ -32,20 +39,20 @@ const Index = () => {
   const [games, setGames] = useState<any[]>([]);
 
   useEffect(() => {
-    supabase.from("games").select("name").eq("is_active", true).then(({ data }) => {
+    supabase.from("games").select("name, description").eq("is_active", true).then(({ data }) => {
       setGames(data || []);
     });
   }, []);
 
   const gameNames = games.length > 0 ? games.map(g => g.name) : [
-    "PUBG Mobile", "Mobile Legends", "Brawl Stars",
-    "Clash Royale", "Clash of Clans", "Squad Busters",
+    "Brawl Stars", "Mobile Legends: Bang Bang", "Clash of Clans",
+    "Clash Royale", "PUBG Mobile", "Squad Busters", "MO.CO",
   ];
 
   return (
     <div className="min-h-screen bg-background circuit-pattern relative overflow-hidden" dir="rtl">
       {/* Ambient effects */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 h-[500px] w-[800px] rounded-full bg-primary/5 blur-[150px] pointer-events-none" />
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 h-[600px] w-[900px] rounded-full bg-primary/5 blur-[180px] pointer-events-none" />
       <div className="fixed bottom-0 right-0 h-[400px] w-[400px] rounded-full bg-primary/3 blur-[120px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
 
@@ -66,41 +73,98 @@ const Index = () => {
       </nav>
 
       {/* Hero */}
-      <section className="relative z-10 max-w-7xl mx-auto px-6 pt-12 pb-20 text-center">
+      <section className="relative z-10 max-w-7xl mx-auto px-6 pt-16 pb-24 text-center">
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6 }}>
-          <img src={xproLogo} alt="XproBOOST" className="h-28 md:h-36 w-auto mx-auto mb-8 drop-shadow-[0_0_40px_hsl(0_85%_50%/0.5)] animate-float" />
+          <img src={xproLogo} alt="XproBOOST" className="h-28 md:h-40 w-auto mx-auto mb-8 drop-shadow-[0_0_40px_hsl(0_85%_50%/0.5)] animate-float" />
         </motion.div>
-        <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5 }} className="font-display text-5xl md:text-7xl font-bold mb-4 text-glow-strong">
+        <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5 }} className="font-display text-5xl md:text-7xl font-bold mb-5 text-glow-strong leading-tight">
           نرفع رانكك<br/><span className="text-primary">في وقت قياسي</span>
         </motion.h1>
-        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.5 }} className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-8">
-          أفضل خدمات تعزيز الألعاب مع فريق محترف. سريع، آمن، وموثوق.
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.5 }} className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10">
+          أفضل خدمات تعزيز الألعاب في الشرق الأوسط مع فريق محترف. سريع، آمن، وموثوق.
         </motion.p>
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.5 }} className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Button size="lg" className="glow-red-intense font-display text-lg px-8 py-6 gradient-gaming" asChild>
+          <Button size="lg" className="glow-red-intense font-display text-lg px-10 py-7 gradient-gaming" asChild>
             <Link to="/login?tab=register">
               ابدأ الآن
               <ArrowLeft className="h-5 w-5 mr-2" />
             </Link>
           </Button>
-          <Button size="lg" variant="outline" className="border-primary/30 hover:bg-primary/10 font-display text-lg px-8 py-6" asChild>
-            <a href="#features">تعرف علينا</a>
+          <Button size="lg" variant="outline" className="border-primary/30 hover:bg-primary/10 font-display text-lg px-10 py-7" asChild>
+            <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">
+              ابدأ عبر تلجرام
+            </a>
           </Button>
         </motion.div>
+      </section>
 
-        {/* Games ribbon */}
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.5 }} className="mt-12 flex flex-wrap justify-center gap-3">
-          {gameNames.map((game) => (
-            <span key={game} className="flex items-center gap-2 px-4 py-2 rounded-full bg-secondary/60 border border-border/50 text-sm text-muted-foreground">
-              {getGameImage(game) ? (
-                <img src={getGameImage(game)!} alt={game} className="h-6 w-6 rounded object-contain" />
-              ) : (
-                <CheckCircle className="h-3.5 w-3.5 text-primary" />
-              )}
-              {game}
-            </span>
-          ))}
+      {/* Stats Bar */}
+      <section className="relative z-10 max-w-6xl mx-auto px-6 -mt-6 mb-16">
+        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="glass-card rounded-2xl border-glow p-6 md:p-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {stats.map((s, i) => (
+              <motion.div key={s.label} custom={i} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp} className="text-center">
+                <s.icon className="h-6 w-6 text-primary mx-auto mb-2" />
+                <div className="font-display text-2xl md:text-3xl font-bold text-foreground">{s.value}</div>
+                <div className="text-sm text-muted-foreground mt-1">{s.label}</div>
+              </motion.div>
+            ))}
+          </div>
         </motion.div>
+      </section>
+
+      {/* Games Showcase */}
+      <section className="relative z-10 max-w-7xl mx-auto px-6 py-20">
+        <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="text-center mb-14">
+          <h2 className="font-display text-4xl md:text-5xl font-bold mb-4">
+            الألعاب <span className="text-primary text-glow">المدعومة</span>
+          </h2>
+          <p className="text-muted-foreground text-lg max-w-xl mx-auto">
+            نقدم خدمات التعزيز لأشهر الألعاب — اختر لعبتك وابدأ
+          </p>
+        </motion.div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+          {gameNames.map((game, i) => {
+            const img = getGameImage(game);
+            return (
+              <motion.div
+                key={game}
+                custom={i}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true }}
+                variants={fadeUp}
+                whileHover={{ y: -8, scale: 1.03, transition: { duration: 0.25 } }}
+                className="group relative rounded-2xl overflow-hidden border border-border/50 bg-card/60 backdrop-blur-sm cursor-pointer"
+              >
+                {/* Game Image */}
+                <div className="relative aspect-square bg-gradient-to-b from-primary/5 to-background/80 flex items-center justify-center p-6 overflow-hidden">
+                  {img ? (
+                    <img
+                      src={img}
+                      alt={game}
+                      className="h-24 w-24 md:h-32 md:w-32 object-contain drop-shadow-[0_0_20px_hsl(0_85%_50%/0.3)] transition-transform duration-300 group-hover:scale-110"
+                    />
+                  ) : (
+                    <Gamepad2 className="h-20 w-20 text-primary/30" />
+                  )}
+                  {/* Glow effect on hover */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                </div>
+
+                {/* Game Name */}
+                <div className="p-4 text-center border-t border-border/30">
+                  <h3 className="font-display font-bold text-foreground text-sm md:text-base">{game}</h3>
+                  <div className="flex items-center justify-center gap-1 mt-2">
+                    <span className="inline-block h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                    <span className="text-xs text-muted-foreground">متاح الآن</span>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
       </section>
 
       {/* Features */}
@@ -112,7 +176,7 @@ const Index = () => {
           {features.map((f, i) => (
             <motion.div key={f.title} custom={i} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp} whileHover={{ y: -6, transition: { duration: 0.2 } }} className="glass-card rounded-xl p-6 text-center border-glow group cursor-default">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 group-hover:bg-primary/20 transition-colors">
-                <f.icon className={`h-7 w-7 ${f.color}`} />
+                <f.icon className="h-7 w-7 text-primary" />
               </div>
               <h3 className="font-display text-xl font-bold mb-2">{f.title}</h3>
               <p className="text-muted-foreground text-sm">{f.desc}</p>
@@ -173,7 +237,7 @@ const Index = () => {
       {/* Footer */}
       <footer className="relative z-10 border-t border-border/30 py-8 text-center">
         <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto mx-auto mb-3 opacity-60" />
-        <p className="text-muted-foreground text-sm">© 2024 XproBOOST. جميع الحقوق محفوظة.</p>
+        <p className="text-muted-foreground text-sm">© 2025 XproBOOST. جميع الحقوق محفوظة.</p>
       </footer>
     </div>
   );

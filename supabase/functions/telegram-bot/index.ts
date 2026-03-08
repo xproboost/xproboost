@@ -697,8 +697,8 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
     const isOn = selectedMods.includes(m.id);
     return [inlineBtn(`${isOn ? "✅" : "➕"} ${m.name_ar || m.name} (+${m.percentage_increase}%)`, `otoggle_${m.id}`)];
   });
-  btns.push([inlineBtn("📋 التالي — ملخص الطلب", `osum_${gameId}_${serviceId}`)]);
-  btns.push([inlineBtn("🔙 الكمية", `osvc_${gameId}_${serviceId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
+  btns.push([inlineBtn("📋 التالي — ملخص الطلب", `ou_${serviceId}`)]);
+  btns.push([inlineBtn("🔙 الكمية", `os_${serviceId}`), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }

@@ -16,6 +16,7 @@ import { getGameImage } from "@/lib/gameImages";
 import { useCurrency } from "@/hooks/useCurrency";
 
 const Packages = () => {
+  const { format } = useCurrency();
   const [games, setGames] = useState<any[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
   const [gameDialog, setGameDialog] = useState(false);

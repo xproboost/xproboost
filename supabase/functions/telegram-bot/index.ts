@@ -2228,7 +2228,7 @@ Deno.serve(async (req) => {
         }
       }
       else if (data === "kyc_submit_final") {
-        delete userStates[chatId];
+        await clearPersistedState(chatId);
         // Notify admin about new KYC submission
         const ADMIN_TG_ID = 6995704837;
         const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();

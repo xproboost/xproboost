@@ -165,6 +165,20 @@ const Orders = () => {
                           </Select>
                         )}
                       </TableCell>
+                      <TableCell>
+                        {ratings[order.id] ? (
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: ratings[order.id] }).map((_, i) => (
+                              <Star key={i} className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
+                            ))}
+                            <span className="text-xs text-muted-foreground mr-1">({ratings[order.id]})</span>
+                          </div>
+                        ) : order.status === "completed" ? (
+                          <span className="text-xs text-muted-foreground">بدون تقييم</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {new Date(order.created_at).toLocaleDateString("ar")}
                       </TableCell>

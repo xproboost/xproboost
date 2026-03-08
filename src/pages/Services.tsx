@@ -12,14 +12,14 @@ import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign } from "lucide-react"
 import ServiceFormDialog from "@/components/services/ServiceFormDialog";
 
 const serviceTypeLabels: Record<string, string> = {
-  rank_boost: "🏆 Rank Boost",
-  trophy_push: "🎯 Trophy Push",
-  coaching: "🎓 Coaching",
-  accounts: "🛒 Accounts",
-  farming: "⛏️ Farming",
-  challenge: "⚔️ Challenge",
-  placement: "📋 Placement",
-  event: "🎪 Event",
+  rank_boost: "🏆 تعزيز رانك",
+  trophy_push: "🎯 دفع كؤوس",
+  coaching: "🎓 تدريب",
+  accounts: "🛒 حسابات",
+  farming: "⛏️ تجميع",
+  challenge: "⚔️ تحديات",
+  placement: "📋 تصنيف",
+  event: "🎪 فعاليات",
 };
 
 const pricingTypeLabels: Record<string, string> = {

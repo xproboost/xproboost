@@ -717,6 +717,15 @@ const ClientOrder = () => {
                         <span className="font-display font-bold text-yellow-400">+${calculatedPrice.modifierTotal}</span>
                       </div>
                     )}
+                    {calculatedPrice.couponDiscount > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
+                          <Ticket className="h-3.5 w-3.5" />
+                          كوبون ({couponData?.code})
+                        </span>
+                        <span className="font-display font-bold text-primary">-${calculatedPrice.couponDiscount}</span>
+                      </div>
+                    )}
                     <div className="border-t border-border/30 pt-3 flex justify-between items-center">
                       <span className="font-display font-bold text-lg">الإجمالي</span>
                       <span className="font-display text-3xl font-bold text-primary">${calculatedPrice.final}</span>

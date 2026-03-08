@@ -127,8 +127,10 @@ const Orders = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">الكل</SelectItem>
+              <SelectItem value="pending_payment">بانتظار الدفع</SelectItem>
               <SelectItem value="new">جديد</SelectItem>
               <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
+              <SelectItem value="delivered">تم التسليم</SelectItem>
               <SelectItem value="completed">مكتمل</SelectItem>
               <SelectItem value="cancelled">ملغي</SelectItem>
             </SelectContent>

@@ -108,7 +108,7 @@ const Gamification = () => {
           <div>
             <h1 className="font-display text-3xl font-bold flex items-center gap-2">
               <Trophy className="h-8 w-8 text-primary" />
-              Gamification
+              نظام التحفيز
             </h1>
             <p className="text-muted-foreground">نظام XP والرتب ولوحة المتصدرين للمعززين</p>
           </div>

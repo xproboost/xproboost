@@ -180,7 +180,7 @@ const ClientDashboard = () => {
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-display font-bold text-primary">${order.final_price}</span>
+                        <span className="font-display font-bold text-primary">{format(order.final_price)}</span>
                         <Badge variant="outline" className={status.color}>{status.label}</Badge>
                       </div>
                     </motion.div>

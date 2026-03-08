@@ -188,9 +188,9 @@ const Services = () => {
                         <Badge variant="outline" className="text-xs">{serviceTypeLabels[s.service_type] || s.service_type}</Badge>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{pricingTypeLabels[s.pricing_type]}</TableCell>
-                      <TableCell className="font-mono text-gaming-green">${+s.base_price}</TableCell>
+                      <TableCell className="font-mono text-gaming-green">{`$${+s.base_price}`}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        ${+s.min_price} {s.max_price ? `– $${+s.max_price}` : ""}
+                        {`$${+s.min_price}`} {s.max_price ? `– $${+s.max_price}` : ""}
                       </TableCell>
                       <TableCell>
                         <Badge className="bg-gaming-orange/20 text-gaming-orange border-0">{s.commission_rate}%</Badge>

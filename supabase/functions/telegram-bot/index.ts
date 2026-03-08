@@ -2663,7 +2663,67 @@ Deno.serve(async (req) => {
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
-      else if (data.startsWith("game_order_")) { await showPackages(chatId, msgId, data.replace("game_order_", "")); }
+      else if (data.startsWith("game_order_")) { await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
+      // ── Smart order flow ──
+      else if (data.startsWith("osvc_")) {
+        const parts = data.replace("osvc_", "").split("_");
+        await showOrderQuantity(chatId, msgId, parts[0], parts[1]);
+      }
+      else if (data.startsWith("oqty_")) {
+        const val = data.replace("oqty_", "");
+        if (val === "custom") {
+          const state = userStates[chatId];
+          if (state) {
+            userStates[chatId] = { ...state, step: "order_custom_qty" };
+            await saveState(chatId);
+            await editMsg(chatId, msgId, `✏️ <b>أرسل الكمية المطلوبة:</b>\n\n📏 النطاق: ${fmtNum(getQuantityConfig(state.service).min)} — ${fmtNum(getQuantityConfig(state.service).max)} ${state.service?.unit_label || ""}`);
+          }
+        } else {
+          const qty = parseInt(val);
+          const state = userStates[chatId];
+          if (state && !isNaN(qty)) {
+            userStates[chatId] = { ...state, quantity: qty };
+            await saveState(chatId);
+            await showOrderQuantity(chatId, msgId, state.gameId, state.serviceId);
+          }
+        }
+      }
+      else if (data.startsWith("omod_")) {
+        const parts = data.replace("omod_", "").split("_");
+        await showOrderModifiers(chatId, msgId, parts[0], parts[1]);
+      }
+      else if (data.startsWith("otoggle_")) {
+        const modId = data.replace("otoggle_", "");
+        const state = userStates[chatId];
+        if (state) {
+          const mods = state.selectedModifiers || [];
+          userStates[chatId] = {
+            ...state,
+            selectedModifiers: mods.includes(modId) ? mods.filter((m: string) => m !== modId) : [...mods, modId]
+          };
+          await saveState(chatId);
+          await showOrderModifiers(chatId, msgId, state.gameId, state.serviceId);
+        }
+      }
+      else if (data.startsWith("osum_")) {
+        const parts = data.replace("osum_", "").split("_");
+        await showOrderSummary(chatId, msgId, parts[0], parts[1]);
+      }
+      else if (data.startsWith("onote_")) {
+        const state = userStates[chatId];
+        if (state) {
+          userStates[chatId] = { ...state, step: "order_add_note" };
+          await saveState(chatId);
+          const parts = data.replace("onote_", "").split("_");
+          await editMsg(chatId, msgId, `📝 <b>إضافة ملاحظة</b>\n\nاكتب ملاحظتك (مثلاً: الرانك الحالي، معلومات الحساب):`,
+            { inline_keyboard: [[inlineBtn("⏭ تخطي", `osum_${parts[0]}_${parts[1]}`)]] });
+        }
+      }
+      else if (data.startsWith("oconfirm_")) {
+        const parts = data.replace("oconfirm_", "").split("_");
+        await placeSmartOrder(chatId, msgId, parts[0], parts[1], cbUser.id);
+      }
+      // ── Legacy package support ──
       else if (data.startsWith("pkg_page_")) {
         const parts = data.replace("pkg_page_", "").split("_");
         await showPackagesPage(chatId, msgId, parts[0], parseInt(parts[1]));

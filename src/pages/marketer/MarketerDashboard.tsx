@@ -14,6 +14,7 @@ import { DollarSign, Users, Link2, Copy, Loader2, TrendingUp, Megaphone } from "
 
 const MarketerDashboard = () => {
   const { user } = useAuth();
+  const { format } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
   const [referralCode, setReferralCode] = useState<any>(null);

@@ -28,7 +28,7 @@ const ClientDashboard = () => {
     const fetchData = async () => {
       const [profileRes, ordersRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("user_id", user.id).single(),
-        supabase.from("orders").select("*, packages(name, game_id, games:game_id(name))").order("created_at", { ascending: false }),
+        supabase.from("orders").select("*, packages(name, game_id, games:game_id(name)), services:service_id(name, unit_label, pricing_type)").order("created_at", { ascending: false }),
       ]);
       setProfile(profileRes.data);
       setOrders(ordersRes.data || []);
@@ -162,9 +162,16 @@ const ClientDashboard = () => {
                       <div className="flex items-center gap-3">
                         <StatusIcon className="h-5 w-5 text-muted-foreground" />
                         <div>
-                          <p className="font-medium text-sm">{order.packages?.name || "باقة"}</p>
+                          <p className="font-medium text-sm">
+                            {order.services?.name || order.packages?.name || "طلب"}
+                          </p>
                           <p className="text-xs text-muted-foreground">
                             {order.packages?.games?.name} • {new Date(order.created_at).toLocaleDateString("ar")}
+                            {order.services?.pricing_type !== "fixed" && order.quantity > 1 && (
+                              <span className="text-primary mr-1">
+                                × {order.quantity} {order.services?.unit_label || ""}
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>

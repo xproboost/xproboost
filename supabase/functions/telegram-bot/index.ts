@@ -1283,6 +1283,8 @@ async function showSettings(chatId: number, msgId: number, botUserId: string, us
   }
   if (changesLeft > 0) {
     btns.push([inlineBtn("🔄 تغيير نوع الحساب", "settings_change_type")]);
+  } else {
+    btns.push([inlineBtn("📩 تواصل مع الأدمن لتغيير النوع", "settings_contact_admin_type")]);
   }
   if (userType === "client") {
     btns.push([inlineBtn("🔄 تحويل لبائع", "settings_become_seller")]);

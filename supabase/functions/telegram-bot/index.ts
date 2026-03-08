@@ -1528,6 +1528,7 @@ Deno.serve(async (req) => {
     const message = body.message;
     const callback = body.callback_query;
 
+    console.log("Incoming update:", JSON.stringify({ has_message: !!message, has_callback: !!callback, callback_data: callback?.data }));
     // Handle /start command
     if (message?.text?.startsWith("/start")) {
       const user = await ensureUser(message.from);

@@ -709,7 +709,21 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
   const discount = await getDiscountForQuantity(qty);
-  const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+  let price = calcPrice(service, qty, activeMods, discount.discount_percentage);
+
+  // Apply coupon if exists
+  let couponDiscount = 0;
+  const couponCode = state?.couponCode;
+  let couponInfo = "";
+  if (couponCode) {
+    const cv = await validateCoupon(couponCode, price.final);
+    if (cv.valid && cv.discountAmount) {
+      couponDiscount = cv.discountAmount;
+      const afterCoupon = Math.max(price.final - couponDiscount, 5);
+      couponInfo = `\n   🎟 <b>كوبون (${couponCode}):</b> -${fmtPrice(couponDiscount)}\n`;
+      price = { ...price, final: afterCoupon };
+    }
+  }
 
   let text = `🛒 <b>ملخص الطلب</b>\n\n`;
   text += `━━━━━━━━━━━━━━━━━━\n`;
@@ -734,9 +748,12 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     text += `\n   🏷 <b>خصم الكمية (${discount.name}):</b> -${discount.discount_percentage}% = -${fmtPrice(price.discountAmt)}\n`;
   }
 
+  if (couponInfo) text += couponInfo;
+
   text += `\n━━━━━━━━━━━━━━━━━━\n`;
   text += `💰 <b>السعر النهائي: ${fmtPrice(price.final)}</b>\n`;
-  if (discount.discount_percentage > 0) text += `🏷 وفّرت: <b>${fmtPrice(price.discountAmt)}</b>\n`;
+  const totalSaved = price.discountAmt + couponDiscount;
+  if (totalSaved > 0) text += `🏷 وفّرت: <b>${fmtPrice(totalSaved)}</b>\n`;
   text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 
@@ -747,13 +764,17 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   text += `⚠️ <b>هل تؤكد الطلب؟</b>\n`;
   text += `💳 بعد التأكيد، سيتم إرسال تفاصيل الدفع.`;
 
-  await editMsg(chatId, msgId, text, {
-    inline_keyboard: [
-      [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
-      [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
-      [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
-    ],
-  });
+  const btns: any[][] = [
+    [inlineBtn("📝 إضافة ملاحظة", `onote_${gameId}_${serviceId}`)],
+    [inlineBtn(couponCode ? `🎟 تغيير الكوبون (${couponCode})` : "🎟 إدخال كوبون خصم", `ocoupon_${gameId}_${serviceId}`)],
+    [inlineBtn("✅ تأكيد الطلب", `oconfirm_${gameId}_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")],
+    [inlineBtn("🔙 الإضافات", `omod_${gameId}_${serviceId}`)],
+  ];
+  if (couponCode) {
+    btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orcoupon_${gameId}_${serviceId}`)]);
+  }
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string) {

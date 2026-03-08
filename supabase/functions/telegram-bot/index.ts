@@ -636,19 +636,19 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 
   text += `💲 <b>تفاصيل السعر:</b>\n`;
-  text += `   📊 ${fmtNum(qty)} × $${service.base_price} × ${service.difficulty_multiplier} = <b>$${price.base.toFixed(2)}</b>\n`;
+  text += `   📊 ${fmtNum(qty)} × ${fmtPrice(+service.base_price)} × ${service.difficulty_multiplier} = <b>${fmtPrice(price.base)}</b>\n`;
 
   if (activeMods.length > 0) {
     text += `\n   ⚡ <b>الإضافات:</b>\n`;
     activeMods.forEach((m: any) => {
       const cost = price.base * (+m.percentage_increase / 100);
-      text += `   • ${m.name_ar || m.name} (+${m.percentage_increase}%) = +$${cost.toFixed(2)}\n`;
+      text += `   • ${m.name_ar || m.name} (+${m.percentage_increase}%) = +${fmtPrice(cost)}\n`;
     });
-    text += `   📈 إجمالي الإضافات: +$${price.modAmt.toFixed(2)}\n`;
+    text += `   📈 إجمالي الإضافات: +${fmtPrice(price.modAmt)}\n`;
   }
 
   text += `\n━━━━━━━━━━━━━━━━━━\n`;
-  text += `💰 <b>السعر النهائي: $${price.final.toFixed(2)}</b>\n`;
+  text += `💰 <b>السعر النهائي: ${fmtPrice(price.final)}</b>\n`;
   text += `⏱ الوقت المتوقع: ~${price.estHours} ساعة\n`;
   text += `━━━━━━━━━━━━━━━━━━\n\n`;
 

@@ -309,7 +309,7 @@ const AdminMarketers = () => {
             },
             {
               label: "إجمالي الأرباح المدفوعة",
-              value: `$${stats.totalEarnings.toFixed(2)}`,
+              value: format(stats.totalEarnings),
               icon: DollarSign,
               color: "text-amber-400",
               bg: "bg-amber-500/10",

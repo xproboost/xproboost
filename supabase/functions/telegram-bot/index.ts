@@ -47,7 +47,11 @@ async function tg(method: string, body: Record<string, any>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return res.json();
+  const result = await res.json();
+  if (!result.ok) {
+    console.error(`TG API error [${method}]:`, JSON.stringify(result));
+  }
+  return result;
 }
 
 function send(chatId: number, text: string, keyboard?: any) {

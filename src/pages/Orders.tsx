@@ -31,7 +31,7 @@ const Orders = () => {
   const fetchOrders = async () => {
     let query = supabase
       .from("orders")
-      .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, username, first_name), assigned_booster:bot_users!orders_assigned_booster_id_fkey(id, username, first_name), packages(name, price, games(name))")
+      .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, username, first_name), assigned_booster:bot_users!orders_assigned_booster_id_fkey(id, telegram_id, username, first_name), packages(name, price, games(name))")
       .order("created_at", { ascending: false });
 
     if (filter !== "all") query = query.eq("status", filter);
@@ -57,19 +57,39 @@ const Orders = () => {
     fetchRatings();
   }, [filter]);
 
-  const updateStatus = async (orderId: string, newStatus: string, telegramId?: number) => {
+  const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
     const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
     if (error) {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
       return;
     }
-    if (telegramId) {
-      const statusMsg = statusLabels[newStatus] || newStatus;
-      await supabase.functions.invoke("telegram-bot", {
-        body: { action: "notify", telegram_id: telegramId, message: `📦 تم تحديث حالة طلبك إلى: ${statusMsg}` },
-      });
+    const statusMsg = statusLabels[newStatus] || newStatus;
+    const notifications: Promise<any>[] = [];
+
+    // Notify client
+    if (clientTelegramId) {
+      notifications.push(
+        supabase.functions.invoke("telegram-bot", {
+          body: { action: "notify", telegram_id: clientTelegramId, message: `📦 <b>تحديث طلبك</b>\n\nتم تغيير حالة طلبك إلى: <b>${statusMsg}</b>` },
+        })
+      );
     }
-    toast({ title: "تم التحديث" });
+    // Notify booster
+    if (boosterTelegramId) {
+      const boosterMsgs: Record<string, string> = {
+        in_progress: "⚡ <b>طلب جاري!</b>\n\nتم تفعيل الطلب المعيّن إليك. ابدأ العمل الآن!",
+        completed: "✅ <b>تم إكمال الطلب!</b>\n\nتم تأكيد إكمال الطلب بنجاح. أحسنت! 💪",
+        cancelled: "❌ <b>تم إلغاء الطلب</b>\n\nتم إلغاء الطلب المعيّن إليك.",
+      };
+      const msg = boosterMsgs[newStatus] || `📦 تم تحديث حالة الطلب إلى: <b>${statusMsg}</b>`;
+      notifications.push(
+        supabase.functions.invoke("telegram-bot", {
+          body: { action: "notify", telegram_id: boosterTelegramId, message: msg },
+        })
+      );
+    }
+    await Promise.all(notifications);
+    toast({ title: "تم التحديث", description: "تم تحديث الحالة وإرسال الإشعارات" });
     fetchOrders();
   };
 
@@ -185,7 +205,7 @@ const Orders = () => {
                       <TableCell>
                         <Select
                           value={order.status}
-                          onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id)}
+                          onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
                         >
                           <SelectTrigger className="w-32 h-8 text-xs">
                             <SelectValue />

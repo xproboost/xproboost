@@ -230,7 +230,9 @@ const BotUsers = () => {
                           <SelectTrigger className="h-8 w-28 text-xs">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent>
+                            <SelectContent>
+                            <SelectItem value="admin">🛡️ أدمن</SelectItem>
+                            <SelectItem value="employee">💼 موظف</SelectItem>
                             <SelectItem value="client">👤 عميل</SelectItem>
                             <SelectItem value="booster">🎮 معزز</SelectItem>
                             <SelectItem value="marketer">📢 مسوّق</SelectItem>

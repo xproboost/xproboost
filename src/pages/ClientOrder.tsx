@@ -143,7 +143,7 @@ const ClientOrder = () => {
 
   // Calculate price
   const calculatedPrice = useMemo(() => {
-    if (!selectedService) return { base: 0, modifierTotal: 0, final: 0, commission: 0, boosterProfit: 0 };
+    if (!selectedService) return { base: 0, modifierTotal: 0, couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0, subtotalBeforeCoupon: 0 };
     
     let base = selectedService.base_price;
     
@@ -163,12 +163,30 @@ const ClientOrder = () => {
       if (mod) modifierPercent += mod.percentage_increase;
     });
     const modifierTotal = base * (modifierPercent / 100);
-    const final = base + modifierTotal;
+    const subtotalBeforeCoupon = base + modifierTotal;
+
+    // Apply coupon
+    let couponDiscount = 0;
+    if (couponData) {
+      if (couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount) {
+        // Doesn't meet minimum — no discount
+      } else if (couponData.discount_type === "percentage") {
+        couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
+        if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount) {
+          couponDiscount = couponData.max_discount_amount;
+        }
+      } else {
+        couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
+      }
+    }
+
+    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
     const boosterProfit = final - commission;
 
-    return { base: Math.round(base * 100) / 100, modifierTotal: Math.round(modifierTotal * 100) / 100, final: Math.round(final * 100) / 100, commission: Math.round(commission * 100) / 100, boosterProfit: Math.round(boosterProfit * 100) / 100 };
-  }, [selectedService, quantity, selectedModifiers, modifiers]);
+    const r = (n: number) => Math.round(n * 100) / 100;
+    return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
+  }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
 
   const handleOrder = async () => {
     if (!user || !selectedService || !selectedGame) return;

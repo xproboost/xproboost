@@ -44,7 +44,7 @@ const EmployeeDashboard = () => {
   useEffect(() => {
     const fetchData = async () => {
       const [ordersRes, usersRes] = await Promise.all([
-        supabase.from("orders").select("*, bot_users(username, first_name), packages(name, games:game_id(name))").order("created_at", { ascending: false }).limit(20),
+        supabase.from("orders").select("*, bot_users!orders_bot_user_id_fkey(username, first_name), packages(name, games:game_id(name))").order("created_at", { ascending: false }).limit(20),
         supabase.from("bot_users").select("*"),
       ]);
 

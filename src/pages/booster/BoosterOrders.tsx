@@ -27,7 +27,7 @@ const BoosterOrders = () => {
     const fetch = async () => {
       const { data } = await supabase
         .from("orders")
-        .select("*, packages(name, game_id, games:game_id(name)), bot_users(username, first_name)")
+        .select("*, packages(name, game_id, games:game_id(name)), bot_users!orders_bot_user_id_fkey(username, first_name)")
         .order("created_at", { ascending: false });
       setOrders(data || []);
       setLoading(false);

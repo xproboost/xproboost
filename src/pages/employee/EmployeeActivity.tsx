@@ -17,7 +17,7 @@ const EmployeeActivity = () => {
       today.setHours(0, 0, 0, 0);
 
       const [ordersRes, disputesRes, withdrawRes] = await Promise.all([
-        supabase.from("orders").select("*, bot_users(username, first_name), packages(name)").order("updated_at", { ascending: false }).limit(30),
+        supabase.from("orders").select("*, bot_users!orders_bot_user_id_fkey(username, first_name), packages(name)").order("updated_at", { ascending: false }).limit(30),
         supabase.from("disputes").select("*").eq("status", "open"),
         supabase.from("withdraw_requests").select("*").eq("status", "pending"),
       ]);

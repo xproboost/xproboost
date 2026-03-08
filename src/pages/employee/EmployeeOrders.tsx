@@ -16,7 +16,7 @@ const EmployeeOrders = () => {
   const [loading, setLoading] = useState(true);
 
   const fetchOrders = async () => {
-    let query = supabase.from("orders").select("*, bot_users(username, first_name, telegram_id), packages(name, games:game_id(name))").order("created_at", { ascending: false });
+    let query = supabase.from("orders").select("*, bot_users!orders_bot_user_id_fkey(username, first_name, telegram_id), packages(name, games:game_id(name))").order("created_at", { ascending: false });
     if (filter !== "all") query = query.eq("status", filter);
     const { data } = await query;
     setOrders(data || []);

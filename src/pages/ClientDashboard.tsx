@@ -20,6 +20,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: any }> 
 
 const ClientDashboard = () => {
   const { user, signOut } = useAuth();
+  const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);

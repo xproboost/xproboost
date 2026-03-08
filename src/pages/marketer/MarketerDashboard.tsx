@@ -9,10 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { motion } from "framer-motion";
 import { toast } from "@/hooks/use-toast";
+import { useCurrency } from "@/hooks/useCurrency";
 import { DollarSign, Users, Link2, Copy, Loader2, TrendingUp, Megaphone } from "lucide-react";
 
 const MarketerDashboard = () => {
   const { user } = useAuth();
+  const { format } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
   const [referralCode, setReferralCode] = useState<any>(null);
@@ -125,7 +127,7 @@ const MarketerDashboard = () => {
                   <DollarSign className="h-6 w-6 text-gaming-green" />
                 </div>
                 <div>
-                  <p className="text-2xl font-display font-bold">${stats.totalEarnings.toFixed(2)}</p>
+                  <p className="text-2xl font-display font-bold">{format(stats.totalEarnings)}</p>
                   <p className="text-sm text-muted-foreground">إجمالي الأرباح</p>
                 </div>
               </CardContent>
@@ -230,7 +232,7 @@ const MarketerDashboard = () => {
                         {e.orders?.packages?.name && <span className="mr-2 text-xs">{e.orders.packages.name}</span>}
                       </TableCell>
                       <TableCell>{e.commission_rate}%</TableCell>
-                      <TableCell className="font-display font-bold text-gaming-green">${e.amount}</TableCell>
+                      <TableCell className="font-display font-bold text-gaming-green">{format(e.amount)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {new Date(e.created_at).toLocaleDateString("ar")}
                       </TableCell>

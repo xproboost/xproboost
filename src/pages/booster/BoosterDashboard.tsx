@@ -5,6 +5,7 @@ import BoosterLayout from "@/components/BoosterLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
 import { ShoppingCart, Clock, CheckCircle, Wallet, Trophy, Zap, Loader2 } from "lucide-react";
 
 const statusLabels: Record<string, string> = {
@@ -35,6 +36,7 @@ const StatCard = ({ title, value, icon: Icon, color, delay = 0 }: any) => (
 
 const BoosterDashboard = () => {
   const { user } = useAuth();
+  const { format } = useCurrency();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
   const [stats, setStats] = useState({ total: 0, active: 0, completed: 0, earnings: 0, level: 1, xp: 0 });
@@ -98,7 +100,7 @@ const BoosterDashboard = () => {
           <StatCard title="إجمالي الطلبات" value={stats.total} icon={ShoppingCart} color="text-primary" delay={0} />
           <StatCard title="طلبات نشطة" value={stats.active} icon={Clock} color="text-yellow-400" delay={0.05} />
           <StatCard title="مكتملة" value={stats.completed} icon={CheckCircle} color="text-gaming-green" delay={0.1} />
-          <StatCard title="الأرباح" value={`$${stats.earnings}`} icon={Wallet} color="text-primary" delay={0.15} />
+          <StatCard title="الأرباح" value={format(stats.earnings)} icon={Wallet} color="text-primary" delay={0.15} />
         </div>
 
         {/* Recent Orders */}
@@ -132,7 +134,7 @@ const BoosterDashboard = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="font-display font-bold text-gaming-green">${order.booster_profit || 0}</span>
+                      <span className="font-display font-bold text-gaming-green">{format(order.booster_profit || 0)}</span>
                       <Badge variant="outline" className={statusColors[order.status]}>
                         {statusLabels[order.status] || order.status}
                       </Badge>

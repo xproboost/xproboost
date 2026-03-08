@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Zap, Shield, Clock, Trophy, Gamepad2, Star, ArrowLeft, CheckCircle, Users, MessageCircle } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Zap, Shield, Clock, Trophy, Gamepad2, Star, ArrowLeft, CheckCircle, Users, MessageCircle, Menu, X } from "lucide-react";
 import { getGameImage } from "@/lib/gameImages";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,6 +39,7 @@ const fadeUp = {
 
 const Index = () => {
   const [games, setGames] = useState<any[]>([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     supabase.from("games").select("name, description").eq("is_active", true).then(({ data }) => {
@@ -61,7 +62,8 @@ const Index = () => {
       {/* Navbar */}
       <nav className="relative z-20 flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
         <img src={xproLogo} alt="XproBOOST" className="h-12 w-auto" />
-        <div className="flex gap-3">
+        {/* Desktop nav */}
+        <div className="hidden md:flex gap-3">
           <Button variant="ghost" asChild className="text-muted-foreground hover:text-foreground">
             <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">بوت تلجرام</a>
           </Button>
@@ -72,7 +74,42 @@ const Index = () => {
             <Link to="/login?tab=register">إنشاء حساب</Link>
           </Button>
         </div>
+        {/* Mobile hamburger */}
+        <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileMenuOpen(true)}>
+          <Menu className="h-6 w-6" />
+        </Button>
       </nav>
+
+      {/* Mobile menu overlay */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
+            <motion.div initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", damping: 25, stiffness: 300 }} className="fixed inset-y-0 right-0 z-50 w-72 bg-card border-l border-border/30 flex flex-col p-6">
+              <div className="flex items-center justify-between mb-8">
+                <img src={xproLogo} alt="XproBOOST" className="h-10" />
+                <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(false)}>
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+              <div className="flex flex-col gap-3">
+                <Button asChild variant="ghost" className="justify-start" onClick={() => setMobileMenuOpen(false)}>
+                  <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">🤖 بوت تلجرام</a>
+                </Button>
+                <Button asChild variant="ghost" className="justify-start" onClick={() => setMobileMenuOpen(false)}>
+                  <a href="#features">⭐ المميزات</a>
+                </Button>
+                <Button asChild variant="outline" className="border-primary/30 font-display" onClick={() => setMobileMenuOpen(false)}>
+                  <Link to="/login">تسجيل الدخول</Link>
+                </Button>
+                <Button asChild className="glow-primary font-display" onClick={() => setMobileMenuOpen(false)}>
+                  <Link to="/login?tab=register">إنشاء حساب</Link>
+                </Button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Hero */}
       <section className="relative z-10 max-w-7xl mx-auto px-6 pt-16 pb-24 text-center">
@@ -243,9 +280,33 @@ const Index = () => {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-border/30 py-8 text-center">
-        <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto mx-auto mb-3 opacity-60" />
-        <p className="text-muted-foreground text-sm">© 2025 XproBOOST. جميع الحقوق محفوظة.</p>
+      <footer className="relative z-10 border-t border-border/30 py-10">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+            <div>
+              <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto mb-3 opacity-70" />
+              <p className="text-muted-foreground text-sm">أفضل منصة لتعزيز الألعاب في الشرق الأوسط. سريع، آمن، وموثوق.</p>
+            </div>
+            <div>
+              <h4 className="font-display font-bold text-foreground mb-3">روابط سريعة</h4>
+              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <Link to="/login" className="hover:text-primary transition-colors">تسجيل الدخول</Link>
+                <Link to="/login?tab=register" className="hover:text-primary transition-colors">إنشاء حساب</Link>
+                <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener" className="hover:text-primary transition-colors">بوت تلجرام</a>
+              </div>
+            </div>
+            <div>
+              <h4 className="font-display font-bold text-foreground mb-3">تواصل معنا</h4>
+              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener" className="hover:text-primary transition-colors">📱 تلجرام</a>
+                <span>📧 support@xproboost.com</span>
+              </div>
+            </div>
+          </div>
+          <div className="border-t border-border/20 pt-6 text-center">
+            <p className="text-muted-foreground text-sm">© 2025 XproBOOST. جميع الحقوق محفوظة.</p>
+          </div>
+        </div>
       </footer>
     </div>
   );

@@ -4,6 +4,7 @@ import EmployeeLayout from "@/components/EmployeeLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
+import { useCurrency } from "@/hooks/useCurrency";
 import { ShoppingCart, Users, UserCheck, Activity, Clock, CheckCircle, TrendingUp } from "lucide-react";
 
 const statusLabels: Record<string, string> = {
@@ -36,6 +37,7 @@ const StatCard = ({ title, value, icon: Icon, color, delay = 0 }: any) => (
 );
 
 const EmployeeDashboard = () => {
+  const { format } = useCurrency();
   const [stats, setStats] = useState({ totalOrders: 0, activeOrders: 0, completedOrders: 0, totalBoosters: 0, totalClients: 0 });
   const [recentOrders, setRecentOrders] = useState<any[]>([]);
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
@@ -146,7 +148,7 @@ const EmployeeDashboard = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-display font-bold text-sm text-primary">${order.final_price}</span>
+                      <span className="font-display font-bold text-sm text-primary">{format(order.final_price)}</span>
                       <Badge variant="outline" className={statusColors[order.status] || ""}>
                         {statusLabels[order.status] || order.status}
                       </Badge>

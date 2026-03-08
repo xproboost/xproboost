@@ -1449,6 +1449,49 @@ Deno.serve(async (req) => {
       return handleNotify(body);
     }
 
+    // Notify boosters about new order in their games
+    if (body.action === "notify_boosters_new_order") {
+      const { game_id, order_id, game_name, package_name, price } = body;
+      if (!game_id) {
+        return new Response(JSON.stringify({ error: "Missing game_id" }), { status: 400, headers: corsHeaders });
+      }
+      // Find all boosters who have this game in their booster_games
+      const { data: boosterGames } = await supabase
+        .from("booster_games")
+        .select("bot_user_id")
+        .eq("game_id", game_id);
+
+      if (!boosterGames || boosterGames.length === 0) {
+        return new Response(JSON.stringify({ ok: true, notified: 0 }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
+      const boosterIds = boosterGames.map((bg: any) => bg.bot_user_id);
+      const { data: boosters } = await supabase
+        .from("bot_users")
+        .select("telegram_id")
+        .in("id", boosterIds)
+        .eq("user_type", "booster")
+        .eq("is_blocked", false);
+
+      let notified = 0;
+      if (boosters) {
+        const msg = `🔔 <b>طلب جديد متاح!</b>\n\n` +
+          `🎮 اللعبة: <b>${game_name || "غير محدد"}</b>\n` +
+          `📦 الباقة: <b>${package_name || "غير محدد"}</b>\n` +
+          `💰 السعر: <b>$${price || "0"}</b>\n\n` +
+          `⚡ سارع بقبول الطلب من قائمة الطلبات المتاحة!`;
+        for (const b of boosters) {
+          try {
+            await send(b.telegram_id, msg, {
+              inline_keyboard: [[inlineBtn("📋 عرض الطلبات المتاحة", "menu_available_orders")]]
+            });
+            notified++;
+          } catch (_) { /* skip failed sends */ }
+        }
+      }
+      return new Response(JSON.stringify({ ok: true, notified }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const message = body.message;
     const callback = body.callback_query;
 

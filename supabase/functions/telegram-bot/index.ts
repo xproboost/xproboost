@@ -775,7 +775,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   confirmText += `🎮 ${gameName} → ${service.name}\n`;
   confirmText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
   if (activeMods.length) confirmText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
-  confirmText += `💰 $${price.final.toFixed(2)}\n`;
+  confirmText += `💰 ${fmtPrice(price.final)}\n`;
   confirmText += `⏱ ~${price.estHours} ساعة\n`;
   confirmText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
   confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;

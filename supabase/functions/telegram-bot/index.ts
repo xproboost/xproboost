@@ -1849,7 +1849,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       return;
     }
     const { auctionId, botUserId: buid } = state;
-    delete userStates[chatId];
+    await clearPersistedState(chatId);
 
     const { data: auction } = await supabase.from("auctions").select("current_bid, min_bid, status").eq("id", auctionId).single();
     if (!auction || auction.status !== "active") return send(chatId, "❌ المزاد غير متاح.");

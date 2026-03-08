@@ -26,6 +26,7 @@ import RoleManagement from "./pages/RoleManagement";
 import AdminMarketers from "./pages/AdminMarketers";
 import AdminKYC from "./pages/AdminKYC";
 import ClientDashboard from "./pages/ClientDashboard";
+import Leaderboard from "./pages/Leaderboard";
 import ClientOrder from "./pages/ClientOrder";
 import ClientChat from "./pages/ClientChat";
 import BoosterDashboard from "./pages/booster/BoosterDashboard";

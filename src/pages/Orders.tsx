@@ -166,7 +166,7 @@ const Orders = () => {
                       <TableCell>{order.bot_users?.first_name || order.bot_users?.username || "-"}</TableCell>
                       <TableCell>{order.packages?.games?.name || "-"}</TableCell>
                       <TableCell>{order.packages?.name || "-"}</TableCell>
-                      <TableCell className="font-display">{format(order.packages?.price || 0)}</TableCell>
+                      <TableCell className="font-display">{format(order.final_price || order.packages?.price || 0)}</TableCell>
                       <TableCell>
                         <Badge className={statusColors[order.status] || ""} variant="secondary">
                           {statusLabels[order.status] || order.status}

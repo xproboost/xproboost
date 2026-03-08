@@ -115,6 +115,9 @@ const PriceCalculator = () => {
     setQuantity(1);
     setQuantityInput("1");
     setNotes("");
+    setAppliedCoupon(null);
+    setCouponCode("");
+    setCouponError("");
   }, [selectedGame]);
 
   const qConfig = useMemo(() => getQuantityConfig(selectedService), [selectedService]);

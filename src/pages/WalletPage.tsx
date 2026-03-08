@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { Wallet, ArrowDownCircle, ArrowUpCircle, DollarSign, Clock, CheckCircle, XCircle, RefreshCw } from "lucide-react";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   pending: { label: "قيد الانتظار", color: "bg-gaming-orange/20 text-gaming-orange", icon: Clock },

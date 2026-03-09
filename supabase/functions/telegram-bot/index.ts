@@ -877,6 +877,23 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     }
   }
 
+  // Check if paying with wallet
+  let paidFromWallet = false;
+  if (paymentMethodId === "wallet") {
+    const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
+    if (!wallet || wallet.balance < price.final) {
+      return editMsg(chatId, msgId, 
+        `❌ <b>رصيد غير كافٍ</b>\n\nرصيدك: $${wallet?.balance.toFixed(2) || "0.00"}\nالمطلوب: $${price.final.toFixed(2)}\n\nاختر طريقة دفع أخرى.`,
+        backBtn(`oc_${serviceId}`)
+      );
+    }
+    // Deduct from wallet
+    await supabase.from("wallets").update({
+      balance: wallet.balance - price.final
+    }).eq("id", wallet.id);
+    paidFromWallet = true;
+  }
+
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;
   let pkgId: string;
@@ -902,7 +919,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     bot_user_id: botUserId,
     package_id: pkgId,
     service_id: serviceId,
-    status: "pending_payment",
+    status: paidFromWallet ? "new" : "pending_payment", // Auto-approve wallet payments
     quantity: qty,
     selected_modifiers: selectedModIds,
     base_amount: price.base,
@@ -914,7 +931,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     notes: state?.notes || null,
     coupon_code: couponCode,
     coupon_discount: couponDiscount,
-    payment_method_id: paymentMethodId || null,
+    payment_method_id: paidFromWallet ? null : (paymentMethodId || null),
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 

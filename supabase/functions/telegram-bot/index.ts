@@ -958,6 +958,46 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   const gameName = game?.name || "";
   const egpPrice = Math.round(price.final * EGP_RATE);
 
+  // Different message for wallet payments
+  if (paidFromWallet) {
+    let walletText = `✅ <b>تم إنشاء الطلب والدفع بنجاح!</b>\n\n`;
+    walletText += `━━━━━━━━━━━━━━━━━━\n`;
+    walletText += `🎮 ${gameName} → ${service.name}\n`;
+    walletText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
+    if (activeMods.length) walletText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
+    walletText += `💰 ${fmtPrice(price.final)}\n`;
+    walletText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
+    walletText += `━━━━━━━━━━━━━━━━━━\n\n`;
+    walletText += `💰 <b>تم خصم المبلغ من محفظتك</b>\n\n`;
+    walletText += `✅ جاري تعيين معزز محترف لطلبك\n`;
+    walletText += `⚡ سنخبرك فور البدء بالعمل!`;
+
+    await editMsg(chatId, msgId, walletText, {
+      inline_keyboard: [
+        [inlineBtn("💰 محفظتي", "menu_client_wallet")],
+        [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
+      ],
+    });
+
+    // Notify admin
+    const ADMIN_TG_ID = 6995704837;
+    const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+    const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
+    
+    await send(ADMIN_TG_ID,
+      `💰 <b>طلب جديد مدفوع من المحفظة!</b>\n\n` +
+      `👤 العميل: ${clientName}\n` +
+      `🎮 ${gameName} → ${service.name}\n` +
+      `📦 ${fmtNum(qty)} ${service.unit_label}\n` +
+      `💰 ${fmtPrice(price.final)}\n` +
+      `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\n` +
+      `✅ تم الدفع من المحفظة\n` +
+      `🎯 يحتاج لتعيين معزز`,
+      { inline_keyboard: [[inlineBtn("📦 إدارة الطلبات", "adm_orders")]] }
+    );
+    return;
+  }
+
   // Get selected payment method details
   let pmInfo = "";
   if (paymentMethodId) {

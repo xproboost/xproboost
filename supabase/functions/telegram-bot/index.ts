@@ -189,7 +189,8 @@ async function isAdmin(botUserId: string): Promise<boolean> {
 function clientMenuKeyboard(showAdmin = false) {
   const base = [
     [inlineBtn("📦 طلب تعزيز جديد", "menu_new_order")],
-    [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("💬 الدعم والمحادثات", "menu_chat")],
+    [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("💰 محفظتي", "menu_client_wallet")],
+    [inlineBtn("💬 الدعم والمحادثات", "menu_chat")],
     [inlineBtn("🎮 الخدمات والأسعار", "menu_services")],
     [inlineBtn("🏪 سوق الحسابات", "menu_marketplace")],
     [inlineBtn("⚙️ الإعدادات", "menu_settings"), inlineBtn("ℹ️ المساعدة", "menu_help")],
@@ -779,30 +780,69 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orc_${serviceId}`)]);
   }
 
+  // Store final price in state for wallet check
+  userStates[chatId] = { ...userStates[chatId], orderPrice: price.final };
+  await saveState(chatId);
+
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
 }
 
 // ─── Payment Method Selection ─────────────────────────
 async function showPaymentMethodSelection(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const state = userStates[chatId];
+  const botUserId = state?.botUserId || "";
+  
+  // Get wallet balance
+  const { data: wallet } = await supabase.from("wallets").select("balance").eq("bot_user_id", botUserId).single();
+  const walletBalance = wallet?.balance || 0;
+  
+  // Get order price from state
+  const orderPrice = state?.orderPrice || 0;
+  
   const { data: methods } = await supabase.from("payment_methods")
     .select("id, name, name_ar, icon, type").eq("is_active", true).order("sort_order");
 
-  if (!methods?.length) {
-    // No payment methods configured, place order directly
+  if (!methods?.length && walletBalance < orderPrice) {
+    // No payment methods configured and no wallet balance
     const state = userStates[chatId];
-    return placeSmartOrder(chatId, msgId, gameId, serviceId, "", null);
+    return placeSmartOrder(chatId, msgId, gameId, serviceId, botUserId, null);
   }
 
   let text = `💳 <b>اختر طريقة الدفع</b>\n\n`;
+  
+  // Show wallet balance if available
+  if (walletBalance > 0) {
+    text += `💰 رصيد محفظتك: <b>$${walletBalance.toFixed(2)}</b>\n`;
+    if (walletBalance >= orderPrice) {
+      text += `✅ يمكنك الدفع من محفظتك\n`;
+    } else {
+      text += `⚠️ رصيدك أقل من المبلغ المطلوب ($${orderPrice.toFixed(2)})\n`;
+    }
+    text += `\n`;
+  }
+  
   text += `━━━━━━━━━━━━━━━━━━\n`;
-  methods.forEach(m => {
-    const typeBadge = m.type === "online" ? "🌐 أونلاين" : "📱 تحويل يدوي";
-    text += `${m.icon} <b>${m.name_ar}</b> — ${typeBadge}\n`;
-  });
-  text += `━━━━━━━━━━━━━━━━━━\n`;
+  if (methods?.length) {
+    methods.forEach(m => {
+      const typeBadge = m.type === "online" ? "🌐 أونلاين" : "📱 تحويل يدوي";
+      text += `${m.icon} <b>${m.name_ar}</b> — ${typeBadge}\n`;
+    });
+    text += `━━━━━━━━━━━━━━━━━━\n`;
+  }
 
+  const btns: any[][] = [];
+  
+  // Add wallet payment option if sufficient balance
+  if (walletBalance >= orderPrice) {
+    btns.push([inlineBtn(`💰 الدفع من المحفظة ($${walletBalance.toFixed(2)})`, `opm_wallet`)]);
+  }
+  
   // Use short callback: opm_{methodId} (max 4+36=40 bytes)
-  const btns = methods.map(m => [inlineBtn(`${m.icon} ${m.name_ar}`, `opm_${m.id}`)]);
+  if (methods?.length) {
+    methods.forEach(m => btns.push([inlineBtn(`${m.icon} ${m.name_ar}`, `opm_${m.id}`)]));
+  }
+  
   btns.push([inlineBtn("🔙 ملخص الطلب", `ou_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
@@ -837,6 +877,23 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     }
   }
 
+  // Check if paying with wallet
+  let paidFromWallet = false;
+  if (paymentMethodId === "wallet") {
+    const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
+    if (!wallet || wallet.balance < price.final) {
+      return editMsg(chatId, msgId, 
+        `❌ <b>رصيد غير كافٍ</b>\n\nرصيدك: $${wallet?.balance.toFixed(2) || "0.00"}\nالمطلوب: $${price.final.toFixed(2)}\n\nاختر طريقة دفع أخرى.`,
+        backBtn(`oc_${serviceId}`)
+      );
+    }
+    // Deduct from wallet
+    await supabase.from("wallets").update({
+      balance: wallet.balance - price.final
+    }).eq("id", wallet.id);
+    paidFromWallet = true;
+  }
+
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;
   let pkgId: string;
@@ -862,7 +919,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     bot_user_id: botUserId,
     package_id: pkgId,
     service_id: serviceId,
-    status: "pending_payment",
+    status: paidFromWallet ? "new" : "pending_payment", // Auto-approve wallet payments
     quantity: qty,
     selected_modifiers: selectedModIds,
     base_amount: price.base,
@@ -874,7 +931,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     notes: state?.notes || null,
     coupon_code: couponCode,
     coupon_discount: couponDiscount,
-    payment_method_id: paymentMethodId || null,
+    payment_method_id: paidFromWallet ? null : (paymentMethodId || null),
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 
@@ -900,6 +957,46 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
 
   const gameName = game?.name || "";
   const egpPrice = Math.round(price.final * EGP_RATE);
+
+  // Different message for wallet payments
+  if (paidFromWallet) {
+    let walletText = `✅ <b>تم إنشاء الطلب والدفع بنجاح!</b>\n\n`;
+    walletText += `━━━━━━━━━━━━━━━━━━\n`;
+    walletText += `🎮 ${gameName} → ${service.name}\n`;
+    walletText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
+    if (activeMods.length) walletText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
+    walletText += `💰 ${fmtPrice(price.final)}\n`;
+    walletText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
+    walletText += `━━━━━━━━━━━━━━━━━━\n\n`;
+    walletText += `💰 <b>تم خصم المبلغ من محفظتك</b>\n\n`;
+    walletText += `✅ جاري تعيين معزز محترف لطلبك\n`;
+    walletText += `⚡ سنخبرك فور البدء بالعمل!`;
+
+    await editMsg(chatId, msgId, walletText, {
+      inline_keyboard: [
+        [inlineBtn("💰 محفظتي", "menu_client_wallet")],
+        [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
+      ],
+    });
+
+    // Notify admin
+    const ADMIN_TG_ID = 6995704837;
+    const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+    const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
+    
+    await send(ADMIN_TG_ID,
+      `💰 <b>طلب جديد مدفوع من المحفظة!</b>\n\n` +
+      `👤 العميل: ${clientName}\n` +
+      `🎮 ${gameName} → ${service.name}\n` +
+      `📦 ${fmtNum(qty)} ${service.unit_label}\n` +
+      `💰 ${fmtPrice(price.final)}\n` +
+      `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\n` +
+      `✅ تم الدفع من المحفظة\n` +
+      `🎯 يحتاج لتعيين معزز`,
+      { inline_keyboard: [[inlineBtn("📦 إدارة الطلبات", "adm_orders")]] }
+    );
+    return;
+  }
 
   // Get selected payment method details
   let pmInfo = "";
@@ -1399,6 +1496,32 @@ async function showWalletDisplay(chatId: number, msgId: number, wallet: any) {
       [inlineBtn("📤 طلب سحب", `wallet_withdraw_${wallet.id}`)],
       [inlineBtn("📜 سجل السحوبات", `wallet_history_${wallet.bot_user_id}`)],
       [inlineBtn("🏠 الرئيسية", "menu_main")],
+    ]}
+  );
+}
+
+// ─── Client Wallet (View Only) ────────────────────────
+async function showClientWallet(chatId: number, msgId: number, botUserId: string) {
+  const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
+  if (!wallet) {
+    const { data: newWallet } = await supabase.from("wallets").insert({ bot_user_id: botUserId }).select("*").single();
+    if (!newWallet) return editMsg(chatId, msgId, "💰 <b>محفظتي</b>\n\nحدث خطأ في إنشاء المحفظة.", backBtn("menu_main"));
+    return showClientWalletDisplay(chatId, msgId, newWallet);
+  }
+  return showClientWalletDisplay(chatId, msgId, wallet);
+}
+
+async function showClientWalletDisplay(chatId: number, msgId: number, wallet: any) {
+  await editMsg(chatId, msgId,
+    `💰 <b>محفظتي</b>\n\n` +
+    `💵 الرصيد المتاح: <b>$${wallet.balance.toFixed(2)}</b>\n` +
+    `📈 إجمالي الإضافات: <b>$${wallet.total_earned.toFixed(2)}</b>\n\n` +
+    `ℹ️ يمكنك استخدام رصيدك لدفع ثمن الطلبات الجديدة.\n` +
+    `💡 يتم إضافة الرصيد عند:\n` +
+    `  • إلغاء الطلبات المدفوعة\n` +
+    `  • العروض والهدايا من الإدارة`,
+    { inline_keyboard: [
+      [inlineBtn("🔙 الرئيسية", "menu_main")],
     ]}
   );
 }
@@ -3221,12 +3344,13 @@ Deno.serve(async (req) => {
         const gameId = state?.orderGameId || state?.gameId;
         if (gameId) await showPaymentMethodSelection(chatId, msgId, gameId, serviceId);
       }
-      // opm_{methodId} = confirm order with selected payment method
+      // opm_{methodId} = confirm order with selected payment method (or "wallet")
       else if (data.startsWith("opm_")) {
         const methodId = data.replace("opm_", "");
         const state = userStates[chatId];
         const gameId = state?.orderGameId || state?.gameId;
         const serviceId = state?.serviceId;
+        // methodId can be "wallet" or a UUID
         if (gameId && serviceId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id, methodId);
       }
       // ── Payment proof upload ──
@@ -3294,6 +3418,7 @@ Deno.serve(async (req) => {
 
       // ── Wallet ──
       else if (data === "menu_wallet") { await showWallet(chatId, msgId, cbUser.id); }
+      else if (data === "menu_client_wallet") { await showClientWallet(chatId, msgId, cbUser.id); }
       else if (data.startsWith("wallet_withdraw_")) { await startWithdraw(chatId, msgId, data.replace("wallet_withdraw_", ""), cbUser.id); }
       else if (data.startsWith("withdraw_amt_")) {
         const parts = data.replace("withdraw_amt_", "").split("_");

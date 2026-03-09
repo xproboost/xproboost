@@ -785,25 +785,59 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
 
 // ─── Payment Method Selection ─────────────────────────
 async function showPaymentMethodSelection(chatId: number, msgId: number, gameId: string, serviceId: string) {
+  const state = userStates[chatId];
+  const botUserId = state?.botUserId || "";
+  
+  // Get wallet balance
+  const { data: wallet } = await supabase.from("wallets").select("balance").eq("bot_user_id", botUserId).single();
+  const walletBalance = wallet?.balance || 0;
+  
+  // Get order price from state
+  const orderPrice = state?.orderPrice || 0;
+  
   const { data: methods } = await supabase.from("payment_methods")
     .select("id, name, name_ar, icon, type").eq("is_active", true).order("sort_order");
 
-  if (!methods?.length) {
-    // No payment methods configured, place order directly
+  if (!methods?.length && walletBalance < orderPrice) {
+    // No payment methods configured and no wallet balance
     const state = userStates[chatId];
-    return placeSmartOrder(chatId, msgId, gameId, serviceId, "", null);
+    return placeSmartOrder(chatId, msgId, gameId, serviceId, botUserId, null);
   }
 
   let text = `💳 <b>اختر طريقة الدفع</b>\n\n`;
+  
+  // Show wallet balance if available
+  if (walletBalance > 0) {
+    text += `💰 رصيد محفظتك: <b>$${walletBalance.toFixed(2)}</b>\n`;
+    if (walletBalance >= orderPrice) {
+      text += `✅ يمكنك الدفع من محفظتك\n`;
+    } else {
+      text += `⚠️ رصيدك أقل من المبلغ المطلوب ($${orderPrice.toFixed(2)})\n`;
+    }
+    text += `\n`;
+  }
+  
   text += `━━━━━━━━━━━━━━━━━━\n`;
-  methods.forEach(m => {
-    const typeBadge = m.type === "online" ? "🌐 أونلاين" : "📱 تحويل يدوي";
-    text += `${m.icon} <b>${m.name_ar}</b> — ${typeBadge}\n`;
-  });
-  text += `━━━━━━━━━━━━━━━━━━\n`;
+  if (methods?.length) {
+    methods.forEach(m => {
+      const typeBadge = m.type === "online" ? "🌐 أونلاين" : "📱 تحويل يدوي";
+      text += `${m.icon} <b>${m.name_ar}</b> — ${typeBadge}\n`;
+    });
+    text += `━━━━━━━━━━━━━━━━━━\n`;
+  }
 
+  const btns: any[][] = [];
+  
+  // Add wallet payment option if sufficient balance
+  if (walletBalance >= orderPrice) {
+    btns.push([inlineBtn(`💰 الدفع من المحفظة ($${walletBalance.toFixed(2)})`, `opm_wallet`)]);
+  }
+  
   // Use short callback: opm_{methodId} (max 4+36=40 bytes)
-  const btns = methods.map(m => [inlineBtn(`${m.icon} ${m.name_ar}`, `opm_${m.id}`)]);
+  if (methods?.length) {
+    methods.forEach(m => btns.push([inlineBtn(`${m.icon} ${m.name_ar}`, `opm_${m.id}`)]));
+  }
+  
   btns.push([inlineBtn("🔙 ملخص الطلب", `ou_${serviceId}`), inlineBtn("❌ إلغاء", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });

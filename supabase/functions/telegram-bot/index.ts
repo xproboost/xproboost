@@ -3417,6 +3417,7 @@ Deno.serve(async (req) => {
 
       // ── Wallet ──
       else if (data === "menu_wallet") { await showWallet(chatId, msgId, cbUser.id); }
+      else if (data === "menu_client_wallet") { await showClientWallet(chatId, msgId, cbUser.id); }
       else if (data.startsWith("wallet_withdraw_")) { await startWithdraw(chatId, msgId, data.replace("wallet_withdraw_", ""), cbUser.id); }
       else if (data.startsWith("withdraw_amt_")) {
         const parts = data.replace("withdraw_amt_", "").split("_");

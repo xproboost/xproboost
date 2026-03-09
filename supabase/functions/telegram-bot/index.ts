@@ -1403,6 +1403,32 @@ async function showWalletDisplay(chatId: number, msgId: number, wallet: any) {
   );
 }
 
+// ─── Client Wallet (View Only) ────────────────────────
+async function showClientWallet(chatId: number, msgId: number, botUserId: string) {
+  const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
+  if (!wallet) {
+    const { data: newWallet } = await supabase.from("wallets").insert({ bot_user_id: botUserId }).select("*").single();
+    if (!newWallet) return editMsg(chatId, msgId, "💰 <b>محفظتي</b>\n\nحدث خطأ في إنشاء المحفظة.", backBtn("menu_main"));
+    return showClientWalletDisplay(chatId, msgId, newWallet);
+  }
+  return showClientWalletDisplay(chatId, msgId, wallet);
+}
+
+async function showClientWalletDisplay(chatId: number, msgId: number, wallet: any) {
+  await editMsg(chatId, msgId,
+    `💰 <b>محفظتي</b>\n\n` +
+    `💵 الرصيد المتاح: <b>$${wallet.balance.toFixed(2)}</b>\n` +
+    `📈 إجمالي الإضافات: <b>$${wallet.total_earned.toFixed(2)}</b>\n\n` +
+    `ℹ️ يمكنك استخدام رصيدك لدفع ثمن الطلبات الجديدة.\n` +
+    `💡 يتم إضافة الرصيد عند:\n` +
+    `  • إلغاء الطلبات المدفوعة\n` +
+    `  • العروض والهدايا من الإدارة`,
+    { inline_keyboard: [
+      [inlineBtn("🔙 الرئيسية", "menu_main")],
+    ]}
+  );
+}
+
 // ─── Withdraw Request ──────────────────────────────────
 async function startWithdraw(chatId: number, msgId: number, walletId: string, botUserId: string) {
   const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();

@@ -189,7 +189,8 @@ async function isAdmin(botUserId: string): Promise<boolean> {
 function clientMenuKeyboard(showAdmin = false) {
   const base = [
     [inlineBtn("📦 طلب تعزيز جديد", "menu_new_order")],
-    [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("💬 الدعم والمحادثات", "menu_chat")],
+    [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("💰 محفظتي", "menu_client_wallet")],
+    [inlineBtn("💬 الدعم والمحادثات", "menu_chat")],
     [inlineBtn("🎮 الخدمات والأسعار", "menu_services")],
     [inlineBtn("🏪 سوق الحسابات", "menu_marketplace")],
     [inlineBtn("⚙️ الإعدادات", "menu_settings"), inlineBtn("ℹ️ المساعدة", "menu_help")],

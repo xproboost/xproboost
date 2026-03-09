@@ -780,7 +780,12 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     btns.splice(1, 0, [inlineBtn("🗑 إزالة الكوبون", `orc_${serviceId}`)]);
   }
 
+  // Store final price in state for wallet check
+  userStates[chatId] = { ...userStates[chatId], orderPrice: price.final };
+  await saveState(chatId);
+
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
+}
 }
 
 // ─── Payment Method Selection ─────────────────────────

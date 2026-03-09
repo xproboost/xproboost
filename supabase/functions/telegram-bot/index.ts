@@ -3344,12 +3344,13 @@ Deno.serve(async (req) => {
         const gameId = state?.orderGameId || state?.gameId;
         if (gameId) await showPaymentMethodSelection(chatId, msgId, gameId, serviceId);
       }
-      // opm_{methodId} = confirm order with selected payment method
+      // opm_{methodId} = confirm order with selected payment method (or "wallet")
       else if (data.startsWith("opm_")) {
         const methodId = data.replace("opm_", "");
         const state = userStates[chatId];
         const gameId = state?.orderGameId || state?.gameId;
         const serviceId = state?.serviceId;
+        // methodId can be "wallet" or a UUID
         if (gameId && serviceId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id, methodId);
       }
       // ── Payment proof upload ──

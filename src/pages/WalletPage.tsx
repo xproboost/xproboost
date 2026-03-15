@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
-import { Wallet, ArrowDownCircle, ArrowUpCircle, DollarSign, Clock, CheckCircle, XCircle, RefreshCw } from "lucide-react";
+import { Wallet, ArrowDownCircle, ArrowUpCircle, DollarSign, Clock, CheckCircle, XCircle, RefreshCw, Gift, Plus, Search } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
@@ -27,6 +28,15 @@ const WalletPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
   const [adminNote, setAdminNote] = useState("");
+
+  // Top-up state
+  const [topUpOpen, setTopUpOpen] = useState(false);
+  const [topUpAmount, setTopUpAmount] = useState("");
+  const [topUpReason, setTopUpReason] = useState("");
+  const [topUpSearch, setTopUpSearch] = useState("");
+  const [topUpUsers, setTopUpUsers] = useState<any[]>([]);
+  const [topUpSelectedUser, setTopUpSelectedUser] = useState<any>(null);
+  const [topUpLoading, setTopUpLoading] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
@@ -55,6 +65,22 @@ const WalletPage = () => {
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, []);
+
+  // Search users for top-up
+  useEffect(() => {
+    if (!topUpOpen) return;
+    const fetchUsers = async () => {
+      let q = supabase.from("bot_users").select("id, telegram_id, username, first_name, user_type").order("created_at", { ascending: false }).limit(20);
+      if (topUpSearch.trim()) {
+        q = supabase.from("bot_users").select("id, telegram_id, username, first_name, user_type")
+          .or(`username.ilike.%${topUpSearch}%,first_name.ilike.%${topUpSearch}%`)
+          .limit(20);
+      }
+      const { data } = await q;
+      setTopUpUsers(data || []);
+    };
+    fetchUsers();
+  }, [topUpOpen, topUpSearch]);
 
   const syncWallets = async () => {
     const { data: users } = await supabase.from("bot_users").select("id");
@@ -88,12 +114,61 @@ const WalletPage = () => {
     fetchData();
   };
 
+  const handleTopUp = async () => {
+    if (!topUpSelectedUser || !topUpAmount || Number(topUpAmount) <= 0) {
+      toast({ title: "خطأ", description: "اختر مستخدم وأدخل مبلغ صحيح", variant: "destructive" });
+      return;
+    }
+
+    setTopUpLoading(true);
+    try {
+      const amount = Number(topUpAmount);
+      const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", topUpSelectedUser.id).maybeSingle();
+
+      if (wallet) {
+        await supabase.from("wallets").update({
+          balance: Number(wallet.balance) + amount,
+          total_earned: Number(wallet.total_earned) + amount,
+        }).eq("id", wallet.id);
+      } else {
+        await supabase.from("wallets").insert({
+          bot_user_id: topUpSelectedUser.id,
+          balance: amount,
+          total_earned: amount,
+        });
+      }
+
+      // Send Telegram notification
+      if (topUpSelectedUser.telegram_id) {
+        const reasonText = topUpReason ? `\n📝 السبب: ${topUpReason}` : "";
+        await supabase.functions.invoke("telegram-bot", {
+          body: {
+            action: "notify",
+            telegram_id: topUpSelectedUser.telegram_id,
+            message: `🎁 <b>تم إضافة رصيد لمحفظتك!</b>\n\n💰 المبلغ: $${amount.toFixed(2)}${reasonText}\n\n✨ يمكنك استخدام رصيدك في الطلبات القادمة!`,
+          },
+        });
+      }
+
+      toast({ title: "تم بنجاح", description: `تم إضافة $${amount.toFixed(2)} لمحفظة ${topUpSelectedUser.first_name || topUpSelectedUser.username}` });
+      setTopUpOpen(false);
+      setTopUpAmount("");
+      setTopUpReason("");
+      setTopUpSelectedUser(null);
+      setTopUpSearch("");
+      fetchData();
+    } catch (err) {
+      toast({ title: "خطأ", description: "حدث خطأ أثناء إضافة الرصيد", variant: "destructive" });
+    } finally {
+      setTopUpLoading(false);
+    }
+  };
+
   const handleWithdrawal = async (requestId: string, newStatus: string) => {
     const request = withdrawals.find(w => w.id === requestId);
     if (!request) return;
 
     if (newStatus === "approved") {
-      // Update wallet: move from pending to withdrawn
       const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", request.bot_user_id).maybeSingle();
       if (wallet) {
         await supabase.from("wallets").update({
@@ -103,7 +178,6 @@ const WalletPage = () => {
         }).eq("id", wallet.id);
       }
     } else if (newStatus === "rejected") {
-      // Return pending amount to balance
       const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", request.bot_user_id).maybeSingle();
       if (wallet) {
         await supabase.from("wallets").update({
@@ -119,7 +193,6 @@ const WalletPage = () => {
       processed_at: newStatus !== "pending" ? new Date().toISOString() : null,
     }).eq("id", requestId);
 
-    // Notify via Telegram
     if (request.bot_users?.telegram_id) {
       const statusLabel = statusConfig[newStatus]?.label || newStatus;
       await supabase.functions.invoke("telegram-bot", {
@@ -142,21 +215,31 @@ const WalletPage = () => {
   const totalWithdrawn = wallets.reduce((s, w) => s + Number(w.total_withdrawn || 0), 0);
   const pendingWithdrawals = withdrawals.filter(w => w.status === "pending");
 
+  const userTypeLabels: Record<string, string> = {
+    client: "عميل", booster: "معزز", seller: "بائع", marketer: "مسوّق", admin: "أدمن", employee: "موظف",
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="font-display text-3xl font-bold flex items-center gap-2">
               <Wallet className="h-8 w-8 text-primary" />
               إدارة المحفظة
             </h1>
-            <p className="text-muted-foreground">أرصدة المعززين وطلبات السحب</p>
+            <p className="text-muted-foreground">أرصدة المستخدمين وطلبات السحب</p>
           </div>
-          <Button onClick={syncWallets} className="gap-2">
-            <RefreshCw className="h-4 w-4" />
-            مزامنة الأرصدة
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={() => setTopUpOpen(true)} className="gap-2 bg-gaming-green hover:bg-gaming-green/80 text-white">
+              <Gift className="h-4 w-4" />
+              إضافة رصيد
+            </Button>
+            <Button onClick={syncWallets} variant="outline" className="gap-2">
+              <RefreshCw className="h-4 w-4" />
+              مزامنة
+            </Button>
+          </div>
         </div>
 
         {/* Stats */}
@@ -212,25 +295,26 @@ const WalletPage = () => {
           <CardHeader>
             <CardTitle className="font-display text-xl flex items-center gap-2">
               <Wallet className="h-5 w-5 text-primary" />
-              محافظ المعززين
+              محافظ المستخدمين
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>المعزز</TableHead>
+                  <TableHead>المستخدم</TableHead>
                   <TableHead>الرصيد</TableHead>
                   <TableHead>إجمالي الأرباح</TableHead>
                   <TableHead>تم السحب</TableHead>
                   <TableHead>معلق</TableHead>
+                  <TableHead>إجراءات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {wallets.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                      لا توجد محافظ - اضغط "مزامنة الأرصدة"
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                      لا توجد محافظ - اضغط "مزامنة"
                     </TableCell>
                   </TableRow>
                 ) : wallets.map((w) => (
@@ -240,6 +324,15 @@ const WalletPage = () => {
                     <TableCell>{format(Number(w.total_earned))}</TableCell>
                     <TableCell>{format(Number(w.total_withdrawn))}</TableCell>
                     <TableCell>{format(Number(w.pending_withdrawal))}</TableCell>
+                    <TableCell>
+                      <Button size="sm" variant="ghost" className="text-gaming-green" onClick={() => {
+                        setTopUpSelectedUser({ id: w.bot_user_id, telegram_id: w.bot_users?.telegram_id, first_name: w.bot_users?.first_name, username: w.bot_users?.username });
+                        setTopUpOpen(true);
+                      }}>
+                        <Plus className="h-4 w-4 ml-1" />
+                        شحن
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -362,6 +455,100 @@ const WalletPage = () => {
                 </div>
               </div>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Top-Up Dialog */}
+        <Dialog open={topUpOpen} onOpenChange={(o) => { if (!o) { setTopUpOpen(false); setTopUpSelectedUser(null); setTopUpAmount(""); setTopUpReason(""); setTopUpSearch(""); } }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="font-display flex items-center gap-2">
+                <Gift className="h-5 w-5 text-gaming-green" />
+                إضافة رصيد للمحفظة
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {/* User Selection */}
+              {topUpSelectedUser ? (
+                <div className="flex items-center justify-between rounded-lg bg-gaming-green/10 border border-gaming-green/30 p-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">المستخدم المحدد</p>
+                    <p className="font-bold">{topUpSelectedUser.first_name || topUpSelectedUser.username || "مستخدم"}</p>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => setTopUpSelectedUser(null)}>تغيير</Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">اختر المستخدم</label>
+                  <div className="relative">
+                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      value={topUpSearch}
+                      onChange={(e) => setTopUpSearch(e.target.value)}
+                      placeholder="ابحث بالاسم أو اليوزر..."
+                      className="pr-9"
+                    />
+                  </div>
+                  <div className="max-h-40 overflow-y-auto rounded-lg border border-border/50 divide-y divide-border/30">
+                    {topUpUsers.length === 0 ? (
+                      <p className="text-center text-sm text-muted-foreground py-4">لا توجد نتائج</p>
+                    ) : topUpUsers.map((u) => (
+                      <button
+                        key={u.id}
+                        className="w-full flex items-center justify-between p-2.5 hover:bg-secondary/50 transition-colors text-right"
+                        onClick={() => setTopUpSelectedUser(u)}
+                      >
+                        <span className="font-medium text-sm">{u.first_name || u.username || "—"}</span>
+                        <Badge variant="outline" className="text-xs">{userTypeLabels[u.user_type] || u.user_type}</Badge>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Amount */}
+              <div>
+                <label className="text-sm font-medium">المبلغ ($)</label>
+                <Input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={topUpAmount}
+                  onChange={(e) => setTopUpAmount(e.target.value)}
+                  placeholder="0.00"
+                  className="text-lg font-bold"
+                />
+              </div>
+
+              {/* Quick amounts */}
+              <div className="flex gap-2 flex-wrap">
+                {[1, 5, 10, 25, 50, 100].map((amt) => (
+                  <Button key={amt} size="sm" variant="outline" className="text-xs" onClick={() => setTopUpAmount(String(amt))}>
+                    ${amt}
+                  </Button>
+                ))}
+              </div>
+
+              {/* Reason */}
+              <div>
+                <label className="text-sm font-medium">السبب (اختياري)</label>
+                <Textarea
+                  value={topUpReason}
+                  onChange={(e) => setTopUpReason(e.target.value)}
+                  placeholder="مثال: هدية ترويجية، تعويض، مكافأة..."
+                  rows={2}
+                />
+              </div>
+
+              <Button
+                className="w-full gap-2 bg-gaming-green hover:bg-gaming-green/80 text-white"
+                onClick={handleTopUp}
+                disabled={topUpLoading || !topUpSelectedUser || !topUpAmount || Number(topUpAmount) <= 0}
+              >
+                {topUpLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Gift className="h-4 w-4" />}
+                إضافة {topUpAmount ? `$${Number(topUpAmount).toFixed(2)}` : "رصيد"}
+              </Button>
+            </div>
           </DialogContent>
         </Dialog>
       </div>

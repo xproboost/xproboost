@@ -786,7 +786,6 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
-}
 
 // ─── Payment Method Selection ─────────────────────────
 async function showPaymentMethodSelection(chatId: number, msgId: number, gameId: string, serviceId: string) {

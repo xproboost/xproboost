@@ -40,6 +40,7 @@ import BoosterOrders from "./pages/booster/BoosterOrders";
 import BoosterWallet from "./pages/booster/BoosterWallet";
 import BoosterAchievements from "./pages/booster/BoosterAchievements";
 import BoosterChat from "./pages/booster/BoosterChat";
+import BoosterGames from "./pages/booster/BoosterGames";
 import EmployeeDashboard from "./pages/employee/EmployeeDashboard";
 import EmployeeOrders from "./pages/employee/EmployeeOrders";
 import EmployeeBoosters from "./pages/employee/EmployeeBoosters";
@@ -95,6 +96,7 @@ const App = () => (
             <Route path="/booster/wallet" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterWallet /></ProtectedRoute>} />
             <Route path="/booster/achievements" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterAchievements /></ProtectedRoute>} />
             <Route path="/booster/chat" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterChat /></ProtectedRoute>} />
+            <Route path="/booster/games" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterGames /></ProtectedRoute>} />
 
             {/* Marketer Routes */}
             <Route path="/marketer" element={<ProtectedRoute allowedRoles={["marketer"]}><MarketerDashboard /></ProtectedRoute>} />

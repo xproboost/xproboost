@@ -40,6 +40,7 @@ import BoosterOrders from "./pages/booster/BoosterOrders";
 import BoosterWallet from "./pages/booster/BoosterWallet";
 import BoosterAchievements from "./pages/booster/BoosterAchievements";
 import BoosterChat from "./pages/booster/BoosterChat";
+import BoosterGames from "./pages/booster/BoosterGames";
 import EmployeeDashboard from "./pages/employee/EmployeeDashboard";
 import EmployeeOrders from "./pages/employee/EmployeeOrders";
 import EmployeeBoosters from "./pages/employee/EmployeeBoosters";

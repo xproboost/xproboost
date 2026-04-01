@@ -17,7 +17,7 @@ import {
   ChevronDown, Star, Package
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useCurrency } from "@/hooks/useCurrency";
+
 
 const serviceTypeIcons: Record<string, string> = {
   rank_boost: "🏆", trophy_push: "🏅", farming: "🌾", coaching: "🎓",

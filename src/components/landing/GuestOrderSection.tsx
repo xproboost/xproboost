@@ -1,0 +1,736 @@
+import { useEffect, useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
+import { toast } from "@/hooks/use-toast";
+import { motion, AnimatePresence } from "framer-motion";
+import { getGameImage } from "@/lib/gameImages";
+import {
+  Gamepad2, Zap, SlidersHorizontal, ShoppingCart, ArrowLeft, ArrowRight,
+  Loader2, CheckCircle, X, Ticket, LogIn, Info, CreditCard, Coins,
+  ChevronDown, Star, Package
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+
+const serviceTypeIcons: Record<string, string> = {
+  rank_boost: "🏆", trophy_push: "🏅", farming: "🌾", coaching: "🎓",
+  challenge: "⚔️", placement: "📊", event: "🎉", top_up: "💎",
+  level_boost: "⬆️", win_boost: "🏅", prestige: "👑",
+};
+
+const serviceTypeLabels: Record<string, string> = {
+  rank_boost: "رفع رتبة", trophy_push: "دفع كؤوس", farming: "فارمنج",
+  coaching: "تدريب", challenge: "تحديات", placement: "تصنيف",
+  event: "أحداث", top_up: "شحن", level_boost: "رفع مستوى",
+  win_boost: "فوز مضمون", prestige: "برستيج",
+};
+
+const STEPS = [
+  { label: "اللعبة", icon: Gamepad2 },
+  { label: "الخدمة", icon: Zap },
+  { label: "التفاصيل", icon: SlidersHorizontal },
+  { label: "الدفع", icon: ShoppingCart },
+];
+
+const GuestOrderSection = () => {
+  const { user } = useAuth();
+  
+  const [step, setStep] = useState(0);
+  const [games, setGames] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
+  const [modifiers, setModifiers] = useState<any[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [ordering, setOrdering] = useState(false);
+  const [orderComplete, setOrderComplete] = useState(false);
+
+  // Selections
+  const [selectedGame, setSelectedGame] = useState<string | null>(null);
+  const [selectedService, setSelectedService] = useState<any | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
+  const [notes, setNotes] = useState("");
+  const [couponCode, setCouponCode] = useState("");
+  const [couponData, setCouponData] = useState<any>(null);
+  const [couponError, setCouponError] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
+
+  // Guest info (optional)
+  const [guestName, setGuestName] = useState("");
+  const [guestContact, setGuestContact] = useState("");
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from("games").select("*").eq("is_active", true).order("name"),
+      supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
+      supabase.from("payment_methods").select("*").eq("is_active", true).order("sort_order"),
+    ]).then(([gamesRes, modsRes, pmRes]) => {
+      setGames(gamesRes.data || []);
+      setModifiers(modsRes.data || []);
+      setPaymentMethods(pmRes.data || []);
+      setLoading(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!selectedGame) { setServices([]); return; }
+    supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order")
+      .then(({ data }) => setServices(data || []));
+  }, [selectedGame]);
+
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setCheckingCoupon(true);
+    setCouponError("");
+    setCouponData(null);
+    const { data, error } = await supabase
+      .from("discount_coupons").select("*")
+      .eq("code", couponCode.toUpperCase().trim()).eq("is_active", true).single();
+    if (error || !data) { setCouponError("كود غير صالح"); setCheckingCoupon(false); return; }
+    if (data.expires_at && new Date(data.expires_at) < new Date()) { setCouponError("كوبون منتهي"); setCheckingCoupon(false); return; }
+    if (data.max_uses !== null && data.used_count >= data.max_uses) { setCouponError("تم استنفاذ الاستخدامات"); setCheckingCoupon(false); return; }
+    setCouponData(data);
+    setCheckingCoupon(false);
+  };
+
+  const removeCoupon = () => { setCouponData(null); setCouponCode(""); setCouponError(""); };
+
+  const groupedServices = useMemo(() => {
+    const groups: Record<string, any[]> = {};
+    services.forEach(s => {
+      const type = s.service_type || "other";
+      if (!groups[type]) groups[type] = [];
+      groups[type].push(s);
+    });
+    return groups;
+  }, [services]);
+
+  const calculatedPrice = useMemo(() => {
+    if (!selectedService) return { base: 0, modifierTotal: 0, couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0, subtotalBeforeCoupon: 0 };
+    let base = selectedService.base_price;
+    if (selectedService.pricing_type === "perUnit" || selectedService.pricing_type === "range") {
+      base = selectedService.base_price * quantity;
+    }
+    base *= selectedService.difficulty_multiplier || 1;
+    let modifierPercent = 0;
+    selectedModifiers.forEach(modId => {
+      const mod = modifiers.find(m => m.id === modId);
+      if (mod) modifierPercent += mod.percentage_increase;
+    });
+    const modifierTotal = base * (modifierPercent / 100);
+    const subtotalBeforeCoupon = base + modifierTotal;
+    let couponDiscount = 0;
+    if (couponData) {
+      if (!(couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount)) {
+        if (couponData.discount_type === "percentage") {
+          couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
+          if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount)
+            couponDiscount = couponData.max_discount_amount;
+        } else {
+          couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
+        }
+      }
+    }
+    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
+    const commission = final * ((selectedService.commission_rate || 15) / 100);
+    const boosterProfit = final - commission;
+    const r = (n: number) => Math.round(n * 100) / 100;
+    return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
+  }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
+
+  const handleOrder = async () => {
+    setOrdering(true);
+    try {
+      let botUserId: string;
+      if (user) {
+        const { data: existingBotUser } = await supabase
+          .from("bot_users").select("id").eq("linked_auth_user_id", user.id).single();
+        if (existingBotUser) {
+          botUserId = existingBotUser.id;
+        } else {
+          const { data: webUser } = await supabase
+            .from("bot_users").select("id").eq("username", `web_${user.id.slice(0, 8)}`).single();
+          if (webUser) {
+            botUserId = webUser.id;
+          } else {
+            const { data: newBotUser, error: botError } = await supabase.from("bot_users").insert({
+              telegram_id: Math.floor(Math.random() * 9000000000) + 1000000000,
+              username: `web_${user.id.slice(0, 8)}`,
+              first_name: user.user_metadata?.display_name || user.email?.split("@")[0] || "Web User",
+              linked_auth_user_id: user.id,
+            }).select().single();
+            if (botError) throw botError;
+            botUserId = newBotUser.id;
+          }
+        }
+      } else {
+        // Guest user
+        const guestId = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const { data: newBotUser, error: botError } = await supabase.from("bot_users").insert({
+          telegram_id: Math.floor(Math.random() * 9000000000) + 1000000000,
+          username: guestId,
+          first_name: guestName || "ضيف",
+          user_type: "client",
+        }).select().single();
+        if (botError) throw botError;
+        botUserId = newBotUser.id;
+      }
+
+      // Find or create package
+      let packageId: string;
+      const { data: pkg } = await supabase.from("packages").select("id").eq("game_id", selectedGame!).limit(1).single();
+      if (pkg) {
+        packageId = pkg.id;
+      } else {
+        const { data: newPkg, error: pkgErr } = await supabase.from("packages").insert({
+          game_id: selectedGame!,
+          name: selectedService.name,
+          price: calculatedPrice.final,
+        }).select().single();
+        if (pkgErr) throw pkgErr;
+        packageId = newPkg.id;
+      }
+
+      const orderPayload: any = {
+        bot_user_id: botUserId,
+        package_id: packageId,
+        service_id: selectedService.id,
+        quantity,
+        selected_modifiers: selectedModifiers,
+        base_amount: calculatedPrice.base,
+        final_price: calculatedPrice.final,
+        commission_rate: selectedService.commission_rate || 15,
+        commission_amount: calculatedPrice.commission,
+        booster_profit: calculatedPrice.boosterProfit,
+        notes: notes || null,
+        status: "pending_payment",
+        coupon_code: couponData?.code || null,
+        coupon_discount: calculatedPrice.couponDiscount,
+        payment_method_id: selectedPaymentMethod || null,
+        guest_name: guestName || null,
+        guest_contact: guestContact || null,
+      };
+
+      const { error } = await supabase.from("orders").insert(orderPayload);
+      if (error) throw error;
+
+      if (couponData) {
+        await supabase.from("discount_coupons").update({ used_count: couponData.used_count + 1 }).eq("id", couponData.id);
+      }
+
+      setOrderComplete(true);
+      toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
+    } catch (error: any) {
+      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+    } finally {
+      setOrdering(false);
+    }
+  };
+
+  const resetOrder = () => {
+    setStep(0);
+    setSelectedGame(null);
+    setSelectedService(null);
+    setQuantity(1);
+    setSelectedModifiers([]);
+    setNotes("");
+    setCouponCode("");
+    setCouponData(null);
+    setCouponError("");
+    setSelectedPaymentMethod(null);
+    setGuestName("");
+    setGuestContact("");
+    setOrderComplete(false);
+  };
+
+  const gameName = games.find(g => g.id === selectedGame)?.name || "";
+  const canNext = () => {
+    if (step === 0) return !!selectedGame;
+    if (step === 1) return !!selectedService;
+    if (step === 2) return quantity >= 1;
+    return true;
+  };
+
+  if (loading) return (
+    <div className="flex justify-center py-20">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+    </div>
+  );
+
+  if (orderComplete) {
+    return (
+      <section id="order" className="relative z-10 max-w-4xl mx-auto px-6 py-20">
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="glass-card rounded-2xl border-glow p-10 text-center">
+          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-500/10 border-2 border-green-500/30">
+            <CheckCircle className="h-10 w-10 text-green-500" />
+          </div>
+          <h3 className="font-display text-3xl font-bold mb-3">تم إنشاء طلبك بنجاح! 🎉</h3>
+          <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+            سيتم التواصل معك قريباً لتأكيد الدفع وبدء التنفيذ.
+            {!user && " سجّل دخولك لتتابع طلبك مباشرة من لوحة التحكم."}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Button onClick={resetOrder} variant="outline" className="border-primary/30">
+              طلب جديد
+            </Button>
+            {!user && (
+              <Button asChild className="glow-primary">
+                <Link to="/login?tab=register">
+                  <LogIn className="h-4 w-4 ml-2" />
+                  إنشاء حساب لمتابعة الطلب
+                </Link>
+              </Button>
+            )}
+          </div>
+        </motion.div>
+      </section>
+    );
+  }
+
+  return (
+    <section id="order" className="relative z-10 max-w-6xl mx-auto px-6 py-20">
+      <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="text-center mb-10">
+        <h2 className="font-display text-4xl md:text-5xl font-bold mb-4">
+          اطلب <span className="text-primary text-glow">الآن</span>
+        </h2>
+        <p className="text-muted-foreground text-lg max-w-xl mx-auto">
+          اختر لعبتك والخدمة المطلوبة وابدأ فوراً — بدون تسجيل دخول!
+        </p>
+      </motion.div>
+
+      {/* Login recommendation banner */}
+      {!user && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-8 mx-auto max-w-3xl">
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-primary/5 border border-primary/20">
+            <Info className="h-5 w-5 text-primary shrink-0" />
+            <p className="text-sm text-muted-foreground flex-1">
+              <span className="text-foreground font-medium">سجّل دخولك</span> لتتابع طلباتك، تحصل على خصومات حصرية، وتكسب نقاط إحالة!
+            </p>
+            <Button asChild size="sm" variant="outline" className="border-primary/30 shrink-0">
+              <Link to="/login">
+                <LogIn className="h-3 w-3 ml-1" />
+                دخول
+              </Link>
+            </Button>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Step indicators */}
+      <div className="flex items-center justify-center gap-2 mb-8 max-w-md mx-auto">
+        {STEPS.map((s, i) => {
+          const Icon = s.icon;
+          const isActive = i === step;
+          const isDone = i < step;
+          return (
+            <div key={i} className="flex items-center gap-2 flex-1">
+              <button
+                onClick={() => { if (isDone) setStep(i); }}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all w-full justify-center",
+                  isActive && "bg-primary/15 text-primary border border-primary/30",
+                  isDone && "bg-green-500/10 text-green-400 border border-green-500/20 cursor-pointer hover:bg-green-500/15",
+                  !isActive && !isDone && "bg-secondary/50 text-muted-foreground border border-border/30"
+                )}
+              >
+                {isDone ? <CheckCircle className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{s.label}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Step content */}
+      <AnimatePresence mode="wait">
+        <motion.div key={step} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.3 }}>
+
+          {/* Step 0: Game selection */}
+          {step === 0 && (
+            <div className="max-w-4xl mx-auto">
+              <h3 className="font-display text-xl font-bold mb-6 text-center">اختر اللعبة</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                {games.map(game => {
+                  const img = getGameImage(game.name);
+                  const isSelected = selectedGame === game.id;
+                  return (
+                    <motion.button
+                      key={game.id}
+                      whileHover={{ y: -4, scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => { setSelectedGame(game.id); setSelectedService(null); setStep(1); }}
+                      className={cn(
+                        "relative rounded-xl overflow-hidden border-2 transition-all text-center p-4",
+                        isSelected ? "border-primary bg-primary/10 glow-primary" : "border-border/30 bg-card/60 hover:border-primary/30"
+                      )}
+                    >
+                      <div className="flex items-center justify-center h-20 mb-3">
+                        {img ? (
+                          <img src={img} alt={game.name} className="h-16 w-16 object-contain" />
+                        ) : (
+                          <Gamepad2 className="h-12 w-12 text-primary/30" />
+                        )}
+                      </div>
+                      <p className="font-display font-bold text-sm">{game.name}</p>
+                      <div className="flex items-center justify-center gap-1 mt-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
+                        <span className="text-[10px] text-muted-foreground">متاح</span>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Step 1: Service selection */}
+          {step === 1 && (
+            <div className="max-w-3xl mx-auto">
+              <div className="flex items-center gap-2 mb-6">
+                <Button variant="ghost" size="sm" onClick={() => setStep(0)}>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+                <h3 className="font-display text-xl font-bold">
+                  خدمات {gameName}
+                </h3>
+              </div>
+
+              {Object.entries(groupedServices).map(([type, svcs]) => (
+                <div key={type} className="mb-6">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-lg">{serviceTypeIcons[type] || "📦"}</span>
+                    <h4 className="font-display font-bold text-foreground">
+                      {serviceTypeLabels[type] || type}
+                    </h4>
+                    <Badge variant="secondary" className="text-[10px]">{svcs.length}</Badge>
+                  </div>
+                  <div className="grid gap-3">
+                    {svcs.map(service => (
+                      <motion.button
+                        key={service.id}
+                        whileHover={{ scale: 1.01 }}
+                        whileTap={{ scale: 0.99 }}
+                        onClick={() => { setSelectedService(service); setQuantity(1); setSelectedModifiers([]); setStep(2); }}
+                        className={cn(
+                          "flex items-center justify-between p-4 rounded-xl border transition-all text-right w-full",
+                          selectedService?.id === service.id
+                            ? "border-primary bg-primary/10"
+                            : "border-border/30 bg-card/60 hover:border-primary/20"
+                        )}
+                      >
+                        <div className="flex-1">
+                          <p className="font-display font-bold text-sm">{service.name}</p>
+                          {service.description && (
+                            <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{service.description}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display font-bold text-primary text-sm">
+                            ${service.base_price}
+                          </span>
+                          {service.unit_label && (
+                            <span className="text-[10px] text-muted-foreground">/{service.unit_label}</span>
+                          )}
+                        </div>
+                      </motion.button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Step 2: Details */}
+          {step === 2 && selectedService && (
+            <div className="max-w-2xl mx-auto space-y-6">
+              <div className="flex items-center gap-2 mb-2">
+                <Button variant="ghost" size="sm" onClick={() => setStep(1)}>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+                <h3 className="font-display text-xl font-bold">تفاصيل الطلب</h3>
+              </div>
+
+              {/* Service summary */}
+              <div className="glass-card rounded-xl p-4 border-glow">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-display font-bold">{selectedService.name}</p>
+                    <p className="text-xs text-muted-foreground">{gameName}</p>
+                  </div>
+                  <span className="font-display font-bold text-primary">${selectedService.base_price}</span>
+                </div>
+              </div>
+
+              {/* Quantity */}
+              {(selectedService.pricing_type === "perUnit" || selectedService.pricing_type === "range") && (
+                <div className="glass-card rounded-xl p-4 border-glow">
+                  <label className="font-display font-bold text-sm mb-3 block">
+                    الكمية {selectedService.unit_label && `(${selectedService.unit_label})`}
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <Slider
+                      value={[quantity]}
+                      onValueChange={([v]) => setQuantity(v)}
+                      min={1}
+                      max={selectedService.max_price ? Math.floor(selectedService.max_price / selectedService.base_price) : 100}
+                      step={1}
+                      className="flex-1"
+                    />
+                    <Input
+                      type="number"
+                      value={quantity}
+                      onChange={e => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                      className="w-20 text-center bg-secondary/50 border-border/50"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Modifiers */}
+              {modifiers.length > 0 && (
+                <div className="glass-card rounded-xl p-4 border-glow">
+                  <label className="font-display font-bold text-sm mb-3 block">إضافات اختيارية</label>
+                  <div className="grid gap-2">
+                    {modifiers.map(mod => (
+                      <label key={mod.id} className={cn(
+                        "flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all",
+                        selectedModifiers.includes(mod.id)
+                          ? "border-primary/50 bg-primary/5"
+                          : "border-border/30 hover:border-border/50"
+                      )}>
+                        <Checkbox
+                          checked={selectedModifiers.includes(mod.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedModifiers(prev =>
+                              checked ? [...prev, mod.id] : prev.filter(id => id !== mod.id)
+                            );
+                          }}
+                        />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{mod.name_ar || mod.name}</p>
+                          {mod.description && <p className="text-xs text-muted-foreground">{mod.description}</p>}
+                        </div>
+                        <Badge variant="secondary" className="text-[10px]">+{mod.percentage_increase}%</Badge>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Coupon */}
+              <div className="glass-card rounded-xl p-4 border-glow">
+                <label className="font-display font-bold text-sm mb-3 block">
+                  <Ticket className="h-4 w-4 inline ml-1" />
+                  كود خصم
+                </label>
+                {couponData ? (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/20">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm text-green-400 flex-1">
+                      {couponData.code} — خصم {couponData.discount_type === "percentage" ? `${couponData.discount_value}%` : `$${couponData.discount_value}`}
+                    </span>
+                    <Button size="sm" variant="ghost" onClick={removeCoupon}><X className="h-3 w-3" /></Button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Input
+                      value={couponCode}
+                      onChange={e => setCouponCode(e.target.value)}
+                      placeholder="أدخل الكود"
+                      dir="ltr"
+                      className="bg-secondary/50 border-border/50"
+                    />
+                    <Button onClick={applyCoupon} disabled={checkingCoupon} variant="outline" className="border-primary/30 shrink-0">
+                      {checkingCoupon ? <Loader2 className="h-4 w-4 animate-spin" /> : "تطبيق"}
+                    </Button>
+                  </div>
+                )}
+                {couponError && <p className="text-xs text-destructive mt-2">{couponError}</p>}
+              </div>
+
+              {/* Notes */}
+              <div className="glass-card rounded-xl p-4 border-glow">
+                <label className="font-display font-bold text-sm mb-3 block">ملاحظات (اختياري)</label>
+                <Textarea
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  placeholder="أي تفاصيل إضافية..."
+                  className="bg-secondary/50 border-border/50 min-h-[80px]"
+                />
+              </div>
+
+              {/* Guest contact info */}
+              {!user && (
+                <div className="glass-card rounded-xl p-4 border-glow">
+                  <label className="font-display font-bold text-sm mb-1 block">بيانات التواصل (اختياري)</label>
+                  <p className="text-xs text-muted-foreground mb-3">أدخل بيانات التواصل ليتم التواصل معك بخصوص الطلب</p>
+                  <div className="grid gap-3">
+                    <Input
+                      value={guestName}
+                      onChange={e => setGuestName(e.target.value)}
+                      placeholder="اسمك"
+                      className="bg-secondary/50 border-border/50"
+                    />
+                    <Input
+                      value={guestContact}
+                      onChange={e => setGuestContact(e.target.value)}
+                      placeholder="يوزر تلجرام / إيميل / رقم موبايل"
+                      dir="ltr"
+                      className="bg-secondary/50 border-border/50"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Price summary */}
+              <div className="glass-card rounded-xl p-4 border-glow bg-primary/5">
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">السعر الأساسي</span>
+                    <span>${calculatedPrice.base}</span>
+                  </div>
+                  {calculatedPrice.modifierTotal > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">الإضافات</span>
+                      <span>+${calculatedPrice.modifierTotal}</span>
+                    </div>
+                  )}
+                  {calculatedPrice.couponDiscount > 0 && (
+                    <div className="flex justify-between text-green-400">
+                      <span>خصم الكوبون</span>
+                      <span>-${calculatedPrice.couponDiscount}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-border/30 font-display font-bold text-lg">
+                    <span>الإجمالي</span>
+                    <span className="text-primary">${calculatedPrice.final}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Payment */}
+          {step === 3 && (
+            <div className="max-w-2xl mx-auto space-y-6">
+              <div className="flex items-center gap-2 mb-2">
+                <Button variant="ghost" size="sm" onClick={() => setStep(2)}>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+                <h3 className="font-display text-xl font-bold">تأكيد الطلب والدفع</h3>
+              </div>
+
+              {/* Order summary */}
+              <div className="glass-card rounded-xl p-5 border-glow">
+                <h4 className="font-display font-bold mb-4">ملخص الطلب</h4>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">اللعبة</span>
+                    <span className="font-medium">{gameName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">الخدمة</span>
+                    <span className="font-medium">{selectedService?.name}</span>
+                  </div>
+                  {quantity > 1 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">الكمية</span>
+                      <span className="font-medium">{quantity}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-border/30 font-display font-bold text-xl">
+                    <span>الإجمالي</span>
+                    <span className="text-primary">${calculatedPrice.final}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment methods */}
+              {paymentMethods.length > 0 && (
+                <div className="glass-card rounded-xl p-5 border-glow">
+                  <h4 className="font-display font-bold mb-4">
+                    <CreditCard className="h-4 w-4 inline ml-2" />
+                    طريقة الدفع
+                  </h4>
+                  <div className="grid gap-2">
+                    {paymentMethods.map(pm => (
+                      <button
+                        key={pm.id}
+                        onClick={() => setSelectedPaymentMethod(pm.id)}
+                        className={cn(
+                          "flex items-center gap-3 p-3 rounded-lg border transition-all text-right w-full",
+                          selectedPaymentMethod === pm.id
+                            ? "border-primary bg-primary/10"
+                            : "border-border/30 hover:border-primary/20"
+                        )}
+                      >
+                        <span className="text-lg">{pm.icon || "💳"}</span>
+                        <span className="font-medium text-sm flex-1">{pm.name_ar}</span>
+                        {selectedPaymentMethod === pm.id && <CheckCircle className="h-4 w-4 text-primary" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Submit */}
+              <Button
+                onClick={handleOrder}
+                disabled={ordering}
+                className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
+                size="lg"
+              >
+                {ordering ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <>
+                    <ShoppingCart className="h-5 w-5 ml-2" />
+                    تأكيد الطلب — ${calculatedPrice.final}
+                  </>
+                )}
+              </Button>
+
+              {!user && (
+                <p className="text-center text-xs text-muted-foreground">
+                  بتأكيد الطلب، سيتم التواصل معك عبر بيانات التواصل المُدخلة لإتمام الدفع.
+                </p>
+              )}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Navigation buttons */}
+      {!orderComplete && (
+        <div className="flex justify-center gap-3 mt-8 max-w-2xl mx-auto">
+          {step > 0 && (
+            <Button variant="outline" onClick={() => setStep(step - 1)} className="border-border/50">
+              <ArrowRight className="h-4 w-4 ml-1" />
+              رجوع
+            </Button>
+          )}
+          {step < 3 && (
+            <Button
+              onClick={() => setStep(step + 1)}
+              disabled={!canNext()}
+              className="glow-primary"
+            >
+              التالي
+              <ArrowLeft className="h-4 w-4 mr-1" />
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
+
+export default GuestOrderSection;

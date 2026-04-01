@@ -41,7 +41,7 @@ const STEPS = [
 
 const GuestOrderSection = () => {
   const { user } = useAuth();
-  const { formatPrice } = useCurrency();
+  
   const [step, setStep] = useState(0);
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);

@@ -861,6 +861,8 @@ export type Database = {
           created_at: string
           estimated_hours: number | null
           final_price: number
+          guest_contact: string | null
+          guest_name: string | null
           id: string
           notes: string | null
           package_id: string
@@ -885,6 +887,8 @@ export type Database = {
           created_at?: string
           estimated_hours?: number | null
           final_price?: number
+          guest_contact?: string | null
+          guest_name?: string | null
           id?: string
           notes?: string | null
           package_id: string
@@ -909,6 +913,8 @@ export type Database = {
           created_at?: string
           estimated_hours?: number | null
           final_price?: number
+          guest_contact?: string | null
+          guest_name?: string | null
           id?: string
           notes?: string | null
           package_id?: string

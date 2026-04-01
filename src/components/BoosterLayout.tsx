@@ -22,6 +22,7 @@ const navItems = [
   { label: "الرئيسية", icon: LayoutDashboard, path: "/booster" },
   { label: "طلباتي", icon: ShoppingCart, path: "/booster/orders" },
   { label: "المحفظة", icon: Wallet, path: "/booster/wallet" },
+  { label: "ألعابي", icon: Gamepad2, path: "/booster/games" },
   { label: "الإنجازات", icon: Trophy, path: "/booster/achievements" },
   { label: "المحادثات", icon: MessageCircle, path: "/booster/chat" },
 ];

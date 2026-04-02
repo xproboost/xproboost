@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
+import GameMarquee from "@/components/landing/GameMarquee";
 import StatsBar from "@/components/landing/StatsBar";
 import GamesShowcase from "@/components/landing/GamesShowcase";
 import ServicesOverview from "@/components/landing/ServicesOverview";
+import PricingComparison from "@/components/landing/PricingComparison";
 import GuestOrderSection from "@/components/landing/GuestOrderSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import HowItWorks from "@/components/landing/HowItWorks";
@@ -12,6 +14,7 @@ import TestimonialsSection from "@/components/landing/TestimonialsSection";
 import FAQSection from "@/components/landing/FAQSection";
 import CTASection from "@/components/landing/CTASection";
 import FooterSection from "@/components/landing/FooterSection";
+import FloatingCTA from "@/components/landing/FloatingCTA";
 
 const Index = () => {
   const [gameNames, setGameNames] = useState<string[]>([
@@ -45,6 +48,7 @@ const Index = () => {
 
       <Navbar onScrollToOrder={scrollToOrder} />
       <HeroSection onScrollToOrder={scrollToOrder} />
+      <GameMarquee gameNames={gameNames} />
       <StatsBar />
       <GamesShowcase gameNames={gameNames} onScrollToOrder={scrollToOrder} />
 
@@ -52,6 +56,7 @@ const Index = () => {
         <ServicesOverview onScrollToOrder={scrollToOrder} />
       </div>
 
+      <PricingComparison onScrollToOrder={scrollToOrder} />
       <GuestOrderSection />
       <FeaturesSection />
       <HowItWorks />
@@ -59,6 +64,7 @@ const Index = () => {
       <FAQSection />
       <CTASection onScrollToOrder={scrollToOrder} />
       <FooterSection onScrollToOrder={scrollToOrder} />
+      <FloatingCTA />
     </div>
   );
 };

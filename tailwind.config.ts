@@ -116,6 +116,7 @@ export default {
         "glow-pulse": "glow-pulse 2s ease-in-out infinite",
         "slide-up": "slide-up 0.5s ease-out",
         "scale-up": "scale-up 0.4s ease-out",
+        "marquee": "marquee 30s linear infinite",
       },
     },
   },

@@ -48,7 +48,6 @@ const TestimonialsSection = () => {
         setRatings(data as unknown as Rating[]);
       }
 
-      // Get stats
       const { data: allRatings } = await supabase
         .from("booster_ratings")
         .select("rating");
@@ -68,7 +67,6 @@ const TestimonialsSection = () => {
     return "عميل";
   };
 
-  // If no ratings with comments, show placeholder testimonials
   const placeholders = [
     { name: "أحمد", rating: 5, comment: "خدمة ممتازة وسريعة جداً! وصلت للرانك المطلوب في أقل من يوم 🔥" },
     { name: "محمد", rating: 5, comment: "أفضل خدمة تعزيز جربتها، الفريق محترف والأسعار معقولة" },
@@ -98,7 +96,6 @@ const TestimonialsSection = () => {
           اكتشف تجارب عملائنا مع خدمات التعزيز
         </p>
 
-        {/* Stats summary */}
         {(stats.total > 0 || !displayRatings) && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
@@ -133,18 +130,11 @@ const TestimonialsSection = () => {
             whileHover={{ y: -6, transition: { duration: 0.2 } }}
             className="glass-card rounded-xl p-6 border-glow group cursor-default relative overflow-hidden"
           >
-            {/* Quote icon */}
             <Quote className="absolute top-4 left-4 h-8 w-8 text-primary/10 rotate-180" />
-
-            {/* Stars */}
             <div className="mb-3">{renderStars(item.rating)}</div>
-
-            {/* Comment */}
             <p className="text-foreground/90 text-sm leading-relaxed mb-4 min-h-[3rem]">
               "{item.comment}"
             </p>
-
-            {/* Client info */}
             <div className="flex items-center gap-3 pt-3 border-t border-border/30">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary font-display font-bold text-sm">
                 {item.name.charAt(0)}

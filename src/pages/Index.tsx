@@ -6,6 +6,7 @@ import GameMarquee from "@/components/landing/GameMarquee";
 import StatsBar from "@/components/landing/StatsBar";
 import GamesShowcase from "@/components/landing/GamesShowcase";
 import ServicesOverview from "@/components/landing/ServicesOverview";
+import FeaturedPackages from "@/components/landing/FeaturedPackages";
 import PricingComparison from "@/components/landing/PricingComparison";
 import GuestOrderSection from "@/components/landing/GuestOrderSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
@@ -56,6 +57,7 @@ const Index = () => {
         <ServicesOverview onScrollToOrder={scrollToOrder} />
       </div>
 
+      <FeaturedPackages onScrollToOrder={scrollToOrder} />
       <PricingComparison onScrollToOrder={scrollToOrder} />
       <GuestOrderSection />
       <FeaturesSection />

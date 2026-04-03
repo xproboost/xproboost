@@ -143,13 +143,13 @@
   }
   .glass {
     backdrop-filter: blur(16px);
-    background: hsl(0 5% 8% / 0.75);
-    border: 1px solid hsl(0 10% 16% / 0.5);
+    background: hsl(var(--card) / 0.75);
+    border: 1px solid hsl(var(--border) / 0.5);
   }
   .glass-card {
     backdrop-filter: blur(12px);
-    background: linear-gradient(135deg, hsl(0 5% 10% / 0.8), hsl(0 5% 6% / 0.9));
-    border: 1px solid hsl(0 85% 50% / 0.1);
+    background: hsl(var(--card) / 0.9);
+    border: 1px solid hsl(var(--primary) / 0.1);
   }
   .text-glow {
     text-shadow: 0 0 20px hsl(0 100% 60% / 0.5);

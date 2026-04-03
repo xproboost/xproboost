@@ -148,6 +148,7 @@ const App = () => (
       </CurrencyProvider>
     </AuthProvider>
   </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;

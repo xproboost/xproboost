@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Sun, Moon } from "lucide-react";
+import { Menu, X, Sun, Moon, Send, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
+import { useAuth } from "@/contexts/AuthContext";
 import xproLogo from "@/assets/xpro-logo.png";
+
+const BOT_USERNAME = "XPROBOOSTBOT";
 
 interface NavbarProps {
   onScrollToOrder: () => void;
@@ -13,8 +16,11 @@ interface NavbarProps {
 const Navbar = ({ onScrollToOrder }: NavbarProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme, setTheme } = useTheme();
+  const { user, role } = useAuth();
 
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+
+  const dashboardPath = role === "client" ? "/client" : role === "booster" ? "/booster" : role === "employee" ? "/employee" : role === "marketer" ? "/marketer" : "/dashboard";
 
   return (
     <>
@@ -30,19 +36,31 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
           <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
             <a href="#features">المميزات</a>
           </Button>
-          <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground">
-            <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">بوت تلجرام</a>
+          <Button variant="ghost" size="sm" asChild className="text-muted-foreground hover:text-foreground gap-1">
+            <a href={`https://t.me/${BOT_USERNAME}`} target="_blank" rel="noopener">
+              <Send className="h-3.5 w-3.5" /> البوت
+            </a>
           </Button>
           <div className="h-5 w-px bg-border/50 mx-1" />
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
-          <Button asChild variant="outline" size="sm" className="border-primary/30 hover:bg-primary/10 font-display">
-            <Link to="/login">تسجيل الدخول</Link>
-          </Button>
-          <Button asChild size="sm" className="glow-primary font-display">
-            <Link to="/login?tab=register">إنشاء حساب</Link>
-          </Button>
+          {user ? (
+            <Button asChild size="sm" className="glow-primary font-display gap-1.5">
+              <Link to={dashboardPath}>
+                <User className="h-3.5 w-3.5" /> لوحتي
+              </Link>
+            </Button>
+          ) : (
+            <>
+              <Button asChild variant="outline" size="sm" className="border-primary/30 hover:bg-primary/10 font-display">
+                <Link to="/login">تسجيل الدخول</Link>
+              </Button>
+              <Button asChild size="sm" className="glow-primary font-display">
+                <Link to="/login?tab=register">إنشاء حساب</Link>
+              </Button>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-1 md:hidden">
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme}>
@@ -83,16 +101,28 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
                 <Button asChild variant="ghost" className="justify-start" onClick={() => setMobileMenuOpen(false)}>
                   <a href="#features">⭐ المميزات</a>
                 </Button>
-                <Button asChild variant="ghost" className="justify-start" onClick={() => setMobileMenuOpen(false)}>
-                  <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">🤖 بوت تلجرام</a>
+                <Button asChild variant="ghost" className="justify-start gap-2" onClick={() => setMobileMenuOpen(false)}>
+                  <a href={`https://t.me/${BOT_USERNAME}`} target="_blank" rel="noopener">
+                    <Send className="h-4 w-4" /> بوت تلجرام
+                  </a>
                 </Button>
                 <div className="my-2 border-t border-border/30" />
-                <Button asChild variant="outline" className="border-primary/30 font-display" onClick={() => setMobileMenuOpen(false)}>
-                  <Link to="/login">تسجيل الدخول</Link>
-                </Button>
-                <Button asChild className="glow-primary font-display" onClick={() => setMobileMenuOpen(false)}>
-                  <Link to="/login?tab=register">إنشاء حساب</Link>
-                </Button>
+                {user ? (
+                  <Button asChild className="glow-primary font-display gap-1.5" onClick={() => setMobileMenuOpen(false)}>
+                    <Link to={dashboardPath}>
+                      <User className="h-4 w-4" /> لوحتي
+                    </Link>
+                  </Button>
+                ) : (
+                  <>
+                    <Button asChild variant="outline" className="border-primary/30 font-display" onClick={() => setMobileMenuOpen(false)}>
+                      <Link to="/login">تسجيل الدخول</Link>
+                    </Button>
+                    <Button asChild className="glow-primary font-display" onClick={() => setMobileMenuOpen(false)}>
+                      <Link to="/login?tab=register">إنشاء حساب</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </motion.div>
           </>

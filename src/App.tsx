@@ -86,6 +86,7 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/login" element={<Login />} />
             
             {/* Client Routes */}

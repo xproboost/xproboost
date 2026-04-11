@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
@@ -8,6 +8,7 @@ import GamesShowcase from "@/components/landing/GamesShowcase";
 import ServicesOverview from "@/components/landing/ServicesOverview";
 import FeaturedPackages from "@/components/landing/FeaturedPackages";
 import PricingComparison from "@/components/landing/PricingComparison";
+import RecentOrders from "@/components/landing/RecentOrders";
 import GuestOrderSection from "@/components/landing/GuestOrderSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import HowItWorks from "@/components/landing/HowItWorks";
@@ -60,6 +61,7 @@ const Index = () => {
 
       <FeaturedPackages onScrollToOrder={scrollToOrder} />
       <PricingComparison onScrollToOrder={scrollToOrder} />
+      <RecentOrders />
       <GuestOrderSection />
       <FeaturesSection />
       <HowItWorks />

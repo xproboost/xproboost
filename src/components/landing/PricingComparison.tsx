@@ -2,229 +2,174 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
-import { Check, X as XIcon } from "lucide-react";
+import { Check, Crown, Zap, Shield, ArrowLeft } from "lucide-react";
+import { useCurrency } from "@/hooks/useCurrency";
+import { getGameImage } from "@/lib/gameImages";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
   visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
+    opacity: 1, y: 0,
     transition: { delay: i * 0.1, duration: 0.5, ease: "easeOut" as const },
   }),
 };
 
 interface PackageInfo {
+  gameId: string;
   gameName: string;
   services: { name: string; price: number; type: string }[];
+  popular?: boolean;
 }
 
 const serviceTypeLabels: Record<string, string> = {
-  rank_boost: "رفع رتبة",
-  trophy_push: "دفع كؤوس",
-  farming: "فارمنج",
-  coaching: "تدريب",
-  challenge: "تحديات",
-  top_up: "شحن",
-  level_boost: "رفع مستوى",
-  win_boost: "فوز مضمون",
-  prestige: "برستيج",
-  event: "أحداث",
+  rank_boost: "رفع رتبة", trophy_push: "دفع كؤوس", farming: "فارمنج",
+  coaching: "تدريب", challenge: "تحديات", top_up: "شحن",
+  level_boost: "رفع مستوى", win_boost: "فوز مضمون", prestige: "برستيج",
 };
+
+const features = [
+  { icon: Shield, label: "ضمان استرجاع كامل" },
+  { icon: Zap, label: "تنفيذ سريع خلال ساعات" },
+  { icon: Crown, label: "معززين محترفين موثقين" },
+];
 
 interface PricingComparisonProps {
   onScrollToOrder: () => void;
 }
 
 const PricingComparison = ({ onScrollToOrder }: PricingComparisonProps) => {
+  const { format } = useCurrency();
   const [packages, setPackages] = useState<PackageInfo[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       const { data: games } = await supabase
-        .from("games")
-        .select("id, name")
-        .eq("is_active", true)
-        .order("name")
-        .limit(4);
+        .from("games").select("id, name").eq("is_active", true).order("name").limit(4);
+      if (!games || games.length === 0) { setLoading(false); return; }
 
-      if (!games || games.length === 0) {
-        setLoading(false);
-        return;
-      }
-
-      const gameIds = games.map((g) => g.id);
+      const gameIds = games.map(g => g.id);
       const { data: services } = await supabase
-        .from("services")
-        .select("name, base_price, service_type, game_id")
-        .eq("is_active", true)
-        .in("game_id", gameIds)
-        .order("sort_order");
+        .from("services").select("name, base_price, service_type, game_id")
+        .eq("is_active", true).in("game_id", gameIds).order("sort_order");
 
-      const pkgs: PackageInfo[] = games.map((g) => ({
+      const pkgs: PackageInfo[] = games.map((g, idx) => ({
+        gameId: g.id,
         gameName: g.name,
+        popular: idx === 0,
         services: (services || [])
-          .filter((s) => s.game_id === g.id)
-          .slice(0, 5)
-          .map((s) => ({
-            name: s.name,
-            price: s.base_price,
-            type: s.service_type,
-          })),
+          .filter(s => s.game_id === g.id).slice(0, 5)
+          .map(s => ({ name: s.name, price: s.base_price, type: s.service_type })),
       }));
 
-      setPackages(pkgs.filter((p) => p.services.length > 0));
+      setPackages(pkgs.filter(p => p.services.length > 0));
       setLoading(false);
     };
-
     fetchData();
   }, []);
 
   if (loading || packages.length === 0) return null;
 
-  // Collect all unique service types across all games
-  const allTypes = Array.from(
-    new Set(packages.flatMap((p) => p.services.map((s) => s.type)))
-  );
-
   return (
-    <section className="relative z-10 max-w-7xl mx-auto px-6 py-16">
-      <motion.div
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true }}
-        className="text-center mb-10"
-      >
+    <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16">
+      <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="text-center mb-10">
         <h2 className="font-display text-3xl md:text-5xl font-bold mb-3">
           مقارنة <span className="text-primary text-glow">الأسعار</span>
         </h2>
-        <p className="text-muted-foreground text-base max-w-xl mx-auto">
-          قارن بين خدماتنا واختر الأنسب لك — أسعار تبدأ من $5
+        <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
+          قارن بين خدماتنا واختر الأنسب لك
         </p>
       </motion.div>
 
-      {/* Desktop table */}
+      {/* Pricing cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {packages.map((pkg, i) => {
+          const img = getGameImage(pkg.gameName);
+          const minPrice = Math.min(...pkg.services.map(s => s.price));
+          return (
+            <motion.div
+              key={pkg.gameName}
+              custom={i}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              variants={fadeUp}
+              className={`relative glass-card rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_0_40px_hsl(var(--primary)/0.12)] ${
+                pkg.popular ? "border-primary/50 border-2" : "border-glow"
+              }`}
+            >
+              {/* Popular badge */}
+              {pkg.popular && (
+                <div className="absolute top-0 left-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold text-center py-1">
+                  <Crown className="inline h-3 w-3 ml-1" />
+                  الأكثر طلباً
+                </div>
+              )}
+
+              {/* Header */}
+              <div className={`p-5 text-center ${pkg.popular ? "pt-8" : ""}`}>
+                <div className="h-14 w-14 mx-auto mb-3 rounded-xl bg-primary/10 flex items-center justify-center">
+                  {img ? (
+                    <img src={img} alt={pkg.gameName} className="h-10 w-10 object-contain" />
+                  ) : (
+                    <Zap className="h-6 w-6 text-primary" />
+                  )}
+                </div>
+                <h3 className="font-display font-bold text-foreground text-sm sm:text-base mb-1">{pkg.gameName}</h3>
+                <div className="text-primary font-display font-bold text-2xl">
+                  {format(minPrice)}
+                  <span className="text-xs text-muted-foreground font-normal mr-1">يبدأ من</span>
+                </div>
+              </div>
+
+              {/* Services list */}
+              <div className="px-4 pb-2 space-y-1.5">
+                {pkg.services.map(s => (
+                  <div key={s.name} className="flex items-center justify-between p-2 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Check className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
+                      <span className="text-[11px] sm:text-xs font-medium truncate">{s.name}</span>
+                    </div>
+                    <span className="font-display font-bold text-primary text-xs whitespace-nowrap mr-2">
+                      {format(s.price)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* CTA */}
+              <div className="p-4 pt-3">
+                <Button asChild size="sm" className={`w-full font-display gap-1.5 ${pkg.popular ? "glow-primary" : ""}`}
+                  variant={pkg.popular ? "default" : "outline"}>
+                  <Link to={`/game/${pkg.gameId}`}>
+                    عرض التفاصيل
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Features strip */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        className="hidden md:block overflow-x-auto"
+        className="mt-8 glass-card rounded-xl border-glow p-4"
       >
-        <div className="glass-card rounded-2xl border-glow overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/30">
-                <th className="p-4 text-right font-display font-bold text-muted-foreground">
-                  نوع الخدمة
-                </th>
-                {packages.map((pkg) => (
-                  <th
-                    key={pkg.gameName}
-                    className="p-4 text-center font-display font-bold text-foreground"
-                  >
-                    {pkg.gameName}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {allTypes.map((type, i) => (
-                <motion.tr
-                  key={type}
-                  custom={i}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true }}
-                  variants={fadeUp}
-                  className="border-b border-border/20 hover:bg-primary/5 transition-colors"
-                >
-                  <td className="p-4 font-medium">
-                    <Badge variant="secondary" className="text-xs">
-                      {serviceTypeLabels[type] || type}
-                    </Badge>
-                  </td>
-                  {packages.map((pkg) => {
-                    const svc = pkg.services.find((s) => s.type === type);
-                    return (
-                      <td key={pkg.gameName} className="p-4 text-center">
-                        {svc ? (
-                          <button
-                            onClick={onScrollToOrder}
-                            className="inline-flex items-center gap-1 font-display font-bold text-primary hover:underline cursor-pointer"
-                          >
-                            ${svc.price}
-                          </button>
-                        ) : (
-                          <span className="text-muted-foreground/30">—</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Features row */}
-          <div className="p-4 border-t border-border/30 bg-primary/5">
-            <div className="grid grid-cols-3 gap-4 text-xs text-center">
-              {[
-                { label: "ضمان استرجاع", available: true },
-                { label: "دعم 24/7", available: true },
-                { label: "VPN محمي", available: true },
-              ].map((f) => (
-                <div key={f.label} className="flex items-center justify-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-green-500" />
-                  <span className="text-muted-foreground">{f.label}</span>
-                </div>
-              ))}
+        <div className="flex flex-wrap items-center justify-center gap-6">
+          {features.map(f => (
+            <div key={f.label} className="flex items-center gap-2 text-xs sm:text-sm">
+              <f.icon className="h-4 w-4 text-primary" />
+              <span className="text-muted-foreground">{f.label}</span>
             </div>
-          </div>
+          ))}
         </div>
       </motion.div>
-
-      {/* Mobile cards */}
-      <div className="md:hidden grid gap-4">
-        {packages.map((pkg, i) => (
-          <motion.div
-            key={pkg.gameName}
-            custom={i}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            variants={fadeUp}
-            className="glass-card rounded-xl border-glow p-4"
-          >
-            <h3 className="font-display font-bold text-lg mb-3 text-center">
-              {pkg.gameName}
-            </h3>
-            <div className="space-y-2">
-              {pkg.services.map((s) => (
-                <div
-                  key={s.name}
-                  className="flex items-center justify-between p-2 rounded-lg bg-secondary/30"
-                >
-                  <div>
-                    <span className="text-xs font-medium">{s.name}</span>
-                    <Badge variant="secondary" className="text-[9px] mr-2">
-                      {serviceTypeLabels[s.type] || s.type}
-                    </Badge>
-                  </div>
-                  <span className="font-display font-bold text-primary text-sm">
-                    ${s.price}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <button
-              onClick={onScrollToOrder}
-              className="mt-3 w-full text-center text-xs text-primary hover:underline font-display font-bold"
-            >
-              اطلب الآن ←
-            </button>
-          </motion.div>
-        ))}
-      </div>
     </section>
   );
 };

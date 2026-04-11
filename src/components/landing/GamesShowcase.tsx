@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Gamepad2, ArrowLeft, Zap } from "lucide-react";
+import { Gamepad2, ArrowLeft, Zap, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getGameImage } from "@/lib/gameImages";
 import { useCurrency } from "@/hooks/useCurrency";
-import { Badge } from "@/components/ui/badge";
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
+  hidden: { opacity: 0, y: 40, scale: 0.95 },
   visible: (i: number) => ({
-    opacity: 1, y: 0,
-    transition: { delay: i * 0.08, duration: 0.5, ease: "easeOut" as const },
+    opacity: 1, y: 0, scale: 1,
+    transition: { delay: i * 0.08, duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] },
   }),
 };
 
@@ -73,52 +72,65 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
         </p>
       </motion.div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
         {gamesData.map((game, i) => {
           const img = getGameImage(game.name);
           return (
             <motion.div key={game.id} custom={i} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}>
               <Link
                 to={`/game/${game.id}`}
-                className="group relative rounded-xl overflow-hidden border border-border/50 bg-card/60 backdrop-blur-sm block hover:border-primary/40 transition-all hover:shadow-[0_0_30px_hsl(var(--primary)/0.1)]"
+                className="group relative rounded-2xl overflow-hidden border border-border/50 bg-card/60 backdrop-blur-sm block hover:border-primary/50 transition-all duration-300 hover:shadow-[0_0_40px_hsl(var(--primary)/0.15)] hover:-translate-y-1"
               >
+                {/* Image area */}
                 <div className="relative aspect-square bg-gradient-to-b from-primary/5 to-background/80 flex items-center justify-center p-4 sm:p-5 overflow-hidden">
+                  {/* Animated background glow on hover */}
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,hsl(var(--primary)/0.12),transparent_70%)] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  
                   {img ? (
                     <img src={img} alt={game.name}
-                      className="h-16 w-16 sm:h-20 sm:w-20 md:h-28 md:w-28 object-contain drop-shadow-[0_0_20px_hsl(0_85%_50%/0.3)] transition-transform duration-300 group-hover:scale-110"
+                      className="h-16 w-16 sm:h-20 sm:w-20 md:h-28 md:w-28 object-contain drop-shadow-[0_0_25px_hsl(var(--primary)/0.3)] transition-all duration-500 group-hover:scale-115 group-hover:drop-shadow-[0_0_35px_hsl(var(--primary)/0.5)]"
                       loading="lazy" />
                   ) : (
                     <Gamepad2 className="h-12 w-12 sm:h-16 sm:w-16 text-primary/30" />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   
                   {/* Price badge */}
                   {game.minPrice > 0 && (
-                    <div className="absolute top-2 left-2 bg-primary/90 text-primary-foreground text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-md shadow-lg">
+                    <motion.div 
+                      className="absolute top-2 left-2 bg-primary text-primary-foreground text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-lg shadow-lg"
+                      whileHover={{ scale: 1.05 }}
+                    >
                       من {format(game.minPrice)}
+                    </motion.div>
+                  )}
+
+                  {/* Service count badge */}
+                  {game.serviceCount > 0 && (
+                    <div className="absolute top-2 right-2 bg-card/90 backdrop-blur-sm text-foreground text-[10px] font-bold px-2 py-1 rounded-lg border border-border/50">
+                      {game.serviceCount} خدمة
                     </div>
                   )}
                 </div>
-                <div className="p-2 sm:p-3 border-t border-border/30">
-                  <h3 className="font-display font-bold text-foreground text-[11px] sm:text-xs md:text-sm text-center">{game.name}</h3>
+
+                {/* Info area */}
+                <div className="p-3 sm:p-4 border-t border-border/30 bg-card/40">
+                  <h3 className="font-display font-bold text-foreground text-xs sm:text-sm text-center mb-2">{game.name}</h3>
                   
                   {/* Service types */}
                   {game.serviceTypes.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-center gap-1 mt-1.5">
+                    <div className="flex flex-wrap items-center justify-center gap-1 mb-2">
                       {game.serviceTypes.map(type => (
-                        <span key={type} className="text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        <span key={type} className="text-[8px] sm:text-[9px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
                           {serviceTypeLabels[type] || type}
                         </span>
                       ))}
                     </div>
                   )}
                   
-                  <div className="flex items-center justify-center gap-1.5 mt-1.5">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
-                    <span className="text-[9px] sm:text-[10px] text-muted-foreground">
-                      {game.serviceCount > 0 ? `${game.serviceCount} خدمة` : "متاح"}
-                    </span>
-                    <ArrowLeft className="h-3 w-3 text-primary opacity-0 group-hover:opacity-100 transition-opacity" />
+                  {/* CTA */}
+                  <div className="flex items-center justify-center gap-1.5 text-primary opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-1 group-hover:translate-y-0">
+                    <span className="text-[10px] sm:text-xs font-display font-bold">عرض الخدمات</span>
+                    <ArrowLeft className="h-3 w-3" />
                   </div>
                 </div>
               </Link>

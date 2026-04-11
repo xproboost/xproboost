@@ -61,6 +61,7 @@ const Index = () => {
 
       <FeaturedPackages onScrollToOrder={scrollToOrder} />
       <PricingComparison onScrollToOrder={scrollToOrder} />
+      <RecentOrders />
       <GuestOrderSection />
       <FeaturesSection />
       <HowItWorks />

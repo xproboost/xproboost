@@ -48,9 +48,9 @@ const Index = () => {
       dir="rtl"
     >
       {/* Ambient effects */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 h-[600px] w-[900px] rounded-full bg-primary/5 blur-[180px] pointer-events-none" />
-      <div className="fixed bottom-0 right-0 h-[400px] w-[400px] rounded-full bg-primary/3 blur-[120px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
+      <div className="fixed top-0 left-1/2 -translate-x-1/2 h-[500px] w-[800px] rounded-full bg-primary/4 blur-[150px] pointer-events-none" />
+      <div className="fixed bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-primary/3 blur-[100px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
 
       <Navbar onScrollToOrder={scrollToOrder} />
       <HeroSection onScrollToOrder={scrollToOrder} />
@@ -65,9 +65,13 @@ const Index = () => {
 
       <FeaturedPackages onScrollToOrder={scrollToOrder} />
       <SpecialOffers onScrollToOrder={scrollToOrder} />
-      <PricingComparison onScrollToOrder={scrollToOrder} />
       <RecentOrders />
-      <GuestOrderSection />
+
+      <div id="order">
+        <GuestOrderSection />
+      </div>
+
+      <PricingComparison onScrollToOrder={scrollToOrder} />
       <FeaturesSection />
       <HowItWorks />
       <TrustBadges />

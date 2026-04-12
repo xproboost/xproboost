@@ -3,16 +3,19 @@ import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
 import GameMarquee from "@/components/landing/GameMarquee";
+import LiveNotifications from "@/components/landing/LiveNotifications";
 import StatsBar from "@/components/landing/StatsBar";
 import GamesShowcase from "@/components/landing/GamesShowcase";
 import ServicesOverview from "@/components/landing/ServicesOverview";
 import FeaturedPackages from "@/components/landing/FeaturedPackages";
+import SpecialOffers from "@/components/landing/SpecialOffers";
 import PricingComparison from "@/components/landing/PricingComparison";
 import RecentOrders from "@/components/landing/RecentOrders";
 import GuestOrderSection from "@/components/landing/GuestOrderSection";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import HowItWorks from "@/components/landing/HowItWorks";
 import TrustBadges from "@/components/landing/TrustBadges";
+import TopBoosters from "@/components/landing/TopBoosters";
 import TestimonialsSection from "@/components/landing/TestimonialsSection";
 import FAQSection from "@/components/landing/FAQSection";
 import CTASection from "@/components/landing/CTASection";
@@ -52,6 +55,7 @@ const Index = () => {
       <Navbar onScrollToOrder={scrollToOrder} />
       <HeroSection onScrollToOrder={scrollToOrder} />
       <GameMarquee gameNames={gameNames} />
+      <LiveNotifications />
       <StatsBar />
       <GamesShowcase gameNames={gameNames} onScrollToOrder={scrollToOrder} />
 
@@ -60,12 +64,14 @@ const Index = () => {
       </div>
 
       <FeaturedPackages onScrollToOrder={scrollToOrder} />
+      <SpecialOffers onScrollToOrder={scrollToOrder} />
       <PricingComparison onScrollToOrder={scrollToOrder} />
       <RecentOrders />
       <GuestOrderSection />
       <FeaturesSection />
       <HowItWorks />
       <TrustBadges />
+      <TopBoosters />
       <TestimonialsSection />
       <FAQSection />
       <CTASection onScrollToOrder={scrollToOrder} />

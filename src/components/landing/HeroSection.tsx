@@ -106,9 +106,13 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => (
           <div className="absolute inset-[-35%] border border-primary/5 rounded-full animate-spin" style={{ animationDuration: "30s", animationDirection: "reverse" }} />
           <img
             src={xproLogo}
-            alt="XproBOOST"
+            alt="شعار منصة XproBOOST لتعزيز وشحن الألعاب"
+            width={512}
+            height={512}
             className="relative h-28 sm:h-40 md:h-56 lg:h-64 w-auto drop-shadow-[0_0_50px_hsl(355_85%_52%/0.5)]"
             loading="eager"
+            // @ts-expect-error fetchpriority is valid HTML
+            fetchpriority="high"
           />
         </div>
       </motion.div>

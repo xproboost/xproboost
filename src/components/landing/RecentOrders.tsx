@@ -201,17 +201,20 @@ const RecentOrders = () => {
 
         {/* Progress dots */}
         <div className="flex items-center justify-center gap-1.5 mt-4">
-          {displayOrders.slice(0, 5).map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setVisibleIndex(i)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === visibleIndex % displayOrders.length
-                  ? "w-6 bg-primary"
-                  : "w-1.5 bg-muted-foreground/30"
-              }`}
-            />
-          ))}
+          {displayOrders.slice(0, 5).map((_, i) => {
+            const isCurrent = i === visibleIndex % displayOrders.length;
+            return (
+              <button
+                key={i}
+                onClick={() => setVisibleIndex(i)}
+                aria-label={`عرض الطلب رقم ${i + 1} من ${Math.min(5, displayOrders.length)}`}
+                aria-current={isCurrent ? "true" : undefined}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  isCurrent ? "w-6 bg-primary" : "w-1.5 bg-muted-foreground/30"
+                }`}
+              />
+            );
+          })}
         </div>
       </motion.div>
     </section>

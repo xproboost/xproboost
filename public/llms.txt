@@ -1,0 +1,14 @@
+# XproBOOST
+
+> منصة XproBOOST لتعزيز وشحن الألعاب في الشرق الأوسط — خدمة 24/7، تنفيذ فوري، أسعار تنافسية، ودعم لأشهر الألعاب مع طلب سريع للضيوف بدون تسجيل.
+
+XproBOOST is a professional game boosting and top-up platform for popular mobile titles (Brawl Stars, Mobile Legends, Clash of Clans, Clash Royale, PUBG Mobile, Squad Busters, MO.CO). It offers guest checkout, smart order management, booster auctions, and a Telegram bot for live tracking.
+
+## Pages
+
+- [Home](/): Overview of services, featured games, packages, recent orders, FAQ, and guest order flow.
+- [Login / Sign up](/login): Customer, booster, and partner account access.
+
+## Optional
+
+- [Telegram bot](https://t.me/XPROBOOSTBOT): Order tracking and live support via Telegram.

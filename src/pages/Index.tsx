@@ -65,35 +65,37 @@ const Index = () => {
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
 
       <Navbar onScrollToOrder={scrollToOrder} />
-      <HeroSection onScrollToOrder={scrollToOrder} />
-      <GameMarquee gameNames={gameNames} />
-      <LiveNotifications />
-      <StatsBar />
-      <GamesShowcase gameNames={gameNames} onScrollToOrder={scrollToOrder} />
+      <main>
+        <HeroSection onScrollToOrder={scrollToOrder} />
+        <GameMarquee gameNames={gameNames} />
+        <LiveNotifications />
+        <StatsBar />
+        <GamesShowcase gameNames={gameNames} onScrollToOrder={scrollToOrder} />
 
-      <Suspense fallback={<SectionFallback />}>
-        <div id="services">
-          <ServicesOverview onScrollToOrder={scrollToOrder} />
-        </div>
+        <Suspense fallback={<SectionFallback />}>
+          <div id="services">
+            <ServicesOverview onScrollToOrder={scrollToOrder} />
+          </div>
 
-        <FeaturedPackages onScrollToOrder={scrollToOrder} />
-        <SpecialOffers onScrollToOrder={scrollToOrder} />
-        <RecentOrders />
+          <FeaturedPackages onScrollToOrder={scrollToOrder} />
+          <SpecialOffers onScrollToOrder={scrollToOrder} />
+          <RecentOrders />
 
-        <div id="order">
-          <GuestOrderSection />
-        </div>
+          <div id="order">
+            <GuestOrderSection />
+          </div>
 
-        <PricingComparison onScrollToOrder={scrollToOrder} />
-        <FeaturesSection />
-        <HowItWorks />
-        <TrustBadges />
-        <TopBoosters />
-        <TestimonialsSection />
-        <FAQSection />
-        <CTASection onScrollToOrder={scrollToOrder} />
-        <FooterSection onScrollToOrder={scrollToOrder} />
-      </Suspense>
+          <PricingComparison onScrollToOrder={scrollToOrder} />
+          <FeaturesSection />
+          <HowItWorks />
+          <TrustBadges />
+          <TopBoosters />
+          <TestimonialsSection />
+          <FAQSection />
+          <CTASection onScrollToOrder={scrollToOrder} />
+          <FooterSection onScrollToOrder={scrollToOrder} />
+        </Suspense>
+      </main>
 
       <FloatingCTA />
       <ScrollToTop />

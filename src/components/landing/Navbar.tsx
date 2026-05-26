@@ -25,7 +25,7 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
   return (
     <>
       <nav className="relative z-20 flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
-        <img src={xproLogo} alt="XproBOOST" className="h-12 w-auto" />
+        <img src={xproLogo} alt="شعار منصة XproBOOST لتعزيز وشحن الألعاب" className="h-12 w-auto" />
         <div className="hidden md:flex gap-2 items-center">
           <Button variant="ghost" size="sm" onClick={onScrollToOrder} className="text-muted-foreground hover:text-foreground font-display">
             اطلب الآن
@@ -42,7 +42,7 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
             </a>
           </Button>
           <div className="h-5 w-px bg-border/50 mx-1" />
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme} aria-label={theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي"}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
           {user ? (
@@ -63,10 +63,10 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
           )}
         </div>
         <div className="flex items-center gap-1 md:hidden">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleTheme} aria-label={theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي"}>
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(true)}>
+          <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(true)} aria-label="فتح قائمة التنقل">
             <Menu className="h-6 w-6" />
           </Button>
         </div>
@@ -86,8 +86,8 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
               className="fixed inset-y-0 right-0 z-50 w-72 bg-card border-l border-border/30 flex flex-col p-6"
             >
               <div className="flex items-center justify-between mb-8">
-                <img src={xproLogo} alt="XproBOOST" className="h-10" />
-                <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(false)}>
+                <img src={xproLogo} alt="شعار منصة XproBOOST لتعزيز وشحن الألعاب" className="h-10" />
+                <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(false)} aria-label="إغلاق قائمة التنقل">
                   <X className="h-5 w-5" />
                 </Button>
               </div>

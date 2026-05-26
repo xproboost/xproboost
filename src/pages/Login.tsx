@@ -108,12 +108,13 @@ const Login = () => {
       >
         <Card className="border-border/30 bg-card/80 backdrop-blur-xl glass-card">
           <CardHeader className="text-center pb-4">
-            <Link to="/" className="inline-block mx-auto mb-4">
-              <img src={xproLogo} alt="XproBOOST" className="h-20 w-auto mx-auto drop-shadow-[0_0_20px_hsl(0_85%_50%/0.4)]" />
+            <Link to="/" className="inline-block mx-auto mb-4" aria-label="العودة إلى الصفحة الرئيسية لـ XproBOOST">
+              <img src={xproLogo} alt="شعار منصة XproBOOST لتعزيز وشحن الألعاب" className="h-20 w-auto mx-auto drop-shadow-[0_0_20px_hsl(0_85%_50%/0.4)]" />
             </Link>
-            <CardTitle className="font-display text-2xl font-bold tracking-wide text-foreground">
-              XproBOOST
-            </CardTitle>
+            <h1 className="font-display text-2xl font-bold tracking-wide text-foreground">
+              تسجيل الدخول إلى XproBOOST
+            </h1>
+            <CardTitle className="sr-only">XproBOOST</CardTitle>
           </CardHeader>
           <CardContent>
             <Tabs value={mode} onValueChange={(v) => setMode(v as "login" | "register")} className="w-full">

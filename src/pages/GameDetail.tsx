@@ -256,7 +256,7 @@ const GameDetail = () => {
       <div className="max-w-6xl mx-auto px-4 py-6">
         {/* Back button + Game header */}
         <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0" aria-label="العودة إلى الصفحة الرئيسية">
             <ChevronLeft className="h-5 w-5" />
           </Button>
           <div className="flex items-center gap-4">

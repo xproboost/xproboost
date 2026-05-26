@@ -334,6 +334,8 @@ const GuestOrderSection = () => {
             <div key={i} className="flex items-center gap-2 flex-1">
               <button
                 onClick={() => { if (isDone) setStep(i); }}
+                aria-label={`الخطوة ${i + 1}: ${s.label}${isActive ? " (الحالية)" : isDone ? " (مكتملة)" : ""}`}
+                aria-current={isActive ? "step" : undefined}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-all w-full justify-center",
                   isActive && "bg-primary/15 text-primary border border-primary/30",

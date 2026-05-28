@@ -150,21 +150,55 @@ const GuestOrderSection = () => {
     const modifierTotal = base * (modifierPercent / 100);
     const subtotalBeforeCoupon = base + modifierTotal;
     let couponDiscount = 0;
-    if (couponData) {
-      if (!(couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount)) {
-        if (couponData.discount_type === "percentage") {
-          couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
-          if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount)
-            couponDiscount = couponData.max_discount_amount;
-        } else {
-          couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
-        }
-      }
+    if (couponData?.discount_amount) {
+      couponDiscount = Math.min(Number(couponData.discount_amount), subtotalBeforeCoupon);
     }
     const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
     const boosterProfit = final - commission;
     const r = (n: number) => Math.round(n * 100) / 100;
+    return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
+  }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
+
+  const handleOrder = async () => {
+    setOrdering(true);
+    try {
+      const { data, error } = await supabase.rpc("guest_create_order", {
+        _payload: {
+          game_id: selectedGame,
+          service_id: selectedService.id,
+          quantity,
+          selected_modifiers: selectedModifiers,
+          base_amount: calculatedPrice.base,
+          final_price: calculatedPrice.final,
+          commission_rate: selectedService.commission_rate || 15,
+          commission_amount: calculatedPrice.commission,
+          booster_profit: calculatedPrice.boosterProfit,
+          notes: notes || null,
+          coupon_code: couponData?.code || null,
+          coupon_discount: calculatedPrice.couponDiscount,
+          payment_method_id: selectedPaymentMethod || null,
+          guest_name: guestName || (user?.user_metadata?.display_name ?? user?.email?.split("@")[0]) || null,
+          guest_contact: guestContact || user?.email || null,
+        },
+      });
+      if (error) throw error;
+
+      setOrderComplete(true);
+      toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
+    } catch (error: any) {
+      const msg = error?.message === "guest_contact_required"
+        ? "يرجى إدخال بيانات تواصل صحيحة"
+        : error?.message || "حدث خطأ أثناء إنشاء الطلب";
+      toast({ title: "خطأ", description: msg, variant: "destructive" });
+    } finally {
+      setOrdering(false);
+    }
+  };
+
+  // legacy block kept-removed below
+  const _legacyUnused = async () => {
+
     return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
   }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
 

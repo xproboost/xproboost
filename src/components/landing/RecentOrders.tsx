@@ -34,52 +34,22 @@ const RecentOrders = () => {
 
   useEffect(() => {
     const fetchOrders = async () => {
-      const { data: ordersData } = await supabase
-        .from("orders")
-        .select("id, status, final_price, created_at, package_id, service_id")
-        .eq("status", "completed")
-        .order("updated_at", { ascending: false })
-        .limit(10);
-
-      if (!ordersData || ordersData.length === 0) return;
-
-      const packageIds = [...new Set(ordersData.map(o => o.package_id))];
-      const serviceIds = [...new Set(ordersData.map(o => o.service_id).filter(Boolean))];
-
-      const [pkgRes, svcRes] = await Promise.all([
-        supabase.from("packages").select("id, name, game_id").in("id", packageIds),
-        serviceIds.length > 0
-          ? supabase.from("services").select("id, service_type").in("id", serviceIds)
-          : Promise.resolve({ data: [] }),
-      ]);
-
-      const gameIds = [...new Set((pkgRes.data || []).map(p => p.game_id))];
-      const { data: gamesData } = await supabase
-        .from("games")
-        .select("id, name")
-        .in("id", gameIds);
-
-      const gameMap = Object.fromEntries((gamesData || []).map(g => [g.id, g.name]));
-      const pkgMap = Object.fromEntries((pkgRes.data || []).map(p => [p.id, p]));
-      const svcMap = Object.fromEntries((svcRes.data || []).map(s => [s.id, s]));
-
-      const mapped: RecentOrder[] = ordersData.map(o => {
-        const pkg = pkgMap[o.package_id];
-        return {
-          id: o.id,
-          status: o.status,
-          final_price: o.final_price,
-          created_at: o.created_at,
-          gameName: pkg ? gameMap[pkg.game_id] || "لعبة" : "لعبة",
-          packageName: pkg?.name || "باقة",
-          serviceType: o.service_id ? svcMap[o.service_id]?.service_type || "" : "",
-        };
-      });
-
+      const { data, error } = await supabase.rpc("get_recent_completed_orders", { _limit: 10 });
+      if (error || !data) return;
+      const mapped: RecentOrder[] = (data as any[]).map((o) => ({
+        id: o.id,
+        status: "completed",
+        final_price: Number(o.final_price ?? 0),
+        created_at: o.completed_at,
+        gameName: o.game_name || "لعبة",
+        packageName: o.package_name || "باقة",
+        serviceType: o.service_type || "",
+      }));
       setOrders(mapped);
     };
     fetchOrders();
   }, []);
+
 
   // Auto-rotate
   useEffect(() => {

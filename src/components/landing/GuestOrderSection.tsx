@@ -71,11 +71,11 @@ const GuestOrderSection = () => {
     Promise.all([
       supabase.from("games").select("*").eq("is_active", true).order("name"),
       supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
-      supabase.from("payment_methods").select("*").eq("is_active", true).order("sort_order"),
+      supabase.rpc("get_public_payment_methods"),
     ]).then(([gamesRes, modsRes, pmRes]) => {
       setGames(gamesRes.data || []);
       setModifiers(modsRes.data || []);
-      setPaymentMethods(pmRes.data || []);
+      setPaymentMethods((pmRes.data as any[]) || []);
       setLoading(false);
     });
   }, []);
@@ -91,15 +91,37 @@ const GuestOrderSection = () => {
     setCheckingCoupon(true);
     setCouponError("");
     setCouponData(null);
-    const { data, error } = await supabase
-      .from("discount_coupons").select("*")
-      .eq("code", couponCode.toUpperCase().trim()).eq("is_active", true).single();
-    if (error || !data) { setCouponError("كود غير صالح"); setCheckingCoupon(false); return; }
-    if (data.expires_at && new Date(data.expires_at) < new Date()) { setCouponError("كوبون منتهي"); setCheckingCoupon(false); return; }
-    if (data.max_uses !== null && data.used_count >= data.max_uses) { setCouponError("تم استنفاذ الاستخدامات"); setCheckingCoupon(false); return; }
-    setCouponData(data);
+    const baseForValidation = calculatedPrice.subtotalBeforeCoupon || 0;
+    const { data, error } = await supabase.rpc("validate_coupon", {
+      _code: couponCode.toUpperCase().trim(),
+      _base_amount: baseForValidation,
+    });
+    if (error || !data) {
+      setCouponError("تعذّر التحقق من الكود");
+      setCheckingCoupon(false);
+      return;
+    }
+    const result = data as any;
+    if (!result.valid) {
+      const reasons: Record<string, string> = {
+        not_found: "كود غير صالح",
+        expired: "كوبون منتهي",
+        used_up: "تم استنفاذ الاستخدامات",
+        min_order: `الحد الأدنى للطلب $${result.min_order_amount || 0}`,
+      };
+      setCouponError(reasons[result.reason] || "كود غير صالح");
+      setCheckingCoupon(false);
+      return;
+    }
+    setCouponData({
+      code: result.code,
+      discount_type: result.discount_type,
+      discount_value: Number(result.discount_value),
+      discount_amount: Number(result.discount_amount),
+    });
     setCheckingCoupon(false);
   };
+
 
   const removeCoupon = () => { setCouponData(null); setCouponCode(""); setCouponError(""); };
 
@@ -128,16 +150,8 @@ const GuestOrderSection = () => {
     const modifierTotal = base * (modifierPercent / 100);
     const subtotalBeforeCoupon = base + modifierTotal;
     let couponDiscount = 0;
-    if (couponData) {
-      if (!(couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount)) {
-        if (couponData.discount_type === "percentage") {
-          couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
-          if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount)
-            couponDiscount = couponData.max_discount_amount;
-        } else {
-          couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
-        }
-      }
+    if (couponData?.discount_amount) {
+      couponDiscount = Math.min(Number(couponData.discount_amount), subtotalBeforeCoupon);
     }
     const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
@@ -149,91 +163,41 @@ const GuestOrderSection = () => {
   const handleOrder = async () => {
     setOrdering(true);
     try {
-      let botUserId: string;
-      if (user) {
-        const { data: existingBotUser } = await supabase
-          .from("bot_users").select("id").eq("linked_auth_user_id", user.id).single();
-        if (existingBotUser) {
-          botUserId = existingBotUser.id;
-        } else {
-          const { data: webUser } = await supabase
-            .from("bot_users").select("id").eq("username", `web_${user.id.slice(0, 8)}`).single();
-          if (webUser) {
-            botUserId = webUser.id;
-          } else {
-            const { data: newBotUser, error: botError } = await supabase.from("bot_users").insert({
-              telegram_id: Math.floor(Math.random() * 9000000000) + 1000000000,
-              username: `web_${user.id.slice(0, 8)}`,
-              first_name: user.user_metadata?.display_name || user.email?.split("@")[0] || "Web User",
-              linked_auth_user_id: user.id,
-            }).select().single();
-            if (botError) throw botError;
-            botUserId = newBotUser.id;
-          }
-        }
-      } else {
-        // Guest user
-        const guestId = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        const { data: newBotUser, error: botError } = await supabase.from("bot_users").insert({
-          telegram_id: Math.floor(Math.random() * 9000000000) + 1000000000,
-          username: guestId,
-          first_name: guestName || "ضيف",
-          user_type: "client",
-        }).select().single();
-        if (botError) throw botError;
-        botUserId = newBotUser.id;
-      }
-
-      // Find or create package
-      let packageId: string;
-      const { data: pkg } = await supabase.from("packages").select("id").eq("game_id", selectedGame!).limit(1).single();
-      if (pkg) {
-        packageId = pkg.id;
-      } else {
-        const { data: newPkg, error: pkgErr } = await supabase.from("packages").insert({
-          game_id: selectedGame!,
-          name: selectedService.name,
-          price: calculatedPrice.final,
-        }).select().single();
-        if (pkgErr) throw pkgErr;
-        packageId = newPkg.id;
-      }
-
-      const orderPayload: any = {
-        bot_user_id: botUserId,
-        package_id: packageId,
-        service_id: selectedService.id,
-        quantity,
-        selected_modifiers: selectedModifiers,
-        base_amount: calculatedPrice.base,
-        final_price: calculatedPrice.final,
-        commission_rate: selectedService.commission_rate || 15,
-        commission_amount: calculatedPrice.commission,
-        booster_profit: calculatedPrice.boosterProfit,
-        notes: notes || null,
-        status: "pending_payment",
-        coupon_code: couponData?.code || null,
-        coupon_discount: calculatedPrice.couponDiscount,
-        payment_method_id: selectedPaymentMethod || null,
-        guest_name: guestName || null,
-        guest_contact: guestContact || null,
-      };
-
-      const { error } = await supabase.from("orders").insert(orderPayload);
+      const { data, error } = await supabase.rpc("guest_create_order", {
+        _payload: {
+          game_id: selectedGame,
+          service_id: selectedService.id,
+          quantity,
+          selected_modifiers: selectedModifiers,
+          base_amount: calculatedPrice.base,
+          final_price: calculatedPrice.final,
+          commission_rate: selectedService.commission_rate || 15,
+          commission_amount: calculatedPrice.commission,
+          booster_profit: calculatedPrice.boosterProfit,
+          notes: notes || null,
+          coupon_code: couponData?.code || null,
+          coupon_discount: calculatedPrice.couponDiscount,
+          payment_method_id: selectedPaymentMethod || null,
+          guest_name: guestName || (user?.user_metadata?.display_name ?? user?.email?.split("@")[0]) || null,
+          guest_contact: guestContact || user?.email || null,
+        },
+      });
       if (error) throw error;
-
-      if (couponData) {
-        await supabase.from("discount_coupons").update({ used_count: couponData.used_count + 1 }).eq("id", couponData.id);
-      }
 
       setOrderComplete(true);
       toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
     } catch (error: any) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+      const msg = error?.message === "guest_contact_required"
+        ? "يرجى إدخال بيانات تواصل صحيحة"
+        : error?.message || "حدث خطأ أثناء إنشاء الطلب";
+      toast({ title: "خطأ", description: msg, variant: "destructive" });
     } finally {
       setOrdering(false);
     }
   };
+
+
+
 
   const resetOrder = () => {
     setStep(0);

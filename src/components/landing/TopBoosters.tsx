@@ -31,46 +31,23 @@ const TopBoosters = () => {
 
   useEffect(() => {
     const fetch = async () => {
-      const { data: boosterUsers } = await supabase
-        .from("bot_users")
-        .select("id, first_name, username")
-        .eq("user_type", "booster");
-      if (!boosterUsers || boosterUsers.length === 0) return;
-
-      const ids = boosterUsers.map(b => b.id);
-
-      const [ordersRes, ratingsRes, gamifRes] = await Promise.all([
-        supabase.from("orders").select("assigned_booster_id").eq("status", "completed").in("assigned_booster_id", ids),
-        supabase.from("booster_ratings").select("booster_bot_user_id, rating").in("booster_bot_user_id", ids),
-        supabase.from("booster_gamification").select("bot_user_id, badge, level").in("bot_user_id", ids),
-      ]);
-
-      const orders = ordersRes.data || [];
-      const ratings = ratingsRes.data || [];
-      const gamif = gamifRes.data || [];
-
-      const result: TopBooster[] = boosterUsers.map(b => {
-        const bOrders = orders.filter(o => o.assigned_booster_id === b.id);
-        const bRatings = ratings.filter(r => r.booster_bot_user_id === b.id);
-        const bGamif = gamif.find(g => g.bot_user_id === b.id);
-        const avg = bRatings.length > 0 ? bRatings.reduce((s, r) => s + r.rating, 0) / bRatings.length : 0;
-        return {
-          id: b.id,
-          name: b.first_name || b.username || "معزز",
-          username: b.username,
-          completedOrders: bOrders.length,
-          avgRating: Math.round(avg * 10) / 10,
-          totalRatings: bRatings.length,
-          badge: bGamif?.badge || "bronze",
-          level: bGamif?.level || 1,
-        };
-      });
-
-      result.sort((a, b) => (b.avgRating * 20 + b.completedOrders * 2) - (a.avgRating * 20 + a.completedOrders * 2));
-      setBoosters(result.slice(0, 6));
+      const { data, error } = await supabase.rpc("get_top_boosters_public", { _limit: 6 });
+      if (error || !data) return;
+      const result: TopBooster[] = (data as any[]).map((b) => ({
+        id: b.id,
+        name: b.display_name || "معزز",
+        username: null,
+        completedOrders: Number(b.completed_orders ?? 0),
+        avgRating: Number(b.avg_rating ?? 0),
+        totalRatings: Number(b.total_ratings ?? 0),
+        badge: b.badge || "bronze",
+        level: Number(b.level ?? 1),
+      }));
+      setBoosters(result);
     };
     fetch();
   }, []);
+
 
   // Placeholders if no real data
   const placeholders: TopBooster[] = [

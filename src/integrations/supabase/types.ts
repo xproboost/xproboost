@@ -1400,12 +1400,55 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_landing_stats: { Args: never; Returns: Json }
+      get_public_payment_methods: {
+        Args: never
+        Returns: {
+          details: Json
+          icon: string
+          id: string
+          instructions: string
+          instructions_ar: string
+          name: string
+          name_ar: string
+          sort_order: number
+          type: string
+        }[]
+      }
+      get_recent_completed_orders: {
+        Args: { _limit?: number }
+        Returns: {
+          completed_at: string
+          final_price: number
+          game_name: string
+          id: string
+          package_name: string
+          service_type: string
+        }[]
+      }
+      get_top_boosters_public: {
+        Args: { _limit?: number }
+        Returns: {
+          avg_rating: number
+          badge: string
+          completed_orders: number
+          display_name: string
+          id: string
+          level: number
+          total_ratings: number
+        }[]
+      }
+      guest_create_order: { Args: { _payload: Json }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      validate_coupon: {
+        Args: { _base_amount: number; _code: string }
+        Returns: Json
       }
     }
     Enums: {

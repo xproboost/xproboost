@@ -71,11 +71,11 @@ const GuestOrderSection = () => {
     Promise.all([
       supabase.from("games").select("*").eq("is_active", true).order("name"),
       supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
-      supabase.from("payment_methods").select("*").eq("is_active", true).order("sort_order"),
+      supabase.rpc("get_public_payment_methods"),
     ]).then(([gamesRes, modsRes, pmRes]) => {
       setGames(gamesRes.data || []);
       setModifiers(modsRes.data || []);
-      setPaymentMethods(pmRes.data || []);
+      setPaymentMethods((pmRes.data as any[]) || []);
       setLoading(false);
     });
   }, []);
@@ -91,15 +91,37 @@ const GuestOrderSection = () => {
     setCheckingCoupon(true);
     setCouponError("");
     setCouponData(null);
-    const { data, error } = await supabase
-      .from("discount_coupons").select("*")
-      .eq("code", couponCode.toUpperCase().trim()).eq("is_active", true).single();
-    if (error || !data) { setCouponError("كود غير صالح"); setCheckingCoupon(false); return; }
-    if (data.expires_at && new Date(data.expires_at) < new Date()) { setCouponError("كوبون منتهي"); setCheckingCoupon(false); return; }
-    if (data.max_uses !== null && data.used_count >= data.max_uses) { setCouponError("تم استنفاذ الاستخدامات"); setCheckingCoupon(false); return; }
-    setCouponData(data);
+    const baseForValidation = calculatedPrice.subtotalBeforeCoupon || 0;
+    const { data, error } = await supabase.rpc("validate_coupon", {
+      _code: couponCode.toUpperCase().trim(),
+      _base_amount: baseForValidation,
+    });
+    if (error || !data) {
+      setCouponError("تعذّر التحقق من الكود");
+      setCheckingCoupon(false);
+      return;
+    }
+    const result = data as any;
+    if (!result.valid) {
+      const reasons: Record<string, string> = {
+        not_found: "كود غير صالح",
+        expired: "كوبون منتهي",
+        used_up: "تم استنفاذ الاستخدامات",
+        min_order: `الحد الأدنى للطلب $${result.min_order_amount || 0}`,
+      };
+      setCouponError(reasons[result.reason] || "كود غير صالح");
+      setCheckingCoupon(false);
+      return;
+    }
+    setCouponData({
+      code: result.code,
+      discount_type: result.discount_type,
+      discount_value: Number(result.discount_value),
+      discount_amount: Number(result.discount_amount),
+    });
     setCheckingCoupon(false);
   };
+
 
   const removeCoupon = () => { setCouponData(null); setCouponCode(""); setCouponError(""); };
 

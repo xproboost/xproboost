@@ -55,31 +55,24 @@ const StatsBar = () => {
 
   useEffect(() => {
     const fetchStats = async () => {
-      const [ordersRes, clientsRes, gamesRes, ratingsRes] = await Promise.all([
-        supabase.from("orders").select("id", { count: "exact", head: true }),
-        supabase.from("bot_users").select("id", { count: "exact", head: true }).eq("user_type", "client"),
-        supabase.from("games").select("id", { count: "exact", head: true }).eq("is_active", true),
-        supabase.from("booster_ratings").select("rating"),
-      ]);
+      const { data, error } = await supabase.rpc("get_landing_stats");
+      if (error || !data) return;
+      const s = data as Record<string, number>;
+      const totalOrders = Number(s.total_orders ?? 0);
+      const totalClients = Number(s.total_clients ?? 0);
+      const totalGames = Number(s.total_games ?? 0);
+      const avgRating = Number(s.avg_rating ?? 0);
 
-      const totalOrders = ordersRes.count || 0;
-      const totalClients = clientsRes.count || 0;
-      const totalGames = gamesRes.count || 0;
-      const ratings = ratingsRes.data || [];
-      const avgRating = ratings.length > 0
-        ? Math.round((ratings.reduce((s, r) => s + r.rating, 0) / ratings.length) * 10) / 10
-        : 0;
-
-      // Use real data if meaningful, otherwise keep impressive defaults
       setStats([
         { target: totalClients > 10 ? totalClients : 5000, prefix: "+", suffix: "", label: "عميل سعيد", icon: Users },
         { target: totalOrders > 10 ? totalOrders : 12000, prefix: "+", suffix: "", label: "طلب مكتمل", icon: CheckCircle },
-        { target: avgRating > 0 ? avgRating * 20 : 99, prefix: "", suffix: "%", label: "رضا العملاء", icon: Star },
+        { target: avgRating > 0 ? Math.round(avgRating * 20) : 99, prefix: "", suffix: "%", label: "رضا العملاء", icon: Star },
         { target: totalGames > 0 ? totalGames : 12, prefix: "", suffix: "+", label: "لعبة مدعومة", icon: Gamepad2 },
       ]);
     };
     fetchStats();
   }, []);
+
 
   return (
     <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 mb-16">

@@ -2908,18 +2908,33 @@ Deno.serve(async (req) => {
     const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
     const tgSecretHeader = req.headers.get("x-telegram-bot-api-secret-token");
     const internalSecretHeader = req.headers.get("x-internal-secret");
+    const authHeader = req.headers.get("Authorization");
     const isFromTelegram = WEBHOOK_SECRET.length > 0 && tgSecretHeader === WEBHOOK_SECRET;
     const isInternalCall = WEBHOOK_SECRET.length > 0 && internalSecretHeader === WEBHOOK_SECRET;
 
     const body = await req.json();
 
-    // All non-Telegram action endpoints require internal secret
     if (body.action) {
-      if (!isInternalCall) {
+      // Action endpoints: allow internal secret OR authenticated user with admin/employee/booster role
+      let allowed = isInternalCall;
+      if (!allowed && authHeader?.startsWith("Bearer ")) {
+        const token = authHeader.replace("Bearer ", "");
+        const authClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!);
+        const { data: ud } = await authClient.auth.getUser(token);
+        if (ud?.user) {
+          const checks = await Promise.all([
+            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "admin" }),
+            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "employee" }),
+            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "booster" }),
+          ]);
+          allowed = checks.some((c: any) => c?.data === true);
+        }
+      }
+      if (!allowed) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
     } else {
-      // This is a Telegram update — must have Telegram secret header
+      // Incoming Telegram update — must come from Telegram (secret_token verified)
       if (!isFromTelegram) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }

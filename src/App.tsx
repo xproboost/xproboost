@@ -65,12 +65,15 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode;
     </div>
   );
   if (!user) return <Navigate to="/login" replace />;
-  if (allowedRoles && role && !allowedRoles.includes(role)) {
-    if (role === "client") return <Navigate to="/client" replace />;
-    if (role === "booster") return <Navigate to="/booster" replace />;
-    if (role === "employee") return <Navigate to="/employee" replace />;
-    if (role === "marketer") return <Navigate to="/marketer" replace />;
-    return <Navigate to="/dashboard" replace />;
+  if (allowedRoles) {
+    if (!role) return <Navigate to="/login" replace />;
+    if (!allowedRoles.includes(role)) {
+      if (role === "client") return <Navigate to="/client" replace />;
+      if (role === "booster") return <Navigate to="/booster" replace />;
+      if (role === "employee") return <Navigate to="/employee" replace />;
+      if (role === "marketer") return <Navigate to="/marketer" replace />;
+      return <Navigate to="/dashboard" replace />;
+    }
   }
   return <>{children}</>;
 };

@@ -2905,7 +2905,25 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
+    const tgSecretHeader = req.headers.get("x-telegram-bot-api-secret-token");
+    const internalSecretHeader = req.headers.get("x-internal-secret");
+    const isFromTelegram = WEBHOOK_SECRET.length > 0 && tgSecretHeader === WEBHOOK_SECRET;
+    const isInternalCall = WEBHOOK_SECRET.length > 0 && internalSecretHeader === WEBHOOK_SECRET;
+
     const body = await req.json();
+
+    // All non-Telegram action endpoints require internal secret
+    if (body.action) {
+      if (!isInternalCall) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    } else {
+      // This is a Telegram update — must have Telegram secret header
+      if (!isFromTelegram) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
 
     if (body.action === "set_webhook") {
       const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
@@ -2913,7 +2931,7 @@ Deno.serve(async (req) => {
       const res = await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query", "edited_message"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: WEBHOOK_SECRET, allowed_updates: ["message", "callback_query", "edited_message"] }),
       });
       const result = await res.json();
       return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });

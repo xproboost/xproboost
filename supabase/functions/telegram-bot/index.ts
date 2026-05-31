@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-internal-secret, x-telegram-bot-api-secret-token",
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
@@ -2905,7 +2905,40 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
+    const tgSecretHeader = req.headers.get("x-telegram-bot-api-secret-token");
+    const internalSecretHeader = req.headers.get("x-internal-secret");
+    const authHeader = req.headers.get("Authorization");
+    const isFromTelegram = WEBHOOK_SECRET.length > 0 && tgSecretHeader === WEBHOOK_SECRET;
+    const isInternalCall = WEBHOOK_SECRET.length > 0 && internalSecretHeader === WEBHOOK_SECRET;
+
     const body = await req.json();
+
+    if (body.action) {
+      // Action endpoints: allow internal secret OR authenticated user with admin/employee/booster role
+      let allowed = isInternalCall;
+      if (!allowed && authHeader?.startsWith("Bearer ")) {
+        const token = authHeader.replace("Bearer ", "");
+        const authClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!);
+        const { data: ud } = await authClient.auth.getUser(token);
+        if (ud?.user) {
+          const checks = await Promise.all([
+            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "admin" }),
+            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "employee" }),
+            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "booster" }),
+          ]);
+          allowed = checks.some((c: any) => c?.data === true);
+        }
+      }
+      if (!allowed) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    } else {
+      // Incoming Telegram update — must come from Telegram (secret_token verified)
+      if (!isFromTelegram) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
 
     if (body.action === "set_webhook") {
       const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
@@ -2913,7 +2946,7 @@ Deno.serve(async (req) => {
       const res = await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message", "callback_query", "edited_message"] }),
+        body: JSON.stringify({ url: webhookUrl, secret_token: WEBHOOK_SECRET, allowed_updates: ["message", "callback_query", "edited_message"] }),
       });
       const result = await res.json();
       return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });

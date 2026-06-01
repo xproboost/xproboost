@@ -1,16 +1,18 @@
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Gamepad2, ArrowLeft, Star } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { getGameImage } from "@/lib/gameImages";
+import { getGameImage, getGameBanner } from "@/lib/gameImages";
 import { useCurrency } from "@/hooks/useCurrency";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 30, scale: 0.95 },
+  hidden: { opacity: 0, y: 24, scale: 0.97 },
   visible: (i: number) => ({
     opacity: 1, y: 0, scale: 1,
-    transition: { delay: i * 0.06, duration: 0.45, ease: "easeOut" as const },
+    transition: { delay: i * 0.05, duration: 0.45, ease: "easeOut" as const },
   }),
 };
 
@@ -20,6 +22,8 @@ interface GameWithServices {
   serviceCount: number;
   minPrice: number;
   serviceTypes: string[];
+  isPopular: boolean;
+  isNew: boolean;
 }
 
 const serviceTypeLabels: Record<string, string> = {
@@ -29,6 +33,17 @@ const serviceTypeLabels: Record<string, string> = {
   placement: "تصنيف", event: "أحداث",
 };
 
+type FilterKey = "all" | "popular" | "rank_boost" | "top_up" | "farming" | "coaching";
+
+const filters: { key: FilterKey; label: string; icon?: React.ReactNode }[] = [
+  { key: "all", label: "كل الألعاب" },
+  { key: "popular", label: "الأكثر طلباً", icon: <Flame className="h-3 w-3" /> },
+  { key: "rank_boost", label: "رفع رتبة" },
+  { key: "top_up", label: "شحن" },
+  { key: "farming", label: "فارمنج" },
+  { key: "coaching", label: "تدريب" },
+];
+
 interface GamesShowcaseProps {
   gameNames: string[];
   onScrollToOrder: () => void;
@@ -37,24 +52,28 @@ interface GamesShowcaseProps {
 const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
   const { format } = useCurrency();
   const [gamesData, setGamesData] = useState<GameWithServices[]>([]);
+  const [query, setQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
 
   useEffect(() => {
     const fetchGamesWithServices = async () => {
-      const { data: games } = await supabase.from("games").select("id, name").eq("is_active", true).order("name");
+      const { data: games } = await supabase.from("games").select("id, name, created_at").eq("is_active", true).order("name");
       if (!games || games.length === 0) return;
 
       const { data: services } = await supabase.from("services").select("game_id, base_price, service_type").eq("is_active", true);
-      if (!services) { setGamesData(games.map(g => ({ id: g.id, name: g.name, serviceCount: 0, minPrice: 0, serviceTypes: [] }))); return; }
 
-      const result = games.map(g => {
-        const gameSvcs = services.filter(s => s.game_id === g.id);
+      const result = games.map((g, idx) => {
+        const gameSvcs = (services || []).filter(s => s.game_id === g.id);
         const types = [...new Set(gameSvcs.map(s => s.service_type))];
         const prices = gameSvcs.map(s => s.base_price).filter(p => p > 0);
+        const ageDays = (Date.now() - new Date(g.created_at).getTime()) / (1000 * 60 * 60 * 24);
         return {
           id: g.id, name: g.name,
           serviceCount: gameSvcs.length,
           minPrice: prices.length > 0 ? Math.min(...prices) : 0,
           serviceTypes: types.slice(0, 3),
+          isPopular: gameSvcs.length >= 3 || idx < 4,
+          isNew: ageDays < 30,
         };
       });
       setGamesData(result);
@@ -62,79 +81,181 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
     fetchGamesWithServices();
   }, [gameNames]);
 
+  const filteredGames = useMemo(() => {
+    let g = gamesData;
+    if (query.trim()) {
+      const q = query.toLowerCase();
+      g = g.filter(x => x.name.toLowerCase().includes(q));
+    }
+    if (activeFilter === "popular") g = g.filter(x => x.isPopular);
+    else if (activeFilter !== "all") g = g.filter(x => x.serviceTypes.includes(activeFilter));
+    return g;
+  }, [gamesData, query, activeFilter]);
+
   if (gamesData.length === 0) return null;
 
   return (
-    <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-16">
-      <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="text-center mb-8 sm:mb-10">
-        <h2 className="font-display text-2xl sm:text-3xl md:text-5xl font-bold mb-2 sm:mb-3">
+    <section id="games-showcase" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
+      {/* Header */}
+      <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-8">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-3">
+          <Sparkles className="h-3 w-3" /> {gamesData.length} لعبة متاحة
+        </div>
+        <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mb-3">
           الألعاب <span className="text-primary text-glow">المدعومة</span>
         </h2>
-        <p className="text-muted-foreground text-xs sm:text-base max-w-xl mx-auto">
+        <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
           اختر لعبتك واستعرض الخدمات والأسعار — ابدأ الطلب فوراً
         </p>
       </motion.div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-        {gamesData.map((game, i) => {
-          const img = getGameImage(game.name);
-          return (
-            <motion.div key={game.id} custom={i} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}>
-              <Link
-                to={`/game/${game.id}`}
-                className="group relative rounded-2xl overflow-hidden border border-border/40 bg-card/70 backdrop-blur-sm block hover:border-primary/40 transition-all duration-300 hover:shadow-[0_4px_30px_hsl(var(--primary)/0.12)] hover:-translate-y-1 active:scale-[0.98]"
-              >
-                {/* Image area */}
-                <div className="relative aspect-[4/3] bg-gradient-to-b from-primary/5 to-background/60 flex items-center justify-center p-3 sm:p-5 overflow-hidden">
-                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,hsl(var(--primary)/0.08),transparent_70%)] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  
-                  {img ? (
-                    <img src={img} alt={game.name}
-                      className="h-14 w-14 sm:h-18 sm:w-18 md:h-24 md:w-24 object-contain drop-shadow-[0_0_20px_hsl(var(--primary)/0.25)] transition-all duration-500 group-hover:scale-110 group-hover:drop-shadow-[0_0_30px_hsl(var(--primary)/0.4)]"
-                      loading="lazy" />
-                  ) : (
-                    <Gamepad2 className="h-10 w-10 sm:h-14 sm:w-14 text-primary/30" />
-                  )}
-                  
-                  {/* Price badge */}
-                  {game.minPrice > 0 && (
-                    <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-[9px] sm:text-xs font-bold px-2 py-0.5 sm:py-1 rounded-lg shadow-lg">
-                      من {format(game.minPrice)}
-                    </div>
-                  )}
-
-                  {/* Service count */}
-                  {game.serviceCount > 0 && (
-                    <div className="absolute top-2 right-2 bg-card/90 backdrop-blur-sm text-foreground text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-border/40">
-                      {game.serviceCount} خدمة
-                    </div>
-                  )}
-                </div>
-
-                {/* Info */}
-                <div className="p-2.5 sm:p-3 border-t border-border/20 bg-card/50">
-                  <h3 className="font-display font-bold text-foreground text-[11px] sm:text-sm text-center mb-1.5 truncate">{game.name}</h3>
-                  
-                  {game.serviceTypes.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-center gap-1 mb-1.5">
-                      {game.serviceTypes.map(type => (
-                        <span key={type} className="text-[7px] sm:text-[9px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/15 font-medium">
-                          {serviceTypeLabels[type] || type}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  
-                  <div className="flex items-center justify-center gap-1 text-primary opacity-60 group-hover:opacity-100 transition-all duration-300">
-                    <span className="text-[9px] sm:text-xs font-display font-bold">عرض الخدمات</span>
-                    <ArrowLeft className="h-2.5 w-2.5 sm:h-3 sm:w-3 group-hover:-translate-x-0.5 transition-transform" />
-                  </div>
-                </div>
-              </Link>
-            </motion.div>
-          );
-        })}
+      {/* Search + filters */}
+      <div className="mb-8 space-y-3">
+        <div className="relative max-w-md mx-auto">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="ابحث عن لعبة..."
+            className="pr-9 pl-9 h-11 bg-card/60 backdrop-blur-sm border-border/40"
+          />
+          {query && (
+            <button onClick={() => setQuery("")} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {filters.map(f => (
+            <button
+              key={f.key}
+              onClick={() => setActiveFilter(f.key)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all border",
+                activeFilter === f.key
+                  ? "bg-primary text-primary-foreground border-primary shadow-[0_0_20px_hsl(var(--primary)/0.35)]"
+                  : "bg-card/60 text-muted-foreground border-border/40 hover:border-primary/40 hover:text-foreground"
+              )}
+            >
+              {f.icon} {f.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Grid */}
+      <AnimatePresence mode="popLayout">
+        {filteredGames.length === 0 ? (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center py-16 glass-card rounded-2xl">
+            <Search className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+            <p className="text-muted-foreground">لا توجد نتائج مطابقة</p>
+          </motion.div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {filteredGames.map((game, i) => {
+              const banner = getGameBanner(game.name);
+              const logo = getGameImage(game.name);
+              return (
+                <motion.div
+                  key={game.id}
+                  custom={i}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, margin: "-50px" }}
+                  variants={fadeUp}
+                  layout
+                >
+                  <Link
+                    to={`/game/${game.id}`}
+                    className="group relative rounded-2xl overflow-hidden border border-border/40 bg-card block hover:border-primary/60 transition-all duration-500 hover:shadow-[0_8px_40px_hsl(var(--primary)/0.25)] hover:-translate-y-1 active:scale-[0.98]"
+                  >
+                    {/* Cinematic banner */}
+                    <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background">
+                      {banner ? (
+                        <img
+                          src={banner}
+                          alt={game.name}
+                          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                          loading="lazy"
+                          width={1280}
+                          height={720}
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <Gamepad2 className="h-16 w-16 text-primary/30" />
+                        </div>
+                      )}
+
+                      {/* Dark gradient overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
+                      <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-primary/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+                      {/* Top badges */}
+                      <div className="absolute top-3 right-3 flex flex-col gap-1.5 items-end">
+                        {game.isPopular && (
+                          <span className="inline-flex items-center gap-1 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">
+                            <Flame className="h-3 w-3" /> الأكثر طلباً
+                          </span>
+                        )}
+                        {game.isNew && (
+                          <span className="inline-flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">
+                            <Sparkles className="h-3 w-3" /> جديد
+                          </span>
+                        )}
+                      </div>
+
+                      {game.minPrice > 0 && (
+                        <div className="absolute top-3 left-3 bg-background/80 backdrop-blur-md text-foreground text-xs font-bold px-2.5 py-1 rounded-lg border border-primary/30">
+                          <span className="text-muted-foreground text-[10px]">من</span>{" "}
+                          <span className="text-primary">{format(game.minPrice)}</span>
+                        </div>
+                      )}
+
+                      {/* Bottom info overlay */}
+                      <div className="absolute bottom-0 inset-x-0 p-4">
+                        <div className="flex items-end gap-3">
+                          {logo && (
+                            <div className="shrink-0 h-12 w-12 rounded-xl bg-card/80 backdrop-blur-md border border-border/40 p-1.5 shadow-xl">
+                              <img src={logo} alt="" className="h-full w-full object-contain" loading="lazy" />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-display font-bold text-foreground text-base sm:text-lg leading-tight truncate drop-shadow-lg">
+                              {game.name}
+                            </h3>
+                            {game.serviceCount > 0 && (
+                              <p className="text-[11px] text-muted-foreground mt-0.5">
+                                {game.serviceCount} خدمة متاحة
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Footer: tags + CTA */}
+                    <div className="p-3 sm:p-4 border-t border-border/30 bg-card/80 backdrop-blur-sm">
+                      {game.serviceTypes.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 mb-2">
+                          {game.serviceTypes.map(type => (
+                            <span key={type} className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-primary/8 text-primary/90 border border-primary/15 font-medium">
+                              <Tag className="h-2.5 w-2.5" /> {serviceTypeLabels[type] || type}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between text-primary">
+                        <span className="text-xs font-display font-bold">عرض الخدمات والأسعار</span>
+                        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+                      </div>
+                    </div>
+                  </Link>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

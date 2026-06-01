@@ -64,6 +64,7 @@ const GameDetail = () => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
   const [guestName, setGuestName] = useState("");
   const [guestContact, setGuestContact] = useState("");
+  const [serviceSearch, setServiceSearch] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -82,14 +83,23 @@ const GameDetail = () => {
   }, [id]);
 
   const groupedServices = useMemo(() => {
+    const q = serviceSearch.trim().toLowerCase();
+    const filtered = q
+      ? services.filter(s => (s.name || "").toLowerCase().includes(q) || (s.description || "").toLowerCase().includes(q))
+      : services;
     const groups: Record<string, any[]> = {};
-    services.forEach(s => {
+    filtered.forEach(s => {
       const type = s.service_type || "other";
       if (!groups[type]) groups[type] = [];
       groups[type].push(s);
     });
     return groups;
-  }, [services]);
+  }, [services, serviceSearch]);
+
+  const filteredCount = useMemo(
+    () => Object.values(groupedServices).reduce((a, b) => a + b.length, 0),
+    [groupedServices]
+  );
 
   const calculatedPrice = useMemo(() => {
     if (!selectedService) return { base: 0, modifierTotal: 0, couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0, subtotalBeforeCoupon: 0 };

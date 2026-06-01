@@ -265,25 +265,77 @@ const GameDetail = () => {
         </div>
       </nav>
 
-      <div className="max-w-6xl mx-auto px-4 py-6">
-        {/* Back button + Game header */}
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/")} className="shrink-0" aria-label="العودة إلى الصفحة الرئيسية">
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-          <div className="flex items-center gap-4">
-            {gameImg ? (
-              <img src={gameImg} alt={game.name} className="h-16 w-16 rounded-xl object-contain bg-card/60 p-2 border border-border/30" />
-            ) : (
-              <div className="h-16 w-16 rounded-xl bg-primary/10 flex items-center justify-center"><Gamepad2 className="h-8 w-8 text-primary" /></div>
-            )}
-            <div>
-              <h1 className="font-display text-2xl md:text-3xl font-bold">{game.name}</h1>
-              <p className="text-muted-foreground text-sm">{services.length} خدمة متاحة</p>
-            </div>
-          </div>
-        </div>
+      {/* Cinematic hero banner */}
+      <div className="relative w-full overflow-hidden border-b border-border/30">
+        {(() => {
+          const banner = getGameBanner(game.name);
+          return (
+            <div className="relative h-[260px] sm:h-[340px] md:h-[420px]">
+              {banner ? (
+                <img src={banner} alt={game.name} className="absolute inset-0 w-full h-full object-cover" width={1280} height={720} />
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-background" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/30" />
+              <div className="absolute inset-0 bg-gradient-to-l from-background/80 via-transparent to-transparent" />
 
+              <div className="relative z-10 max-w-6xl mx-auto h-full px-4 flex flex-col justify-end pb-6">
+                <Button variant="ghost" size="sm" onClick={() => navigate("/")} className="self-start mb-auto mt-4 text-foreground/80 hover:text-foreground gap-1.5">
+                  <ChevronLeft className="h-4 w-4" /> رجوع
+                </Button>
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="flex items-end gap-4">
+                  {gameImg ? (
+                    <img src={gameImg} alt={game.name} className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl object-contain bg-card/80 backdrop-blur-md p-2 border border-primary/30 shadow-2xl shrink-0" />
+                  ) : (
+                    <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl bg-primary/20 backdrop-blur-md flex items-center justify-center border border-primary/30 shrink-0">
+                      <Gamepad2 className="h-10 w-10 text-primary" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mb-1.5 drop-shadow-2xl">{game.name}</h1>
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <Badge variant="outline" className="border-primary/50 bg-background/60 backdrop-blur-sm gap-1">
+                        <Package className="h-3 w-3" /> {services.length} خدمة
+                      </Badge>
+                      <Badge variant="outline" className="border-emerald-500/40 bg-background/60 backdrop-blur-sm text-emerald-400 gap-1">
+                        <Star className="h-3 w-3 fill-current" /> 4.9
+                      </Badge>
+                      <Badge variant="outline" className="border-amber-500/40 bg-background/60 backdrop-blur-sm text-amber-400 gap-1">
+                        <Award className="h-3 w-3" /> أبطال محترفون
+                      </Badge>
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* Trust strip */}
+      <div className="border-b border-border/30 bg-card/40 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-4 py-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { icon: Shield, label: "ضمان كامل", desc: "حساب آمن 100%", color: "text-emerald-400" },
+            { icon: Clock, label: "بدء سريع", desc: "خلال 15 دقيقة", color: "text-blue-400" },
+            { icon: Users, label: "+5000 عميل", desc: "موثوق به", color: "text-amber-400" },
+            { icon: MessageCircle, label: "دعم 24/7", desc: "متاح دائماً", color: "text-primary" },
+          ].map((item, i) => (
+            <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
+              className="flex items-center gap-3 p-2 rounded-lg hover:bg-card/60 transition-colors">
+              <div className={cn("h-10 w-10 rounded-xl bg-background/60 border border-border/40 flex items-center justify-center shrink-0", item.color)}>
+                <item.icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold leading-tight">{item.label}</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground truncate">{item.desc}</div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 py-6">
         {/* Login nudge */}
         {!user && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-6">
@@ -298,6 +350,25 @@ const GameDetail = () => {
             </div>
           </motion.div>
         )}
+
+        {/* Service search */}
+        {services.length > 4 && (
+          <div className="relative mb-5">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={serviceSearch}
+              onChange={e => setServiceSearch(e.target.value)}
+              placeholder="ابحث في الخدمات..."
+              className="pr-9 pl-3 h-10 bg-card/60 backdrop-blur-sm border-border/40"
+            />
+            {serviceSearch && (
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                {filteredCount} نتيجة
+              </span>
+            )}
+          </div>
+        )}
+
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Services list */}

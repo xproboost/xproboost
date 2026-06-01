@@ -13,13 +13,15 @@ import { Slider } from "@/components/ui/slider";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { getGameImage } from "@/lib/gameImages";
+import { getGameImage, getGameBanner } from "@/lib/gameImages";
 import {
   Gamepad2, Zap, ArrowRight, Loader2, CheckCircle, X,
   Ticket, LogIn, Info, CreditCard, Coins, Star, Package,
-  ShoppingCart, Send, MessageCircle, ChevronLeft
+  ShoppingCart, Send, MessageCircle, ChevronLeft,
+  Shield, Clock, Award, Users, Search, ChevronDown
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import xproLogo from "@/assets/xpro-logo.png";
 
 const serviceTypeIcons: Record<string, string> = {

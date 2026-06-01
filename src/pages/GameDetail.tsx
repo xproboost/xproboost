@@ -603,8 +603,41 @@ const GameDetail = () => {
             </div>
           </div>
         </div>
+
+        {/* FAQ section */}
+        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mt-12">
+          <div className="text-center mb-6">
+            <h2 className="font-display text-2xl md:text-3xl font-bold mb-2">
+              أسئلة <span className="text-primary text-glow">شائعة</span>
+            </h2>
+            <p className="text-muted-foreground text-sm">كل ما تريد معرفته قبل الطلب</p>
+          </div>
+          <Card className="glass-card border-border/30">
+            <CardContent className="p-2 sm:p-4">
+              <Accordion type="single" collapsible className="w-full">
+                {[
+                  { q: `هل حسابي آمن أثناء تنفيذ خدمات ${game.name}؟`, a: "نعم، نستخدم VPN مخصص لبلدك ومعززين موثوقين فقط، مع ضمان كامل ضد الحظر. كل حساب مرتبط بمعزز واحد فقط ويُسجّل كل دخول/خروج." },
+                  { q: "كم يستغرق بدء التنفيذ؟", a: "أغلب الطلبات تبدأ خلال 15 دقيقة من تأكيد الدفع. الطلبات الكبيرة قد تأخذ حتى ساعة لاختيار المعزز الأنسب." },
+                  { q: "ما طرق الدفع المتاحة؟", a: "نقبل فودافون كاش، إنستاباي، USDT، Visa/MasterCard، ومحفظتك الداخلية في الموقع." },
+                  { q: "هل يمكنني متابعة تقدم الطلب؟", a: "بكل تأكيد. ستحصل على رابط دردشة مباشرة مع المعزز، إشعارات لحظية، وصور إثبات لكل مرحلة." },
+                  { q: "ماذا لو لم أرضَ عن الخدمة؟", a: "لديك ضمان استرداد كامل خلال 24 ساعة إذا لم يبدأ التنفيذ، أو حل النزاع عبر فريق الدعم في أي وقت." },
+                ].map((item, i) => (
+                  <AccordionItem key={i} value={`item-${i}`} className="border-border/30">
+                    <AccordionTrigger className="text-sm sm:text-base font-medium hover:text-primary text-right">
+                      {item.q}
+                    </AccordionTrigger>
+                    <AccordionContent className="text-sm text-muted-foreground leading-relaxed">
+                      {item.a}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
     </div>
+
   );
 };
 

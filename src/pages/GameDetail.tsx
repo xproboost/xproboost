@@ -13,7 +13,7 @@ import { Slider } from "@/components/ui/slider";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { getGameImage, getGameBanner } from "@/lib/gameImages";
+import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
 import {
   Gamepad2, Zap, ArrowRight, Loader2, CheckCircle, X,
   Ticket, LogIn, Info, CreditCard, Coins, Star, Package,

@@ -218,11 +218,22 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                       {/* Bottom info overlay */}
                       <div className="absolute bottom-0 inset-x-0 p-4">
                         <div className="flex items-end gap-3">
-                          {logo && (
-                            <div className="shrink-0 h-12 w-12 rounded-xl bg-card/80 backdrop-blur-md border border-border/40 p-1.5 shadow-xl">
-                              <img src={logo} alt="" className="h-full w-full object-contain" loading="lazy" />
-                            </div>
-                          )}
+                          {logo && (() => {
+                            const iconR = getGameIconResponsive(game.name);
+                            return (
+                              <div className="shrink-0 h-12 w-12 rounded-xl bg-card/80 backdrop-blur-md border border-border/40 p-1.5 shadow-xl">
+                                <img
+                                  src={iconR?.src || logo}
+                                  srcSet={iconR?.srcSet}
+                                  sizes="48px"
+                                  alt=""
+                                  className="h-full w-full object-contain"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              </div>
+                            );
+                          })()}
                           <div className="flex-1 min-w-0">
                             <h3 className="font-display font-bold text-foreground text-base sm:text-lg leading-tight truncate drop-shadow-lg">
                               {game.name}

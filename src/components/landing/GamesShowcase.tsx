@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { getGameImage, getGameBanner } from "@/lib/gameImages";
+import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";

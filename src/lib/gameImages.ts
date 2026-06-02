@@ -1,58 +1,61 @@
-import pubgMobile from "@/assets/games/pubg-mobile.png";
-import mobileLegends from "@/assets/games/mobile-legends.png";
-import clashOfClans from "@/assets/games/clash-of-clans.png";
+// Existing fallback assets (kept for games without uploaded replacements)
 import brawlStars from "@/assets/games/brawl-stars.png";
-import clashRoyale from "@/assets/games/clash-royale.png";
-import squadBusters from "@/assets/games/squad-busters.png";
-import moco from "@/assets/games/moco.png";
-import freeFire from "@/assets/games/free-fire.png";
-import codMobile from "@/assets/games/cod-mobile.png";
 import genshinImpact from "@/assets/games/genshin-impact.png";
-import honorOfKings from "@/assets/games/honor-of-kings.png";
-import fortnite from "@/assets/games/fortnite.png";
 
-// Cinematic banners (16:9)
-import pubgBanner from "@/assets/games/banners/pubg-mobile.jpg";
-import mlBanner from "@/assets/games/banners/mobile-legends.jpg";
-import cocBanner from "@/assets/games/banners/clash-of-clans.jpg";
 import brawlBanner from "@/assets/games/banners/brawl-stars.jpg";
-import crBanner from "@/assets/games/banners/clash-royale.jpg";
-import squadBanner from "@/assets/games/banners/squad-busters.jpg";
-import mocoBanner from "@/assets/games/banners/moco.jpg";
-import ffBanner from "@/assets/games/banners/free-fire.jpg";
-import codBanner from "@/assets/games/banners/cod-mobile.jpg";
 import genshinBanner from "@/assets/games/banners/genshin-impact.jpg";
-import hokBanner from "@/assets/games/banners/honor-of-kings.jpg";
-import fortniteBanner from "@/assets/games/banners/fortnite.jpg";
+
+// Uploaded official icons (CDN)
+import pubgAsset from "@/assets/games/uploaded/pubg.webp.asset.json";
+import codmAsset from "@/assets/games/uploaded/codm.webp.asset.json";
+import cocAsset from "@/assets/games/uploaded/coc.webp.asset.json";
+import crAsset from "@/assets/games/uploaded/cr.webp.asset.json";
+import mlAsset from "@/assets/games/uploaded/ml.webp.asset.json";
+import ffAsset from "@/assets/games/uploaded/ff.webp.asset.json";
+import fortniteAsset from "@/assets/games/uploaded/fortnite.jpeg.asset.json";
+import hokAsset from "@/assets/games/uploaded/hok.jpeg.asset.json";
+import squadAsset from "@/assets/games/uploaded/squad.jpeg.asset.json";
+import mocoAsset from "@/assets/games/uploaded/moco.jpeg.asset.json";
+
+const PUBG = pubgAsset.url;
+const CODM = codmAsset.url;
+const COC = cocAsset.url;
+const CR = crAsset.url;
+const ML = mlAsset.url;
+const FF = ffAsset.url;
+const FORTNITE = fortniteAsset.url;
+const HOK = hokAsset.url;
+const SQUAD = squadAsset.url;
+const MOCO = mocoAsset.url;
 
 const gameImageMap: Record<string, string> = {
-  "PUBG Mobile": pubgMobile,
-  "Mobile Legends: Bang Bang": mobileLegends,
-  "Clash of Clans": clashOfClans,
+  "PUBG Mobile": PUBG,
+  "Mobile Legends: Bang Bang": ML,
+  "Clash of Clans": COC,
   "Brawl Stars": brawlStars,
-  "Clash Royale": clashRoyale,
-  "Squad Busters": squadBusters,
-  "MO.CO": moco,
-  "Free Fire": freeFire,
-  "Call of Duty: Mobile": codMobile,
+  "Clash Royale": CR,
+  "Squad Busters": SQUAD,
+  "MO.CO": MOCO,
+  "Free Fire": FF,
+  "Call of Duty: Mobile": CODM,
   "Genshin Impact": genshinImpact,
-  "Honor of Kings": honorOfKings,
-  "Fortnite Mobile": fortnite,
+  "Honor of Kings": HOK,
+  "Fortnite Mobile": FORTNITE,
 };
 
 const gameBannerMap: Record<string, string> = {
-  "PUBG Mobile": pubgBanner,
-  "Mobile Legends: Bang Bang": mlBanner,
-  "Clash of Clans": cocBanner,
+  "PUBG Mobile": PUBG,
+  "Mobile Legends: Bang Bang": ML,
+  "Clash of Clans": COC,
   "Brawl Stars": brawlBanner,
-  "Clash Royale": crBanner,
-  "Squad Busters": squadBanner,
-  "MO.CO": mocoBanner,
-  "Free Fire": ffBanner,
-  "Call of Duty: Mobile": codBanner,
+  "Clash Royale": CR,
+  "Squad Busters": SQUAD,
+  "MO.CO": MOCO,
+  "Free Fire": FF,
+  "Call of Duty: Mobile": CODM,
   "Genshin Impact": genshinBanner,
-  "Honor of Kings": hokBanner,
-  "Fortnite Mobile": fortniteBanner,
+  "Honor of Kings": HOK,
+  "Fortnite Mobile": FORTNITE,
 };
 
 export function getGameImage(gameName: string): string | null {

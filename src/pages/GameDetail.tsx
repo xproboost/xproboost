@@ -269,10 +269,21 @@ const GameDetail = () => {
       <div className="relative w-full overflow-hidden border-b border-border/30">
         {(() => {
           const banner = getGameBanner(game.name);
+          const bannerR = getGameBannerResponsive(game.name);
+          const iconR = getGameIconResponsive(game.name);
           return (
             <div className="relative h-[260px] sm:h-[340px] md:h-[420px]">
               {banner ? (
-                <img src={banner} alt={game.name} className="absolute inset-0 w-full h-full object-cover" width={1280} height={720} />
+                <img
+                  src={bannerR?.src || banner}
+                  srcSet={bannerR?.srcSet}
+                  sizes="100vw"
+                  alt={game.name}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  width={1280}
+                  height={720}
+                  fetchPriority="high"
+                />
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-background" />
               )}
@@ -285,7 +296,13 @@ const GameDetail = () => {
                 </Button>
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="flex items-end gap-4">
                   {gameImg ? (
-                    <img src={gameImg} alt={game.name} className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl object-contain bg-card/80 backdrop-blur-md p-2 border border-primary/30 shadow-2xl shrink-0" />
+                    <img
+                      src={iconR?.src || gameImg}
+                      srcSet={iconR?.srcSet}
+                      sizes="(min-width: 640px) 96px, 80px"
+                      alt={game.name}
+                      className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl object-contain bg-card/80 backdrop-blur-md p-2 border border-primary/30 shadow-2xl shrink-0"
+                    />
                   ) : (
                     <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl bg-primary/20 backdrop-blur-md flex items-center justify-center border border-primary/30 shrink-0">
                       <Gamepad2 className="h-10 w-10 text-primary" />

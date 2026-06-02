@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { getGameImage, getGameBanner } from "@/lib/gameImages";
+import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -155,6 +155,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             {filteredGames.map((game, i) => {
               const banner = getGameBanner(game.name);
               const logo = getGameImage(game.name);
+              const bannerR = getGameBannerResponsive(game.name);
               return (
                 <motion.div
                   key={game.id}
@@ -173,10 +174,13 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                     <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background">
                       {banner ? (
                         <img
-                          src={banner}
+                          src={bannerR?.src || banner}
+                          srcSet={bannerR?.srcSet}
+                          sizes={bannerR?.sizes || "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"}
                           alt={game.name}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                           loading="lazy"
+                          decoding="async"
                           width={1280}
                           height={720}
                         />
@@ -214,11 +218,22 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                       {/* Bottom info overlay */}
                       <div className="absolute bottom-0 inset-x-0 p-4">
                         <div className="flex items-end gap-3">
-                          {logo && (
-                            <div className="shrink-0 h-12 w-12 rounded-xl bg-card/80 backdrop-blur-md border border-border/40 p-1.5 shadow-xl">
-                              <img src={logo} alt="" className="h-full w-full object-contain" loading="lazy" />
-                            </div>
-                          )}
+                          {logo && (() => {
+                            const iconR = getGameIconResponsive(game.name);
+                            return (
+                              <div className="shrink-0 h-12 w-12 rounded-xl bg-card/80 backdrop-blur-md border border-border/40 p-1.5 shadow-xl">
+                                <img
+                                  src={iconR?.src || logo}
+                                  srcSet={iconR?.srcSet}
+                                  sizes="48px"
+                                  alt=""
+                                  className="h-full w-full object-contain"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              </div>
+                            );
+                          })()}
                           <div className="flex-1 min-w-0">
                             <h3 className="font-display font-bold text-foreground text-base sm:text-lg leading-tight truncate drop-shadow-lg">
                               {game.name}

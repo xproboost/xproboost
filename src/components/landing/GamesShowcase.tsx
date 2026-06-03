@@ -172,6 +172,46 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             </button>
           ))}
         </div>
+
+        {/* Sort + price range */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-center max-w-2xl mx-auto">
+          <DropdownMenu>
+            <DropdownMenuTrigger className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg bg-card/60 border border-border/40 text-xs font-bold hover:border-primary/40 transition shrink-0">
+              <ArrowDownUp className="h-3.5 w-3.5" />
+              {{
+                popular: "الأكثر شعبية",
+                price_asc: "السعر: الأقل أولاً",
+                price_desc: "السعر: الأعلى أولاً",
+                name: "الاسم (أ-ي)",
+                newest: "الأحدث",
+              }[sortKey]}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center">
+              <DropdownMenuItem onClick={() => setSortKey("popular")}>الأكثر شعبية</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("price_asc")}>السعر: الأقل أولاً</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("price_desc")}>السعر: الأعلى أولاً</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("name")}>الاسم (أ-ي)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("newest")}>الأحدث</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {priceBounds[1] > priceBounds[0] && (
+            <div className="flex-1 flex items-center gap-3 px-3 h-9 rounded-lg bg-card/60 border border-border/40">
+              <span className="text-[11px] font-bold text-muted-foreground shrink-0">السعر</span>
+              <Slider
+                min={priceBounds[0]}
+                max={priceBounds[1]}
+                step={1}
+                value={priceRange}
+                onValueChange={(v) => setPriceRange([v[0], v[1]] as [number, number])}
+                className="flex-1"
+              />
+              <span className="text-[11px] font-bold text-primary shrink-0 tabular-nums">
+                {format(priceRange[0])} – {format(priceRange[1])}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Grid */}

@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Shield, Zap, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import xproLogo from "@/assets/xpro-logo.png";
+import HeroGamesMosaic from "./HeroGamesMosaic";
 
 interface HeroSectionProps {
   onScrollToOrder: () => void;
@@ -93,28 +93,14 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => (
         </motion.div>
       </div>
 
-      {/* Logo / visual side */}
+      {/* Game mosaic visual side */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.85 }}
+        initial={{ opacity: 0, scale: 0.92 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.7, ease: "easeOut" }}
-        className="flex items-center justify-center order-1 md:order-2"
+        className="order-1 md:order-2 px-2 sm:px-0"
       >
-        <div className="relative">
-          <div className="absolute inset-0 rounded-full bg-primary/15 blur-[60px] sm:blur-[80px] scale-150" />
-          <div className="absolute inset-[-20%] border border-primary/10 rounded-full animate-spin" style={{ animationDuration: "20s" }} />
-          <div className="absolute inset-[-35%] border border-primary/5 rounded-full animate-spin" style={{ animationDuration: "30s", animationDirection: "reverse" }} />
-          <img
-            src={xproLogo}
-            alt="شعار منصة XproBOOST لتعزيز وشحن الألعاب"
-            width={512}
-            height={512}
-            className="relative h-28 sm:h-40 md:h-56 lg:h-64 w-auto drop-shadow-[0_0_50px_hsl(355_85%_52%/0.5)]"
-            loading="eager"
-            // @ts-expect-error fetchpriority is valid HTML
-            fetchpriority="high"
-          />
-        </div>
+        <HeroGamesMosaic onClick={() => document.getElementById("games-showcase")?.scrollIntoView({ behavior: "smooth" })} />
       </motion.div>
     </div>
   </section>

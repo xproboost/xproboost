@@ -18,11 +18,12 @@ import {
   Gamepad2, Zap, ArrowRight, Loader2, CheckCircle, X,
   Ticket, LogIn, Info, CreditCard, Coins, Star, Package,
   ShoppingCart, Send, MessageCircle, ChevronLeft,
-  Shield, Clock, Award, Users, Search, ChevronDown
+  Shield, Clock, Award, Users, Search, ChevronDown, Share2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import xproLogo from "@/assets/xpro-logo.png";
+import RelatedGames from "@/components/landing/RelatedGames";
 
 const serviceTypeIcons: Record<string, string> = {
   rank_boost: "🏆", trophy_push: "🏅", farming: "🌾", coaching: "🎓",

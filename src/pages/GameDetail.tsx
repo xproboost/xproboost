@@ -671,6 +671,9 @@ const GameDetail = () => {
             </CardContent>
           </Card>
         </motion.div>
+
+        {/* Related games */}
+        <RelatedGames currentGameId={game.id} />
       </div>
     </div>
 

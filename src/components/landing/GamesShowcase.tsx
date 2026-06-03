@@ -58,6 +58,9 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
   const [gamesData, setGamesData] = useState<GameWithServices[]>([]);
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
+  const [sortKey, setSortKey] = useState<"popular" | "price_asc" | "price_desc" | "name" | "newest">("popular");
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 0]);
+  const [priceBounds, setPriceBounds] = useState<[number, number]>([0, 0]);
 
   useEffect(() => {
     const fetchGamesWithServices = async () => {

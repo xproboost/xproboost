@@ -252,6 +252,24 @@ const GameDetail = () => {
           <Link to="/" className="flex items-center gap-2"><img src={xproLogo} alt="XproBOOST" className="h-9" /></Link>
           <div className="flex items-center gap-3">
             <CurrencyToggle />
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-primary/30 gap-1"
+              onClick={async () => {
+                const url = window.location.href;
+                const title = `${game?.name || "لعبة"} — XproBOOST`;
+                if (navigator.share) {
+                  try { await navigator.share({ title, url }); } catch {}
+                } else {
+                  await navigator.clipboard.writeText(url);
+                  toast({ title: "تم نسخ الرابط ✓" });
+                }
+              }}
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">مشاركة</span>
+            </Button>
             <Button asChild size="sm" variant="outline" className="border-primary/30 gap-1">
               <a href={`https://t.me/${BOT_USERNAME}`} target="_blank" rel="noopener noreferrer">
                 <Send className="h-3.5 w-3.5" /> البوت

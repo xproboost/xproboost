@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag } from "lucide-react";
+import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag, ArrowDownUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 const fadeUp = {
@@ -54,6 +58,9 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
   const [gamesData, setGamesData] = useState<GameWithServices[]>([]);
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
+  const [sortKey, setSortKey] = useState<"popular" | "price_asc" | "price_desc" | "name" | "newest">("popular");
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 0]);
+  const [priceBounds, setPriceBounds] = useState<[number, number]>([0, 0]);
 
   useEffect(() => {
     const fetchGamesWithServices = async () => {
@@ -77,6 +84,13 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
         };
       });
       setGamesData(result);
+      const allPrices = result.map(r => r.minPrice).filter(p => p > 0);
+      if (allPrices.length > 0) {
+        const lo = Math.floor(Math.min(...allPrices));
+        const hi = Math.ceil(Math.max(...allPrices));
+        setPriceBounds([lo, hi]);
+        setPriceRange([lo, hi]);
+      }
     };
     fetchGamesWithServices();
   }, [gameNames]);
@@ -89,8 +103,25 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
     }
     if (activeFilter === "popular") g = g.filter(x => x.isPopular);
     else if (activeFilter !== "all") g = g.filter(x => x.serviceTypes.includes(activeFilter));
-    return g;
-  }, [gamesData, query, activeFilter]);
+    if (priceBounds[1] > 0) {
+      g = g.filter(x => x.minPrice === 0 || (x.minPrice >= priceRange[0] && x.minPrice <= priceRange[1]));
+    }
+    const sorted = [...g];
+    switch (sortKey) {
+      case "price_asc":
+        sorted.sort((a, b) => (a.minPrice || Infinity) - (b.minPrice || Infinity)); break;
+      case "price_desc":
+        sorted.sort((a, b) => (b.minPrice || 0) - (a.minPrice || 0)); break;
+      case "name":
+        sorted.sort((a, b) => a.name.localeCompare(b.name, "ar")); break;
+      case "newest":
+        sorted.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)); break;
+      case "popular":
+      default:
+        sorted.sort((a, b) => (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0) || b.serviceCount - a.serviceCount);
+    }
+    return sorted;
+  }, [gamesData, query, activeFilter, sortKey, priceRange, priceBounds]);
 
   if (gamesData.length === 0) return null;
 
@@ -140,6 +171,46 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
               {f.icon} {f.label}
             </button>
           ))}
+        </div>
+
+        {/* Sort + price range */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-center max-w-2xl mx-auto">
+          <DropdownMenu>
+            <DropdownMenuTrigger className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg bg-card/60 border border-border/40 text-xs font-bold hover:border-primary/40 transition shrink-0">
+              <ArrowDownUp className="h-3.5 w-3.5" />
+              {{
+                popular: "الأكثر شعبية",
+                price_asc: "السعر: الأقل أولاً",
+                price_desc: "السعر: الأعلى أولاً",
+                name: "الاسم (أ-ي)",
+                newest: "الأحدث",
+              }[sortKey]}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center">
+              <DropdownMenuItem onClick={() => setSortKey("popular")}>الأكثر شعبية</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("price_asc")}>السعر: الأقل أولاً</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("price_desc")}>السعر: الأعلى أولاً</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("name")}>الاسم (أ-ي)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("newest")}>الأحدث</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {priceBounds[1] > priceBounds[0] && (
+            <div className="flex-1 flex items-center gap-3 px-3 h-9 rounded-lg bg-card/60 border border-border/40">
+              <span className="text-[11px] font-bold text-muted-foreground shrink-0">السعر</span>
+              <Slider
+                min={priceBounds[0]}
+                max={priceBounds[1]}
+                step={1}
+                value={priceRange}
+                onValueChange={(v) => setPriceRange([v[0], v[1]] as [number, number])}
+                className="flex-1"
+              />
+              <span className="text-[11px] font-bold text-primary shrink-0 tabular-nums">
+                {format(priceRange[0])} – {format(priceRange[1])}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

@@ -84,6 +84,13 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
         };
       });
       setGamesData(result);
+      const allPrices = result.map(r => r.minPrice).filter(p => p > 0);
+      if (allPrices.length > 0) {
+        const lo = Math.floor(Math.min(...allPrices));
+        const hi = Math.ceil(Math.max(...allPrices));
+        setPriceBounds([lo, hi]);
+        setPriceRange([lo, hi]);
+      }
     };
     fetchGamesWithServices();
   }, [gameNames]);
@@ -96,8 +103,25 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
     }
     if (activeFilter === "popular") g = g.filter(x => x.isPopular);
     else if (activeFilter !== "all") g = g.filter(x => x.serviceTypes.includes(activeFilter));
-    return g;
-  }, [gamesData, query, activeFilter]);
+    if (priceBounds[1] > 0) {
+      g = g.filter(x => x.minPrice === 0 || (x.minPrice >= priceRange[0] && x.minPrice <= priceRange[1]));
+    }
+    const sorted = [...g];
+    switch (sortKey) {
+      case "price_asc":
+        sorted.sort((a, b) => (a.minPrice || Infinity) - (b.minPrice || Infinity)); break;
+      case "price_desc":
+        sorted.sort((a, b) => (b.minPrice || 0) - (a.minPrice || 0)); break;
+      case "name":
+        sorted.sort((a, b) => a.name.localeCompare(b.name, "ar")); break;
+      case "newest":
+        sorted.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)); break;
+      case "popular":
+      default:
+        sorted.sort((a, b) => (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0) || b.serviceCount - a.serviceCount);
+    }
+    return sorted;
+  }, [gamesData, query, activeFilter, sortKey, priceRange, priceBounds]);
 
   if (gamesData.length === 0) return null;
 

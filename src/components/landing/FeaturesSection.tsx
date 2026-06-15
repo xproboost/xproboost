@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
 import { Clock, Shield, Zap, Trophy, Gift, UserPlus, Headphones, Globe } from "lucide-react";
+import featuresBg from "@/assets/sections/features-bg.jpg";
+import boosterPro from "@/assets/sections/booster-pro.jpg";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },

@@ -2,23 +2,35 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Sparkles, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import ctaHero from "@/assets/sections/cta-hero.jpg";
 
 interface CTASectionProps {
   onScrollToOrder: () => void;
 }
 
 const CTASection = ({ onScrollToOrder }: CTASectionProps) => (
-  <section className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-16 text-center">
+  <section className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-16 text-center">
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       whileInView={{ opacity: 1, scale: 1 }}
       viewport={{ once: true }}
-      className="relative glass-card rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-14 border-glow overflow-hidden"
+      className="relative rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-14 border border-primary/30 overflow-hidden shadow-[0_30px_100px_-30px_hsl(var(--primary)/0.5)]"
     >
-      {/* Background decoration */}
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/10 pointer-events-none" />
-      <div className="absolute top-0 right-0 w-40 h-40 bg-primary/10 rounded-full blur-[80px] pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-32 h-32 bg-accent/10 rounded-full blur-[60px] pointer-events-none" />
+      {/* Cinematic background image */}
+      <img
+        src={ctaHero}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        decoding="async"
+        width={1920}
+        height={1080}
+        className="absolute inset-0 w-full h-full object-cover opacity-40"
+      />
+      {/* Layered overlays */}
+      <div className="absolute inset-0 bg-gradient-to-br from-background/95 via-background/80 to-background/95 pointer-events-none" />
+      <div className="absolute top-0 right-0 w-40 h-40 bg-primary/20 rounded-full blur-[80px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-32 h-32 bg-accent/15 rounded-full blur-[60px] pointer-events-none" />
 
       <div className="relative">
         <motion.div

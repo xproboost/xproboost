@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
-import { Trophy, Diamond, GraduationCap, Swords, TrendingUp, Crown, ArrowLeft } from "lucide-react";
+import { Trophy, Diamond, GraduationCap, Swords, TrendingUp, Crown, ArrowLeft, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import servicesHero from "@/assets/sections/services-hero.jpg";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 30 },
@@ -25,18 +26,36 @@ interface ServicesOverviewProps {
 
 const ServicesOverview = ({ onScrollToOrder }: ServicesOverviewProps) => (
   <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-20">
+    {/* Cinematic banner */}
     <motion.div
-      initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      className="text-center mb-12"
+      className="relative mb-10 sm:mb-14 rounded-2xl sm:rounded-3xl overflow-hidden border border-primary/20 shadow-[0_20px_80px_-20px_hsl(var(--primary)/0.4)]"
     >
-      <h2 className="font-display text-3xl md:text-5xl font-bold mb-3">
-        خدماتنا <span className="text-primary text-glow">المتكاملة</span>
-      </h2>
-      <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
-        نقدّم كل ما يحتاجه اللاعب — من التعزيز والشحن إلى التدريب والتحديات
-      </p>
+      <img
+        src={servicesHero}
+        alt="عرض الخدمات"
+        loading="lazy"
+        decoding="async"
+        width={1920}
+        height={1080}
+        className="w-full h-44 sm:h-64 md:h-80 object-cover"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/20" />
+      <div className="absolute inset-0 bg-gradient-to-l from-background/80 via-transparent to-transparent" />
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 backdrop-blur-sm mb-2 sm:mb-3">
+          <Sparkles className="h-3 w-3 text-primary" />
+          <span className="text-[10px] sm:text-xs font-bold text-primary font-display">+50 خدمة احترافية</span>
+        </div>
+        <h2 className="font-display text-2xl sm:text-4xl md:text-5xl font-bold mb-1 sm:mb-2 drop-shadow-2xl">
+          خدماتنا <span className="text-primary text-glow-strong">المتكاملة</span>
+        </h2>
+        <p className="text-muted-foreground text-xs sm:text-sm md:text-base max-w-xl">
+          كل ما يحتاجه اللاعب المحترف — تعزيز، شحن، تدريب، وتحديات
+        </p>
+      </div>
     </motion.div>
 
     <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">

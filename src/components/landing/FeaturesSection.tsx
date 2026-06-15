@@ -25,19 +25,49 @@ const features = [
 
 const FeaturesSection = () => (
   <section id="features" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-20">
+    {/* Pro booster spotlight banner */}
     <motion.div
-      initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      className="text-center mb-12"
+      className="relative grid md:grid-cols-2 gap-0 rounded-2xl sm:rounded-3xl overflow-hidden border border-primary/20 mb-10 sm:mb-14 shadow-[0_20px_60px_-20px_hsl(var(--primary)/0.35)]"
     >
-      <h2 className="font-display text-3xl md:text-5xl font-bold mb-3">
-        لماذا <span className="text-primary text-glow">XproBOOST</span>؟
-      </h2>
-      <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
-        نقدّم تجربة استثنائية لكل لاعب — أمان، سرعة، وجودة بلا مثيل
-      </p>
+      <div className="relative h-56 sm:h-64 md:h-auto md:min-h-[320px] order-2 md:order-1">
+        <img
+          src={boosterPro}
+          alt="بوسترز محترفون"
+          loading="lazy"
+          decoding="async"
+          width={1024}
+          height={1024}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-l from-card via-card/30 to-transparent md:hidden" />
+        <div className="absolute inset-0 hidden md:block bg-gradient-to-l from-card via-transparent to-transparent" />
+      </div>
+      <div className="relative p-5 sm:p-8 md:p-12 bg-card flex flex-col justify-center order-1 md:order-2 text-center md:text-right">
+        <img
+          src={featuresBg}
+          alt=""
+          aria-hidden
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover opacity-[0.06] pointer-events-none"
+        />
+        <div className="relative">
+          <span className="inline-block px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-[10px] sm:text-xs font-bold text-primary font-display mb-2 sm:mb-3">
+            فريق من النخبة
+          </span>
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold mb-2 sm:mb-3 leading-tight">
+            لماذا <span className="text-primary text-glow">XproBOOST</span>؟
+          </h2>
+          <p className="text-muted-foreground text-xs sm:text-sm md:text-base leading-relaxed">
+            بوسترز محترفون، تجربة آمنة وسريعة، وتقييمات حقيقية من آلاف اللاعبين.
+            نقدّم أعلى جودة بأفضل سعر — مدعومين بفريق دعم 24/7.
+          </p>
+        </div>
+      </div>
     </motion.div>
+
     <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {features.map((f, i) => (
         <motion.div

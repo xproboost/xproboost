@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag, ArrowDownUp, Zap, ShoppingCart, Star } from "lucide-react";
+import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag, ArrowDownUp, Zap, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";

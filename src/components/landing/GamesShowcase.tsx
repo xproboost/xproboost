@@ -222,7 +222,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             <p className="text-muted-foreground">لا توجد نتائج مطابقة</p>
           </motion.div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredGames.map((game, i) => {
               const banner = getGameBanner(game.name);
               const logo = getGameImage(game.name);
@@ -236,13 +236,14 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                   viewport={{ once: true, margin: "-50px" }}
                   variants={fadeUp}
                   layout
+                  className="group relative h-full"
                 >
-                  <Link
-                    to={`/game/${game.id}`}
-                    className="group relative rounded-2xl overflow-hidden border border-border/40 bg-card block hover:border-primary/60 transition-all duration-500 hover:shadow-[0_8px_40px_hsl(var(--primary)/0.25)] hover:-translate-y-1 active:scale-[0.98]"
-                  >
-                    {/* Cinematic banner */}
-                    <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background">
+                  {/* Outer neon glow ring on hover */}
+                  <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-primary/40 via-primary/0 to-primary/40 opacity-0 group-hover:opacity-100 blur-md transition-opacity duration-500 pointer-events-none" />
+
+                  <div className="relative h-full rounded-2xl overflow-hidden border border-border/40 bg-card flex flex-col hover:border-primary/60 transition-all duration-500 hover:shadow-[0_8px_50px_hsl(var(--primary)/0.3)] hover:-translate-y-1">
+                    {/* Cinematic banner — clickable area */}
+                    <Link to={`/game/${game.id}`} className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background block">
                       {banner ? (
                         <img
                           src={bannerR?.src || banner}
@@ -261,14 +262,16 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                         </div>
                       )}
 
-                      {/* Dark gradient overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
-                      <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-primary/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                      {/* Cinematic overlays */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-card via-card/60 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-primary/25 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                      {/* Subtle scanline texture */}
+                      <div className="absolute inset-0 opacity-[0.06] mix-blend-overlay pointer-events-none" style={{ backgroundImage: "repeating-linear-gradient(0deg, transparent 0 2px, #fff 2px 3px)" }} />
 
                       {/* Top badges */}
-                      <div className="absolute top-3 right-3 flex flex-col gap-1.5 items-end">
+                      <div className="absolute top-3 right-3 flex flex-col gap-1.5 items-end z-10">
                         {game.isPopular && (
-                          <span className="inline-flex items-center gap-1 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">
+                          <span className="inline-flex items-center gap-1 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg shadow-primary/40">
                             <Flame className="h-3 w-3" /> الأكثر طلباً
                           </span>
                         )}
@@ -280,23 +283,23 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                       </div>
 
                       {game.minPrice > 0 && (
-                        <div className="absolute top-3 left-3 bg-background/80 backdrop-blur-md text-foreground text-xs font-bold px-2.5 py-1 rounded-lg border border-primary/30">
-                          <span className="text-muted-foreground text-[10px]">من</span>{" "}
-                          <span className="text-primary">{format(game.minPrice)}</span>
+                        <div className="absolute top-3 left-3 z-10 bg-background/85 backdrop-blur-md text-foreground text-xs font-bold px-2.5 py-1 rounded-lg border border-primary/30 shadow-lg">
+                          <span className="text-muted-foreground text-[10px]">يبدأ من</span>{" "}
+                          <span className="text-primary text-glow">{format(game.minPrice)}</span>
                         </div>
                       )}
 
-                      {/* Bottom info overlay */}
-                      <div className="absolute bottom-0 inset-x-0 p-4">
+                      {/* Title block */}
+                      <div className="absolute bottom-0 inset-x-0 p-4 z-10">
                         <div className="flex items-end gap-3">
                           {logo && (() => {
                             const iconR = getGameIconResponsive(game.name);
                             return (
-                              <div className="shrink-0 h-12 w-12 rounded-xl bg-card/80 backdrop-blur-md border border-border/40 p-1.5 shadow-xl">
+                              <div className="shrink-0 h-14 w-14 rounded-xl bg-card/90 backdrop-blur-md border border-primary/30 p-1.5 shadow-xl group-hover:border-primary/70 transition-colors">
                                 <img
                                   src={iconR?.src || logo}
                                   srcSet={iconR?.srcSet}
-                                  sizes="48px"
+                                  sizes="56px"
                                   alt=""
                                   className="h-full w-full object-contain"
                                   loading="lazy"
@@ -309,37 +312,58 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                             <h3 className="font-display font-bold text-foreground text-base sm:text-lg leading-tight truncate drop-shadow-lg">
                               {game.name}
                             </h3>
-                            {game.serviceCount > 0 && (
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
-                                {game.serviceCount} خدمة متاحة
-                              </p>
-                            )}
+                            <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-0.5 text-amber-400">
+                                <Star className="h-3 w-3 fill-current" /> 4.9
+                              </span>
+                              {game.serviceCount > 0 && (
+                                <>
+                                  <span className="text-border">•</span>
+                                  <span>{game.serviceCount} خدمة</span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </Link>
 
-                    {/* Footer: tags + CTA */}
-                    <div className="p-3 sm:p-4 border-t border-border/30 bg-card/80 backdrop-blur-sm">
-                      {game.serviceTypes.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 mb-2">
+                    {/* Footer: tags + dual CTA — fills remaining height */}
+                    <div className="p-4 border-t border-border/30 bg-card/60 backdrop-blur-sm flex flex-col gap-3 flex-1">
+                      {game.serviceTypes.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5 min-h-[24px]">
                           {game.serviceTypes.map(type => (
-                            <span key={type} className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-primary/8 text-primary/90 border border-primary/15 font-medium">
+                            <span key={type} className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium">
                               <Tag className="h-2.5 w-2.5" /> {serviceTypeLabels[type] || type}
                             </span>
                           ))}
                         </div>
+                      ) : (
+                        <div className="min-h-[24px]" />
                       )}
-                      <div className="flex items-center justify-between text-primary">
-                        <span className="text-xs font-display font-bold">عرض الخدمات والأسعار</span>
-                        <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+
+                      <div className="grid grid-cols-2 gap-2 mt-auto">
+                        <Link
+                          to={`/game/${game.id}`}
+                          className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg border border-border/50 bg-background/50 hover:border-primary/60 hover:text-primary text-xs font-bold transition-all"
+                        >
+                          الخدمات
+                          <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
+                        </Link>
+                        <button
+                          onClick={onScrollToOrder}
+                          className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-all shadow-[0_4px_20px_hsl(var(--primary)/0.35)] hover:shadow-[0_6px_28px_hsl(var(--primary)/0.55)]"
+                        >
+                          <Zap className="h-3.5 w-3.5" /> اطلب الآن
+                        </button>
                       </div>
                     </div>
-                  </Link>
+                  </div>
                 </motion.div>
               );
             })}
           </div>
+
         )}
       </AnimatePresence>
     </section>

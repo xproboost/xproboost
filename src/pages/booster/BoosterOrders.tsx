@@ -37,11 +37,14 @@ const BoosterOrders = () => {
   const [tab, setTab] = useState("all");
 
   const fetchOrders = async () => {
-    const { data } = await supabase
-      .from("orders")
-      .select("*, packages(name, game_id, games:game_id(name)), bot_users!orders_bot_user_id_fkey(username, first_name, telegram_id)")
-      .order("created_at", { ascending: false });
-    setOrders(data || []);
+    const { data } = await supabase.rpc("get_booster_assigned_orders");
+    const mapped = (data || []).map((o: any) => ({
+      ...o,
+      packages: { name: o.package_name, game_id: o.game_id, games: { name: o.game_name } },
+      bot_users: { username: o.client_username, first_name: o.client_first_name, telegram_id: o.client_telegram_id },
+    }));
+    mapped.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    setOrders(mapped);
     setLoading(false);
   };
 

@@ -52,11 +52,7 @@ const BoosterDashboard = () => {
       // Find the bot_user linked to this web user (by matching display_name or we get all assigned orders)
       // For booster, we fetch orders assigned to them. We need a link between auth user and bot_user.
       // For now, fetch all orders (boosters see orders assigned to them via chat_rooms or all in_progress)
-      const { data: orders } = await supabase
-        .from("orders")
-        .select("*, packages(name, game_id, games:game_id(name))")
-        .order("created_at", { ascending: false })
-        .limit(20);
+      const { data: orders } = await supabase.rpc("get_booster_assigned_orders");
 
       const allOrders = orders || [];
       setRecentOrders(allOrders.slice(0, 8));

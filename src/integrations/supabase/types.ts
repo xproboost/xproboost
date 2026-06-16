@@ -1063,21 +1063,18 @@ export type Database = {
           created_at: string
           display_name: string | null
           id: string
-          role: string
           user_id: string
         }
         Insert: {
           created_at?: string
           display_name?: string | null
           id?: string
-          role?: string
           user_id: string
         }
         Update: {
           created_at?: string
           display_name?: string | null
           id?: string
-          role?: string
           user_id?: string
         }
         Relationships: []
@@ -1400,6 +1397,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_booster_assigned_orders: {
+        Args: never
+        Returns: {
+          assigned_booster_id: string
+          booster_profit: number
+          bot_user_id: string
+          client_first_name: string
+          client_telegram_id: number
+          client_username: string
+          created_at: string
+          estimated_hours: number
+          game_id: string
+          game_name: string
+          id: string
+          notes: string
+          package_id: string
+          package_name: string
+          quantity: number
+          selected_modifiers: Json
+          service_id: string
+          status: string
+          updated_at: string
+        }[]
+      }
       get_landing_stats: { Args: never; Returns: Json }
       get_public_payment_methods: {
         Args: never

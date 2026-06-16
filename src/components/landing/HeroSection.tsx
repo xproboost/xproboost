@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowLeft, Sparkles, Shield, Zap, Star } from "lucide-react";
+import { ArrowLeft, Shield, Zap, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import HeroGamesMosaic from "./HeroGamesMosaic";
 
@@ -8,102 +8,157 @@ interface HeroSectionProps {
 }
 
 const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => (
-  <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-10 md:pt-16 md:pb-24">
-    <div className="grid md:grid-cols-2 gap-6 md:gap-12 items-center">
-      {/* Text side */}
-      <div className="text-center md:text-right order-2 md:order-1">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.5 }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-primary/10 border border-primary/20 mb-4 sm:mb-5"
-        >
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
-          </span>
-          <span className="text-[10px] sm:text-xs font-bold text-primary font-display">متاح الآن — خدمة 24/7</span>
-        </motion.div>
+  <section className="relative z-10 overflow-hidden">
+    {/* Ambient background — red halos + dot grid */}
+    <div className="pointer-events-none absolute inset-0 -z-0">
+      <div className="absolute -top-32 -left-32 w-[40rem] h-[40rem] bg-primary/10 blur-[140px] rounded-full" />
+      <div className="absolute -bottom-40 -right-32 w-[28rem] h-[28rem] bg-primary/5 blur-[120px] rounded-full" />
+      <div
+        className="absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage: "radial-gradient(circle, hsl(var(--foreground)) 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+        }}
+      />
+    </div>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-          className="font-display text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-3 sm:mb-4 leading-tight"
-        >
-          <span className="text-primary text-glow-strong">عزّز</span> مستواك
-          <br className="hidden sm:block" />
-          في <span className="bg-gradient-to-l from-primary via-primary to-accent bg-clip-text text-transparent">ألعابك المفضلة</span>
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="text-xs sm:text-base md:text-lg text-muted-foreground max-w-lg mx-auto md:mx-0 mb-5 sm:mb-6 leading-relaxed"
-        >
-          أفضل منصة لتعزيز وشحن الألعاب في الشرق الأوسط. اطلب الآن بدون
-          تسجيل — سريع، آمن، وموثوق.
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.5 }}
-          className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 justify-center md:justify-start"
-        >
-          <Button
-            size="lg"
-            className="glow-red-intense font-display text-sm sm:text-lg px-6 py-5 sm:px-10 sm:py-7 gradient-gaming group"
-            onClick={onScrollToOrder}
+    <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-16 md:pt-20 md:pb-28">
+      <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+        {/* Text side (right in RTL) */}
+        <div className="order-2 lg:order-1 space-y-6 sm:space-y-8 text-center md:text-right">
+          {/* Live status pill */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1, duration: 0.5 }}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/25 text-primary"
           >
-            <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 ml-2 group-hover:animate-spin" />
-            اطلب الآن
-            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 mr-2 group-hover:-translate-x-1 transition-transform" />
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            className="border-primary/30 hover:bg-primary/10 font-display text-sm sm:text-lg px-6 py-5 sm:px-10 sm:py-7"
-            asChild
-          >
-            <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">
-              اطلب عبر تلجرام
-            </a>
-          </Button>
-        </motion.div>
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary shadow-[0_0_8px_hsl(var(--primary))]" />
+            </span>
+            <span className="text-[11px] sm:text-xs font-display font-bold">متاح الآن — خدمة 24/7</span>
+          </motion.div>
 
-        {/* Trust badges */}
+          {/* Headline */}
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, duration: 0.55 }}
+            className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold leading-[1.15] tracking-tight"
+          >
+            عزّز{" "}
+            <span className="text-primary drop-shadow-[0_0_18px_hsl(var(--primary)/0.5)]">
+              مستواك
+            </span>
+            <br />
+            في ألعابك المفضلة
+          </motion.h1>
+
+          {/* Subheadline */}
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3, duration: 0.5 }}
+            className="text-sm sm:text-base lg:text-lg text-muted-foreground max-w-xl mx-auto md:mx-0 leading-relaxed"
+          >
+            أفضل منصة لتعزيز وشحن الألعاب في الشرق الأوسط. اطلب الآن بدون تسجيل
+            — سريع، آمن، وموثوق.
+          </motion.p>
+
+          {/* CTAs */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4, duration: 0.5 }}
+            className="flex flex-col sm:flex-row gap-3 justify-center md:justify-start pt-2"
+          >
+            <Button
+              size="lg"
+              onClick={onScrollToOrder}
+              className="group font-display font-bold text-base sm:text-lg px-8 py-6 sm:px-10 sm:py-7 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_15px_40px_-10px_hsl(var(--primary)/0.55)] transition-all active:scale-95"
+            >
+              اطلب الآن
+              <ArrowLeft className="h-5 w-5 mr-2 transition-transform group-hover:-translate-x-1" />
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              asChild
+              className="font-display font-bold text-base sm:text-lg px-8 py-6 sm:px-10 sm:py-7 rounded-xl bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20 backdrop-blur-sm transition-all active:scale-95"
+            >
+              <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">
+                اطلب عبر تلجرام
+              </a>
+            </Button>
+          </motion.div>
+
+          {/* Trust row */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.55, duration: 0.5 }}
+            className="flex flex-wrap items-center justify-center md:justify-start gap-5 sm:gap-7 pt-6 border-t border-white/5"
+          >
+            <TrustItem
+              icon={<Star className="h-5 w-5 fill-current" />}
+              tone="text-yellow-500 bg-yellow-500/10"
+              label="تقييم العملاء"
+              value="4.9/5"
+            />
+            <TrustItem
+              icon={<Shield className="h-5 w-5" />}
+              tone="text-green-500 bg-green-500/10"
+              label="حماية كاملة"
+              value="100%"
+            />
+            <TrustItem
+              icon={<Zap className="h-5 w-5" />}
+              tone="text-primary bg-primary/10"
+              label="التنفيذ"
+              value="فوري"
+            />
+          </motion.div>
+        </div>
+
+        {/* Visual side (left in RTL) */}
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6, duration: 0.4 }}
-          className="flex flex-wrap items-center gap-2 sm:gap-4 mt-5 sm:mt-8 justify-center md:justify-start"
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.7, ease: "easeOut" }}
+          className="order-1 lg:order-2 px-2 sm:px-4"
         >
-          {[
-            { icon: Shield, text: "حماية 100%", color: "text-green-500" },
-            { icon: Zap, text: "تنفيذ فوري", color: "text-yellow-500" },
-            { icon: Star, text: "تقييم 4.9/5", color: "text-primary" },
-          ].map((b) => (
-            <div key={b.text} className="flex items-center gap-1.5 glass-card rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5">
-              <b.icon className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${b.color}`} />
-              <span className="text-[10px] sm:text-xs font-medium text-foreground">{b.text}</span>
-            </div>
-          ))}
+          <HeroGamesMosaic
+            onClick={() =>
+              document
+                .getElementById("games-showcase")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          />
         </motion.div>
       </div>
-
-      {/* Game mosaic visual side */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.92 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.7, ease: "easeOut" }}
-        className="order-1 md:order-2 px-2 sm:px-0"
-      >
-        <HeroGamesMosaic onClick={() => document.getElementById("games-showcase")?.scrollIntoView({ behavior: "smooth" })} />
-      </motion.div>
     </div>
   </section>
+);
+
+const TrustItem = ({
+  icon,
+  tone,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  tone: string;
+  label: string;
+  value: string;
+}) => (
+  <div className="flex items-center gap-2.5">
+    <div className={`p-2 rounded-lg ${tone}`}>{icon}</div>
+    <div className="flex flex-col leading-tight text-right">
+      <span className="text-[10px] sm:text-xs text-muted-foreground">{label}</span>
+      <span className="font-display font-bold text-sm sm:text-base text-foreground">{value}</span>
+    </div>
+  </div>
 );
 
 export default HeroSection;

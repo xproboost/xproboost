@@ -40,13 +40,18 @@ const Index = () => {
   ]);
 
   useEffect(() => {
-    supabase
-      .from("games")
-      .select("name")
-      .eq("is_active", true)
-      .then(({ data }) => {
-        if (data && data.length > 0) setGameNames(data.map((g) => g.name));
-      });
+    import("@/lib/gameImages").then(({ registerGameMedia }) => {
+      supabase
+        .from("games")
+        .select("name, image_url, banner_url")
+        .eq("is_active", true)
+        .then(({ data }) => {
+          if (data && data.length > 0) {
+            registerGameMedia(data as any);
+            setGameNames(data.map((g: any) => g.name));
+          }
+        });
+    });
   }, []);
 
   const scrollToOrder = () => {

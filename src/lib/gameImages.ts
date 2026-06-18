@@ -165,6 +165,7 @@ export function getGameBannerResponsive(gameName: string): ResponsiveImage | nul
 }
 
 export function getGameIconResponsive(gameName: string): ResponsiveImage | null {
+  if (registry[gameName]?.image_url) return null;
   const key = gameKey[gameName];
   if (!key) return null;
   const parts: string[] = [];

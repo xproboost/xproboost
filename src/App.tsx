@@ -12,6 +12,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Orders from "./pages/Orders";
 import Packages from "./pages/Packages";
+import AdminGames from "./pages/AdminGames";
 import BotUsers from "./pages/BotUsers";
 import Broadcast from "./pages/Broadcast";
 import Services from "./pages/Services";

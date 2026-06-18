@@ -143,6 +143,8 @@ const BANNER_WIDTHS = [480, 800, 1280];
 const ICON_WIDTHS = [96, 192, 384];
 
 export function getGameBannerResponsive(gameName: string): ResponsiveImage | null {
+  // If an admin override is registered, skip responsive variants
+  if (registry[gameName]?.banner_url) return null;
   const stem = bannerStem[gameName];
   if (!stem) return null;
   const parts: string[] = [];

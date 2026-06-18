@@ -12,6 +12,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Orders from "./pages/Orders";
 import Packages from "./pages/Packages";
+import AdminGames from "./pages/AdminGames";
 import BotUsers from "./pages/BotUsers";
 import Broadcast from "./pages/Broadcast";
 import Services from "./pages/Services";
@@ -123,6 +124,7 @@ const App = () => (
             <Route path="/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><Dashboard /></ProtectedRoute>} />
             <Route path="/dashboard/orders" element={<ProtectedRoute allowedRoles={["admin"]}><Orders /></ProtectedRoute>} />
             <Route path="/dashboard/packages" element={<ProtectedRoute allowedRoles={["admin"]}><Packages /></ProtectedRoute>} />
+            <Route path="/dashboard/games" element={<ProtectedRoute allowedRoles={["admin"]}><AdminGames /></ProtectedRoute>} />
             <Route path="/dashboard/users" element={<ProtectedRoute allowedRoles={["admin"]}><BotUsers /></ProtectedRoute>} />
             <Route path="/dashboard/broadcast" element={<ProtectedRoute allowedRoles={["admin"]}><Broadcast /></ProtectedRoute>} />
             <Route path="/dashboard/services" element={<ProtectedRoute allowedRoles={["admin"]}><Services /></ProtectedRoute>} />

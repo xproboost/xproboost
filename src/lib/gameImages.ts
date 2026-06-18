@@ -103,12 +103,34 @@ function findVariant(map: Record<string, string>, suffix: string): string | null
   return hit ? hit[1] : null;
 }
 
+// ---------------- Runtime override registry ----------------
+// Allows the app to override icon/banner URLs per game at runtime
+// from values stored in the `games` table by admins.
+type Media = { image_url?: string | null; banner_url?: string | null };
+const registry: Record<string, Media> = {};
+
+export function registerGameMedia(
+  items: Array<{ name: string; image_url?: string | null; banner_url?: string | null }>,
+) {
+  for (const it of items) {
+    if (!it?.name) continue;
+    registry[it.name] = {
+      image_url: it.image_url ?? null,
+      banner_url: it.banner_url ?? null,
+    };
+  }
+}
+
+export function clearGameMediaRegistry() {
+  for (const k of Object.keys(registry)) delete registry[k];
+}
+
 export function getGameImage(gameName: string): string | null {
-  return gameImageMap[gameName] || null;
+  return registry[gameName]?.image_url || gameImageMap[gameName] || null;
 }
 
 export function getGameBanner(gameName: string): string | null {
-  return gameBannerMap[gameName] || null;
+  return registry[gameName]?.banner_url || gameBannerMap[gameName] || null;
 }
 
 export interface ResponsiveImage {
@@ -121,6 +143,8 @@ const BANNER_WIDTHS = [480, 800, 1280];
 const ICON_WIDTHS = [96, 192, 384];
 
 export function getGameBannerResponsive(gameName: string): ResponsiveImage | null {
+  // If an admin override is registered, skip responsive variants
+  if (registry[gameName]?.banner_url) return null;
   const stem = bannerStem[gameName];
   if (!stem) return null;
   const parts: string[] = [];
@@ -141,6 +165,7 @@ export function getGameBannerResponsive(gameName: string): ResponsiveImage | nul
 }
 
 export function getGameIconResponsive(gameName: string): ResponsiveImage | null {
+  if (registry[gameName]?.image_url) return null;
   const key = gameKey[gameName];
   if (!key) return null;
   const parts: string[] = [];

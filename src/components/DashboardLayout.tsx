@@ -47,6 +47,7 @@ const navItems = [
   { label: "خصومات الكمية", icon: Tag, path: "/dashboard/discounts" },
   { label: "كوبونات الخصم", icon: Ticket, path: "/dashboard/coupons" },
   { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
+  { label: "إدارة الألعاب والصور", icon: Gamepad2, path: "/dashboard/games" },
   { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
   { label: "نظام التحفيز", icon: Trophy, path: "/dashboard/gamification" },
   { label: "ترتيب المعززين", icon: Crown, path: "/dashboard/leaderboard" },

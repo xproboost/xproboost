@@ -17,6 +17,7 @@ import {
   ChevronDown, Star, Package
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getPaymentIcon } from "@/lib/paymentIcons";
 
 
 const serviceTypeIcons: Record<string, string> = {
@@ -619,33 +620,64 @@ const GuestOrderSection = () => {
                 </div>
               </div>
 
-              {/* Payment methods */}
+              {/* Payment methods — visual radio cards */}
               {paymentMethods.length > 0 && (
-                <div className="glass-card rounded-xl p-5 border-glow">
-                  <h4 className="font-display font-bold mb-4">
-                    <CreditCard className="h-4 w-4 inline ml-2" />
-                    طريقة الدفع
+                <div className="glass-card rounded-2xl p-5 border-glow">
+                  <h4 className="font-display font-bold mb-4 flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-primary" />
+                    اختر طريقة الدفع
                   </h4>
-                  <div className="grid gap-2">
-                    {paymentMethods.map(pm => (
-                      <button
-                        key={pm.id}
-                        onClick={() => setSelectedPaymentMethod(pm.id)}
-                        className={cn(
-                          "flex items-center gap-3 p-3 rounded-lg border transition-all text-right w-full",
-                          selectedPaymentMethod === pm.id
-                            ? "border-primary bg-primary/10"
-                            : "border-border/30 hover:border-primary/20"
-                        )}
-                      >
-                        <span className="text-lg">{pm.icon || "💳"}</span>
-                        <span className="font-medium text-sm flex-1">{pm.name_ar}</span>
-                        {selectedPaymentMethod === pm.id && <CheckCircle className="h-4 w-4 text-primary" />}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {paymentMethods.map(pm => {
+                      const icon = getPaymentIcon(pm);
+                      const isActive = selectedPaymentMethod === pm.id;
+                      return (
+                        <button
+                          key={pm.id}
+                          type="button"
+                          onClick={() => setSelectedPaymentMethod(pm.id)}
+                          className={cn(
+                            "group relative flex flex-col items-center gap-2 rounded-2xl border-2 p-3 transition-all text-center overflow-hidden",
+                            isActive
+                              ? "border-primary bg-primary/10 shadow-[0_0_25px_hsl(0_85%_50%/0.4)] -translate-y-0.5"
+                              : "border-border/40 hover:border-primary/50 hover:bg-primary/5"
+                          )}
+                        >
+                          {isActive && (
+                            <span className="absolute top-2 left-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                              <CheckCircle className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                          <div className="relative flex h-14 w-14 items-center justify-center">
+                            {icon ? (
+                              <img
+                                src={icon}
+                                alt={pm.name_ar}
+                                width={56}
+                                height={56}
+                                loading="lazy"
+                                className={cn(
+                                  "h-14 w-14 object-contain transition-transform",
+                                  isActive && "scale-110 drop-shadow-[0_0_10px_hsl(0_85%_50%/0.8)]"
+                                )}
+                              />
+                            ) : (
+                              <span className="text-3xl">{pm.icon || "💳"}</span>
+                            )}
+                          </div>
+                          <span className={cn("text-xs font-semibold leading-tight", isActive && "text-primary")}>
+                            {pm.name_ar}
+                          </span>
+                          {pm.processing_time_ar && (
+                            <span className="text-[10px] text-muted-foreground">{pm.processing_time_ar}</span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
+
 
               {/* Submit */}
               <Button

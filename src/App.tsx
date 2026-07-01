@@ -55,6 +55,7 @@ import MarketerReferrals from "./pages/marketer/MarketerReferrals";
 import MarketerEarnings from "./pages/marketer/MarketerEarnings";
 import MarketerLinks from "./pages/marketer/MarketerLinks";
 import NotFound from "./pages/NotFound";
+import OrderSuccess from "./pages/OrderSuccess";
 import RoleMobileShell from "./components/mobile/RoleMobileShell";
 
 const queryClient = new QueryClient();
@@ -98,6 +99,7 @@ const App = () => (
             <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><RoleMobileShell role="client"><ClientDashboard /></RoleMobileShell></ProtectedRoute>} />
             <Route path="/client/order" element={<ProtectedRoute allowedRoles={["client"]}><RoleMobileShell role="client"><ClientOrder /></RoleMobileShell></ProtectedRoute>} />
             <Route path="/client/chat" element={<ProtectedRoute allowedRoles={["client"]}><RoleMobileShell role="client"><ClientChat /></RoleMobileShell></ProtectedRoute>} />
+            <Route path="/order/success" element={<OrderSuccess />} />
 
             {/* Booster Routes */}
             <Route path="/booster" element={<ProtectedRoute allowedRoles={["booster"]}><BoosterDashboard /></ProtectedRoute>} />

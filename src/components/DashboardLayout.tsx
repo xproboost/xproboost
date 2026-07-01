@@ -1,7 +1,8 @@
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
+import MobileTabBar from "@/components/mobile/MobileTabBar";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -69,7 +70,7 @@ const navItems = [
 const DashboardLayout = ({ children }: { children: ReactNode }) => {
   const { signOut } = useAuth();
   const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+
 
   const SidebarContent = () => (
     <>
@@ -89,7 +90,6 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
             >
               <Link
                 to={item.path}
-                onClick={() => setMobileOpen(false)}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
                   isActive

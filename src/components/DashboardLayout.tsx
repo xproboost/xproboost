@@ -131,48 +131,14 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
         <SidebarContent />
       </aside>
 
-      {/* Mobile header */}
-      <div className="fixed top-0 right-0 left-0 z-40 flex h-14 items-center border-b border-border/30 bg-background/90 backdrop-blur-lg px-4 lg:hidden">
-        <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)}>
-          <Menu className="h-5 w-5" />
-        </Button>
-        <img src={xproLogo} alt="XproBOOST" className="h-8 mr-3" />
+      {/* Mobile header (brand only — nav lives in bottom tab bar) */}
+      <div className="fixed top-0 right-0 left-0 z-40 flex h-14 items-center justify-between border-b border-border/30 bg-background/90 backdrop-blur-lg px-4 lg:hidden">
+        <img src={xproLogo} alt="XproBOOST" className="h-8" />
+        <CurrencyToggle />
       </div>
 
-      {/* Mobile sidebar overlay */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm lg:hidden"
-              onClick={() => setMobileOpen(false)}
-            />
-            <motion.aside
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed inset-y-0 right-0 z-50 w-64 flex-col border-l border-border/30 bg-sidebar flex lg:hidden"
-            >
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-3 left-3"
-                onClick={() => setMobileOpen(false)}
-              >
-                <X className="h-5 w-5" />
-              </Button>
-              <SidebarContent />
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
-
       {/* Main content */}
-      <main className="flex-1 lg:mr-60 pt-14 lg:pt-0">
+      <main className="flex-1 lg:mr-60 pt-14 lg:pt-0 pb-24 lg:pb-0">
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: 12 }}
@@ -183,6 +149,8 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
           {children}
         </motion.div>
       </main>
+
+      <MobileTabBar role="admin" />
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Sun, Moon, Send, User } from "lucide-react";
@@ -15,8 +15,16 @@ interface NavbarProps {
 
 const Navbar = ({ onScrollToOrder }: NavbarProps) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { theme, setTheme } = useTheme();
   const { user, role } = useAuth();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
 
@@ -24,7 +32,8 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
 
   return (
     <>
-      <nav className="relative z-20 flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
+      <div className={`sticky top-0 z-40 transition-all duration-300 ${scrolled ? "bg-background/80 backdrop-blur-xl border-b border-primary/10 shadow-[0_8px_30px_-15px_hsl(var(--primary)/0.3)]" : "bg-transparent"}`}>
+      <nav className={`relative z-20 flex items-center justify-between px-6 max-w-7xl mx-auto transition-all duration-300 ${scrolled ? "py-2" : "py-4"}`}>
         <img src={xproLogo} alt="شعار منصة XproBOOST لتعزيز وشحن الألعاب" className="h-12 w-auto" />
         <div className="hidden md:flex gap-2 items-center">
           <Button variant="ghost" size="sm" onClick={onScrollToOrder} className="text-muted-foreground hover:text-foreground font-display">

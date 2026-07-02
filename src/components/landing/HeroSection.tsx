@@ -155,7 +155,8 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
       </div>
     </div>
   </section>
-);
+  );
+};
 
 const TrustItem = ({
   icon,

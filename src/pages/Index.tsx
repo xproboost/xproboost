@@ -169,6 +169,16 @@ const Index = () => {
           <FAQSection />
         </Suspense>
 
+        {/* 16b. Live support CTA */}
+        <Suspense fallback={<SectionFallback />}>
+          <LiveSupportCTA />
+        </Suspense>
+
+        {/* 16c. Blog & updates */}
+        <Suspense fallback={<SectionFallback />}>
+          <BlogUpdates />
+        </Suspense>
+
         <SectionDivider variant="dots" />
 
         {/* 17. Final CTA */}

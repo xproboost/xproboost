@@ -129,6 +129,11 @@ const Index = () => {
           <PricingComparison onScrollToOrder={scrollToOrder} />
         </Suspense>
 
+        {/* 10b. Case Studies — proof of results */}
+        <Suspense fallback={<SectionFallback />}>
+          <CaseStudies onScrollToOrder={scrollToOrder} />
+        </Suspense>
+
         <SectionDivider variant="dots" />
 
         {/* 11. Why us — features banner */}

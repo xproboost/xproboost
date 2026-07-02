@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
+import AnnouncementBar from "@/components/landing/AnnouncementBar";
 import HeroSection from "@/components/landing/HeroSection";
 import GameMarquee from "@/components/landing/GameMarquee";
 import StatsBar from "@/components/landing/StatsBar";

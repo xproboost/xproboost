@@ -1,7 +1,8 @@
-import { motion } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowLeft, Shield, Zap, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import HeroGamesMosaic from "./HeroGamesMosaic";
+import heroBg from "@/assets/sections/hero-bg.jpg";
 
 interface HeroSectionProps {
   onScrollToOrder: () => void;

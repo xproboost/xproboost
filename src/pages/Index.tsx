@@ -74,6 +74,7 @@ const Index = () => {
       <div className="fixed bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-primary/3 blur-[100px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
 
+      <AnnouncementBar />
       <Navbar onScrollToOrder={scrollToOrder} />
       <main>
         {/* 1. Hero — first impression */}

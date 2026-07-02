@@ -80,6 +80,7 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
           </Button>
         </div>
       </nav>
+      </div>
 
       <AnimatePresence>
         {mobileMenuOpen && (

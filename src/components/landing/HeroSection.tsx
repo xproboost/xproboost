@@ -1,14 +1,30 @@
-import { motion } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowLeft, Shield, Zap, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import HeroGamesMosaic from "./HeroGamesMosaic";
+import heroBg from "@/assets/sections/hero-bg.jpg";
 
 interface HeroSectionProps {
   onScrollToOrder: () => void;
 }
 
-const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => (
+const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
+  const { scrollY } = useScroll();
+  const bgY = useTransform(scrollY, [0, 600], [0, 120]);
+  const bgOpacity = useTransform(scrollY, [0, 500], [0.18, 0.04]);
+
+  return (
   <section className="relative z-10 overflow-hidden">
+    {/* Parallax cinematic background */}
+    <motion.div
+      aria-hidden
+      style={{ y: bgY, opacity: bgOpacity }}
+      className="pointer-events-none absolute inset-0 -z-10"
+    >
+      <img src={heroBg} alt="" className="w-full h-full object-cover" loading="eager" fetchPriority="high" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/85 to-background" />
+    </motion.div>
+
     {/* Ambient background — red halos + dot grid */}
     <div className="pointer-events-none absolute inset-0 -z-0">
       <div className="absolute -top-32 -left-32 w-[40rem] h-[40rem] bg-primary/10 blur-[140px] rounded-full" />
@@ -139,7 +155,8 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 const TrustItem = ({
   icon,

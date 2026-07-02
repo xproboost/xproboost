@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/landing/Navbar";
+import AnnouncementBar from "@/components/landing/AnnouncementBar";
 import HeroSection from "@/components/landing/HeroSection";
 import GameMarquee from "@/components/landing/GameMarquee";
 import StatsBar from "@/components/landing/StatsBar";
@@ -26,6 +27,9 @@ const TestimonialsSection = lazy(() => import("@/components/landing/Testimonials
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
+const CaseStudies = lazy(() => import("@/components/landing/CaseStudies"));
+const BlogUpdates = lazy(() => import("@/components/landing/BlogUpdates"));
+const LiveSupportCTA = lazy(() => import("@/components/landing/LiveSupportCTA"));
 
 const SectionFallback = () => (
   <div className="h-40 w-full flex items-center justify-center">
@@ -70,6 +74,7 @@ const Index = () => {
       <div className="fixed bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-primary/3 blur-[100px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
 
+      <AnnouncementBar />
       <Navbar onScrollToOrder={scrollToOrder} />
       <main>
         {/* 1. Hero — first impression */}
@@ -124,6 +129,11 @@ const Index = () => {
           <PricingComparison onScrollToOrder={scrollToOrder} />
         </Suspense>
 
+        {/* 10b. Case Studies — proof of results */}
+        <Suspense fallback={<SectionFallback />}>
+          <CaseStudies onScrollToOrder={scrollToOrder} />
+        </Suspense>
+
         <SectionDivider variant="dots" />
 
         {/* 11. Why us — features banner */}
@@ -157,6 +167,16 @@ const Index = () => {
         {/* 16. FAQ */}
         <Suspense fallback={<SectionFallback />}>
           <FAQSection />
+        </Suspense>
+
+        {/* 16b. Live support CTA */}
+        <Suspense fallback={<SectionFallback />}>
+          <LiveSupportCTA />
+        </Suspense>
+
+        {/* 16c. Blog & updates */}
+        <Suspense fallback={<SectionFallback />}>
+          <BlogUpdates />
         </Suspense>
 
         <SectionDivider variant="dots" />

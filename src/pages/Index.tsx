@@ -27,6 +27,9 @@ const TestimonialsSection = lazy(() => import("@/components/landing/Testimonials
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
+const CaseStudies = lazy(() => import("@/components/landing/CaseStudies"));
+const BlogUpdates = lazy(() => import("@/components/landing/BlogUpdates"));
+const LiveSupportCTA = lazy(() => import("@/components/landing/LiveSupportCTA"));
 
 const SectionFallback = () => (
   <div className="h-40 w-full flex items-center justify-center">

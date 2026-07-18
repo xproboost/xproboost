@@ -40,6 +40,32 @@
         "outputSchema": null
       },
       {
+        "name": "get_game",
+        "title": "Get game details",
+        "description": "Fetch details for a single game by its game_id (uuid): name, description, icon image and banner.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "game_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The uuid of the game to fetch."
+            }
+          },
+          "required": [
+            "game_id"
+          ]
+        },
+        "outputSchema": null
+      },
+      {
         "name": "list_services",
         "title": "List services",
         "description": "List XproBOOST services (boosting, top-ups, training, etc.). Optionally filter by game_id.",

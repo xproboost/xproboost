@@ -39,7 +39,7 @@ var list_games_default = defineTool({
   }
 });
 
-// src/lib/mcp/tools/list_services.ts
+// src/lib/mcp/tools/get_game.ts
 import { createClient as createClient2 } from "npm:@supabase/supabase-js@^2.97.0";
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.23.0";
 import { z as z2 } from "npm:zod@^4.4.3";
@@ -49,20 +49,57 @@ function supabaseForUser2(ctx) {
     auth: { persistSession: false, autoRefreshToken: false }
   });
 }
-var list_services_default = defineTool2({
+var get_game_default = defineTool2({
+  name: "get_game",
+  title: "Get game details",
+  description: "Fetch details for a single game by its game_id (uuid): name, description, icon image and banner.",
+  inputSchema: {
+    game_id: z2.string().uuid().describe("The uuid of the game to fetch.")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ game_id }, ctx) => {
+    if (!ctx.isAuthenticated()) {
+      return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
+    }
+    const supabase = supabaseForUser2(ctx);
+    const { data, error } = await supabase.from("games").select("id, name, description, image_url, banner_url, is_active").eq("id", game_id).maybeSingle();
+    if (error) {
+      return { content: [{ type: "text", text: error.message }], isError: true };
+    }
+    if (!data) {
+      return { content: [{ type: "text", text: "Game not found" }], isError: true };
+    }
+    return {
+      content: [{ type: "text", text: JSON.stringify(data) }],
+      structuredContent: { game: data }
+    };
+  }
+});
+
+// src/lib/mcp/tools/list_services.ts
+import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.97.0";
+import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.23.0";
+import { z as z3 } from "npm:zod@^4.4.3";
+function supabaseForUser3(ctx) {
+  return createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+var list_services_default = defineTool3({
   name: "list_services",
   title: "List services",
   description: "List XproBOOST services (boosting, top-ups, training, etc.). Optionally filter by game_id.",
   inputSchema: {
-    game_id: z2.string().uuid().optional().describe("Filter services by game UUID."),
-    limit: z2.number().int().min(1).max(100).optional()
+    game_id: z3.string().uuid().optional().describe("Filter services by game UUID."),
+    limit: z3.number().int().min(1).max(100).optional()
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ game_id, limit }, ctx) => {
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
-    const supabase = supabaseForUser2(ctx);
+    const supabase = supabaseForUser3(ctx);
     let q = supabase.from("services").select("id, name, service_type, game_id, base_price, is_active").eq("is_active", true).limit(limit ?? 50);
     if (game_id) q = q.eq("game_id", game_id);
     const { data, error } = await q;
@@ -75,15 +112,15 @@ var list_services_default = defineTool2({
 });
 
 // src/lib/mcp/tools/get_my_profile.ts
-import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.97.0";
-import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.23.0";
-function supabaseForUser3(ctx) {
-  return createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+import { createClient as createClient4 } from "npm:@supabase/supabase-js@^2.97.0";
+import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.23.0";
+function supabaseForUser4(ctx) {
+  return createClient4(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
 }
-var get_my_profile_default = defineTool3({
+var get_my_profile_default = defineTool4({
   name: "get_my_profile",
   title: "Get my profile",
   description: "Return the signed-in user's XproBOOST profile and role.",
@@ -93,7 +130,7 @@ var get_my_profile_default = defineTool3({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
-    const supabase = supabaseForUser3(ctx);
+    const supabase = supabaseForUser4(ctx);
     const userId = ctx.getUserId();
     const [{ data: profile }, { data: roleRow }] = await Promise.all([
       supabase.from("profiles").select("*").eq("user_id", userId).maybeSingle(),
@@ -118,12 +155,12 @@ var mcp_default = defineMcp({
   name: "xproboost-mcp",
   title: "XproBOOST",
   version: "0.1.0",
-  instructions: "Tools for the XproBOOST gaming boost platform. Use `list_games` to browse supported games, `list_services` to see boosting/top-up services, and `get_my_profile` to fetch the signed-in user's profile and role.",
+  instructions: "Tools for the XproBOOST gaming boost platform. Use `list_games` to browse supported games, `get_game` for full details of a single game by id, `list_services` to see boosting/top-up services, and `get_my_profile` to fetch the signed-in user's profile and role.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
   }),
-  tools: [list_games_default, list_services_default, get_my_profile_default]
+  tools: [list_games_default, get_game_default, list_services_default, get_my_profile_default]
 });
 
 // lovable-mcp-supabase-entry.ts

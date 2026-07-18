@@ -55,6 +55,7 @@ import MarketerReferrals from "./pages/marketer/MarketerReferrals";
 import MarketerEarnings from "./pages/marketer/MarketerEarnings";
 import MarketerLinks from "./pages/marketer/MarketerLinks";
 import NotFound from "./pages/NotFound";
+import OAuthConsent from "./pages/OAuthConsent";
 import OrderSuccess from "./pages/OrderSuccess";
 import RoleMobileShell from "./components/mobile/RoleMobileShell";
 

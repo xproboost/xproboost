@@ -72,7 +72,7 @@ const Login = () => {
         email,
         password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: safeNext ? window.location.origin + safeNext : window.location.origin,
           data: { display_name: displayName, user_type: selectedType },
         },
       });

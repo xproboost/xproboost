@@ -28,9 +28,15 @@ const Login = () => {
   const [selectedType, setSelectedType] = useState<UserType>("client");
   const [searchParams] = useSearchParams();
   const refCode = searchParams.get("ref") || "";
+  const nextParam = searchParams.get("next") || "";
+  const safeNext = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "";
   const navigate = useNavigate();
 
   const navigateByRole = (role: string) => {
+    if (safeNext) {
+      window.location.href = safeNext;
+      return;
+    }
     if (role === "client") navigate("/client");
     else if (role === "booster") navigate("/booster");
     else if (role === "marketer") navigate("/marketer");

@@ -255,6 +255,8 @@ const GuestOrderSection = () => {
     setSelectedPaymentMethod(null);
     setGuestName("");
     setGuestContact("");
+    setErrors({});
+    setCompletedOrderId(null);
     setOrderComplete(false);
   };
 
@@ -262,8 +264,25 @@ const GuestOrderSection = () => {
   const canNext = () => {
     if (step === 0) return !!selectedGame;
     if (step === 1) return !!selectedService;
-    if (step === 2) return quantity >= 1;
+    if (step === 2) {
+      if (quantity < 1) return false;
+      if (notes && !notesSchema.safeParse(notes).success) return false;
+      if (!user) {
+        if (!contactSchema.safeParse(guestContact).success) return false;
+        if (guestName && !nameSchema.safeParse(guestName).success) return false;
+      }
+      return true;
+    }
+    if (step === 3) return !!selectedPaymentMethod;
     return true;
+  };
+
+  const handleNext = () => {
+    if (step === 2 && !validateStep2()) {
+      toast({ title: "تحقق من البيانات", description: "يرجى تصحيح الحقول المميزة قبل المتابعة", variant: "destructive" });
+      return;
+    }
+    setStep(step + 1);
   };
 
   if (loading) return (

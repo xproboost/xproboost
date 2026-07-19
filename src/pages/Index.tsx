@@ -114,10 +114,16 @@ const Index = () => {
           <FeaturedPackages onScrollToOrder={scrollToOrder} />
         </Suspense>
 
+        {/* 7b. Before/After showcase */}
+        <Suspense fallback={<SectionFallback />}>
+          <BeforeAfterShowcase onScrollToOrder={scrollToOrder} />
+        </Suspense>
+
         {/* 8. Special offers */}
         <Suspense fallback={<SectionFallback />}>
           <SpecialOffers onScrollToOrder={scrollToOrder} />
         </Suspense>
+
 
         <SectionDivider variant="gradient" />
 

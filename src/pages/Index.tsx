@@ -215,6 +215,9 @@ const Index = () => {
 
       <FloatingCTA />
       <ScrollToTop />
+      <Suspense fallback={null}>
+        <QuickOrderPill onScrollToOrder={scrollToOrder} />
+      </Suspense>
     </div>
   );
 };

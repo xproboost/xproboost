@@ -798,8 +798,14 @@ const GuestOrderSection = () => {
 
               {/* Submit */}
               <Button
-                onClick={handleOrder}
-                disabled={ordering}
+                onClick={() => {
+                  if (!selectedPaymentMethod) {
+                    toast({ title: "اختر طريقة الدفع", description: "يرجى اختيار طريقة دفع للمتابعة", variant: "destructive" });
+                    return;
+                  }
+                  setConfirmOpen(true);
+                }}
+                disabled={ordering || !selectedPaymentMethod}
                 className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
                 size="lg"
               >
@@ -834,7 +840,7 @@ const GuestOrderSection = () => {
           )}
           {step < 3 && (
             <Button
-              onClick={() => setStep(step + 1)}
+              onClick={handleNext}
               disabled={!canNext()}
               className="glow-primary"
             >
@@ -844,6 +850,42 @@ const GuestOrderSection = () => {
           )}
         </div>
       )}
+
+      {/* Confirmation dialog */}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="glass-card border-primary/30">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-primary" />
+              تأكيد الطلب النهائي
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-right pt-2">
+                <p className="text-sm">راجع تفاصيل طلبك قبل الإرسال:</p>
+                <div className="rounded-lg bg-secondary/40 border border-border/30 p-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">اللعبة</span><span className="font-medium">{gameName}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">الخدمة</span><span className="font-medium">{selectedService?.name}</span></div>
+                  {quantity > 1 && <div className="flex justify-between"><span className="text-muted-foreground">الكمية</span><span className="font-medium">{quantity}</span></div>}
+                  <div className="flex justify-between pt-1.5 border-t border-border/30 font-bold">
+                    <span>الإجمالي</span><span className="text-primary">${calculatedPrice.final}</span>
+                  </div>
+                </div>
+                {!user && guestContact && (
+                  <p className="text-xs text-muted-foreground">
+                    سنتواصل معك عبر: <span className="text-foreground font-medium" dir="ltr">{guestContact}</span>
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>مراجعة</AlertDialogCancel>
+            <AlertDialogAction onClick={handleOrder} disabled={ordering} className="gradient-gaming">
+              {ordering ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد وإرسال"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 };

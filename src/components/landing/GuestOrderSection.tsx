@@ -299,6 +299,29 @@ const GuestOrderSection = () => {
             <CheckCircle className="h-10 w-10 text-green-500" />
           </div>
           <h3 className="font-display text-3xl font-bold mb-3">تم إنشاء طلبك بنجاح! 🎉</h3>
+          {completedOrderId && (
+            <div className="mx-auto mb-4 max-w-md">
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-secondary/40 border border-primary/20 p-3">
+                <div className="text-right">
+                  <p className="text-[10px] text-muted-foreground">رقم الطلب</p>
+                  <p className="font-mono text-sm font-bold text-primary" dir="ltr">
+                    #{completedOrderId.slice(0, 8).toUpperCase()}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    navigator.clipboard.writeText(completedOrderId);
+                    toast({ title: "تم النسخ", description: "تم نسخ رقم الطلب" });
+                  }}
+                  aria-label="نسخ رقم الطلب"
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
           <p className="text-muted-foreground mb-6 max-w-md mx-auto">
             سيتم التواصل معك قريباً لتأكيد الدفع وبدء التنفيذ.
             {!user && " سجّل دخولك لتتابع طلبك مباشرة من لوحة التحكم."}

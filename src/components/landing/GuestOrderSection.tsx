@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -8,16 +9,31 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { getGameImage } from "@/lib/gameImages";
 import {
   Gamepad2, Zap, SlidersHorizontal, ShoppingCart, ArrowLeft, ArrowRight,
   Loader2, CheckCircle, X, Ticket, LogIn, Info, CreditCard, Coins,
-  ChevronDown, Star, Package
+  ChevronDown, Star, Package, Copy, AlertCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPaymentIcon } from "@/lib/paymentIcons";
+
+// Validation schemas
+const contactSchema = z.string().trim()
+  .min(3, "بيانات التواصل قصيرة جداً")
+  .max(100, "بيانات التواصل طويلة جداً")
+  .refine(
+    (v) => /^[\w@.+\-\s\u0600-\u06FF]+$/.test(v),
+    "بيانات التواصل تحتوي على رموز غير مسموحة"
+  );
+const nameSchema = z.string().trim().max(60, "الاسم طويل جداً").optional();
+const notesSchema = z.string().trim().max(500, "الملاحظات طويلة (بحد أقصى 500 حرف)").optional();
 
 
 const serviceTypeIcons: Record<string, string> = {
@@ -64,9 +80,14 @@ const GuestOrderSection = () => {
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
 
-  // Guest info (optional)
+  // Guest info (required for guests, optional if logged in)
   const [guestName, setGuestName] = useState("");
   const [guestContact, setGuestContact] = useState("");
+
+  // Validation errors + confirm dialog
+  const [errors, setErrors] = useState<{ contact?: string; name?: string; notes?: string }>({});
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -161,7 +182,26 @@ const GuestOrderSection = () => {
     return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
   }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
 
+  const validateStep2 = (): boolean => {
+    const e: typeof errors = {};
+    if (notes) {
+      const r = notesSchema.safeParse(notes);
+      if (!r.success) e.notes = r.error.issues[0].message;
+    }
+    if (!user) {
+      if (guestName) {
+        const r = nameSchema.safeParse(guestName);
+        if (!r.success) e.name = r.error.issues[0].message;
+      }
+      const r = contactSchema.safeParse(guestContact);
+      if (!r.success) e.contact = r.error.issues[0].message;
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleOrder = async () => {
+    setConfirmOpen(false);
     setOrdering(true);
     try {
       const { data, error } = await supabase.rpc("guest_create_order", {
@@ -185,6 +225,8 @@ const GuestOrderSection = () => {
       });
       if (error) throw error;
 
+      const orderId = (data as any)?.order_id || null;
+      setCompletedOrderId(orderId);
       setOrderComplete(true);
       toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
     } catch (error: any) {
@@ -213,6 +255,8 @@ const GuestOrderSection = () => {
     setSelectedPaymentMethod(null);
     setGuestName("");
     setGuestContact("");
+    setErrors({});
+    setCompletedOrderId(null);
     setOrderComplete(false);
   };
 
@@ -220,8 +264,25 @@ const GuestOrderSection = () => {
   const canNext = () => {
     if (step === 0) return !!selectedGame;
     if (step === 1) return !!selectedService;
-    if (step === 2) return quantity >= 1;
+    if (step === 2) {
+      if (quantity < 1) return false;
+      if (notes && !notesSchema.safeParse(notes).success) return false;
+      if (!user) {
+        if (!contactSchema.safeParse(guestContact).success) return false;
+        if (guestName && !nameSchema.safeParse(guestName).success) return false;
+      }
+      return true;
+    }
+    if (step === 3) return !!selectedPaymentMethod;
     return true;
+  };
+
+  const handleNext = () => {
+    if (step === 2 && !validateStep2()) {
+      toast({ title: "تحقق من البيانات", description: "يرجى تصحيح الحقول المميزة قبل المتابعة", variant: "destructive" });
+      return;
+    }
+    setStep(step + 1);
   };
 
   if (loading) return (
@@ -238,6 +299,29 @@ const GuestOrderSection = () => {
             <CheckCircle className="h-10 w-10 text-green-500" />
           </div>
           <h3 className="font-display text-3xl font-bold mb-3">تم إنشاء طلبك بنجاح! 🎉</h3>
+          {completedOrderId && (
+            <div className="mx-auto mb-4 max-w-md">
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-secondary/40 border border-primary/20 p-3">
+                <div className="text-right">
+                  <p className="text-[10px] text-muted-foreground">رقم الطلب</p>
+                  <p className="font-mono text-sm font-bold text-primary" dir="ltr">
+                    #{completedOrderId.slice(0, 8).toUpperCase()}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    navigator.clipboard.writeText(completedOrderId);
+                    toast({ title: "تم النسخ", description: "تم نسخ رقم الطلب" });
+                  }}
+                  aria-label="نسخ رقم الطلب"
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
           <p className="text-muted-foreground mb-6 max-w-md mx-auto">
             سيتم التواصل معك قريباً لتأكيد الدفع وبدء التنفيذ.
             {!user && " سجّل دخولك لتتابع طلبك مباشرة من لوحة التحكم."}
@@ -525,34 +609,67 @@ const GuestOrderSection = () => {
 
               {/* Notes */}
               <div className="glass-card rounded-xl p-4 border-glow">
-                <label className="font-display font-bold text-sm mb-3 block">ملاحظات (اختياري)</label>
+                <div className="flex items-center justify-between mb-3">
+                  <label className="font-display font-bold text-sm">ملاحظات (اختياري)</label>
+                  <span className={cn("text-[10px]", notes.length > 500 ? "text-destructive" : "text-muted-foreground")}>
+                    {notes.length}/500
+                  </span>
+                </div>
                 <Textarea
                   value={notes}
-                  onChange={e => setNotes(e.target.value)}
+                  onChange={e => { setNotes(e.target.value); if (errors.notes) setErrors({ ...errors, notes: undefined }); }}
                   placeholder="أي تفاصيل إضافية..."
-                  className="bg-secondary/50 border-border/50 min-h-[80px]"
+                  maxLength={500}
+                  aria-invalid={!!errors.notes}
+                  className={cn("bg-secondary/50 border-border/50 min-h-[80px]", errors.notes && "border-destructive")}
                 />
+                {errors.notes && (
+                  <p className="text-xs text-destructive mt-2 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" />{errors.notes}
+                  </p>
+                )}
               </div>
 
               {/* Guest contact info */}
               {!user && (
                 <div className="glass-card rounded-xl p-4 border-glow">
-                  <label className="font-display font-bold text-sm mb-1 block">بيانات التواصل (اختياري)</label>
-                  <p className="text-xs text-muted-foreground mb-3">أدخل بيانات التواصل ليتم التواصل معك بخصوص الطلب</p>
+                  <label className="font-display font-bold text-sm mb-1 block">
+                    بيانات التواصل <span className="text-destructive">*</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground mb-3">مطلوبة ليتم التواصل معك بخصوص الطلب والدفع</p>
                   <div className="grid gap-3">
-                    <Input
-                      value={guestName}
-                      onChange={e => setGuestName(e.target.value)}
-                      placeholder="اسمك"
-                      className="bg-secondary/50 border-border/50"
-                    />
-                    <Input
-                      value={guestContact}
-                      onChange={e => setGuestContact(e.target.value)}
-                      placeholder="يوزر تلجرام / إيميل / رقم موبايل"
-                      dir="ltr"
-                      className="bg-secondary/50 border-border/50"
-                    />
+                    <div>
+                      <Input
+                        value={guestName}
+                        onChange={e => { setGuestName(e.target.value); if (errors.name) setErrors({ ...errors, name: undefined }); }}
+                        placeholder="اسمك (اختياري)"
+                        maxLength={60}
+                        aria-invalid={!!errors.name}
+                        className={cn("bg-secondary/50 border-border/50", errors.name && "border-destructive")}
+                      />
+                      {errors.name && (
+                        <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />{errors.name}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <Input
+                        value={guestContact}
+                        onChange={e => { setGuestContact(e.target.value); if (errors.contact) setErrors({ ...errors, contact: undefined }); }}
+                        placeholder="يوزر تلجرام / إيميل / رقم موبايل *"
+                        dir="ltr"
+                        maxLength={100}
+                        required
+                        aria-invalid={!!errors.contact}
+                        className={cn("bg-secondary/50 border-border/50", errors.contact && "border-destructive")}
+                      />
+                      {errors.contact && (
+                        <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />{errors.contact}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -681,8 +798,14 @@ const GuestOrderSection = () => {
 
               {/* Submit */}
               <Button
-                onClick={handleOrder}
-                disabled={ordering}
+                onClick={() => {
+                  if (!selectedPaymentMethod) {
+                    toast({ title: "اختر طريقة الدفع", description: "يرجى اختيار طريقة دفع للمتابعة", variant: "destructive" });
+                    return;
+                  }
+                  setConfirmOpen(true);
+                }}
+                disabled={ordering || !selectedPaymentMethod}
                 className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
                 size="lg"
               >
@@ -717,7 +840,7 @@ const GuestOrderSection = () => {
           )}
           {step < 3 && (
             <Button
-              onClick={() => setStep(step + 1)}
+              onClick={handleNext}
               disabled={!canNext()}
               className="glow-primary"
             >
@@ -727,6 +850,42 @@ const GuestOrderSection = () => {
           )}
         </div>
       )}
+
+      {/* Confirmation dialog */}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="glass-card border-primary/30">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-primary" />
+              تأكيد الطلب النهائي
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-right pt-2">
+                <p className="text-sm">راجع تفاصيل طلبك قبل الإرسال:</p>
+                <div className="rounded-lg bg-secondary/40 border border-border/30 p-3 space-y-1.5 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">اللعبة</span><span className="font-medium">{gameName}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">الخدمة</span><span className="font-medium">{selectedService?.name}</span></div>
+                  {quantity > 1 && <div className="flex justify-between"><span className="text-muted-foreground">الكمية</span><span className="font-medium">{quantity}</span></div>}
+                  <div className="flex justify-between pt-1.5 border-t border-border/30 font-bold">
+                    <span>الإجمالي</span><span className="text-primary">${calculatedPrice.final}</span>
+                  </div>
+                </div>
+                {!user && guestContact && (
+                  <p className="text-xs text-muted-foreground">
+                    سنتواصل معك عبر: <span className="text-foreground font-medium" dir="ltr">{guestContact}</span>
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>مراجعة</AlertDialogCancel>
+            <AlertDialogAction onClick={handleOrder} disabled={ordering} className="gradient-gaming">
+              {ordering ? <Loader2 className="h-4 w-4 animate-spin" /> : "تأكيد وإرسال"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 };

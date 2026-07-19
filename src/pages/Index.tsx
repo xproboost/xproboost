@@ -30,6 +30,10 @@ const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
 const CaseStudies = lazy(() => import("@/components/landing/CaseStudies"));
 const BlogUpdates = lazy(() => import("@/components/landing/BlogUpdates"));
 const LiveSupportCTA = lazy(() => import("@/components/landing/LiveSupportCTA"));
+const BeforeAfterShowcase = lazy(() => import("@/components/landing/BeforeAfterShowcase"));
+const AchievementsCounter = lazy(() => import("@/components/landing/AchievementsCounter"));
+const PartnersMarquee = lazy(() => import("@/components/landing/PartnersMarquee"));
+const QuickOrderPill = lazy(() => import("@/components/landing/QuickOrderPill"));
 
 const SectionFallback = () => (
   <div className="h-40 w-full flex items-center justify-center">
@@ -110,10 +114,16 @@ const Index = () => {
           <FeaturedPackages onScrollToOrder={scrollToOrder} />
         </Suspense>
 
+        {/* 7b. Before/After showcase */}
+        <Suspense fallback={<SectionFallback />}>
+          <BeforeAfterShowcase onScrollToOrder={scrollToOrder} />
+        </Suspense>
+
         {/* 8. Special offers */}
         <Suspense fallback={<SectionFallback />}>
           <SpecialOffers onScrollToOrder={scrollToOrder} />
         </Suspense>
+
 
         <SectionDivider variant="gradient" />
 
@@ -152,6 +162,17 @@ const Index = () => {
         </Suspense>
 
         <SectionDivider variant="gradient" />
+
+        {/* 14. Social proof — live activity + recent orders */}
+        {/* 13c. Achievements counter */}
+        <Suspense fallback={<SectionFallback />}>
+          <AchievementsCounter />
+        </Suspense>
+
+        {/* 13d. Partners marquee */}
+        <Suspense fallback={<SectionFallback />}>
+          <PartnersMarquee />
+        </Suspense>
 
         {/* 14. Social proof — live activity + recent orders */}
         <Suspense fallback={<SectionFallback />}>
@@ -194,6 +215,9 @@ const Index = () => {
 
       <FloatingCTA />
       <ScrollToTop />
+      <Suspense fallback={null}>
+        <QuickOrderPill onScrollToOrder={scrollToOrder} />
+      </Suspense>
     </div>
   );
 };

@@ -182,7 +182,26 @@ const GuestOrderSection = () => {
     return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
   }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
 
+  const validateStep2 = (): boolean => {
+    const e: typeof errors = {};
+    if (notes) {
+      const r = notesSchema.safeParse(notes);
+      if (!r.success) e.notes = r.error.issues[0].message;
+    }
+    if (!user) {
+      if (guestName) {
+        const r = nameSchema.safeParse(guestName);
+        if (!r.success) e.name = r.error.issues[0].message;
+      }
+      const r = contactSchema.safeParse(guestContact);
+      if (!r.success) e.contact = r.error.issues[0].message;
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
   const handleOrder = async () => {
+    setConfirmOpen(false);
     setOrdering(true);
     try {
       const { data, error } = await supabase.rpc("guest_create_order", {
@@ -206,6 +225,8 @@ const GuestOrderSection = () => {
       });
       if (error) throw error;
 
+      const orderId = (data as any)?.order_id || null;
+      setCompletedOrderId(orderId);
       setOrderComplete(true);
       toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
     } catch (error: any) {

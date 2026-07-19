@@ -80,9 +80,14 @@ const GuestOrderSection = () => {
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
 
-  // Guest info (optional)
+  // Guest info (required for guests, optional if logged in)
   const [guestName, setGuestName] = useState("");
   const [guestContact, setGuestContact] = useState("");
+
+  // Validation errors + confirm dialog
+  const [errors, setErrors] = useState<{ contact?: string; name?: string; notes?: string }>({});
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([

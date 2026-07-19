@@ -633,22 +633,43 @@ const GuestOrderSection = () => {
               {/* Guest contact info */}
               {!user && (
                 <div className="glass-card rounded-xl p-4 border-glow">
-                  <label className="font-display font-bold text-sm mb-1 block">بيانات التواصل (اختياري)</label>
-                  <p className="text-xs text-muted-foreground mb-3">أدخل بيانات التواصل ليتم التواصل معك بخصوص الطلب</p>
+                  <label className="font-display font-bold text-sm mb-1 block">
+                    بيانات التواصل <span className="text-destructive">*</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground mb-3">مطلوبة ليتم التواصل معك بخصوص الطلب والدفع</p>
                   <div className="grid gap-3">
-                    <Input
-                      value={guestName}
-                      onChange={e => setGuestName(e.target.value)}
-                      placeholder="اسمك"
-                      className="bg-secondary/50 border-border/50"
-                    />
-                    <Input
-                      value={guestContact}
-                      onChange={e => setGuestContact(e.target.value)}
-                      placeholder="يوزر تلجرام / إيميل / رقم موبايل"
-                      dir="ltr"
-                      className="bg-secondary/50 border-border/50"
-                    />
+                    <div>
+                      <Input
+                        value={guestName}
+                        onChange={e => { setGuestName(e.target.value); if (errors.name) setErrors({ ...errors, name: undefined }); }}
+                        placeholder="اسمك (اختياري)"
+                        maxLength={60}
+                        aria-invalid={!!errors.name}
+                        className={cn("bg-secondary/50 border-border/50", errors.name && "border-destructive")}
+                      />
+                      {errors.name && (
+                        <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />{errors.name}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <Input
+                        value={guestContact}
+                        onChange={e => { setGuestContact(e.target.value); if (errors.contact) setErrors({ ...errors, contact: undefined }); }}
+                        placeholder="يوزر تلجرام / إيميل / رقم موبايل *"
+                        dir="ltr"
+                        maxLength={100}
+                        required
+                        aria-invalid={!!errors.contact}
+                        className={cn("bg-secondary/50 border-border/50", errors.contact && "border-destructive")}
+                      />
+                      {errors.contact && (
+                        <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                          <AlertCircle className="h-3 w-3" />{errors.contact}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

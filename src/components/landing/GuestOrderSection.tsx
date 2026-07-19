@@ -609,13 +609,25 @@ const GuestOrderSection = () => {
 
               {/* Notes */}
               <div className="glass-card rounded-xl p-4 border-glow">
-                <label className="font-display font-bold text-sm mb-3 block">ملاحظات (اختياري)</label>
+                <div className="flex items-center justify-between mb-3">
+                  <label className="font-display font-bold text-sm">ملاحظات (اختياري)</label>
+                  <span className={cn("text-[10px]", notes.length > 500 ? "text-destructive" : "text-muted-foreground")}>
+                    {notes.length}/500
+                  </span>
+                </div>
                 <Textarea
                   value={notes}
-                  onChange={e => setNotes(e.target.value)}
+                  onChange={e => { setNotes(e.target.value); if (errors.notes) setErrors({ ...errors, notes: undefined }); }}
                   placeholder="أي تفاصيل إضافية..."
-                  className="bg-secondary/50 border-border/50 min-h-[80px]"
+                  maxLength={500}
+                  aria-invalid={!!errors.notes}
+                  className={cn("bg-secondary/50 border-border/50 min-h-[80px]", errors.notes && "border-destructive")}
                 />
+                {errors.notes && (
+                  <p className="text-xs text-destructive mt-2 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" />{errors.notes}
+                  </p>
+                )}
               </div>
 
               {/* Guest contact info */}

@@ -30,6 +30,10 @@ const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
 const CaseStudies = lazy(() => import("@/components/landing/CaseStudies"));
 const BlogUpdates = lazy(() => import("@/components/landing/BlogUpdates"));
 const LiveSupportCTA = lazy(() => import("@/components/landing/LiveSupportCTA"));
+const BeforeAfterShowcase = lazy(() => import("@/components/landing/BeforeAfterShowcase"));
+const AchievementsCounter = lazy(() => import("@/components/landing/AchievementsCounter"));
+const PartnersMarquee = lazy(() => import("@/components/landing/PartnersMarquee"));
+const QuickOrderPill = lazy(() => import("@/components/landing/QuickOrderPill"));
 
 const SectionFallback = () => (
   <div className="h-40 w-full flex items-center justify-center">

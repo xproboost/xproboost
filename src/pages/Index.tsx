@@ -164,6 +164,17 @@ const Index = () => {
         <SectionDivider variant="gradient" />
 
         {/* 14. Social proof — live activity + recent orders */}
+        {/* 13c. Achievements counter */}
+        <Suspense fallback={<SectionFallback />}>
+          <AchievementsCounter />
+        </Suspense>
+
+        {/* 13d. Partners marquee */}
+        <Suspense fallback={<SectionFallback />}>
+          <PartnersMarquee />
+        </Suspense>
+
+        {/* 14. Social proof — live activity + recent orders */}
         <Suspense fallback={<SectionFallback />}>
           <LiveNotifications />
           <RecentOrders />

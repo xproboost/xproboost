@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -8,16 +9,31 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { getGameImage } from "@/lib/gameImages";
 import {
   Gamepad2, Zap, SlidersHorizontal, ShoppingCart, ArrowLeft, ArrowRight,
   Loader2, CheckCircle, X, Ticket, LogIn, Info, CreditCard, Coins,
-  ChevronDown, Star, Package
+  ChevronDown, Star, Package, Copy, AlertCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPaymentIcon } from "@/lib/paymentIcons";
+
+// Validation schemas
+const contactSchema = z.string().trim()
+  .min(3, "بيانات التواصل قصيرة جداً")
+  .max(100, "بيانات التواصل طويلة جداً")
+  .refine(
+    (v) => /^[\w@.+\-\s\u0600-\u06FF]+$/.test(v),
+    "بيانات التواصل تحتوي على رموز غير مسموحة"
+  );
+const nameSchema = z.string().trim().max(60, "الاسم طويل جداً").optional();
+const notesSchema = z.string().trim().max(500, "الملاحظات طويلة (بحد أقصى 500 حرف)").optional();
 
 
 const serviceTypeIcons: Record<string, string> = {

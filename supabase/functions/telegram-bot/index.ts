@@ -2898,11 +2898,70 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
   if (userStates[chatId]) await saveState(chatId);
 }
 
+// ─── Self-heal: ensure webhook is registered on cold start ───
+let webhookChecked = false;
+async function ensureWebhook() {
+  if (webhookChecked) return;
+  webhookChecked = true;
+  try {
+    const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
+    if (!BOT_TOKEN || !WEBHOOK_SECRET) return;
+    const expectedUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
+    const infoRes = await fetch(`${API}/getWebhookInfo`);
+    const info = await infoRes.json();
+    const currentUrl = info?.result?.url;
+    if (currentUrl !== expectedUrl) {
+      console.log(`[ensureWebhook] resetting: current="${currentUrl}" expected="${expectedUrl}"`);
+      await fetch(`${API}/setWebhook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: expectedUrl,
+          secret_token: WEBHOOK_SECRET,
+          allowed_updates: ["message", "callback_query", "edited_message"],
+          drop_pending_updates: false,
+        }),
+      });
+    } else {
+      console.log(`[ensureWebhook] ok: ${currentUrl}`);
+    }
+  } catch (e) {
+    console.error("[ensureWebhook] failed:", e);
+  }
+}
+
 // ─── Main Handler ──────────────────────────────────────
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+
+  // Health/diagnostic GET (safe: masks token, no secrets)
+  if (req.method === "GET") {
+    await ensureWebhook();
+    try {
+      const infoRes = await fetch(`${API}/getWebhookInfo`);
+      const info = await infoRes.json();
+      const r = info?.result || {};
+      return new Response(JSON.stringify({
+        ok: info?.ok ?? false,
+        url: r.url || null,
+        has_custom_certificate: r.has_custom_certificate,
+        pending_update_count: r.pending_update_count,
+        last_error_date: r.last_error_date,
+        last_error_message: r.last_error_message,
+        max_connections: r.max_connections,
+        allowed_updates: r.allowed_updates,
+        bot_token_present: !!BOT_TOKEN,
+        webhook_secret_present: !!Deno.env.get("TELEGRAM_WEBHOOK_SECRET"),
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    } catch (e) {
+      return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+  }
+
+  ensureWebhook(); // fire-and-forget on every POST cold start
+
 
   try {
     const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";

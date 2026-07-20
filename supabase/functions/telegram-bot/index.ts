@@ -3091,6 +3091,93 @@ Deno.serve(async (req) => {
       return new Response("OK", { headers: corsHeaders });
     }
 
+    // /status — admin diagnostics: webhook state + recent updates + last errors
+    if (message?.text === "/status") {
+      const user = await ensureUser(message.from);
+      if (!user) return new Response("OK", { headers: corsHeaders });
+
+      const admin = await isAdmin(user.id);
+      if (!admin) {
+        await send(message.chat.id, "🚫 هذا الأمر متاح للإدمن فقط.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+
+      try {
+        // 1) Webhook info from Telegram
+        const wh = await tg("getWebhookInfo", {});
+        const info = wh?.result || {};
+        const secretSet = !!info.has_custom_certificate || !!info.url;
+
+        // 2) Recent bot activity — messages processed in last 24h (state updates as proxy)
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const { count: activeUsers24h } = await supabase
+          .from("bot_user_states")
+          .select("chat_id", { count: "exact", head: true })
+          .gte("updated_at", since);
+
+        const { count: totalUsers } = await supabase
+          .from("bot_users")
+          .select("id", { count: "exact", head: true });
+
+        // 3) Recent orders (last 5)
+        const { data: recentOrders } = await supabase
+          .from("orders")
+          .select("id, status, created_at")
+          .order("created_at", { ascending: false })
+          .limit(5);
+
+        const escapeHtml = (s: string) =>
+          s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+        let text = `🩺 <b>حالة البوت</b>\n\n`;
+        text += `<b>📡 Webhook</b>\n`;
+        text += `• URL: ${info.url ? "✅ مسجّل" : "❌ غير مسجّل"}\n`;
+        if (info.url) text += `  <code>${escapeHtml(String(info.url).slice(0, 80))}</code>\n`;
+        text += `• السر: ${secretSet ? "✅" : "⚠️"}\n`;
+        text += `• التحديثات المعلّقة: <b>${info.pending_update_count ?? 0}</b>\n`;
+        text += `• آخر خطأ: ${
+          info.last_error_message
+            ? `❌ <code>${escapeHtml(String(info.last_error_message).slice(0, 120))}</code>`
+            : "✅ لا يوجد"
+        }\n`;
+        if (info.last_error_date) {
+          text += `  <i>${new Date(info.last_error_date * 1000).toLocaleString("ar")}</i>\n`;
+        }
+        if (info.last_synchronization_error_date) {
+          text += `• آخر خطأ مزامنة: <i>${new Date(info.last_synchronization_error_date * 1000).toLocaleString("ar")}</i>\n`;
+        }
+        text += `• max_connections: ${info.max_connections ?? "-"}\n`;
+        text += `• allowed_updates: ${(info.allowed_updates || []).join(", ") || "الكل"}\n\n`;
+
+        text += `<b>📊 النشاط</b>\n`;
+        text += `• مستخدمين نشطين (24س): <b>${activeUsers24h ?? 0}</b>\n`;
+        text += `• إجمالي مستخدمين البوت: <b>${totalUsers ?? 0}</b>\n\n`;
+
+        text += `<b>🧾 آخر الطلبات</b>\n`;
+        if (recentOrders && recentOrders.length) {
+          for (const o of recentOrders) {
+            const t = new Date(o.created_at).toLocaleString("ar", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+            text += `• <code>${String(o.id).slice(0, 8)}</code> — ${o.status} — ${t}\n`;
+          }
+        } else {
+          text += `لا توجد طلبات حديثة.\n`;
+        }
+
+        await send(message.chat.id, text, {
+          inline_keyboard: [
+            [inlineBtn("🔄 تحديث", "status_refresh"), inlineBtn("🔧 إعادة تسجيل Webhook", "status_reset_webhook")],
+            [inlineBtn("🏠 الرئيسية", "menu_main")],
+          ],
+        });
+      } catch (err: any) {
+        console.error("/status error:", err);
+        await send(message.chat.id, `❌ فشل جلب الحالة:\n<code>${String(err?.message || err).slice(0, 200)}</code>`);
+      }
+      return new Response("OK", { headers: corsHeaders });
+    }
+
+
+
     if (message?.text && !message.text.startsWith("/")) {
       const user = await ensureUser(message.from);
       if (user) await handleTextMessage(message.chat.id, message.from, message.text, user);
@@ -3118,6 +3205,67 @@ Deno.serve(async (req) => {
       await answerCb(callback.id);
       await loadState(chatId);
 
+      // ── /status actions (admin) ──
+      if (data === "status_refresh" || data === "status_reset_webhook") {
+        const admin = await isAdmin(cbUser.id);
+        if (!admin) {
+          await answerCb(callback.id, "🚫 للإدمن فقط");
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        if (data === "status_reset_webhook") {
+          try {
+            const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
+            const secret = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
+            const res = await fetch(`${API}/setWebhook`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url: webhookUrl, secret_token: secret, drop_pending_updates: false }),
+            });
+            const j = await res.json();
+            await send(chatId, j.ok ? "✅ تم إعادة تسجيل الـ Webhook." : `❌ فشل: <code>${JSON.stringify(j).slice(0, 200)}</code>`);
+          } catch (e: any) {
+            await send(chatId, `❌ خطأ: ${e.message}`);
+          }
+        }
+
+        // Re-run /status inline
+        try {
+          const wh = await tg("getWebhookInfo", {});
+          const info = wh?.result || {};
+          const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+          const { count: activeUsers24h } = await supabase.from("bot_user_states").select("chat_id", { count: "exact", head: true }).gte("updated_at", since);
+          const { count: totalUsers } = await supabase.from("bot_users").select("id", { count: "exact", head: true });
+          const { data: recentOrders } = await supabase.from("orders").select("id, status, created_at").order("created_at", { ascending: false }).limit(5);
+          const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+          let text = `🩺 <b>حالة البوت</b> <i>(محدَّث)</i>\n\n`;
+          text += `<b>📡 Webhook</b>\n`;
+          text += `• URL: ${info.url ? "✅" : "❌"}\n`;
+          text += `• التحديثات المعلّقة: <b>${info.pending_update_count ?? 0}</b>\n`;
+          text += `• آخر خطأ: ${info.last_error_message ? `❌ <code>${esc(String(info.last_error_message).slice(0, 120))}</code>` : "✅ لا يوجد"}\n`;
+          if (info.last_error_date) text += `  <i>${new Date(info.last_error_date * 1000).toLocaleString("ar")}</i>\n`;
+          text += `\n<b>📊 النشاط</b>\n• نشطون (24س): <b>${activeUsers24h ?? 0}</b>\n• إجمالي: <b>${totalUsers ?? 0}</b>\n\n`;
+          text += `<b>🧾 آخر الطلبات</b>\n`;
+          if (recentOrders?.length) {
+            for (const o of recentOrders) {
+              const t = new Date(o.created_at).toLocaleString("ar", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+              text += `• <code>${String(o.id).slice(0, 8)}</code> — ${o.status} — ${t}\n`;
+            }
+          } else text += `لا شيء\n`;
+
+          await editMsg(chatId, msgId, text, {
+            inline_keyboard: [
+              [inlineBtn("🔄 تحديث", "status_refresh"), inlineBtn("🔧 إعادة تسجيل Webhook", "status_reset_webhook")],
+              [inlineBtn("🏠 الرئيسية", "menu_main")],
+            ],
+          });
+        } catch (e: any) {
+          await send(chatId, `❌ ${e.message}`);
+        }
+        return new Response("OK", { headers: corsHeaders });
+      }
+
       // ── Registration ──
       if (data.startsWith("reg_type_")) {
         const type = data.replace("reg_type_", "");
@@ -3127,6 +3275,7 @@ Deno.serve(async (req) => {
         await clearPersistedState(chatId);
         await editMsg(chatId, msgId, `✅ تم تخطي ربط الحساب.`, getMenuKeyboard(cbUser.user_type || "client"));
       }
+
       else if (data === "start_kyc" || data === "kyc_begin") {
         userStates[chatId] = { step: "kyc_name", botUserId: cbUser.id };
         await saveState(chatId);

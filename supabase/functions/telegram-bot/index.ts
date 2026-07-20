@@ -2910,8 +2910,10 @@ async function ensureWebhook() {
     const infoRes = await fetch(`${API}/getWebhookInfo`);
     const info = await infoRes.json();
     const currentUrl = info?.result?.url;
-    if (currentUrl !== expectedUrl) {
-      console.log(`[ensureWebhook] resetting: current="${currentUrl}" expected="${expectedUrl}"`);
+    const lastErr: string = info?.result?.last_error_message || "";
+    const needsReset = currentUrl !== expectedUrl || /401|unauthorized|wrong response/i.test(lastErr);
+    if (needsReset) {
+
       await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

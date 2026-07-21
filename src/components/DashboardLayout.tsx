@@ -38,39 +38,71 @@ import { Button } from "@/components/ui/button";
 import CurrencyToggle from "@/components/CurrencyToggle";
 import xproLogo from "@/assets/xpro-logo.png";
 
-const navItems = [
-  { label: "الرئيسية", icon: LayoutDashboard, path: "/dashboard" },
-  { label: "الطلبات", icon: ShoppingCart, path: "/dashboard/orders" },
-  { label: "الخدمات والأسعار", icon: Zap, path: "/dashboard/services" },
-  { label: "حاسبة الأسعار", icon: Calculator, path: "/dashboard/calculator" },
-  { label: "لوحة الأرباح", icon: BarChart2, path: "/dashboard/profits" },
-  { label: "المعدّلات", icon: Gamepad2, path: "/dashboard/modifiers" },
-  { label: "خصومات الكمية", icon: Tag, path: "/dashboard/discounts" },
-  { label: "كوبونات الخصم", icon: Ticket, path: "/dashboard/coupons" },
-  { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
-  { label: "إدارة الألعاب والصور", icon: Gamepad2, path: "/dashboard/games" },
-  { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
-  { label: "نظام التحفيز", icon: Trophy, path: "/dashboard/gamification" },
-  { label: "ترتيب المعززين", icon: Crown, path: "/dashboard/leaderboard" },
-  { label: "المحفظة", icon: Wallet, path: "/dashboard/wallet" },
-  { label: "سوق الحسابات", icon: Store, path: "/dashboard/marketplace" },
-  { label: "المزادات", icon: Gavel, path: "/dashboard/auctions" },
-  { label: "النزاعات", icon: AlertTriangle, path: "/dashboard/disputes" },
-  { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
-  { label: "محرك الذكاء", icon: Brain, path: "/dashboard/ai-engine" },
-  { label: "المحادثات", icon: MessageCircle, path: "/dashboard/chat" },
-  { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
-  { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
-  { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
-  { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
-  { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
-  { label: "طرق الدفع", icon: CreditCard, path: "/dashboard/payment-methods" },
+type NavItem = { label: string; icon: any; path: string };
+type NavGroup = { title: string; items: NavItem[] };
+
+const navGroups: NavGroup[] = [
+  {
+    title: "نظرة عامة",
+    items: [
+      { label: "الرئيسية", icon: LayoutDashboard, path: "/dashboard" },
+      { label: "لوحة الأرباح", icon: BarChart2, path: "/dashboard/profits" },
+      { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
+    ],
+  },
+  {
+    title: "الطلبات والمحادثات",
+    items: [
+      { label: "الطلبات", icon: ShoppingCart, path: "/dashboard/orders" },
+      { label: "المحادثات", icon: MessageCircle, path: "/dashboard/chat" },
+      { label: "النزاعات", icon: AlertTriangle, path: "/dashboard/disputes" },
+      { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
+    ],
+  },
+  {
+    title: "الكتالوج والأسعار",
+    items: [
+      { label: "الخدمات والأسعار", icon: Zap, path: "/dashboard/services" },
+      { label: "الألعاب والباقات", icon: Package, path: "/dashboard/packages" },
+      { label: "إدارة الألعاب والصور", icon: Gamepad2, path: "/dashboard/games" },
+      { label: "المعدّلات", icon: Gamepad2, path: "/dashboard/modifiers" },
+      { label: "حاسبة الأسعار", icon: Calculator, path: "/dashboard/calculator" },
+      { label: "خصومات الكمية", icon: Tag, path: "/dashboard/discounts" },
+      { label: "كوبونات الخصم", icon: Ticket, path: "/dashboard/coupons" },
+    ],
+  },
+  {
+    title: "السوق والمحفظة",
+    items: [
+      { label: "المحفظة", icon: Wallet, path: "/dashboard/wallet" },
+      { label: "طرق الدفع", icon: CreditCard, path: "/dashboard/payment-methods" },
+      { label: "سوق الحسابات", icon: Store, path: "/dashboard/marketplace" },
+      { label: "المزادات", icon: Gavel, path: "/dashboard/auctions" },
+    ],
+  },
+  {
+    title: "المستخدمون والأدوار",
+    items: [
+      { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
+      { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
+      { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
+      { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
+    ],
+  },
+  {
+    title: "التحفيز والتسويق",
+    items: [
+      { label: "نظام التحفيز", icon: Trophy, path: "/dashboard/gamification" },
+      { label: "ترتيب المعززين", icon: Crown, path: "/dashboard/leaderboard" },
+      { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
+      { label: "محرك الذكاء", icon: Brain, path: "/dashboard/ai-engine" },
+    ],
+  },
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {
   const { signOut } = useAuth();
   const location = useLocation();
-
 
   const SidebarContent = () => (
     <>
@@ -78,39 +110,43 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
         <img src={xproLogo} alt="XproBOOST" className="h-10 w-auto" />
         <CurrencyToggle className="mr-auto" />
       </div>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
-        {navItems.map((item, i) => {
-          const isActive = location.pathname === item.path;
-          return (
-            <motion.div
-              key={item.path}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.03 }}
-            >
-              <Link
-                to={item.path}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
-                  isActive
-                    ? "bg-primary/15 text-primary border-glow"
-                    : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground"
-                )}
-              >
-                <item.icon className={cn("h-4.5 w-4.5 flex-shrink-0", isActive && "drop-shadow-[0_0_6px_hsl(0_85%_50%/0.6)]")} />
-                <span>{item.label}</span>
-                {isActive && (
-                  <motion.div
-                    layoutId="activeIndicator"
-                    className="mr-auto h-1.5 w-1.5 rounded-full bg-primary"
-                    style={{ boxShadow: "0 0 8px hsl(0 85% 50% / 0.8)" }}
-                  />
-                )}
-              </Link>
-            </motion.div>
-          );
-        })}
+      <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+        {navGroups.map((group) => (
+          <div key={group.title}>
+            <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+              {group.title}
+            </div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const isActive = location.pathname === item.path;
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
+                      isActive
+                        ? "bg-primary/15 text-primary border-glow"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground"
+                    )}
+                  >
+                    <item.icon className={cn("h-4 w-4 flex-shrink-0", isActive && "drop-shadow-[0_0_6px_hsl(0_85%_50%/0.6)]")} />
+                    <span className="truncate">{item.label}</span>
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeIndicator"
+                        className="mr-auto h-1.5 w-1.5 rounded-full bg-primary"
+                        style={{ boxShadow: "0 0 8px hsl(0 85% 50% / 0.8)" }}
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
+
       <div className="border-t border-border/50 p-3">
         <Button
           variant="ghost"

@@ -16,8 +16,10 @@ const ServicesOverview = lazy(() => import("@/components/landing/ServicesOvervie
 const HowItWorks = lazy(() => import("@/components/landing/HowItWorks"));
 const FeaturedPackages = lazy(() => import("@/components/landing/FeaturedPackages"));
 const BeforeAfterShowcase = lazy(() => import("@/components/landing/BeforeAfterShowcase"));
+const VideoShowcase = lazy(() => import("@/components/landing/VideoShowcase"));
 const SpecialOffers = lazy(() => import("@/components/landing/SpecialOffers"));
 const GuestOrderSection = lazy(() => import("@/components/landing/GuestOrderSection"));
+const PaymentMethodsBar = lazy(() => import("@/components/landing/PaymentMethodsBar"));
 const PricingComparison = lazy(() => import("@/components/landing/PricingComparison"));
 const FeaturesSection = lazy(() => import("@/components/landing/FeaturesSection"));
 const TopBoosters = lazy(() => import("@/components/landing/TopBoosters"));
@@ -27,6 +29,7 @@ const TestimonialsSection = lazy(() => import("@/components/landing/Testimonials
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
+
 
 const SectionFallback = () => (
   <div className="h-40 w-full flex items-center justify-center">
@@ -108,6 +111,11 @@ const Index = () => {
           <BeforeAfterShowcase onScrollToOrder={scrollToOrder} />
         </Suspense>
 
+        {/* 7b. Video showcase — gameplay trailers */}
+        <Suspense fallback={<SectionFallback />}>
+          <VideoShowcase />
+        </Suspense>
+
         {/* 8. Special offers */}
         <Suspense fallback={<SectionFallback />}>
           <SpecialOffers onScrollToOrder={scrollToOrder} />
@@ -122,10 +130,16 @@ const Index = () => {
           </div>
         </Suspense>
 
+        {/* 9b. Payment methods */}
+        <Suspense fallback={<SectionFallback />}>
+          <PaymentMethodsBar />
+        </Suspense>
+
         {/* 10. Pricing vs competitors */}
         <Suspense fallback={<SectionFallback />}>
           <PricingComparison onScrollToOrder={scrollToOrder} />
         </Suspense>
+
 
         <SectionDivider variant="dots" />
 

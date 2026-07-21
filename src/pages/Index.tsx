@@ -111,6 +111,11 @@ const Index = () => {
           <BeforeAfterShowcase onScrollToOrder={scrollToOrder} />
         </Suspense>
 
+        {/* 7b. Video showcase — gameplay trailers */}
+        <Suspense fallback={<SectionFallback />}>
+          <VideoShowcase />
+        </Suspense>
+
         {/* 8. Special offers */}
         <Suspense fallback={<SectionFallback />}>
           <SpecialOffers onScrollToOrder={scrollToOrder} />
@@ -125,10 +130,16 @@ const Index = () => {
           </div>
         </Suspense>
 
+        {/* 9b. Payment methods */}
+        <Suspense fallback={<SectionFallback />}>
+          <PaymentMethodsBar />
+        </Suspense>
+
         {/* 10. Pricing vs competitors */}
         <Suspense fallback={<SectionFallback />}>
           <PricingComparison onScrollToOrder={scrollToOrder} />
         </Suspense>
+
 
         <SectionDivider variant="dots" />
 

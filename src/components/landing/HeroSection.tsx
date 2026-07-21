@@ -21,7 +21,7 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
       style={{ y: bgY, opacity: bgOpacity }}
       className="pointer-events-none absolute inset-0 -z-10"
     >
-      <img src={heroBg} alt="" className="w-full h-full object-cover" loading="eager" fetchPriority="high" />
+      <img src={heroBg} alt="" className="w-full h-full object-cover" loading="eager" {...({ fetchpriority: "high" } as any)} />
       <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/85 to-background" />
     </motion.div>
 

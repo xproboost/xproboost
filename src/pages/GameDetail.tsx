@@ -301,7 +301,7 @@ const GameDetail = () => {
                   className="absolute inset-0 w-full h-full object-cover"
                   width={1280}
                   height={720}
-                  fetchPriority="high"
+                  {...({ fetchpriority: "high" } as any)}
                 />
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-background" />

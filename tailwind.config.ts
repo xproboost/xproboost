@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        display: ['Rajdhani', 'sans-serif'],
+        sans: ['Manrope', 'Tajawal', 'sans-serif'],
+        display: ['Sora', 'Tajawal', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

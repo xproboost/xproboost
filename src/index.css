@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap');
 
 @layer base {
   :root {
@@ -53,48 +53,50 @@
   }
 
   .dark {
-    --background: 220 15% 5%;
-    --foreground: 210 10% 95%;
+    --background: 240 9% 4%;
+    --foreground: 0 0% 98%;
 
-    --card: 220 15% 8%;
-    --card-foreground: 210 10% 95%;
+    --card: 240 8% 9%;
+    --card-foreground: 0 0% 98%;
 
-    --popover: 220 15% 8%;
-    --popover-foreground: 210 10% 95%;
+    --popover: 240 8% 9%;
+    --popover-foreground: 0 0% 98%;
 
-    --primary: 355 85% 52%;
+    --primary: 354 100% 61%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 12% 14%;
-    --secondary-foreground: 210 10% 90%;
+    --primary-deep: 353 78% 43%;
 
-    --muted: 220 12% 16%;
-    --muted-foreground: 210 8% 50%;
+    --secondary: 240 7% 13%;
+    --secondary-foreground: 0 0% 92%;
 
-    --accent: 20 90% 50%;
+    --muted: 240 7% 15%;
+    --muted-foreground: 240 5% 58%;
+
+    --accent: 353 78% 43%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 30 90% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 12% 16%;
-    --input: 220 12% 16%;
-    --ring: 355 85% 52%;
+    --border: 240 7% 14%;
+    --input: 240 7% 14%;
+    --ring: 354 100% 61%;
 
-    --sidebar-background: 220 15% 6%;
-    --sidebar-foreground: 210 10% 75%;
-    --sidebar-primary: 355 85% 52%;
+    --sidebar-background: 240 9% 5%;
+    --sidebar-foreground: 240 5% 72%;
+    --sidebar-primary: 354 100% 61%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 12% 12%;
-    --sidebar-accent-foreground: 210 10% 90%;
-    --sidebar-border: 220 12% 12%;
-    --sidebar-ring: 355 85% 52%;
+    --sidebar-accent: 240 7% 12%;
+    --sidebar-accent-foreground: 0 0% 92%;
+    --sidebar-border: 240 7% 12%;
+    --sidebar-ring: 354 100% 61%;
 
-    --gaming-neon: 355 85% 52%;
+    --gaming-neon: 354 100% 61%;
     --gaming-green: 160 84% 39%;
     --gaming-orange: 25 95% 53%;
-    --gaming-red: 0 72% 51%;
-    --gaming-glow: 355 90% 58%;
+    --gaming-red: 353 78% 43%;
+    --gaming-glow: 354 100% 61%;
   }
 }
 
@@ -105,11 +107,12 @@
 
   body {
     @apply bg-background text-foreground font-sans;
-    font-family: 'Tajawal', 'Inter', sans-serif;
+    font-family: 'Manrope', 'Tajawal', sans-serif;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Tajawal', 'Rajdhani', sans-serif;
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: 'Sora', 'Tajawal', sans-serif;
+    letter-spacing: -0.01em;
   }
 
   /* Custom scrollbar */
@@ -117,29 +120,29 @@
     width: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: hsl(220 15% 6%);
+    background: hsl(var(--background));
   }
   ::-webkit-scrollbar-thumb {
-    background: hsl(220 12% 22%);
+    background: hsl(240 7% 20%);
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(355 85% 52% / 0.5);
+    background: hsl(var(--primary) / 0.5);
   }
 }
 
 @layer utilities {
   .glow-primary {
-    box-shadow: 0 0 15px hsl(355 85% 52% / 0.25), 0 0 45px hsl(355 85% 52% / 0.08);
+    box-shadow: 0 0 15px hsl(var(--primary) / 0.25), 0 0 45px hsl(var(--primary) / 0.08);
   }
   .glow-green {
     box-shadow: 0 0 20px hsl(160 84% 39% / 0.3);
   }
   .glow-red {
-    box-shadow: 0 0 20px hsl(355 90% 58% / 0.35), 0 0 60px hsl(355 90% 58% / 0.12);
+    box-shadow: 0 0 20px hsl(var(--primary) / 0.35), 0 0 60px hsl(var(--primary) / 0.12);
   }
   .glow-red-intense {
-    box-shadow: 0 0 30px hsl(355 90% 58% / 0.5), 0 0 100px hsl(355 90% 58% / 0.2), 0 0 150px hsl(355 90% 58% / 0.08);
+    box-shadow: 0 0 30px hsl(var(--primary) / 0.5), 0 0 100px hsl(var(--primary) / 0.2), 0 0 150px hsl(var(--primary) / 0.08);
   }
   .glass {
     backdrop-filter: blur(16px);
@@ -149,28 +152,44 @@
   .glass-card {
     backdrop-filter: blur(12px);
     background: hsl(var(--card) / 0.9);
-    border: 1px solid hsl(var(--primary) / 0.1);
+    border: 1px solid hsl(var(--foreground) / 0.05);
   }
   .text-glow {
-    text-shadow: 0 0 20px hsl(355 90% 58% / 0.5);
+    text-shadow: 0 0 20px hsl(var(--primary) / 0.5);
   }
   .text-glow-strong {
-    text-shadow: 0 0 30px hsl(355 90% 58% / 0.7), 0 0 60px hsl(355 90% 58% / 0.3);
+    text-shadow: 0 0 30px hsl(var(--primary) / 0.7), 0 0 60px hsl(var(--primary) / 0.3);
   }
   .border-glow {
-    border: 1px solid hsl(355 85% 52% / 0.3);
-    box-shadow: inset 0 0 20px hsl(355 85% 52% / 0.05);
+    border: 1px solid hsl(var(--primary) / 0.3);
+    box-shadow: inset 0 0 20px hsl(var(--primary) / 0.05);
   }
   .gradient-gaming {
-    background: linear-gradient(135deg, hsl(355 85% 48%), hsl(355 90% 55%), hsl(20 90% 50%));
+    background: linear-gradient(135deg, hsl(var(--accent)), hsl(var(--primary)));
+  }
+  .gradient-red {
+    background: linear-gradient(to bottom left, hsl(var(--accent)), hsl(var(--primary)));
   }
   .gradient-dark {
-    background: linear-gradient(180deg, hsl(220 15% 5%), hsl(220 15% 8%));
+    background: linear-gradient(180deg, hsl(var(--background)), hsl(var(--card)));
+  }
+  /* Bento tile — the core surface of the redesign */
+  .bento {
+    @apply rounded-[2rem] md:rounded-[2.5rem] border bg-card;
+    border-color: hsl(var(--foreground) / 0.06);
+  }
+  .bento-hover {
+    transition: border-color 0.35s ease, transform 0.35s ease, box-shadow 0.35s ease;
+  }
+  .bento-hover:hover {
+    border-color: hsl(var(--primary) / 0.45);
+    transform: translateY(-4px);
+    box-shadow: 0 24px 60px -30px hsl(var(--primary) / 0.35);
   }
   .circuit-pattern {
     background-image: 
-      linear-gradient(hsl(355 85% 52% / 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(355 85% 52% / 0.03) 1px, transparent 1px);
+      linear-gradient(hsl(var(--primary) / 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--primary) / 0.03) 1px, transparent 1px);
     background-size: 40px 40px;
   }
 }

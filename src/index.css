@@ -73,30 +73,30 @@
     --muted: 240 7% 15%;
     --muted-foreground: 240 5% 58%;
 
-    --accent: 20 90% 50%;
+    --accent: 353 78% 43%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 30 90% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 12% 16%;
-    --input: 220 12% 16%;
-    --ring: 355 85% 52%;
+    --border: 240 7% 14%;
+    --input: 240 7% 14%;
+    --ring: 354 100% 61%;
 
-    --sidebar-background: 220 15% 6%;
-    --sidebar-foreground: 210 10% 75%;
-    --sidebar-primary: 355 85% 52%;
+    --sidebar-background: 240 9% 5%;
+    --sidebar-foreground: 240 5% 72%;
+    --sidebar-primary: 354 100% 61%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 12% 12%;
-    --sidebar-accent-foreground: 210 10% 90%;
-    --sidebar-border: 220 12% 12%;
-    --sidebar-ring: 355 85% 52%;
+    --sidebar-accent: 240 7% 12%;
+    --sidebar-accent-foreground: 0 0% 92%;
+    --sidebar-border: 240 7% 12%;
+    --sidebar-ring: 354 100% 61%;
 
-    --gaming-neon: 355 85% 52%;
+    --gaming-neon: 354 100% 61%;
     --gaming-green: 160 84% 39%;
     --gaming-orange: 25 95% 53%;
-    --gaming-red: 0 72% 51%;
-    --gaming-glow: 355 90% 58%;
+    --gaming-red: 353 78% 43%;
+    --gaming-glow: 354 100% 61%;
   }
 }
 

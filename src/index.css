@@ -53,23 +53,25 @@
   }
 
   .dark {
-    --background: 220 15% 5%;
-    --foreground: 210 10% 95%;
+    --background: 240 9% 4%;
+    --foreground: 0 0% 98%;
 
-    --card: 220 15% 8%;
-    --card-foreground: 210 10% 95%;
+    --card: 240 8% 9%;
+    --card-foreground: 0 0% 98%;
 
-    --popover: 220 15% 8%;
-    --popover-foreground: 210 10% 95%;
+    --popover: 240 8% 9%;
+    --popover-foreground: 0 0% 98%;
 
-    --primary: 355 85% 52%;
+    --primary: 354 100% 61%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 12% 14%;
-    --secondary-foreground: 210 10% 90%;
+    --primary-deep: 353 78% 43%;
 
-    --muted: 220 12% 16%;
-    --muted-foreground: 210 8% 50%;
+    --secondary: 240 7% 13%;
+    --secondary-foreground: 0 0% 92%;
+
+    --muted: 240 7% 15%;
+    --muted-foreground: 240 5% 58%;
 
     --accent: 20 90% 50%;
     --accent-foreground: 0 0% 100%;

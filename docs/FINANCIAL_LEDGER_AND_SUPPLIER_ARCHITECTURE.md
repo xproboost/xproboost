@@ -119,3 +119,18 @@ No state transition may silently move a customer order to completed. Only a veri
 - This branch contains documentation only.
 - No production database writes, policy changes, wallet adjustments, supplier API calls, secrets, bot deployments, merges, or production deployments are part of this work.
 - Implementation requires a separate reviewed migration and application PR after the complete schema inventory and test environment are available.
+
+
+## 7. Security-definer function inventory (read-only audit)
+
+The public-schema `SECURITY DEFINER` inventory was checked against function ACLs and function bodies:
+
+- `create_order`: callable by `anon` and `authenticated`; uses an empty `search_path`, explicit validation, server-side pricing, idempotency lock, and database transaction. Retain as the canonical checkout RPC pending integration and negative authorization tests.
+- `get_booster_assigned_orders`: callable by `authenticated`; uses an empty `search_path` and filters orders through the caller's `auth.uid()` -> `bot_users.linked_auth_user_id` mapping. Verify this mapping with separate booster accounts in tests.
+- `has_role`: callable by `authenticated`; uses an empty `search_path` and requires the supplied user ID to equal `auth.uid()` before checking `user_roles`.
+- `validate_coupon`: callable by `anon` and `authenticated`; uses an empty `search_path`. It accepts a client-supplied base amount for coupon preview only. Checkout must continue to recalculate the actual price in `create_order`; never treat this preview response as authoritative.
+- `get_public_payment_methods`: callable by `anon` and `authenticated`; uses an empty `search_path` and returns only active payment-method display fields.
+- `get_landing_stats`, `get_recent_completed_orders`, `get_top_boosters_public`, and `guest_create_order`: the inspected ACLs grant execution only to `postgres` and `service_role`, not to `anon` or `authenticated`. They are not directly callable through normal client roles under the inspected ACL. The first three use `search_path = public`; keep them unexposed to client roles unless rewritten with an empty path and a minimal, reviewed output contract. `guest_create_order` remains a privileged-backend risk because it trusts payload monetary fields.
+- Trigger/event-trigger functions are owned by `postgres` and were not granted to client roles in the inspected ACL.
+
+This is an ACL/body snapshot, not a substitute for runtime tests. Recheck function ACLs after every migration because default EXECUTE grants can change the exposure of new functions.

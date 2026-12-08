@@ -142,7 +142,7 @@ const Index = () => {
 
         {/* 10. Active catalog prices */}
         <Suspense fallback={<SectionFallback />}>
-          <PricingComparison onScrollToOrder={scrollToOrder} />
+          <PricingComparison />
         </Suspense>
 
 

@@ -46,6 +46,7 @@ AS $$
   );
 $$;
 
+REVOKE ALL ON FUNCTION public.get_booster_assigned_orders() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_booster_assigned_orders() TO authenticated;
 
 -- 3) Marketplace: allow buyers to read their purchased listings

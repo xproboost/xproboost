@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "XproBOOST",
+  "short_name": "XproBOOST",
+  "description": "منصة عربية لخدمات تعزيز وشحن الألعاب.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08080a",
+  "theme_color": "#d11a2a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

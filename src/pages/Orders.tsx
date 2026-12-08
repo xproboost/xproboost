@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
 import { useCurrency } from "@/hooks/useCurrency";
-import { UserCheck, Star, Image, Trash2, Loader2, Undo2 } from "lucide-react";
+import { UserCheck, Star, Image, Trash2, Loader2, Undo2, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -42,35 +42,51 @@ const Orders = () => {
   const [cancelReason, setCancelReason] = useState("");
   const [refundToWallet, setRefundToWallet] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     let query = supabase
       .from("orders")
       .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, username, first_name), assigned_booster:bot_users!orders_assigned_booster_id_fkey(id, telegram_id, username, first_name), packages(name, price, games(name)), payment_methods(name_ar, icon)")
       .order("created_at", { ascending: false });
 
     if (filter !== "all") query = query.eq("status", filter);
-    const { data } = await query;
-    setOrders(data || []);
-  };
+    const { data, error } = await query;
+    if (error) {
+      setLoadError(error.message);
+      toast({ title: "تعذر تحميل الطلبات", description: error.message, variant: "destructive" });
+    } else {
+      setOrders(data || []);
+    }
+    setLoading(false);
+  }, [filter]);
 
-  const fetchBoosters = async () => {
-    const { data } = await supabase.from("bot_users").select("id, username, first_name").eq("is_blocked", false).order("first_name");
-    setBoosters(data || []);
-  };
+  const fetchBoosters = useCallback(async () => {
+    const { data, error } = await supabase.from("bot_users").select("id, username, first_name").eq("is_blocked", false).order("first_name");
+    if (error) toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
+    else setBoosters(data || []);
+  }, []);
 
-  const fetchRatings = async () => {
-    const { data } = await supabase.from("booster_ratings").select("order_id, rating");
+  const fetchRatings = useCallback(async () => {
+    const { data, error } = await supabase.from("booster_ratings").select("order_id, rating");
+    if (error) {
+      toast({ title: "تعذر تحميل التقييمات", description: error.message, variant: "destructive" });
+      return;
+    }
     const map: Record<string, number> = {};
     (data || []).forEach((r: any) => { map[r.order_id] = r.rating; });
     setRatings(map);
-  };
+  }, []);
 
   useEffect(() => {
-    fetchOrders();
-    fetchBoosters();
-    fetchRatings();
-  }, [filter]);
+    void fetchOrders();
+    void fetchBoosters();
+    void fetchRatings();
+  }, [fetchOrders, fetchBoosters, fetchRatings]);
 
   const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
     // Get order details for better notification context
@@ -80,8 +96,10 @@ const Orders = () => {
       .eq("id", orderId)
       .single();
 
+    setBusyOrderId(orderId);
     const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
     if (error) {
+      setBusyOrderId(null);
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
       return;
     }
@@ -115,9 +133,11 @@ const Orders = () => {
         })
       );
     }
-    await Promise.all(notifications);
-    toast({ title: "تم التحديث", description: "تم تحديث الحالة وإرسال الإشعارات" });
-    fetchOrders();
+    const notificationResults = await Promise.allSettled(notifications);
+    setBusyOrderId(null);
+    const failedNotifications = notificationResults.filter(r => r.status === "rejected").length;
+    toast({ title: "تم تحديث حالة الطلب", description: failedNotifications ? "تم تحديث الطلب، لكن تعذر إرسال بعض الإشعارات." : "تم تحديث الطلب وإرسال الإشعارات." });
+    void fetchOrders();
   };
 
   const assignBooster = async (orderId: string, boosterId: string) => {
@@ -134,12 +154,14 @@ const Orders = () => {
       .eq("id", boosterId)
       .single();
 
+    setBusyOrderId(orderId);
     const { error } = await supabase
       .from("orders")
       .update({ assigned_booster_id: boosterId, status: "in_progress" })
       .eq("id", orderId);
 
     if (error) {
+      setBusyOrderId(null);
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
       return;
     }
@@ -174,13 +196,19 @@ const Orders = () => {
       );
     }
 
-    await Promise.all(notifications);
-    toast({ title: "تم التعيين", description: "تم تعيين المعزز وإرسال الإشعارات لجميع الأطراف" });
-    fetchOrders();
+    const notificationResults = await Promise.allSettled(notifications);
+    setBusyOrderId(null);
+    const failedNotifications = notificationResults.filter(r => r.status === "rejected").length;
+    toast({ title: "تم تعيين المعزز", description: failedNotifications ? "تم التعيين، لكن تعذر إرسال بعض الإشعارات." : "تم التعيين وإرسال الإشعارات." });
+    void fetchOrders();
   };
 
   const handleCancelAndRefund = async () => {
     if (!cancelOrder) return;
+    if (refundToWallet) {
+      toast({ title: "ميزة الاسترداد معلّقة للحماية", description: "لا يوجد حتى الآن سجل معاملات ودالة استرداد ذرّية تضمن عدم تكرار إضافة الرصيد. ألغِ خيار الإرجاع أو انتظر تجهيز نظام المحفظة الآمن.", variant: "destructive" });
+      return;
+    }
     setCancelling(true);
     try {
       // 1. Update order status to cancelled
@@ -259,7 +287,7 @@ const Orders = () => {
             <h1 className="font-display text-3xl font-bold">إدارة الطلبات</h1>
             <p className="text-muted-foreground">عرض وإدارة جميع طلبات التعزيز وتعيين المعززين</p>
           </div>
-          <Select value={filter} onValueChange={setFilter}>
+          <div className="flex items-center gap-2">\n          <Button variant="outline" onClick={() => void fetchOrders()} disabled={loading}><RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} /> تحديث</Button>\n          <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="w-40">
               <SelectValue />
             </SelectTrigger>
@@ -374,7 +402,7 @@ const Orders = () => {
                         <div className="flex gap-1 items-center">
                           <Select
                             value={order.status}
-                            onValueChange={(val) => updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
+                            disabled={busyOrderId === order.id}\n                            onValueChange={(val) => void updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
                           >
                             <SelectTrigger className="w-28 h-8 text-xs">
                               <SelectValue />

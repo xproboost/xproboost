@@ -135,7 +135,7 @@ const Orders = () => {
     }
     const notificationResults = await Promise.allSettled(notifications);
     setBusyOrderId(null);
-    const failedNotifications = notificationResults.filter(r => r.status === "rejected").length;
+    const failedNotifications = notificationResults.filter(r => r.status === "rejected" || (r.status === "fulfilled" && Boolean(r.value?.error))).length;
     toast({ title: "تم تحديث حالة الطلب", description: failedNotifications ? "تم تحديث الطلب، لكن تعذر إرسال بعض الإشعارات." : "تم تحديث الطلب وإرسال الإشعارات." });
     void fetchOrders();
   };
@@ -198,7 +198,7 @@ const Orders = () => {
 
     const notificationResults = await Promise.allSettled(notifications);
     setBusyOrderId(null);
-    const failedNotifications = notificationResults.filter(r => r.status === "rejected").length;
+    const failedNotifications = notificationResults.filter(r => r.status === "rejected" || (r.status === "fulfilled" && Boolean(r.value?.error))).length;
     toast({ title: "تم تعيين المعزز", description: failedNotifications ? "تم التعيين، لكن تعذر إرسال بعض الإشعارات." : "تم التعيين وإرسال الإشعارات." });
     void fetchOrders();
   };

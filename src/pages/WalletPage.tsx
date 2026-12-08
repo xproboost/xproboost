@@ -16,7 +16,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   pending: { label: "قيد الانتظار", color: "bg-gaming-orange/20 text-gaming-orange", icon: Clock },
-  approved: { label: "تمت الموافقة", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
+  approved: { label: "تم التحويل", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
   rejected: { label: "مرفوض", color: "bg-destructive/20 text-destructive", icon: XCircle },
   processing: { label: "جاري التحويل", color: "bg-primary/20 text-primary", icon: RefreshCw },
 };
@@ -121,7 +121,7 @@ const WalletPage = () => {
       });
       if (error) throw error;
       toast({
-        title: newStatus === "approved" ? "تم اعتماد طلب السحب" : "تم رفض طلب السحب",
+        title: newStatus === "approved" ? "تم تسجيل تنفيذ التحويل" : "تم رفض طلب السحب",
         description: data?.already_processed ? "هذا القرار سبق تسجيله، ولم تُكرر أي حركة مالية." : "تم تحديث الطلب والمحفظة وسجل الحركات في معاملة واحدة.",
       });
       setSelectedRequest(null);

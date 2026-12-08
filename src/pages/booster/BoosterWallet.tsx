@@ -17,7 +17,7 @@ import { Wallet, ArrowDownToLine, DollarSign, Clock, CheckCircle, XCircle, Loade
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
   pending: { label: "قيد المراجعة", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },
-  approved: { label: "مقبول", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
+  approved: { label: "تم التحويل", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
   rejected: { label: "مرفوض", color: "bg-destructive/20 text-destructive", icon: XCircle },
 };
 

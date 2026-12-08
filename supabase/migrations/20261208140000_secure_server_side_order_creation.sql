@@ -44,6 +44,7 @@ DECLARE
   _bot_user_id uuid;
   _package_id uuid;
   _order_id uuid;
+  _requested_modifier_count integer := 0;
   _modifier_count integer := 0;
   _matched_modifier_count integer := 0;
   _modifier_percent numeric := 0;
@@ -55,6 +56,7 @@ DECLARE
   _commission_amount numeric := 0;
   _booster_profit numeric := 0;
   _commission_rate numeric := 0;
+  _stored_coupon_code text := NULL;
   _normalized_coupon text := NULLIF(upper(trim(COALESCE(_coupon_code, ''))), '');
 BEGIN
   IF _request IS NULL THEN
@@ -69,8 +71,8 @@ BEGIN
   IF _selected_modifiers IS NULL OR pg_catalog.jsonb_typeof(_selected_modifiers) <> 'array' THEN
     RAISE EXCEPTION 'invalid_modifiers';
   END IF;
-  SELECT pg_catalog.jsonb_array_length(_selected_modifiers) INTO _modifier_count;
-  IF _modifier_count > 10 THEN
+  SELECT pg_catalog.jsonb_array_length(_selected_modifiers) INTO _requested_modifier_count;
+  IF _requested_modifier_count > 10 THEN
     RAISE EXCEPTION 'too_many_modifiers';
   END IF;
   IF _notes IS NOT NULL AND pg_catalog.length(_notes) > 2000 THEN
@@ -125,7 +127,7 @@ BEGIN
   FROM pg_catalog.jsonb_array_elements_text(_selected_modifiers) AS requested(value)
   JOIN public.dynamic_modifiers AS dm
     ON dm.id = requested.value::uuid AND dm.is_active = true;
-  IF _modifier_count <> _matched_modifier_count THEN
+  IF _requested_modifier_count <> _matched_modifier_count OR _modifier_count <> _matched_modifier_count THEN
     RAISE EXCEPTION 'modifier_unavailable';
   END IF;
   IF _modifier_percent < 0 OR _modifier_percent > 500 THEN
@@ -150,9 +152,13 @@ BEGIN
     FROM public.discount_coupons AS c
     WHERE pg_catalog.upper(c.code) = _normalized_coupon
     FOR UPDATE;
-    IF NOT FOUND OR NOT _coupon.is_active THEN
+    IF NOT FOUND THEN
       RAISE EXCEPTION 'coupon_invalid';
     END IF;
+    IF NOT _coupon.is_active THEN
+      RAISE EXCEPTION 'coupon_invalid';
+    END IF;
+    _stored_coupon_code := _coupon.code;
     IF _coupon.expires_at IS NOT NULL AND _coupon.expires_at <= pg_catalog.now() THEN
       RAISE EXCEPTION 'coupon_expired';
     END IF;

@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
+import { getServiceMinQuantity, getServiceMaxQuantity, clampServiceQuantity } from "@/lib/servicePricing";
 import {
   Gamepad2, Zap, ArrowRight, Loader2, CheckCircle, X,
   Ticket, LogIn, Info, CreditCard, Coins, Star, Package,
@@ -121,7 +122,7 @@ const GameDetail = () => {
     if (couponData) {
       couponDiscount = Math.min(Number(couponData.discount_amount) || 0, subtotalBeforeCoupon);
     }
-    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
+    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 0);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
     const boosterProfit = final - commission;
     const r = (n: number) => Math.round(n * 100) / 100;
@@ -403,7 +404,7 @@ const GameDetail = () => {
                           )}
                           onClick={() => {
                             setSelectedService(service);
-                            setQuantity(1);
+                            setQuantity(getServiceMinQuantity(service));
                             setSelectedModifiers([]);
                             setCouponData(null); setCouponCode(""); setCouponError("");
                           }}
@@ -471,14 +472,14 @@ const GameDetail = () => {
                               الكمية {selectedService.unit_label && `(${selectedService.unit_label})`}
                             </label>
                             <div className="flex items-center gap-3">
-                              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setQuantity(Math.max(1, quantity - 1))}>-</Button>
-                              <Input type="number" value={quantity} onChange={e => setQuantity(Math.max(1, Number(e.target.value)))}
-                                className="text-center w-20 h-8" min={1} />
-                              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setQuantity(quantity + 1)}>+</Button>
+                              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity - 1))}>-</Button>
+                              <Input type="number" value={quantity} onChange={e => setQuantity(clampServiceQuantity(selectedService, Number(e.target.value)))}
+                                className="text-center w-20 h-8" min={getServiceMinQuantity(selectedService)} max={getServiceMaxQuantity(selectedService)} />
+                              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity + 1))}>+</Button>
                             </div>
                             {selectedService.pricing_type === "range" && (
                               <Slider value={[quantity]} onValueChange={([v]) => setQuantity(v)}
-                                min={1} max={selectedService.max_price ? Math.ceil(selectedService.max_price / selectedService.base_price) : 100}
+                                min={getServiceMinQuantity(selectedService)} max={getServiceMaxQuantity(selectedService)}
                                 step={1} className="mt-3" />
                             )}
                           </div>

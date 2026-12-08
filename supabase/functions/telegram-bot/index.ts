@@ -1085,7 +1085,7 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   }
 
   await editMsg(chatId, msgId,
-    `✅ <b>تم تأكيد الدفع!</b>\n\n` +
+    `✅ <b>تم تسجيل إفادتك بإتمام الدفع</b>\n\n` +
     `📦 ${order.packages?.name || "طلب"}\n` +
     `💰 ${fmtPrice(+order.final_price)}\n\n` +
     `⏳ يقوم الأدمن الآن بالتحقق من الدفع.\n` +
@@ -1101,7 +1101,7 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
 
   await send(ADMIN_TG_ID,
-    `💳 <b>عميل أكد الدفع!</b>\n\n` +
+    `💳 <b>عميل أفاد بإتمام الدفع — بانتظار تحقق الإدارة</b>\n\n` +
     `👤 ${clientName}\n` +
     `📦 ${order.packages?.name || "طلب"}\n` +
     `🎮 ${order.packages?.games?.name || "-"}\n` +

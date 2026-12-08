@@ -2887,11 +2887,10 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
         return;
       }
 
-      const { data: publicUrl } = supabase.storage.from("payment-proofs").getPublicUrl(storagePath);
-
+      // Store the private object path, never a public URL. Admins create short-lived signed URLs.
       // Conditional owner + status filter prevents writing a proof to another user's or processed order.
       const { data: updatedOrder, error: updateError } = await supabase.from("orders").update({
-        payment_proof_url: publicUrl.publicUrl,
+        payment_proof_url: storagePath,
         status: "new",
       })
         .eq("id", orderId)

@@ -53,18 +53,9 @@ const TestimonialsSection = () => {
 
   const getClientName = (r: Rating) => r.client?.first_name || (r.client?.username ? `@${r.client.username}` : "عميل");
 
-  const placeholders = [
-    { name: "أحمد", rating: 5, comment: "خدمة ممتازة وسريعة جداً! وصلت للرانك المطلوب في أقل من يوم 🔥", game: "Brawl Stars" },
-    { name: "محمد", rating: 5, comment: "أفضل خدمة تعزيز جربتها، الفريق محترف والأسعار معقولة", game: "Mobile Legends" },
-    { name: "سارة", rating: 5, comment: "تجربة رائعة! الدعم الفني متاح 24/7 وساعدوني في كل شيء", game: "Clash of Clans" },
-    { name: "خالد", rating: 4, comment: "سرعة في التنفيذ وأمان كامل على الحساب، أنصح الجميع", game: "PUBG Mobile" },
-    { name: "يوسف", rating: 5, comment: "وصلت ميثيك في موبايل ليجندز خلال يومين فقط! شكراً XproBOOST", game: "Mobile Legends" },
-    { name: "عمر", rating: 5, comment: "تعامل راقي جداً وأسعار منافسة، حجزت ثاني طلب مباشرة", game: "Clash Royale" },
-  ];
+  const displayItems = ratings.map(r => ({ name: getClientName(r), rating: r.rating, comment: r.comment || "", game: "" }));
 
-  const displayItems = ratings.length > 0
-    ? ratings.map(r => ({ name: getClientName(r), rating: r.rating, comment: r.comment || "", game: "" }))
-    : placeholders;
+  if (displayItems.length === 0) return null;
 
   return (
     <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-20">
@@ -89,11 +80,11 @@ const TestimonialsSection = () => {
             ))}
           </div>
           <span className="font-display text-2xl font-bold text-foreground">
-            {stats.total > 0 ? stats.avg : "4.9"}
+            {stats.total > 0 ? stats.avg : "—"}
           </span>
           <div className="h-6 w-px bg-border/50" />
           <span className="text-muted-foreground text-sm">
-            {stats.total > 0 ? `${stats.total} تقييم` : "+500 تقييم"}
+            {stats.total > 0 ? `${stats.total} تقييم` : "لا توجد تقييمات كافية"}
           </span>
           <div className="flex items-center gap-1 text-green-500 text-xs">
             <Shield className="h-3.5 w-3.5" />

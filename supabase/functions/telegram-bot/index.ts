@@ -2428,9 +2428,11 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
-  // Withdraw details flow
+  // Legacy withdrawal conversations are stopped without creating requests or reserving funds.
   if (state.step === "withdraw_details") {
-    await submitWithdrawRequest(chatId, text);
+    await clearPersistedState(chatId);
+    delete userStates[chatId];
+    await send(chatId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز أي مبلغ.", backBtn("menu_wallet"));
     return;
   }
 

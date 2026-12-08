@@ -21,16 +21,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install and resolve patched dependencies
+      - name: Regenerate a clean lockfile
         run: |
-          npm install --ignore-scripts --no-audit --no-fund
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm audit fix --ignore-scripts --no-fund
           npm audit
-      - name: Build and regenerate the Supabase MCP bundle
+      - name: Install exact locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build, test, and regenerate the Supabase MCP bundle
         env:
           VITE_SUPABASE_PROJECT_ID: epcohvyaqpooomyjxato
         run: |
           npm run build
+          npm test
       - name: Commit dependency and generated bundle updates
         run: |
           if git diff --quiet -- package.json package-lock.json supabase/functions/mcp/index.ts; then

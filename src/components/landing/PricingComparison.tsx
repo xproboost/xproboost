@@ -19,7 +19,7 @@ const fadeUp = {
 interface PackageInfo {
   gameId: string;
   gameName: string;
-  services: { name: string; price: number; type: string }[];
+  services: { name: string; price: number }[];
 }
 
 const catalogNotes = [
@@ -74,7 +74,6 @@ const PricingComparison = () => {
           .map((service) => ({
             name: service.name,
             price: Number(service.base_price),
-            type: service.service_type,
           })),
       }));
 

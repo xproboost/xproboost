@@ -1,39 +1,21 @@
 -- Atomic client confirmation and booster earnings settlement.
--- Every order completion, wallet credit, gamification update, and earning ledger row
--- commits or rolls back as one database transaction.
+-- Extend the existing append-only wallet ledger so order earnings and withdrawals
+-- share one financial source of truth.
 
-CREATE TABLE IF NOT EXISTS private.booster_earning_entries (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  order_id uuid NOT NULL UNIQUE REFERENCES public.orders(id),
-  wallet_id uuid NOT NULL REFERENCES public.wallets(id),
-  bot_user_id uuid NOT NULL REFERENCES public.bot_users(id),
-  amount numeric NOT NULL CHECK (amount >= 0 AND amount < 1000000000),
-  request_id uuid NOT NULL UNIQUE,
-  balance_after numeric NOT NULL,
-  created_by uuid,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
+ALTER TABLE private.wallet_ledger_entries
+  DROP CONSTRAINT IF EXISTS wallet_ledger_entries_reference_id_fkey;
 
-ALTER TABLE private.booster_earning_entries ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE private.booster_earning_entries FROM PUBLIC, anon, authenticated;
+ALTER TABLE private.wallet_ledger_entries
+  DROP CONSTRAINT IF EXISTS wallet_ledger_entries_event_type_check;
 
-CREATE OR REPLACE FUNCTION private.reject_booster_earning_mutation()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = ''
-AS $function$
-BEGIN
-  RAISE EXCEPTION 'booster earning entries are append-only'
-    USING ERRCODE = '55000';
-END;
-$function$;
-
-DROP TRIGGER IF EXISTS booster_earning_entries_immutable
-  ON private.booster_earning_entries;
-
-CREATE TRIGGER booster_earning_entries_immutable
-BEFORE UPDATE OR DELETE ON private.booster_earning_entries
-FOR EACH ROW EXECUTE FUNCTION private.reject_booster_earning_mutation();
+ALTER TABLE private.wallet_ledger_entries
+  ADD CONSTRAINT wallet_ledger_entries_event_type_check
+  CHECK (event_type IN (
+    'withdrawal_reserved',
+    'withdrawal_paid',
+    'withdrawal_released',
+    'booster_earning'
+  ));
 
 CREATE OR REPLACE FUNCTION public.confirm_order_completion(
   _order_id uuid,
@@ -49,9 +31,10 @@ DECLARE
   v_auth_uid uuid := auth.uid();
   v_order public.orders%ROWTYPE;
   v_wallet public.wallets%ROWTYPE;
-  v_existing private.booster_earning_entries%ROWTYPE;
+  v_existing private.wallet_ledger_entries%ROWTYPE;
   v_balance_after numeric;
   v_linked_count integer;
+  v_ledger_key text;
 BEGIN
   IF _order_id IS NULL OR _request_id IS NULL OR _actor_bot_user_id IS NULL THEN
     RAISE EXCEPTION 'Order, request, and actor ids are required'
@@ -89,22 +72,25 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  v_ledger_key := 'order:' || _order_id::text || ':booster_earning';
+
   -- A retry after a successful commit must never credit the wallet again.
   SELECT *
     INTO v_existing
-  FROM private.booster_earning_entries AS e
-  WHERE e.order_id = _order_id;
+  FROM private.wallet_ledger_entries AS le
+  WHERE le.idempotency_key = v_ledger_key;
 
   IF FOUND THEN
-    IF v_existing.bot_user_id <> v_order.assigned_booster_id THEN
-      RAISE EXCEPTION 'Existing earning record does not match assigned booster'
+    IF v_existing.bot_user_id <> v_order.assigned_booster_id
+       OR v_existing.reference_id <> _order_id THEN
+      RAISE EXCEPTION 'Existing earning ledger entry does not match order'
         USING ERRCODE = '55000';
     END IF;
 
     RETURN jsonb_build_object(
       'order_id', _order_id,
       'status', 'completed',
-      'earning_id', v_existing.id,
+      'ledger_entry_id', v_existing.id,
       'amount', v_existing.amount,
       'already_processed', true
     );
@@ -162,12 +148,15 @@ BEGIN
   WHERE id = v_wallet.id
   RETURNING balance INTO v_balance_after;
 
-  INSERT INTO private.booster_earning_entries (
-    order_id, wallet_id, bot_user_id, amount, request_id, balance_after, created_by
+  INSERT INTO private.wallet_ledger_entries (
+    wallet_id, bot_user_id, event_type, amount, reserved_delta,
+    balance_after, reserved_after, reference_type, reference_id,
+    idempotency_key, created_by
   )
   VALUES (
-    _order_id, v_wallet.id, v_order.assigned_booster_id,
-    v_order.booster_profit, _request_id, v_balance_after, v_auth_uid
+    v_wallet.id, v_order.assigned_booster_id, 'booster_earning',
+    v_order.booster_profit, 0, v_balance_after, v_wallet.pending_withdrawal,
+    'order', _order_id, v_ledger_key, v_auth_uid
   );
 
   INSERT INTO public.booster_gamification (

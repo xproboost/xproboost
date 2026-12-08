@@ -1,4 +1,5 @@
 name: Supabase Local Database Tests
+# Runs against a disposable local database; never connects to production.
 
 on:
   pull_request:

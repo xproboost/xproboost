@@ -60,16 +60,8 @@ const RecentOrders = () => {
     return () => clearInterval(timer);
   }, [orders.length]);
 
-  // Placeholders if no real orders
-  const placeholders: RecentOrder[] = [
-    { id: "1", status: "completed", final_price: 25, created_at: new Date().toISOString(), gameName: "Brawl Stars", packageName: "رفع كؤوس 500", serviceType: "trophy_push" },
-    { id: "2", status: "completed", final_price: 40, created_at: new Date().toISOString(), gameName: "Mobile Legends: Bang Bang", packageName: "رفع رتبة ميثيك", serviceType: "rank_boost" },
-    { id: "3", status: "completed", final_price: 15, created_at: new Date().toISOString(), gameName: "Clash of Clans", packageName: "شحن جواهر", serviceType: "top_up" },
-    { id: "4", status: "completed", final_price: 35, created_at: new Date().toISOString(), gameName: "PUBG Mobile", packageName: "رفع مستوى", serviceType: "level_boost" },
-    { id: "5", status: "completed", final_price: 20, created_at: new Date().toISOString(), gameName: "Clash Royale", packageName: "دفع كؤوس", serviceType: "trophy_push" },
-  ];
-
-  const displayOrders = orders.length > 0 ? orders : placeholders;
+  if (orders.length === 0) return null;
+  const displayOrders = orders;
   const current = displayOrders[visibleIndex % displayOrders.length];
 
   const timeAgo = (dateStr: string) => {

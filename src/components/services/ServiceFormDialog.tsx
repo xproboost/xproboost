@@ -109,6 +109,19 @@ export default function ServiceFormDialog({ open, onOpenChange, editing, games, 
       toast({ title: "خطأ", description: "يرجى ملء اللعبة واسم الخدمة", variant: "destructive" });
       return;
     }
+    if (!Number.isFinite(form.base_price) || form.base_price <= 0
+      || !Number.isFinite(form.min_price) || form.min_price < 0
+      || (form.max_price > 0 && form.max_price < form.min_price)
+      || !Number.isFinite(form.commission_rate) || form.commission_rate < 0 || form.commission_rate > 100
+      || !Number.isFinite(form.difficulty_multiplier) || form.difficulty_multiplier <= 0) {
+      toast({
+        title: "بيانات التسعير غير صحيحة",
+        description: "السعر الأساسي أكبر من صفر، والحدود غير سالبة، والعمولة بين 0 و100%، ومعامل الصعوبة أكبر من صفر.",
+        variant: "destructive",
+      });
+      setStep(1);
+      return;
+    }
     setSaving(true);
     const payload = {
       ...form,

@@ -21,8 +21,7 @@ BEGIN
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES
     (930000001, 'completion_client', 'Completion Client', 'client', v_client),
-    (930000002, 'completion_other', 'Other Client', 'client', v_other_client)
-  ;
+    (930000002, 'completion_other', 'Other Client', 'client', v_other_client);
 
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type)
   VALUES (930000003, 'completion_booster', 'Completion Booster', 'booster')
@@ -47,9 +46,9 @@ SELECT ok(
 );
 
 SELECT ok(
-  NOT has_table_privilege('authenticated', 'private.booster_earning_entries', 'SELECT')
-  AND NOT has_table_privilege('authenticated', 'private.booster_earning_entries', 'INSERT'),
-  'earning ledger is inaccessible to browser roles'
+  NOT has_table_privilege('authenticated', 'private.wallet_ledger_entries', 'SELECT')
+  AND NOT has_table_privilege('authenticated', 'private.wallet_ledger_entries', 'INSERT'),
+  'financial ledger is inaccessible to browser roles'
 );
 
 SET LOCAL ROLE authenticated;
@@ -82,7 +81,7 @@ RESET ROLE;
 SELECT is((SELECT status FROM public.orders WHERE id='40000000-0000-4000-8000-000000000001'), 'completed', 'order status changes in the same transaction');
 SELECT is((SELECT balance FROM public.wallets WHERE bot_user_id=(SELECT id FROM public.bot_users WHERE username='completion_booster')), 12.50::numeric, 'booster wallet receives stored profit exactly');
 SELECT is((SELECT total_earned FROM public.wallets WHERE bot_user_id=(SELECT id FROM public.bot_users WHERE username='completion_booster')), 12.50::numeric, 'wallet total earned increases with settlement');
-SELECT is((SELECT count(*)::integer FROM private.booster_earning_entries WHERE order_id='40000000-0000-4000-8000-000000000001'), 1, 'one earning ledger row is written per order');
+SELECT is((SELECT count(*)::integer FROM private.wallet_ledger_entries WHERE event_type='booster_earning' AND reference_id='40000000-0000-4000-8000-000000000001'), 1, 'one unified ledger entry is written per order');
 SELECT is((SELECT total_orders_completed FROM public.booster_gamification WHERE bot_user_id=(SELECT id FROM public.bot_users WHERE username='completion_booster')), 1, 'gamification completion count increments');
 SELECT is((SELECT total_earnings FROM public.booster_gamification WHERE bot_user_id=(SELECT id FROM public.bot_users WHERE username='completion_booster')), 12.50::numeric, 'gamification earnings match wallet settlement');
 
@@ -100,13 +99,13 @@ SELECT is(
 RESET ROLE;
 
 SELECT is((SELECT balance FROM public.wallets WHERE bot_user_id=(SELECT id FROM public.bot_users WHERE username='completion_booster')), 12.50::numeric, 'retry leaves wallet balance unchanged');
-SELECT is((SELECT count(*)::integer FROM private.booster_earning_entries WHERE order_id='40000000-0000-4000-8000-000000000001'), 1, 'retry leaves one earning ledger row');
+SELECT is((SELECT count(*)::integer FROM private.wallet_ledger_entries WHERE event_type='booster_earning' AND reference_id='40000000-0000-4000-8000-000000000001'), 1, 'retry leaves one earning ledger entry');
 
 SELECT throws_ok(
-  $$UPDATE private.booster_earning_entries SET amount=99 WHERE order_id='40000000-0000-4000-8000-000000000001'$$,
+  $$UPDATE private.wallet_ledger_entries SET amount=99 WHERE id=(SELECT id FROM private.wallet_ledger_entries WHERE event_type='booster_earning' AND reference_id='40000000-0000-4000-8000-000000000001')$$,
   '55000',
-  'booster earning entries are append-only',
-  'earning ledger cannot be updated'
+  'wallet ledger entries are append-only',
+  'financial ledger cannot be updated'
 );
 
 SELECT * FROM finish();

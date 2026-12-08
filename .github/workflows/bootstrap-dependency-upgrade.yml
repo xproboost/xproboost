@@ -27,6 +27,8 @@ jobs:
           npm audit fix --ignore-scripts --no-fund
           npm audit
       - name: Build and regenerate the Supabase MCP bundle
+        env:
+          VITE_SUPABASE_PROJECT_ID: epcohvyaqpooomyjxato
         run: |
           npm run build
       - name: Commit dependency and generated bundle updates

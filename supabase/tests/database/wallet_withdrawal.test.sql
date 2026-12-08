@@ -4,29 +4,29 @@
 BEGIN;
 SELECT plan(24);
 
-DO $$
+DO '
 DECLARE
-  v_user_id uuid := '10000000-0000-4000-8000-000000000001';
-  v_admin_id uuid := '10000000-0000-4000-8000-000000000002';
+  v_user_id uuid := ''10000000-0000-4000-8000-000000000001'';
+  v_admin_id uuid := ''10000000-0000-4000-8000-000000000002'';
   v_bot_user_id uuid;
 BEGIN
   INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   VALUES
-    (v_user_id, 'authenticated', 'authenticated', 'wallet-test-user@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_admin_id, 'authenticated', 'authenticated', 'wallet-test-admin@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+    (v_user_id, ''authenticated'', ''authenticated'', ''wallet-test-user@example.invalid'', '''', now(), ''{}''::jsonb, ''{}''::jsonb, now(), now()),
+    (v_admin_id, ''authenticated'', ''authenticated'', ''wallet-test-admin@example.invalid'', '''', now(), ''{}''::jsonb, ''{}''::jsonb, now(), now());
 
   INSERT INTO public.user_roles (user_id, role)
-  VALUES (v_user_id, 'booster'::public.app_role), (v_admin_id, 'admin'::public.app_role)
+  VALUES (v_user_id, ''booster''::public.app_role), (v_admin_id, ''admin''::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
 
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
-  VALUES (910000001, 'wallet_test_booster', 'Wallet Test', 'booster', v_user_id)
+  VALUES (910000001, ''wallet_test_booster'', ''Wallet Test'', ''booster'', v_user_id)
   RETURNING id INTO v_bot_user_id;
 
   INSERT INTO public.wallets (bot_user_id, balance, total_earned, total_withdrawn, pending_withdrawal)
   VALUES (v_bot_user_id, 100, 100, 0, 0);
 END;
-$$;
+';
 
 SELECT ok(
   has_function_privilege('authenticated', 'public.request_withdrawal(uuid,numeric,text,text)', 'EXECUTE')
@@ -57,7 +57,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
 SELECT throws_ok(
-  $SELECT public.request_withdrawal('20000000-0000-4000-8000-000000000099', 10, 'instapay', 'admin-test')$,
+  'SELECT public.request_withdrawal(''20000000-0000-4000-8000-000000000099'', 10, ''instapay'', ''admin-test'')',
   '42501',
   NULL,
   'non-booster cannot create withdrawal requests'
@@ -108,28 +108,28 @@ SELECT is(
 );
 
 SELECT throws_ok(
-  $$SELECT public.request_withdrawal('20000000-0000-4000-8000-000000000001', 30, 'instapay', 'wallet-test-account')$$,
+  'SELECT public.request_withdrawal(''20000000-0000-4000-8000-000000000001'', 30, ''instapay'', ''wallet-test-account'')',
   '23505',
   NULL,
   'same idempotency key cannot be reused with a different payload'
 );
 
 SELECT throws_ok(
-  $$SELECT public.request_withdrawal('20000000-0000-4000-8000-000000000003', 70, 'instapay', 'wallet-test-account')$$,
+  'SELECT public.request_withdrawal(''20000000-0000-4000-8000-000000000003'', 70, ''instapay'', ''wallet-test-account'')',
   '22023',
   NULL,
   'request above available balance is rejected'
 );
 
 SELECT throws_ok(
-  $$SELECT public.request_withdrawal('20000000-0000-4000-8000-000000000004', 0, 'instapay', 'wallet-test-account')$$,
+  'SELECT public.request_withdrawal(''20000000-0000-4000-8000-000000000004'', 0, ''instapay'', ''wallet-test-account'')',
   '22023',
   NULL,
   'zero withdrawal is rejected'
 );
 
 SELECT throws_ok(
-  $$SELECT public.process_withdrawal((SELECT id FROM public.withdraw_requests WHERE request_id='20000000-0000-4000-8000-000000000001'), 'approve', 'test')$$,
+  'SELECT public.process_withdrawal((SELECT id FROM public.withdraw_requests WHERE request_id=''20000000-0000-4000-8000-000000000001''), ''approve'', ''test'')',
   '42501',
   NULL,
   'non-admin cannot process withdrawal'
@@ -230,7 +230,7 @@ SELECT is(
 );
 
 SELECT throws_ok(
-  $$UPDATE private.wallet_ledger_entries SET amount = 1 WHERE id = (SELECT id FROM private.wallet_ledger_entries LIMIT 1)$$,
+  'UPDATE private.wallet_ledger_entries SET amount = 1 WHERE id = (SELECT id FROM private.wallet_ledger_entries LIMIT 1)',
   '55000',
   'wallet ledger entries are append-only',
   'ledger rows cannot be updated'

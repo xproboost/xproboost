@@ -26,6 +26,7 @@ jobs:
           rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm audit fix --ignore-scripts --no-fund
+          npm audit fix --ignore-scripts --no-fund
           npm audit
       - name: Install exact locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund

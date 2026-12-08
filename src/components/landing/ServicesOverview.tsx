@@ -47,7 +47,7 @@ const ServicesOverview = ({ onScrollToOrder }: ServicesOverviewProps) => (
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 backdrop-blur-sm mb-2 sm:mb-3">
           <Sparkles className="h-3 w-3 text-primary" />
-          <span className="text-[10px] sm:text-xs font-bold text-primary font-display">+50 خدمة احترافية</span>
+          <span className="text-[10px] sm:text-xs font-bold text-primary font-display">خدمات متنوعة للاعبين</span>
         </div>
         <h2 className="font-display text-2xl sm:text-4xl md:text-5xl font-bold mb-1 sm:mb-2 drop-shadow-2xl">
           خدماتنا <span className="text-primary text-glow-strong">المتكاملة</span>

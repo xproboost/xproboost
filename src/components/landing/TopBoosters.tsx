@@ -49,16 +49,8 @@ const TopBoosters = () => {
   }, []);
 
 
-  // Placeholders if no real data
-  const placeholders: TopBooster[] = [
-    { id: "1", name: "أحمد", username: "ahmad_pro", completedOrders: 156, avgRating: 4.9, totalRatings: 89, badge: "diamond", level: 15 },
-    { id: "2", name: "خالد", username: "khalid_boost", completedOrders: 120, avgRating: 4.8, totalRatings: 65, badge: "platinum", level: 12 },
-    { id: "3", name: "يوسف", username: "youssef_ml", completedOrders: 98, avgRating: 4.7, totalRatings: 52, badge: "gold", level: 10 },
-    { id: "4", name: "عمر", username: "omar_bs", completedOrders: 75, avgRating: 4.6, totalRatings: 40, badge: "gold", level: 8 },
-  ];
-
-  const display = boosters.length > 0 && boosters.some(b => b.completedOrders > 0 || b.totalRatings > 0)
-    ? boosters : placeholders;
+  const display = boosters.filter(b => b.completedOrders > 0 || b.totalRatings > 0);
+  if (display.length === 0) return null;
 
   return (
     <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-16">

@@ -1,102 +1,66 @@
-import { useEffect, useRef, useState } from "react";
-import { motion, useInView } from "framer-motion";
-import { Users, CheckCircle, Trophy, MessageCircle, Gamepad2, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Users, CheckCircle, Star, Gamepad2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface StatData {
-  target: number;
-  prefix: string;
+  value: number;
   suffix: string;
   label: string;
   icon: React.ComponentType<any>;
 }
 
-const AnimatedCounter = ({ target, prefix, suffix, duration = 2 }: { target: number; prefix: string; suffix: string; duration?: number }) => {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-50px" });
-
-  useEffect(() => {
-    if (!isInView) return;
-    const steps = 60;
-    const increment = target / steps;
-    let current = 0;
-    const timer = setInterval(() => {
-      current += increment;
-      if (current >= target) {
-        setCount(target);
-        clearInterval(timer);
-      } else {
-        setCount(Math.floor(current));
-      }
-    }, (duration * 1000) / steps);
-    return () => clearInterval(timer);
-  }, [isInView, target, duration]);
-
-  const formatNum = (n: number) => {
-    if (n >= 1000) return n.toLocaleString("en-US");
-    return String(n);
-  };
-
-  return (
-    <div ref={ref} className="font-display text-2xl md:text-4xl font-bold text-foreground">
-      {prefix}{formatNum(count)}{suffix}
-    </div>
-  );
-};
-
 const StatsBar = () => {
-  const [stats, setStats] = useState<StatData[]>([
-    { target: 5000, prefix: "+", suffix: "", label: "عميل سعيد", icon: Users },
-    { target: 12000, prefix: "+", suffix: "", label: "طلب مكتمل", icon: CheckCircle },
-    { target: 99, prefix: "", suffix: "%", label: "نسبة نجاح", icon: Trophy },
-    { target: 12, prefix: "", suffix: "+", label: "لعبة مدعومة", icon: Gamepad2 },
-  ]);
+  const [stats, setStats] = useState<StatData[]>([]);
 
   useEffect(() => {
+    let active = true;
     const fetchStats = async () => {
       const { data, error } = await supabase.rpc("get_landing_stats");
-      if (error || !data) return;
-      const s = data as Record<string, number>;
-      const totalOrders = Number(s.total_orders ?? 0);
-      const totalClients = Number(s.total_clients ?? 0);
-      const totalGames = Number(s.total_games ?? 0);
-      const avgRating = Number(s.avg_rating ?? 0);
-
-      setStats([
-        { target: totalClients > 10 ? totalClients : 5000, prefix: "+", suffix: "", label: "عميل سعيد", icon: Users },
-        { target: totalOrders > 10 ? totalOrders : 12000, prefix: "+", suffix: "", label: "طلب مكتمل", icon: CheckCircle },
-        { target: avgRating > 0 ? Math.round(avgRating * 20) : 99, prefix: "", suffix: "%", label: "رضا العملاء", icon: Star },
-        { target: totalGames > 0 ? totalGames : 12, prefix: "", suffix: "+", label: "لعبة مدعومة", icon: Gamepad2 },
-      ]);
+      if (!active || error || !data) return;
+      const values = data as Record<string, number>;
+      const clients = Number(values.total_clients ?? 0);
+      const orders = Number(values.total_orders ?? 0);
+      const games = Number(values.total_games ?? 0);
+      const rating = Number(values.avg_rating ?? 0);
+      const actual: StatData[] = [];
+      if (clients > 0) actual.push({ value: clients, suffix: "+", label: "عميل", icon: Users });
+      if (orders > 0) actual.push({ value: orders, suffix: "+", label: "طلب مسجل", icon: CheckCircle });
+      if (rating > 0) actual.push({ value: rating, suffix: " / 5", label: "متوسط التقييم", icon: Star });
+      if (games > 0) actual.push({ value: games, suffix: "", label: "لعبة متاحة", icon: Gamepad2 });
+      setStats(actual);
     };
     fetchStats();
+    return () => { active = false; };
   }, []);
 
+  if (stats.length === 0) return null;
 
   return (
-    <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 mb-16">
+    <section className="relative z-10 mx-auto mb-16 max-w-6xl px-4 sm:px-6" aria-label="إحصاءات المنصة">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        className="glass-card rounded-2xl border-glow p-6 md:p-10"
+        className="glass-card rounded-2xl border-glow p-6 md:p-9"
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-          {stats.map((s, i) => (
+        <div className={`grid grid-cols-2 gap-6 ${stats.length >= 3 ? "md:grid-cols-4" : "md:grid-cols-2"}`}>
+          {stats.map((stat, index) => (
             <motion.div
-              key={s.label}
-              initial={{ opacity: 0, scale: 0.8 }}
-              whileInView={{ opacity: 1, scale: 1 }}
+              key={stat.label}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: i * 0.1, duration: 0.4 }}
-              className="text-center group"
+              transition={{ delay: index * 0.08 }}
+              className="text-center"
             >
-              <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-primary/10 mb-3 group-hover:bg-primary/20 transition-colors">
-                <s.icon className="h-6 w-6 text-primary" />
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
+                <stat.icon className="h-5 w-5 text-primary" />
               </div>
-              <AnimatedCounter target={s.target} prefix={s.prefix} suffix={s.suffix} />
-              <div className="text-xs sm:text-sm text-muted-foreground mt-1 font-medium">{s.label}</div>
+              <div className="font-display text-2xl font-bold text-foreground md:text-3xl" dir="ltr">
+                {stat.value.toLocaleString("en-US")}{stat.suffix}
+              </div>
+              <div className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{stat.label}</div>
             </motion.div>
           ))}
         </div>

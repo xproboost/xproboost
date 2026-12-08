@@ -51,7 +51,7 @@ BEGIN
   INSERT INTO public.orders (
     id, bot_user_id, package_id, assigned_booster_id, status, booster_profit
   )
-  SELECT v_unstarted_order, id, v_package, v_booster, 'new', 5
+  SELECT v_unstarted_order, id, v_package, NULL, 'new', 5
   FROM public.bot_users WHERE linked_auth_user_id = v_client;
 
   INSERT INTO public.orders (
@@ -96,8 +96,11 @@ SELECT throws_ok(
   'booster cannot complete an order directly'
 );
 SELECT lives_ok(
-  $$UPDATE public.orders SET status='in_progress' WHERE id='40000000-0000-4000-8000-000000000002'$$,
-  'assigned booster can start their new order'
+  $UPDATE public.orders
+    SET assigned_booster_id=(SELECT id FROM public.bot_users WHERE username='completion_booster'),
+        status='in_progress'
+    WHERE id='40000000-0000-4000-8000-000000000002'$,
+  'booster can atomically claim an unassigned new order and start it'
 );
 RESET ROLE;
 

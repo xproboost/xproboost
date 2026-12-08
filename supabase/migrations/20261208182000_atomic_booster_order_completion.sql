@@ -199,3 +199,69 @@ REVOKE ALL ON FUNCTION public.confirm_order_completion(uuid, uuid, uuid)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.confirm_order_completion(uuid, uuid, uuid)
   TO authenticated, service_role;
+
+
+-- Prevent authenticated clients/boosters from bypassing the order lifecycle
+-- through direct PostgREST UPDATE calls. Trusted RPCs and service-role edge
+-- functions remain the only paths for delivery and financial completion.
+CREATE OR REPLACE FUNCTION private.guard_order_status_transition()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $function$
+DECLARE
+  v_user_id uuid := auth.uid();
+BEGIN
+  IF NEW.status IS NOT DISTINCT FROM OLD.status THEN
+    RETURN NEW;
+  END IF;
+
+  -- SECURITY DEFINER settlement RPCs run as their owner; trusted edge functions
+  -- run with service_role. Both have dedicated validation before updating status.
+  IF current_user IN ('postgres', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authenticated order transition required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF public.has_role(v_user_id, 'admin'::public.app_role)
+     OR public.has_role(v_user_id, 'employee'::public.app_role) THEN
+    IF NEW.status IN ('delivered', 'completed') THEN
+      RAISE EXCEPTION 'Delivery and completion must use their verified workflows'
+        USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  -- Boosters may only start their own assigned new order. They cannot alter
+  -- price, profit, ownership, notes, assignment, or jump to delivered/completed.
+  IF OLD.status = 'new'
+     AND NEW.status = 'in_progress'
+     AND NEW.assigned_booster_id IS NOT DISTINCT FROM OLD.assigned_booster_id
+     AND (to_jsonb(NEW) - 'status') = (to_jsonb(OLD) - 'status')
+     AND EXISTS (
+       SELECT 1
+       FROM public.bot_users AS bu
+       WHERE bu.id = NEW.assigned_booster_id
+         AND bu.linked_auth_user_id = v_user_id
+         AND bu.user_type = 'booster'
+         AND bu.is_blocked = false
+     ) THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Order transition is not permitted for this user'
+    USING ERRCODE = '42501';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.guard_order_status_transition()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS guard_order_status_transition ON public.orders;
+CREATE TRIGGER guard_order_status_transition
+BEFORE UPDATE OF status ON public.orders
+FOR EACH ROW EXECUTE FUNCTION private.guard_order_status_transition();

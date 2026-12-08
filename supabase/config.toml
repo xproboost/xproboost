@@ -1,3 +1,8 @@
+# Both functions disable platform JWT verification because they implement
+# their own endpoint-specific authentication:
+# - telegram-bot validates Telegram's webhook secret or a user JWT + database role.
+# - ai-engine validates a user JWT and requires the admin role.
+# Keep the handler-level checks in place whenever verify_jwt is false.
 project_id = "epcohvyaqpooomyjxato"
 
 [functions.telegram-bot]

@@ -102,103 +102,19 @@ const WalletPage = () => {
   };
 
     const handleTopUp = async () => {
-    toast({ title: "إضافة الرصيد متوقفة مؤقتًا", description: "لا يمكن تسجيل حركة مالية بأمان قبل وجود سجل معاملات ذري يمنع التكرار ويوثق السبب والمنفذ.", variant: "destructive" });
-    return;
-    if (!topUpSelectedUser || !topUpAmount || Number(topUpAmount) <= 0) {
-      toast({ title: "خطأ", description: "اختر مستخدم وأدخل مبلغ صحيح", variant: "destructive" });
-      return;
-    }
-
-    setTopUpLoading(true);
-    try {
-      const amount = Number(topUpAmount);
-      const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", topUpSelectedUser.id).maybeSingle();
-
-      if (wallet) {
-        await supabase.from("wallets").update({
-          balance: Number(wallet.balance) + amount,
-          total_earned: Number(wallet.total_earned) + amount,
-        }).eq("id", wallet.id);
-      } else {
-        await supabase.from("wallets").insert({
-          bot_user_id: topUpSelectedUser.id,
-          balance: amount,
-          total_earned: amount,
-        });
-      }
-
-      // Send Telegram notification
-      if (topUpSelectedUser.telegram_id) {
-        const reasonText = topUpReason ? `\n📝 السبب: ${topUpReason}` : "";
-        await supabase.functions.invoke("telegram-bot", {
-          body: {
-            action: "notify",
-            telegram_id: topUpSelectedUser.telegram_id,
-            message: `🎁 <b>تم إضافة رصيد لمحفظتك!</b>\n\n💰 المبلغ: $${amount.toFixed(2)}${reasonText}\n\n✨ يمكنك استخدام رصيدك في الطلبات القادمة!`,
-          },
-        });
-      }
-
-      toast({ title: "تم بنجاح", description: `تم إضافة $${amount.toFixed(2)} لمحفظة ${topUpSelectedUser.first_name || topUpSelectedUser.username}` });
-      setTopUpOpen(false);
-      setTopUpAmount("");
-      setTopUpReason("");
-      setTopUpSelectedUser(null);
-      setTopUpSearch("");
-      fetchData();
-    } catch (err) {
-      toast({ title: "خطأ", description: "حدث خطأ أثناء إضافة الرصيد", variant: "destructive" });
-    } finally {
-      setTopUpLoading(false);
-    }
+    toast({
+      title: "إضافة الرصيد متوقفة مؤقتًا",
+      description: "يلزم تنفيذ الشحن عبر سجل معاملات ذري يمنع التكرار ويوثق السبب والمنفذ.",
+      variant: "destructive",
+    });
   };
 
-  const handleWithdrawal = async (requestId: string, newStatus: string) => {
-    toast({ title: "معالجة السحب متوقفة مؤقتًا", description: "تغيير حالة السحب وتحديث المحفظة يجب أن يحدثا داخل معاملة قاعدة بيانات واحدة لمنع الخصم أو الإضافة المكررة.", variant: "destructive" });
-    return;
-    const request = withdrawals.find(w => w.id === requestId);
-    if (!request) return;
-
-    if (newStatus === "approved") {
-      const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", request.bot_user_id).maybeSingle();
-      if (wallet) {
-        await supabase.from("wallets").update({
-          total_withdrawn: Number(wallet.total_withdrawn) + Number(request.amount),
-          pending_withdrawal: Math.max(0, Number(wallet.pending_withdrawal) - Number(request.amount)),
-          balance: Math.max(0, Number(wallet.balance)),
-        }).eq("id", wallet.id);
-      }
-    } else if (newStatus === "rejected") {
-      const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", request.bot_user_id).maybeSingle();
-      if (wallet) {
-        await supabase.from("wallets").update({
-          balance: Number(wallet.balance) + Number(request.amount),
-          pending_withdrawal: Math.max(0, Number(wallet.pending_withdrawal) - Number(request.amount)),
-        }).eq("id", wallet.id);
-      }
-    }
-
-    await supabase.from("withdraw_requests").update({
-      status: newStatus,
-      admin_note: adminNote || null,
-      processed_at: newStatus !== "pending" ? new Date().toISOString() : null,
-    }).eq("id", requestId);
-
-    if (request.bot_users?.telegram_id) {
-      const statusLabel = statusConfig[newStatus]?.label || newStatus;
-      await supabase.functions.invoke("telegram-bot", {
-        body: {
-          action: "notify",
-          telegram_id: request.bot_users.telegram_id,
-          message: `💰 تحديث طلب السحب:\nالمبلغ: $${request.amount}\nالحالة: ${statusLabel}${adminNote ? `\nملاحظة: ${adminNote}` : ""}`,
-        },
-      });
-    }
-
-    toast({ title: "تم التحديث", description: `تم تغيير حالة الطلب إلى: ${statusConfig[newStatus]?.label}` });
-    setSelectedRequest(null);
-    setAdminNote("");
-    fetchData();
+  const handleWithdrawal = async (_requestId: string, _newStatus: string) => {
+    toast({
+      title: "معالجة السحب متوقفة مؤقتًا",
+      description: "يلزم تحديث حالة السحب والمحفظة داخل معاملة قاعدة بيانات واحدة مع منع التكرار.",
+      variant: "destructive",
+    });
   };
 
   const totalBalance = wallets.reduce((s, w) => s + Number(w.balance || 0), 0);
@@ -228,7 +144,7 @@ const WalletPage = () => {
             </Button>
             <Button onClick={() => void fetchData()} variant="outline" className="gap-2" disabled={loading}>
               <RefreshCw className="h-4 w-4" />
-              مزامنة
+              تحديث البيانات
             </Button>
           </div>
         </div>
@@ -314,7 +230,7 @@ const WalletPage = () => {
                 ) : wallets.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                      لا توجد محافظ - اضغط "مزامنة"
+                      لا توجد محافظ مسجلة
                     </TableCell>
                   </TableRow>
                 ) : wallets.map((w) => (
@@ -330,7 +246,7 @@ const WalletPage = () => {
                         setTopUpOpen(true);
                       }}>
                         <Plus className="h-4 w-4 ml-1" />
-                        شحن
+                        متوقف
                       </Button>
                     </TableCell>
                   </TableRow>

@@ -303,6 +303,7 @@ const Orders = () => {
               <SelectItem value="cancelled">ملغي</SelectItem>
             </SelectContent>
           </Select>
+          </div>
         </div>
 
         <Card className="border-border/50 bg-card/80">

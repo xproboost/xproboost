@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS private.wallet_ledger_entries (
   balance_after numeric(14,2) NOT NULL,
   reserved_after numeric(14,2) NOT NULL,
   reference_type text NOT NULL,
-  reference_id uuid NOT NULL,
+  reference_id uuid NOT NULL REFERENCES public.withdraw_requests(id),
   idempotency_key text NOT NULL UNIQUE,
   created_by uuid,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -74,6 +74,10 @@ DECLARE
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
+  END IF;
+
+  IF NOT public.has_role(v_user_id, 'booster'::public.app_role) THEN
+    RAISE EXCEPTION 'Booster role required' USING ERRCODE = '42501';
   END IF;
 
   IF _request_id IS NULL THEN
@@ -205,7 +209,7 @@ BEGIN
     RAISE EXCEPTION 'Administrator role required' USING ERRCODE = '42501';
   END IF;
 
-  IF _withdrawal_id IS NULL OR _decision NOT IN ('approve', 'reject') THEN
+  IF _withdrawal_id IS NULL OR _decision IS NULL OR _decision NOT IN ('approve', 'reject') THEN
     RAISE EXCEPTION 'Invalid withdrawal decision' USING ERRCODE = '22023';
   END IF;
 

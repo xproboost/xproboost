@@ -1419,7 +1419,7 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
     if (booster?.telegram_id && !settlement?.already_processed) {
       const amount = Number(settlement?.amount || 0);
       await send(booster.telegram_id,
-        `💰 <b>تم تأكيد استلام الطلب!</b>\\n\\n✅ تمت إضافة <b>$${amount.toFixed(2)}</b> لمحفظتك.\\n⭐ +100 XP`,
+        `💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>$${amount.toFixed(2)}</b> لمحفظتك.\n⭐ +100 XP`,
         { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
       );
     }
@@ -1427,8 +1427,8 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
 
   await editMsg(chatId, msgId,
     settlement?.already_processed
-      ? `✅ <b>تم تأكيد استلام هذا الطلب مسبقاً.</b>\\n\\nشكراً لاستخدامك XproBOOST.`
-      : `✅ <b>تم تأكيد الاستلام وتسجيل مستحقات المعزز بنجاح!</b>\\n\\nشكراً لاستخدامك XproBOOST.\\n\\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
+      ? `✅ <b>تم تأكيد استلام هذا الطلب مسبقاً.</b>\n\nشكراً لاستخدامك XproBOOST.`
+      : `✅ <b>تم تأكيد الاستلام وتسجيل مستحقات المعزز بنجاح!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
     settlement?.already_processed
       ? { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
       : { inline_keyboard: [

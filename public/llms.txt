@@ -1,14 +1,17 @@
 # XproBOOST
 
-> منصة XproBOOST لتعزيز وشحن الألعاب في الشرق الأوسط — خدمة 24/7، تنفيذ فوري، أسعار تنافسية، ودعم لأشهر الألعاب مع طلب سريع للضيوف بدون تسجيل.
+> منصة عربية لخدمات تعزيز وشحن الألعاب، تتيح استعراض الألعاب والخدمات المتاحة وإنشاء الطلبات ومتابعتها.
 
-XproBOOST is a professional game boosting and top-up platform for popular mobile titles (Brawl Stars, Mobile Legends, Clash of Clans, Clash Royale, PUBG Mobile, Squad Busters, MO.CO). It offers guest checkout, smart order management, booster auctions, and a Telegram bot for live tracking.
+XproBOOST is an Arabic-first gaming services platform. Visitors can browse the currently available game catalog, review service options, create eligible orders, and track order progress through their account. Availability, prices, and delivery status are provided by the live platform rather than assumed from static marketing copy.
 
 ## Pages
 
-- [Home](/): Overview of services, featured games, packages, recent orders, FAQ, and guest order flow.
-- [Login / Sign up](/login): Customer, booster, and partner account access.
+- [Home](https://xproboost.vercel.app/): Overview of the platform and currently available catalog.
+- [Login](https://xproboost.vercel.app/login): Customer, booster, employee, marketer, and administrator sign-in.
+- [Telegram bot](https://t.me/XPROBOOSTBOT): Telegram entry point for supported bot features.
 
-## Optional
+## Notes
 
-- [Telegram bot](https://t.me/XPROBOOSTBOT): Order tracking and live support via Telegram.
+- Catalog availability and pricing may change; use the live site as the source of truth.
+- Private dashboards and account routes require authentication and role authorization.
+- This file describes the platform and does not guarantee service availability or delivery times.

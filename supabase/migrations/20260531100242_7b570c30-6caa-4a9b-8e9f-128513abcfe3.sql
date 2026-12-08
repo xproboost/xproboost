@@ -1,13 +1,6 @@
--- 1) Restrict realtime broadcast/presence channels to authenticated users only.
--- (postgres_changes still gated by underlying table RLS.)
-ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Authenticated users can use realtime" ON realtime.messages;
-CREATE POLICY "Authenticated users can use realtime"
-ON realtime.messages
-FOR SELECT
-TO authenticated
-USING (auth.uid() IS NOT NULL);
+-- Realtime's managed system schema is owned by Supabase. Do not alter
+-- realtime.messages from an application migration. Private application tables
+-- continue to enforce row-level access through their own RLS policies.
 
 -- 2) Restrict sellers' SELECT on marketplace_accounts to listings not yet sold.
 -- After a buyer is assigned, sellers can no longer read account_details from their session.

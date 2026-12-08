@@ -3,7 +3,7 @@
 # - telegram-bot validates Telegram's webhook secret or a user JWT + database role.
 # - ai-engine validates a user JWT and requires the admin role.
 # Keep the handler-level checks in place whenever verify_jwt is false.
-project_id = "epcohvyaqpooomyjxato"
+project_id = "dmwvdyhmcgxzgcxhseur"
 
 [functions.telegram-bot]
 verify_jwt = false

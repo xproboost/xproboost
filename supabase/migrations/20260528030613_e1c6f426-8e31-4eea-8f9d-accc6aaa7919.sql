@@ -371,9 +371,11 @@ END;
 $$;
 
 -- ========== 4. GRANT execute on safe RPCs to anon/authenticated ==========
-GRANT EXECUTE ON FUNCTION public.get_landing_stats() TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_recent_completed_orders(int) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_top_boosters_public(int) TO anon, authenticated;
+-- These public social-proof RPCs were retired because their underlying production
+-- records have not been audited. Keep them unavailable until verified data is approved.
+REVOKE ALL ON FUNCTION public.get_landing_stats() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_recent_completed_orders(int) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_top_boosters_public(int) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_payment_methods() TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.validate_coupon(text, numeric) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.guest_create_order(jsonb) TO anon, authenticated;

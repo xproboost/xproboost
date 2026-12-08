@@ -245,7 +245,7 @@ BEGIN
     _bot_user_id, _package_id, _service.id, _quantity, _selected_modifiers,
     pg_catalog.round(_base_amount + _modifier_amount, 2), _final_price,
     _commission_rate, _commission_amount, _booster_profit,
-    NULLIF(_notes, ''), 'pending_payment', _coupon.code, _coupon_discount,
+    NULLIF(_notes, ''), 'pending_payment', _stored_coupon_code, _coupon_discount,
     _payment_method_id, NULLIF(_guest_name, ''), NULLIF(_guest_contact, '')
   )
   RETURNING id INTO _order_id;

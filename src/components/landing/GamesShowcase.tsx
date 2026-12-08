@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Gamepad2, ArrowLeft, Search, Flame, Sparkles, X, Tag, ArrowDownUp, Zap, Star } from "lucide-react";
+import { Gamepad2, ArrowLeft, Search, Sparkles, X, Tag, ArrowDownUp, Zap, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
@@ -26,7 +26,7 @@ interface GameWithServices {
   serviceCount: number;
   minPrice: number;
   serviceTypes: string[];
-  isPopular: boolean;
+  hasManyServices: boolean;
   isNew: boolean;
 }
 
@@ -37,11 +37,11 @@ const serviceTypeLabels: Record<string, string> = {
   placement: "تصنيف", event: "أحداث",
 };
 
-type FilterKey = "all" | "popular" | "rank_boost" | "top_up" | "farming" | "coaching";
+type FilterKey = "all" | "multi_service" | "rank_boost" | "top_up" | "farming" | "coaching";
 
 const filters: { key: FilterKey; label: string; icon?: React.ReactNode }[] = [
   { key: "all", label: "كل الألعاب" },
-  { key: "popular", label: "الأكثر طلباً", icon: <Flame className="h-3 w-3" /> },
+  { key: "multi_service", label: "خدمات متنوعة", icon: <Sparkles className="h-3 w-3" /> },
   { key: "rank_boost", label: "رفع رتبة" },
   { key: "top_up", label: "شحن" },
   { key: "farming", label: "فارمنج" },
@@ -58,7 +58,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
   const [gamesData, setGamesData] = useState<GameWithServices[]>([]);
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
-  const [sortKey, setSortKey] = useState<"popular" | "price_asc" | "price_desc" | "name" | "newest">("popular");
+  const [sortKey, setSortKey] = useState<"service_count" | "price_asc" | "price_desc" | "name" | "newest">("service_count");
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 0]);
   const [priceBounds, setPriceBounds] = useState<[number, number]>([0, 0]);
 
@@ -69,7 +69,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
 
       const { data: services } = await supabase.from("services").select("game_id, base_price, service_type").eq("is_active", true);
 
-      const result = games.map((g, idx) => {
+      const result = games.map((g) => {
         const gameSvcs = (services || []).filter(s => s.game_id === g.id);
         const types = [...new Set(gameSvcs.map(s => s.service_type))];
         const prices = gameSvcs.map(s => s.base_price).filter(p => p > 0);
@@ -79,7 +79,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
           serviceCount: gameSvcs.length,
           minPrice: prices.length > 0 ? Math.min(...prices) : 0,
           serviceTypes: types.slice(0, 3),
-          isPopular: gameSvcs.length >= 3 || idx < 4,
+          hasManyServices: gameSvcs.length >= 3,
           isNew: ageDays < 30,
         };
       });
@@ -101,7 +101,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
       const q = query.toLowerCase();
       g = g.filter(x => x.name.toLowerCase().includes(q));
     }
-    if (activeFilter === "popular") g = g.filter(x => x.isPopular);
+    if (activeFilter === "multi_service") g = g.filter(x => x.hasManyServices);
     else if (activeFilter !== "all") g = g.filter(x => x.serviceTypes.includes(activeFilter));
     if (priceBounds[1] > 0) {
       g = g.filter(x => x.minPrice === 0 || (x.minPrice >= priceRange[0] && x.minPrice <= priceRange[1]));
@@ -116,9 +116,9 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
         sorted.sort((a, b) => a.name.localeCompare(b.name, "ar")); break;
       case "newest":
         sorted.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)); break;
-      case "popular":
+      case "service_count":
       default:
-        sorted.sort((a, b) => (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0) || b.serviceCount - a.serviceCount);
+        sorted.sort((a, b) => b.serviceCount - a.serviceCount);
     }
     return sorted;
   }, [gamesData, query, activeFilter, sortKey, priceRange, priceBounds]);
@@ -148,10 +148,11 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="ابحث عن لعبة..."
+            aria-label="ابحث عن لعبة"
             className="pr-9 pl-9 h-11 bg-card/60 backdrop-blur-sm border-border/40"
           />
           {query && (
-            <button onClick={() => setQuery("")} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+            <button aria-label="مسح البحث" onClick={() => setQuery("")} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
               <X className="h-4 w-4" />
             </button>
           )}
@@ -161,6 +162,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             <button
               key={f.key}
               onClick={() => setActiveFilter(f.key)}
+              aria-pressed={activeFilter === f.key}
               className={cn(
                 "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all border",
                 activeFilter === f.key
@@ -179,7 +181,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             <DropdownMenuTrigger className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg bg-card/60 border border-border/40 text-xs font-bold hover:border-primary/40 transition shrink-0">
               <ArrowDownUp className="h-3.5 w-3.5" />
               {{
-                popular: "الأكثر شعبية",
+                service_count: "الأكثر تنوعاً في الخدمات",
                 price_asc: "السعر: الأقل أولاً",
                 price_desc: "السعر: الأعلى أولاً",
                 name: "الاسم (أ-ي)",
@@ -187,7 +189,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
               }[sortKey]}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center">
-              <DropdownMenuItem onClick={() => setSortKey("popular")}>الأكثر شعبية</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSortKey("service_count")}>الأكثر تنوعاً في الخدمات</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSortKey("price_asc")}>السعر: الأقل أولاً</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSortKey("price_desc")}>السعر: الأعلى أولاً</DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSortKey("name")}>الاسم (أ-ي)</DropdownMenuItem>
@@ -270,9 +272,9 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
 
                       {/* Top badges */}
                       <div className="absolute top-3 right-3 flex flex-col gap-1.5 items-end z-10">
-                        {game.isPopular && (
+                        {game.hasManyServices && (
                           <span className="inline-flex items-center gap-1 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg shadow-primary/40">
-                            <Flame className="h-3 w-3" /> الأكثر طلباً
+                            <Sparkles className="h-3 w-3" /> خدمات متعددة
                           </span>
                         )}
                         {game.isNew && (

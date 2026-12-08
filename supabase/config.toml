@@ -5,6 +5,11 @@
 # Keep the handler-level checks in place whenever verify_jwt is false.
 project_id = "dmwvdyhmcgxzgcxhseur"
 
+# Use a non-default database port so isolated CI runs do not collide with
+# PostgreSQL/Supabase services already bound to 54322 on hosted runners.
+[db]
+port = 55432
+
 [functions.telegram-bot]
 verify_jwt = false
 

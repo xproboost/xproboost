@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
-import { Wallet, ArrowDownCircle, ArrowUpCircle, DollarSign, Clock, CheckCircle, XCircle, RefreshCw, Gift, Plus, Search } from "lucide-react";
+import { Wallet, ArrowDownCircle, ArrowUpCircle, DollarSign, Clock, CheckCircle, XCircle, RefreshCw, Gift, Plus, Search, ShieldAlert } from "lucide-react";
 import { useCurrency } from "@/hooks/useCurrency";
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
@@ -37,34 +38,44 @@ const WalletPage = () => {
   const [topUpUsers, setTopUpUsers] = useState<any[]>([]);
   const [topUpSelectedUser, setTopUpSelectedUser] = useState<any>(null);
   const [topUpLoading, setTopUpLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
-    const [walletsRes, withdrawalsRes] = await Promise.all([
-      supabase.from("wallets").select("*, bot_users(username, first_name, telegram_id)").order("balance", { ascending: false }),
-      (() => {
-        let q = supabase.from("withdraw_requests")
-          .select("*, bot_users(username, first_name, telegram_id), wallets(balance)")
-          .order("created_at", { ascending: false });
-        if (filter !== "all") q = q.eq("status", filter);
-        return q;
-      })(),
-    ]);
-    setWallets(walletsRes.data || []);
-    setWithdrawals(withdrawalsRes.data || []);
-    setLoading(false);
-  };
+    setLoadError(null);
+    try {
+      const [walletsRes, withdrawalsRes] = await Promise.all([
+        supabase.from("wallets").select("*, bot_users(username, first_name, telegram_id)").order("balance", { ascending: false }),
+        (() => {
+          let q = supabase.from("withdraw_requests")
+            .select("*, bot_users(username, first_name, telegram_id), wallets(balance)")
+            .order("created_at", { ascending: false });
+          if (filter !== "all") q = q.eq("status", filter);
+          return q;
+        })(),
+      ]);
+      if (walletsRes.error) throw walletsRes.error;
+      if (withdrawalsRes.error) throw withdrawalsRes.error;
+      setWallets(walletsRes.data || []);
+      setWithdrawals(withdrawalsRes.data || []);
+    } catch (error: any) {
+      setLoadError(error?.message || "تعذر تحميل بيانات المحفظة");
+      toast({ title: "تعذر تحميل بيانات المحفظة", description: error?.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
 
-  useEffect(() => { fetchData(); }, [filter]);
+  useEffect(() => { void fetchData(); }, [fetchData]);
 
   useEffect(() => {
     const ch = supabase
       .channel("wallet-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, () => fetchData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "withdraw_requests" }, () => fetchData())
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, () => void fetchData())
+      .on("postgres_changes", { event: "*", schema: "public", table: "withdraw_requests" }, () => void fetchData())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, []);
+  }, [fetchData]);
 
   // Search users for top-up
   useEffect(() => {
@@ -83,38 +94,16 @@ const WalletPage = () => {
   }, [topUpOpen, topUpSearch]);
 
   const syncWallets = async () => {
-    const { data: users } = await supabase.from("bot_users").select("id");
-    if (!users) return;
-
-    for (const user of users) {
-      const { data: orders } = await supabase
-        .from("orders")
-        .select("booster_profit, status")
-        .eq("bot_user_id", user.id)
-        .eq("status", "completed");
-
-      const totalEarned = (orders || []).reduce((s, o) => s + Number(o.booster_profit || 0), 0);
-
-      const { data: existing } = await supabase.from("wallets").select("id, total_withdrawn, pending_withdrawal").eq("bot_user_id", user.id).maybeSingle();
-
-      const totalWithdrawn = existing?.total_withdrawn || 0;
-      const pending = existing?.pending_withdrawal || 0;
-      const balance = totalEarned - totalWithdrawn - pending;
-
-      await supabase.from("wallets").upsert({
-        bot_user_id: user.id,
-        balance: Math.max(0, balance),
-        total_earned: totalEarned,
-        total_withdrawn: totalWithdrawn,
-        pending_withdrawal: pending,
-      }, { onConflict: "bot_user_id" });
-    }
-
-    toast({ title: "تم المزامنة", description: "تم تحديث أرصدة جميع المحافظ" });
-    fetchData();
+    toast({
+      title: "المزامنة المالية متوقفة للحماية",
+      description: "المزامنة الحالية تعيد احتساب الرصيد من الطلبات وتستبدل الرصيد الحالي، وقد تمحو الشحنات اليدوية أو التسويات. يلزم سجل معاملات قبل إعادة تفعيلها.",
+      variant: "destructive",
+    });
   };
 
-  const handleTopUp = async () => {
+    const handleTopUp = async () => {
+    toast({ title: "إضافة الرصيد متوقفة مؤقتًا", description: "لا يمكن تسجيل حركة مالية بأمان قبل وجود سجل معاملات ذري يمنع التكرار ويوثق السبب والمنفذ.", variant: "destructive" });
+    return;
     if (!topUpSelectedUser || !topUpAmount || Number(topUpAmount) <= 0) {
       toast({ title: "خطأ", description: "اختر مستخدم وأدخل مبلغ صحيح", variant: "destructive" });
       return;
@@ -165,6 +154,8 @@ const WalletPage = () => {
   };
 
   const handleWithdrawal = async (requestId: string, newStatus: string) => {
+    toast({ title: "معالجة السحب متوقفة مؤقتًا", description: "تغيير حالة السحب وتحديث المحفظة يجب أن يحدثا داخل معاملة قاعدة بيانات واحدة لمنع الخصم أو الإضافة المكررة.", variant: "destructive" });
+    return;
     const request = withdrawals.find(w => w.id === requestId);
     if (!request) return;
 
@@ -231,16 +222,23 @@ const WalletPage = () => {
             <p className="text-muted-foreground">أرصدة المستخدمين وطلبات السحب</p>
           </div>
           <div className="flex gap-2">
-            <Button onClick={() => setTopUpOpen(true)} className="gap-2 bg-gaming-green hover:bg-gaming-green/80 text-white">
+            <Button onClick={() => setTopUpOpen(true)} disabled className="gap-2 bg-gaming-green hover:bg-gaming-green/80 text-white">
               <Gift className="h-4 w-4" />
               إضافة رصيد
             </Button>
-            <Button onClick={syncWallets} variant="outline" className="gap-2">
+            <Button onClick={() => void fetchData()} variant="outline" className="gap-2" disabled={loading}>
               <RefreshCw className="h-4 w-4" />
               مزامنة
             </Button>
           </div>
         </div>
+
+        <Alert variant="destructive">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertTitle>وضع حماية العمليات المالية</AlertTitle>
+          <AlertDescription>عرض الأرصدة وطلبات السحب متاح. الشحن اليدوي، مزامنة الأرصدة، واعتماد/رفض السحب متوقفة مؤقتًا لأن التنفيذ الحالي لا يستخدم سجل معاملات ذريًا ولا يحمي من التكرار. لن يتم تعديل أي رصيد من هذه الشاشة حتى تجهيز العمليات الآمنة.</AlertDescription>
+        </Alert>
+        {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
 
         {/* Stats */}
         <div className="grid gap-4 md:grid-cols-4">
@@ -311,7 +309,9 @@ const WalletPage = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {wallets.length === 0 ? (
+                {loading && wallets.length === 0 ? (
+                  <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">جارٍ تحميل المحافظ...</TableCell></TableRow>
+                ) : wallets.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                       لا توجد محافظ - اضغط "مزامنة"
@@ -394,7 +394,7 @@ const WalletPage = () => {
                       </TableCell>
                       <TableCell>
                         {wr.status === "pending" && (
-                          <Button size="sm" variant="outline" onClick={() => { setSelectedRequest(wr); setAdminNote(""); }}>
+                          <Button size="sm" variant="outline" disabled title="متوقف لحين تجهيز المعالجة المالية الآمنة" onClick={() => { setSelectedRequest(wr); setAdminNote(""); }}>
                             مراجعة
                           </Button>
                         )}

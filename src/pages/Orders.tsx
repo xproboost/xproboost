@@ -53,9 +53,9 @@ const Orders = () => {
     try {
       const storedValue = String(order.payment_proof_url);
       // Support legacy public URLs by extracting their object path; new records store paths directly.
-      const publicUrlMatch = storedValue.match(/\\/storage\\/v1\\/object\\/(?:public|sign|authenticated)\\/payment-proofs\\/(.+)$/);
+      const publicUrlMatch = storedValue.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/payment-proofs\/(.+)$/);
       const objectPath = publicUrlMatch ? decodeURIComponent(publicUrlMatch[1]) : storedValue;
-      if (/^https?:\\/\\//i.test(objectPath)) {
+      if (/^https?:\/\//i.test(objectPath)) {
         throw new Error("تعذر قراءة مسار الإيصال المخزن. يلزم مراجعة السجل القديم.");
       }
       const { data, error } = await supabase.storage

@@ -40,7 +40,7 @@ const Orders = () => {
   const [filter, setFilter] = useState("all");
   const [cancelOrder, setCancelOrder] = useState<any>(null);
   const [cancelReason, setCancelReason] = useState("");
-  const [refundToWallet, setRefundToWallet] = useState(true);
+  const refundToWallet = false;
   const [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -218,28 +218,6 @@ const Orders = () => {
         .update({ status: "cancelled", notes: cancelOrder.notes ? `${cancelOrder.notes}\n❌ إلغاء: ${cancelReason}` : `❌ إلغاء: ${cancelReason}` })
         .eq("id", cancelOrder.id);
       if (updateErr) throw updateErr;
-
-      // 2. Refund to wallet if enabled
-      if (refundToWallet && cancelOrder.final_price > 0) {
-        const { data: wallet } = await supabase.from("wallets")
-          .select("id, balance, total_earned")
-          .eq("bot_user_id", cancelOrder.bot_user_id)
-          .single();
-
-        if (wallet) {
-          await supabase.from("wallets").update({
-            balance: wallet.balance + cancelOrder.final_price,
-            total_earned: wallet.total_earned + cancelOrder.final_price,
-          }).eq("id", wallet.id);
-        } else {
-          // Create wallet with refunded amount
-          await supabase.from("wallets").insert({
-            bot_user_id: cancelOrder.bot_user_id,
-            balance: cancelOrder.final_price,
-            total_earned: cancelOrder.final_price,
-          });
-        }
-      }
 
       // 3. Notify client via telegram
       const clientTgId = cancelOrder.bot_users?.telegram_id;
@@ -427,8 +405,8 @@ const Orders = () => {
                               size="sm"
                               variant="ghost"
                               className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-                              onClick={() => { setCancelOrder(order); setCancelReason(""); setRefundToWallet(true); }}
-                              title="إلغاء وإرجاع المال"
+                              onClick={() => { setCancelOrder(order); setCancelReason(""); }}
+                              title="إلغاء الطلب بدون استرداد"
                             >
                               <Undo2 className="h-4 w-4" />
                             </Button>
@@ -450,7 +428,7 @@ const Orders = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="h-5 w-5" />
-              إلغاء الطلب وإرجاع المال
+              إلغاء الطلب بدون استرداد
             </DialogTitle>
             <DialogDescription>
               {cancelOrder && (
@@ -495,11 +473,11 @@ const Orders = () => {
               </div>
 
               <div className="flex items-center gap-3 rounded-lg border border-border/50 p-3">
-                <Switch checked={refundToWallet} onCheckedChange={setRefundToWallet} />
+                <Switch checked={false} disabled />
                 <div>
-                  <Label className="font-medium">إرجاع المال للمحفظة</Label>
+                  <Label className="font-medium text-muted-foreground">الاسترداد للمحفظة غير متاح مؤقتًا</Label>
                   <p className="text-xs text-muted-foreground">
-                    سيتم إضافة <strong>{format(cancelOrder.final_price)}</strong> لمحفظة العميل
+                    لن يتم تعديل رصيد المحفظة. سيتم تسجيل إلغاء الطلب فقط.
                   </p>
                 </div>
               </div>
@@ -512,7 +490,7 @@ const Orders = () => {
             </Button>
             <Button variant="destructive" onClick={handleCancelAndRefund} disabled={cancelling}>
               {cancelling ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Trash2 className="h-4 w-4 ml-2" />}
-              إلغاء وإرجاع المال
+              إلغاء الطلب فقط
             </Button>
           </DialogFooter>
         </DialogContent>

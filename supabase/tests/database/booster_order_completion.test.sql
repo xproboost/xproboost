@@ -2,29 +2,38 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(13);
+SELECT plan(18);
 
 DO $$
 DECLARE
   v_client uuid := '30000000-0000-4000-8000-000000000001';
   v_other_client uuid := '30000000-0000-4000-8000-000000000002';
-  v_booster uuid := '30000000-0000-4000-8000-000000000003';
+  v_booster_auth uuid := '30000000-0000-4000-8000-000000000003';
+  v_admin uuid := '30000000-0000-4000-8000-000000000004';
+  v_booster uuid := '30000000-0000-4000-8000-000000000005';
   v_game uuid;
   v_package uuid;
   v_order uuid := '40000000-0000-4000-8000-000000000001';
+  v_unstarted_order uuid := '40000000-0000-4000-8000-000000000002';
 BEGIN
   INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   VALUES
     (v_client, 'authenticated', 'authenticated', 'completion-client@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_other_client, 'authenticated', 'authenticated', 'completion-other@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+    (v_other_client, 'authenticated', 'authenticated', 'completion-other@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_booster_auth, 'authenticated', 'authenticated', 'completion-booster@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_admin, 'authenticated', 'authenticated', 'completion-admin@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES (v_admin, 'admin'::public.app_role)
+  ON CONFLICT (user_id, role) DO NOTHING;
 
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES
     (930000001, 'completion_client', 'Completion Client', 'client', v_client),
     (930000002, 'completion_other', 'Other Client', 'client', v_other_client);
 
-  INSERT INTO public.bot_users (telegram_id, username, first_name, user_type)
-  VALUES (930000003, 'completion_booster', 'Completion Booster', 'booster')
+  INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
+  VALUES (930000003, 'completion_booster', 'Completion Booster', 'booster', v_booster_auth)
   RETURNING id INTO v_booster;
 
   INSERT INTO public.games (name) VALUES ('Completion Test Game') RETURNING id INTO v_game;
@@ -34,6 +43,12 @@ BEGIN
     id, bot_user_id, package_id, assigned_booster_id, status, booster_profit
   )
   SELECT v_order, id, v_package, v_booster, 'delivered', 12.50
+  FROM public.bot_users WHERE linked_auth_user_id = v_client;
+
+  INSERT INTO public.orders (
+    id, bot_user_id, package_id, assigned_booster_id, status, booster_profit
+  )
+  SELECT v_unstarted_order, id, v_package, v_booster, 'new', 5
   FROM public.bot_users WHERE linked_auth_user_id = v_client;
 END;
 $$;
@@ -50,6 +65,46 @@ SELECT ok(
   AND NOT has_table_privilege('authenticated', 'private.wallet_ledger_entries', 'INSERT'),
   'financial ledger is inaccessible to browser roles'
 );
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
+SELECT throws_ok(
+  $UPDATE public.orders SET status='delivered' WHERE id='40000000-0000-4000-8000-000000000002'$,
+  '42501',
+  'Order transition is not permitted for this user',
+  'booster cannot bypass delivery verification'
+);
+SELECT throws_ok(
+  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000002'$,
+  '42501',
+  'Order transition is not permitted for this user',
+  'booster cannot complete an order directly'
+);
+SELECT lives_ok(
+  $UPDATE public.orders SET status='in_progress' WHERE id='40000000-0000-4000-8000-000000000002'$,
+  'assigned booster can start their new order'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', true);
+SELECT throws_ok(
+  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
+  '42501',
+  'Order transition is not permitted for this user',
+  'client cannot mark their own order completed without settlement'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000004', true);
+SELECT throws_ok(
+  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
+  '42501',
+  'Delivery and completion must use their verified workflows',
+  'admin cannot bypass atomic completion'
+);
+RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000002', true);

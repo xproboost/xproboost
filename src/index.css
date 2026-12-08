@@ -193,3 +193,46 @@
     background-size: 40px 40px;
   }
 }
+
+
+/* Motion system: polished interactions with an accessible reduced-motion fallback. */
+@keyframes xpro-fade-up {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes xpro-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes xpro-shimmer {
+  0% { background-position: 180% 0; }
+  100% { background-position: -180% 0; }
+}
+@keyframes xpro-gradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.animate-xpro-enter { animation: xpro-fade-up 650ms cubic-bezier(.2,.75,.25,1) both; }
+.animate-xpro-float { animation: xpro-float 5s ease-in-out infinite; }
+.animate-xpro-shimmer {
+  background-image: linear-gradient(100deg, transparent 20%, hsl(var(--foreground) / .08) 45%, transparent 70%);
+  background-size: 220% 100%;
+  animation: xpro-shimmer 2.8s ease-in-out infinite;
+}
+.animate-xpro-gradient { background-size: 200% 200%; animation: xpro-gradient 9s ease infinite; }
+.hover-lift { transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease; }
+.hover-lift:hover {
+  transform: translateY(-4px);
+  border-color: hsl(var(--primary) / .45);
+  box-shadow: 0 18px 42px -28px hsl(var(--primary) / .6);
+}
+.focus-ring:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 3px; }
+:focus-visible { scroll-margin-block: 6rem; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

@@ -6,13 +6,13 @@ Status: design proposal only. This document does not apply database changes, cha
 
 Inspected read-only against Supabase project `dmwvdyhmcgxzgcxhseur` on 2026-12-08:
 
-- `public.wallets` stores mutable aggregate fields: `balance`, `total_earned`, `total_withdrawn`, and `pending_withdrawal`, keyed to `bot_users`.
-- `public.withdraw_requests` stores `bot_user_id`, `wallet_id`, `amount`, `status`, payment details, admin note, and timestamps.
+- `public.wallets` stores mutable aggregate fields: `balance`, `total_earned`, `total_withdrawn`, and `pending_withdrawal`, keyed to `bot_users`. A unique constraint exists on `wallets.bot_user_id`.
+- `public.withdraw_requests` stores `bot_user_id`, `wallet_id`, `amount`, `status`, payment details, admin note, and timestamps. Its inspected constraints are only its primary key and foreign keys; no amount/status check or uniqueness rule for active requests was found.
 - RLS currently allows an authenticated user to INSERT their own `withdraw_requests` row using the linked `bot_users` record. This is not sufficient to reserve funds or prevent multiple pending requests.
 - Admin wallet and withdrawal policies allow admin operations; user policies allow viewing their own wallet and withdrawal rows.
 - Existing wallet/withdrawal triggers only maintain `updated_at`; no trigger was found that reserves/releases funds atomically.
 - `public.orders` contains the order's monetary snapshot fields (`base_amount`, `final_price`, `commission_rate`, `commission_amount`, `booster_profit`, `coupon_discount`).
-- `public.order_request_idempotency` and `public.create_order(..., _request_id uuid)` already provide an idempotency pattern for signed-in and guest orders.
+- `public.order_request_idempotency` has a primary key on `request_id`, and `public.create_order(..., _request_id uuid)` already provides an idempotency pattern for signed-in and guest orders.
 - `public.guest_create_order(_payload jsonb)` currently reads monetary values such as `base_amount`, `final_price`, `commission_rate`, `commission_amount`, `booster_profit`, and `coupon_discount` from the caller payload. This must be reviewed and replaced with server-side price calculation before relying on it for checkout.
 - No supplier/provider tables were found in the inspected public schema.
 - The UI must not be treated as the security boundary. A disabled button does not prevent direct Data API requests.
@@ -109,8 +109,8 @@ No state transition may silently move a customer order to completed. Only a veri
 - Critical: direct INSERT policy on `withdraw_requests` currently permits a request row without a corresponding atomic reservation.
 - Critical: current frontend money actions must remain disabled until database-side ledger RPCs exist.
 - High: audit and replace `guest_create_order` because caller-supplied price fields are not a trusted pricing source.
-- High: inspect the full constraint/index/grant inventory and migration history before writing SQL. A first catalog query returned no constraints due to an incorrect namespace filter; do not interpret that as proof that constraints are absent.
-- High: confirm the precise identity mapping for booster wallets. Existing frontend code on main used an unscoped `wallets.limit(1).single()` query, which is unsafe for per-user wallet selection; the PR #34 UI change should be verified against its branch before merging.
+- High: complete grants, indexes, and migration-history inventory before writing SQL. The corrected constraint inventory found no amount/status validation or pending-request uniqueness constraint on `withdraw_requests`; it did confirm the wallet owner uniqueness constraint.
+- High: confirm the precise identity mapping for booster wallets. The main-branch UI source inspected used an unscoped `wallets.limit(1).single()` query, which is unsafe for per-user wallet selection; verify the current PR #34 branch before merging.
 - High: supplier integration must remain sandbox/manual until supplier contracts, country/region coverage, price list, funding terms, refund policy, API idempotency, and test credentials are verified.
 
 ## 6. Current release posture

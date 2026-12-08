@@ -1437,7 +1437,7 @@ export type Database = {
           _request_id: string
         }
         Returns: Json
-      }
+      },
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -1430,6 +1430,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_order_completion: {
+        Args: {
+          _actor_bot_user_id: string
+          _order_id: string
+          _request_id: string
+        }
+        Returns: Json
+      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -104,7 +104,7 @@ const FeaturedPackages = ({ onScrollToOrder }: FeaturedPackagesProps) => {
                   {i === 0 && (
                     <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px]">
                       <Zap className="h-3 w-3 ml-1" />
-                      الأكثر طلباً
+                      الأقل سعراً
                     </Badge>
                   )}
                 </div>

@@ -1,4 +1,6 @@
--- pgbench runs each script in its own transaction, one connection per client.
+-- pgbench runs each script in its own transaction; explicit boundaries are
+-- required so SET LOCAL applies to the authenticated request context.
+BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', true);
 SELECT set_config('xpro.client_id', (:client_id)::text, true);
@@ -24,3 +26,4 @@ BEGIN
   END;
 END
 $concurrency$;
+COMMIT;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/hooks/use-toast";
-import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign } from "lucide-react";
+import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign, RefreshCw } from "lucide-react";
 import ServiceFormDialog from "@/components/services/ServiceFormDialog";
 import { useCurrency } from "@/hooks/useCurrency";
 
@@ -36,23 +36,31 @@ const Services = () => {
   const [selectedGame, setSelectedGame] = useState("all");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     const [gamesRes, servicesRes] = await Promise.all([
       supabase.from("games").select("id, name").eq("is_active", true).order("name"),
       supabase.from("services").select("*, games(name)").order("sort_order").order("created_at"),
     ]);
-    if (gamesRes.error || servicesRes.error) {
-      toast({ title: "تعذر تحميل الخدمات", description: gamesRes.error?.message || servicesRes.error?.message, variant: "destructive" });
-      return;
+    const error = gamesRes.error || servicesRes.error;
+    if (error) {
+      setLoadError(error.message);
+      toast({ title: "تعذر تحميل الخدمات", description: error.message, variant: "destructive" });
+    } else {
+      setGames(gamesRes.data || []);
+      setServices(servicesRes.data || []);
     }
-    setGames(gamesRes.data || []);
-    setServices(servicesRes.data || []);
-  };
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    void fetchData();
+  }, [fetchData]);
 
   const openAdd = () => {
     setEditing(null);
@@ -66,9 +74,15 @@ const Services = () => {
 
 
   const toggleService = async (id: string, active: boolean) => {
+    setUpdatingId(id);
     const { error } = await supabase.from("services").update({ is_active: active }).eq("id", id);
-    if (error) toast({ title: "تعذر تغيير حالة الخدمة", description: error.message, variant: "destructive" });
-    else await fetchData();
+    setUpdatingId(null);
+    if (error) {
+      toast({ title: "تعذر تغيير حالة الخدمة", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: active ? "تم تفعيل الخدمة" : "تم إيقاف الخدمة" });
+    await fetchData();
   };
 
   const deleteService = async (id: string) => {
@@ -99,7 +113,10 @@ const Services = () => {
             <h1 className="font-display text-3xl font-bold">إدارة الخدمات والأسعار</h1>
             <p className="text-muted-foreground">نظام تسعير ديناميكي – التعديل بدون كود</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-2 flex-wrap">
+            <Button variant="outline" onClick={() => void fetchData()} disabled={loading} className="gap-2">
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> تحديث
+            </Button>
             <Select value={selectedGame} onValueChange={setSelectedGame}>
               <SelectTrigger className="w-48">
                 <SelectValue placeholder="كل الألعاب" />
@@ -125,6 +142,15 @@ const Services = () => {
           onSaved={fetchData}
         />
 
+
+        {loading && services.length === 0 ? (
+          <Card><CardContent className="py-10 text-center text-muted-foreground">جارٍ تحميل الخدمات...</CardContent></Card>
+        ) : loadError && services.length === 0 ? (
+          <Card><CardContent className="py-10 text-center space-y-3">
+            <p className="text-sm text-destructive">تعذر تحميل البيانات: {loadError}</p>
+            <Button variant="outline" onClick={() => void fetchData()}>إعادة المحاولة</Button>
+          </CardContent></Card>
+        ) : null}
 
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4">
@@ -160,6 +186,9 @@ const Services = () => {
         </div>
 
         {/* Tables per game */}
+        {!loading && !loadError && services.length === 0 ? (
+          <Card><CardContent className="py-10 text-center text-muted-foreground">لا توجد خدمات مسجلة بعد. أضف أول خدمة للبدء.</CardContent></Card>
+        ) : null}
         {(Object.entries(grouped) as [string, any[]][]).map(([gameName, gameServices]) => (
           <Card key={gameName} className="border-border/50 bg-card/80">
             <CardHeader className="pb-2">
@@ -204,7 +233,7 @@ const Services = () => {
                         {s.is_dynamic ? <Badge className="bg-primary/20 text-primary border-0 text-xs">ديناميكي</Badge> : <span className="text-muted-foreground text-xs">ثابت</span>}
                       </TableCell>
                       <TableCell>
-                        <Switch checked={s.is_active} onCheckedChange={(v) => toggleService(s.id, v)} />
+                        <Switch checked={s.is_active} disabled={updatingId === s.id} onCheckedChange={(v) => toggleService(s.id, v)} />
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1">

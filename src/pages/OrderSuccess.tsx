@@ -67,7 +67,7 @@ const OrderSuccess = () => {
             </motion.h1>
             <p className="mt-2 text-muted-foreground text-center flex items-center gap-1.5 text-sm">
               <Sparkles className="h-4 w-4 text-primary" />
-              فريقنا هيبدأ التنفيذ فورًا وهيتم إعلامك بكل تحديث
+              تم استلام بيانات طلبك. سيبدأ التنفيذ بعد تأكيد الدفع ومراجعة الطلب، ويمكنك متابعة الحالة من حسابك.
             </p>
           </div>
 

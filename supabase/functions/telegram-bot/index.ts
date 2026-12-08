@@ -1425,13 +1425,16 @@ async function confirmCancelOrder(chatId: number, msgId: number, orderId: string
 
 // ─── Wallet ────────────────────────────────────────────
 async function showWallet(chatId: number, msgId: number, botUserId: string) {
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
-  if (!wallet) {
-    const { data: newWallet } = await supabase.from("wallets").insert({ bot_user_id: botUserId }).select("*").single();
-    if (!newWallet) return editMsg(chatId, msgId, "💰 <b>محفظتك</b>\n\nحدث خطأ في إنشاء المحفظة.", backBtn("menu_main"));
-    return showWalletDisplay(chatId, msgId, newWallet);
-  }
-  return showWalletDisplay(chatId, msgId, wallet);
+  const { data: wallet, error } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).maybeSingle();
+  if (error) return editMsg(chatId, msgId, "💰 <b>محفظتك</b>\n\nتعذر تحميل الرصيد حاليًا.", backBtn("menu_main"));
+  // Read-only display must not create or mutate financial records.
+  return showWalletDisplay(chatId, msgId, wallet ?? {
+    bot_user_id: botUserId,
+    balance: 0,
+    total_earned: 0,
+    total_withdrawn: 0,
+    pending_withdrawal: 0,
+  });
 }
 
 async function showWalletDisplay(chatId: number, msgId: number, wallet: any) {
@@ -1450,13 +1453,13 @@ async function showWalletDisplay(chatId: number, msgId: number, wallet: any) {
 
 // ─── Client Wallet (View Only) ────────────────────────
 async function showClientWallet(chatId: number, msgId: number, botUserId: string) {
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
-  if (!wallet) {
-    const { data: newWallet } = await supabase.from("wallets").insert({ bot_user_id: botUserId }).select("*").single();
-    if (!newWallet) return editMsg(chatId, msgId, "💰 <b>محفظتي</b>\n\nحدث خطأ في إنشاء المحفظة.", backBtn("menu_main"));
-    return showClientWalletDisplay(chatId, msgId, newWallet);
-  }
-  return showClientWalletDisplay(chatId, msgId, wallet);
+  const { data: wallet, error } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).maybeSingle();
+  if (error) return editMsg(chatId, msgId, "💰 <b>محفظتي</b>\n\nتعذر تحميل الرصيد حاليًا.", backBtn("menu_main"));
+  // Read-only display must not create or mutate financial records.
+  return showClientWalletDisplay(chatId, msgId, wallet ?? {
+    balance: 0,
+    total_earned: 0,
+  });
 }
 
 async function showClientWalletDisplay(chatId: number, msgId: number, wallet: any) {
@@ -2431,25 +2434,9 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
   // Custom withdraw amount
   if (state.step === "withdraw_custom_amount") {
-    const amount = parseFloat(text.trim());
-    if (isNaN(amount) || amount <= 0) {
-      await send(chatId, "❌ يرجى إرسال مبلغ صحيح:");
-      return;
-    }
     await clearPersistedState(chatId);
-    const { walletId, botUserId: buid } = state;
-    const { data: wallet } = await supabase.from("wallets").select("balance").eq("id", walletId).single();
-    if (!wallet || wallet.balance < amount) return send(chatId, "❌ رصيد غير كافٍ.");
-
-    await send(chatId,
-      `📤 <b>طريقة الدفع</b>\n\n💵 المبلغ: <b>$${amount}</b>\n\nاختر طريقة الاستلام:`,
-      { inline_keyboard: [
-        [inlineBtn("💳 فودافون كاش", `withdraw_method_${walletId}_${amount}_vodafone`)],
-        [inlineBtn("📱 انستاباي", `withdraw_method_${walletId}_${amount}_instapay`)],
-        [inlineBtn("🏦 تحويل بنكي", `withdraw_method_${walletId}_${amount}_bank`)],
-        [inlineBtn("₿ USDT (TRC20)", `withdraw_method_${walletId}_${amount}_usdt`)],
-      ]}
-    );
+    delete userStates[chatId];
+    await send(chatId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز أي مبلغ.", backBtn("menu_wallet"));
     return;
   }
 

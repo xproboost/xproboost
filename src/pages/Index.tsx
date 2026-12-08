@@ -5,7 +5,6 @@ import Navbar from "@/components/landing/Navbar";
 import AnnouncementBar from "@/components/landing/AnnouncementBar";
 import HeroSection from "@/components/landing/HeroSection";
 import GameMarquee from "@/components/landing/GameMarquee";
-import StatsBar from "@/components/landing/StatsBar";
 import GamesShowcase from "@/components/landing/GamesShowcase";
 import ScrollProgress from "@/components/landing/ScrollProgress";
 import ScrollToTop from "@/components/landing/ScrollToTop";
@@ -23,7 +22,6 @@ const PricingComparison = lazy(() => import("@/components/landing/PricingCompari
 const FeaturesSection = lazy(() => import("@/components/landing/FeaturesSection"));
 const TopBoosters = lazy(() => import("@/components/landing/TopBoosters"));
 const TrustBadges = lazy(() => import("@/components/landing/TrustBadges"));
-const RecentOrders = lazy(() => import("@/components/landing/RecentOrders"));
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
@@ -98,9 +96,8 @@ const Index = () => {
         {/* 1. Hero */}
         <HeroSection gameNames={gameNames} onScrollToOrder={scrollToOrder} />
 
-        {/* 2. Games marquee + stats — credibility */}
+        {/* 2. Games marquee — only verified active catalog items */}
         <GameMarquee gameNames={gameNames} />
-        <StatsBar />
 
         <SectionDivider variant="gradient" />
 
@@ -169,11 +166,6 @@ const Index = () => {
         </Suspense>
 
         <SectionDivider variant="gradient" />
-
-        {/* 14. Live social proof */}
-        <Suspense fallback={<SectionFallback />}>
-          <RecentOrders />
-        </Suspense>
 
         {/* 16. FAQ */}
         <Suspense fallback={<SectionFallback />}>

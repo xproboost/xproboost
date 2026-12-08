@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "17.1"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -320,7 +320,7 @@ export type Database = {
           is_blocked: boolean
           last_name: string | null
           linked_auth_user_id: string | null
-          telegram_id: number | null
+          telegram_id: number
           type_changes_count: number
           updated_at: string
           user_type: string
@@ -334,7 +334,7 @@ export type Database = {
           is_blocked?: boolean
           last_name?: string | null
           linked_auth_user_id?: string | null
-          telegram_id?: number | null
+          telegram_id: number
           type_changes_count?: number
           updated_at?: string
           user_type?: string
@@ -347,7 +347,7 @@ export type Database = {
           is_blocked?: boolean
           last_name?: string | null
           linked_auth_user_id?: string | null
-          telegram_id?: number | null
+          telegram_id?: number
           type_changes_count?: number
           updated_at?: string
           user_type?: string
@@ -866,61 +866,6 @@ export type Database = {
             columns: ["seller_bot_user_id"]
             isOneToOne: false
             referencedRelation: "bot_users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      order_creation_rate_limits: {
-        Row: {
-          actor_hash: string
-          request_count: number
-          updated_at: string
-          window_started_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_hash: string
-          request_count?: number
-          updated_at?: string
-          window_started_at?: string
-        }
-        Update: {
-          actor_hash?: string
-          request_count?: number
-          updated_at?: string
-          window_started_at?: string
-        }
-        Relationships: []
-      }
-      order_request_idempotency: {
-        Row: {
-          auth_user_id: string | null
-          created_at: string
-          guest_contact_hash: string | null
-          order_id: string
-          request_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          auth_user_id?: string | null
-          created_at?: string
-          guest_contact_hash?: string | null
-          order_id: string
-          request_id: string
-        }
-        Update: {
-          auth_user_id?: string | null
-          created_at?: string
-          guest_contact_hash?: string | null
-          order_id?: string
-          request_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "order_request_idempotency_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]
@@ -1485,20 +1430,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      create_order: {
-        Args: {
-          _coupon_code?: string
-          _guest_contact?: string
-          _guest_name?: string
-          _notes?: string
-          _payment_method_id?: string
-          _quantity?: number
-          _request_id?: string
-          _selected_modifiers?: Json
-          _service_id: string
-        }
-        Returns: Json
-      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

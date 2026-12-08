@@ -38,10 +38,8 @@ const SectionFallback = () => (
 );
 
 const Index = () => {
-  const [gameNames, setGameNames] = useState<string[]>([
-    "Brawl Stars", "Mobile Legends: Bang Bang", "Clash of Clans",
-    "Clash Royale", "PUBG Mobile", "Squad Busters", "MO.CO",
-  ]);
+  // Only render games returned by the active catalog; never imply unsupported games are available.
+  const [gameNames, setGameNames] = useState<string[]>([]);
 
   useEffect(() => {
     import("@/lib/gameImages").then(({ registerGameMedia }) => {
@@ -76,7 +74,7 @@ const Index = () => {
 
       <main>
         {/* 1. Hero */}
-        <HeroSection onScrollToOrder={scrollToOrder} />
+        <HeroSection gameNames={gameNames} onScrollToOrder={scrollToOrder} />
 
         {/* 2. Games marquee + stats — credibility */}
         <GameMarquee gameNames={gameNames} />

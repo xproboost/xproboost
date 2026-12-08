@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, ShoppingCart, Play, CheckCircle } from "lucide-react";
+import { Loader2, ShoppingCart, Play } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,

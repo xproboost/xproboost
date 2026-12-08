@@ -325,7 +325,7 @@ const WalletPage = () => {
                     <TableCell>{format(Number(w.total_withdrawn))}</TableCell>
                     <TableCell>{format(Number(w.pending_withdrawal))}</TableCell>
                     <TableCell>
-                      <Button size="sm" variant="ghost" className="text-gaming-green" onClick={() => {
+                      <Button size="sm" variant="ghost" disabled title="الشحن متوقف مؤقتًا لحماية الأرصدة" className="text-gaming-green" onClick={() => {
                         setTopUpSelectedUser({ id: w.bot_user_id, telegram_id: w.bot_users?.telegram_id, first_name: w.bot_users?.first_name, username: w.bot_users?.username });
                         setTopUpOpen(true);
                       }}>

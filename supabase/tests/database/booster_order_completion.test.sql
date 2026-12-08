@@ -2,12 +2,14 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 DO $$
 DECLARE
   v_client uuid := '30000000-0000-4000-8000-000000000001';
   v_other_client uuid := '30000000-0000-4000-8000-000000000002';
+  v_client_bot uuid := '31000000-0000-4000-8000-000000000001';
+  v_other_client_bot uuid := '31000000-0000-4000-8000-000000000002';
   v_booster_auth uuid := '30000000-0000-4000-8000-000000000003';
   v_admin uuid := '30000000-0000-4000-8000-000000000004';
   v_booster uuid := '30000000-0000-4000-8000-000000000005';
@@ -28,10 +30,10 @@ BEGIN
   VALUES (v_admin, 'admin'::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
 
-  INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
+  INSERT INTO public.bot_users (id, telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES
-    (930000001, 'completion_client', 'Completion Client', 'client', v_client),
-    (930000002, 'completion_other', 'Other Client', 'client', v_other_client);
+    (v_client_bot, 930000001, 'completion_client', 'Completion Client', 'client', v_client),
+    (v_other_client_bot, 930000002, 'completion_other', 'Other Client', 'client', v_other_client);
 
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES (930000003, 'completion_booster', 'Completion Booster', 'booster', v_booster_auth)
@@ -82,7 +84,13 @@ SELECT throws_ok(
   'booster cannot bypass delivery verification'
 );
 SELECT throws_ok(
-  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000002'$$,
+  $UPDATE public.orders SET booster_profit=999 WHERE id='40000000-0000-4000-8000-000000000002'$,
+  '42501',
+  'Order transition is not permitted for this user',
+  'booster cannot alter financial fields on an order'
+);
+SELECT throws_ok(
+  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000002'$,
   '42501',
   'Order transition is not permitted for this user',
   'booster cannot complete an order directly'
@@ -119,7 +127,7 @@ SELECT throws_ok(
   $$SELECT public.confirm_order_completion(
     '40000000-0000-4000-8000-000000000001',
     '50000000-0000-4000-8000-000000000001',
-    (SELECT id FROM public.bot_users WHERE username='completion_client')
+    '31000000-0000-4000-8000-000000000001'
   )$$,
   '42501',
   NULL,
@@ -177,7 +185,7 @@ SELECT is(
   public.confirm_order_completion(
     '40000000-0000-4000-8000-000000000003',
     '50000000-0000-4000-8000-000000000003',
-    (SELECT id FROM public.bot_users WHERE username='completion_other')
+    '31000000-0000-4000-8000-000000000002'
   )->>'status',
   'completed',
   'trusted Telegram service role can confirm only the matching client order'

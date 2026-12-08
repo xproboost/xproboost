@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(23);
+SELECT plan(24);
 
 DO $$
 DECLARE
@@ -52,6 +52,18 @@ SELECT ok(
   AND NOT has_table_privilege('authenticated', 'private.wallet_ledger_entries', 'INSERT'),
   'wallet ledger is inaccessible to browser roles'
 );
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+SELECT throws_ok(
+  $SELECT public.request_withdrawal('20000000-0000-4000-8000-000000000099', 10, 'instapay', 'admin-test')$,
+  '42501',
+  NULL,
+  'non-booster cannot create withdrawal requests'
+);
+
+RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);

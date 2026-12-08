@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { HelpCircle, Search, CreditCard, Zap, Users, RotateCcw, ClipboardList, UserRound } from "lucide-react";
+import { HelpCircle, Search, CreditCard, Zap, RotateCcw, ClipboardList, UserRound } from "lucide-react";
 
 const categories = [
   { id: "all", label: "الكل", icon: HelpCircle },

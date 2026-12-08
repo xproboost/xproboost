@@ -1,0 +1,42 @@
+name: Bootstrap Patched Dependency Lockfile
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: github.event.pull_request.head.ref == 'security/dependency-upgrade'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install and resolve patched dependencies
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm audit fix --ignore-scripts --no-fund
+          npm audit
+      - name: Build and regenerate the Supabase MCP bundle
+        run: |
+          npm run build
+      - name: Commit dependency and generated bundle updates
+        run: |
+          if git diff --quiet -- package.json package-lock.json supabase/functions/mcp/index.ts; then
+            echo "Dependency files and generated MCP bundle are already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json supabase/functions/mcp/index.ts
+          git commit -m "Refresh patched dependency lockfile and MCP bundle"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"

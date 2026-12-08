@@ -174,7 +174,7 @@ const WalletPage = () => {
         <Alert variant="destructive">
           <ShieldAlert className="h-4 w-4" />
           <AlertTitle>وضع حماية العمليات المالية</AlertTitle>
-          <AlertDescription>اعتماد ورفض طلبات السحب يتمان عبر إجراء ذري يتحقق من صلاحية المدير ويحدّث الطلب والمحفظة وسجل الحركات معًا. الشحن اليدوي ومزامنة الأرصدة ما زالا متوقفين لحين تجهيز دفتر قيود شامل لهما.</AlertDescription>
+          <AlertDescription>تأكيد تنفيذ التحويل أو رفض طلب السحب يتم عبر إجراء ذري يتحقق من صلاحية المدير ويحدّث الطلب والمحفظة وسجل الحركات معًا. لا تؤكد التنفيذ إلا بعد إرسال المبلغ فعليًا للمستفيد؛ التأكيد يخصم المبلغ من رصيده. الشحن اليدوي ومزامنة الأرصدة ما زالا متوقفين.</AlertDescription>
         </Alert>
         {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
 
@@ -378,13 +378,14 @@ const WalletPage = () => {
                   </div>
                 )}
                 <div>
+                  <Alert variant="destructive"><AlertTitle>تنبيه قبل التأكيد</AlertTitle><AlertDescription>زر تأكيد التنفيذ يسجل المبلغ كمدفوع ويخصمه من المحفظة. استخدمه فقط بعد إتمام التحويل الفعلي والتحقق من بيانات المستفيد.</AlertDescription></Alert>
                   <label className="text-sm text-muted-foreground">ملاحظة الأدمن (اختياري)</label>
                   <Textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="أضف ملاحظة..." />
                 </div>
                 <div className="flex gap-2">
                   <Button className="flex-1 bg-gaming-green hover:bg-gaming-green/80 text-white" disabled={processingWithdrawal} onClick={() => void handleWithdrawal(selectedRequest.id, "approved")}>
                     <CheckCircle className="h-4 w-4 ml-2" />
-                    موافقة
+                    تأكيد تنفيذ التحويل
                   </Button>
                   <Button className="flex-1" variant="destructive" disabled={processingWithdrawal} onClick={() => void handleWithdrawal(selectedRequest.id, "rejected")}>
                     <XCircle className="h-4 w-4 ml-2" />

@@ -2114,10 +2114,9 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
   if (order.status !== "completed" && order.status !== "cancelled") {
     const statusOptions: { label: string; value: string }[] = [];
     if (order.status !== "in_progress") statusOptions.push({ label: "⏳ قيد التنفيذ", value: "in_progress" });
-    if (order.status !== "delivered") statusOptions.push({ label: "📬 تسليم", value: "delivered" });
-    statusOptions.push({ label: "✅ مكتمل", value: "completed" });
     statusOptions.push({ label: "❌ إلغاء", value: "cancelled" });
     btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_order_status_${orderId}_${s.value}`)));
+    text += "\\n\\nℹ️ التسليم وتأكيد الاستلام يتمان عبر حساب المعزز والعميل لضمان تسجيل المستحقات تلقائياً.";
   }
 
   if (!order.assigned_booster_id && (order.status === "new" || order.status === "in_progress")) {

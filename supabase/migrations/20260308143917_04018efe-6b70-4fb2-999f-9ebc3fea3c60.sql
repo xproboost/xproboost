@@ -90,8 +90,8 @@ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS referred_by_bot_user_id uuid 
 -- 10. Storage bucket for KYC photos
 INSERT INTO storage.buckets (id, name, public) VALUES ('kyc-documents', 'kyc-documents', false) ON CONFLICT DO NOTHING;
 
--- 11. Storage policy for KYC - service role can manage
-CREATE POLICY "Service role manages KYC docs" ON storage.objects FOR ALL USING (bucket_id = 'kyc-documents');
+-- 11. KYC documents remain private. Server-side service_role operations bypass RLS;
+-- do not add a PUBLIC/anon policy to this sensitive document bucket.
 
 -- 12. Updated_at trigger for kyc_verifications
 CREATE TRIGGER update_kyc_updated_at BEFORE UPDATE ON public.kyc_verifications

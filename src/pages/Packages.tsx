@@ -198,7 +198,7 @@ const Packages = () => {
                   </div>
                   <div><Label>اسم الباقة</Label><Input value={pkgName} onChange={(e) => setPkgName(e.target.value)} /></div>
                   <div><Label>الوصف</Label><Textarea value={pkgDesc} onChange={(e) => setPkgDesc(e.target.value)} /></div>
-                  <div><Label>السعر ($)</Label><Input type="number" value={pkgPrice} onChange={(e) => setPkgPrice(e.target.value)} dir="ltr" /></div>
+                  <div><Label>السعر الأساسي (USD — يتم تحويله حسب العملة المختارة)</Label><Input type="number" value={pkgPrice} onChange={(e) => setPkgPrice(e.target.value)} dir="ltr" /></div>
                   <Button onClick={savePackage} className="w-full">حفظ</Button>
                 </div>
               </DialogContent>

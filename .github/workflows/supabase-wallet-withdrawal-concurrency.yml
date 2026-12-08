@@ -39,14 +39,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
             -v ON_ERROR_STOP=1 -f supabase/tests/concurrency/wallet_withdrawal_setup.sql
 
       - name: Run two simultaneous withdrawal requests
         env:
           PGPASSWORD: postgres
         run: |
-          pgbench -n -h 127.0.0.1 -p 54322 -U postgres -d postgres \
+          pgbench -n -h 127.0.0.1 -p 55432 -U postgres -d postgres \
             -c 2 -j 2 -t 1 \
             -f supabase/tests/concurrency/wallet_withdrawal_race.sql
 
@@ -54,7 +54,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
             -v ON_ERROR_STOP=1 <<'SQL'
           DO $verify$
           DECLARE

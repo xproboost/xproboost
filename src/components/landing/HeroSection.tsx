@@ -4,19 +4,12 @@ import { getGameIconResponsive } from "@/lib/gameImages";
 import heroBg from "@/assets/sections/hero-bg.jpg";
 
 interface HeroSectionProps {
+  gameNames: string[];
   onScrollToOrder: () => void;
 }
 
-const FEATURED_GAMES = [
-  "PUBG Mobile",
-  "Free Fire",
-  "Clash of Clans",
-  "Brawl Stars",
-  "Mobile Legends: Bang Bang",
-  "Clash Royale",
-];
-
-const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
+const HeroSection = ({ gameNames, onScrollToOrder }: HeroSectionProps) => {
+  const featuredGames = gameNames.slice(0, 6);
   const scrollToGames = () =>
     document.getElementById("games-showcase")?.scrollIntoView({ behavior: "smooth" });
 
@@ -140,7 +133,7 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
               </div>
 
               <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                {FEATURED_GAMES.map((name, index) => {
+                {featuredGames.map((name) => {
                   const icon = getGameIconResponsive(name);
                   return (
                     <button
@@ -159,6 +152,11 @@ const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
                     </button>
                   );
                 })}
+                {featuredGames.length === 0 && (
+                  <p className="col-span-3 rounded-xl border border-white/10 bg-black/30 px-3 py-4 text-center text-xs text-white/75">
+                    استعرض كتالوج الألعاب المتاحة بالأسفل
+                  </p>
+                )}
               </div>
             </div>
           </div>

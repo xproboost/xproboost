@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-
-export type AppRole = "admin" | "booster" | "client" | "seller" | "employee" | "marketer";
+import { resolvePrimaryRole, type AppRole } from "@/lib/roles";
+export type { AppRole } from "@/lib/roles";
 
 interface AuthContextType {
   user: User | null;
@@ -29,12 +29,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [role, setRole] = useState<AppRole | null>(null);
 
   const fetchRole = async (userId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("user_roles")
       .select("role")
-      .eq("user_id", userId)
-      .single();
-    setRole((data?.role as AppRole) || null);
+      .eq("user_id", userId);
+
+    if (error) {
+      setRole(null);
+      return;
+    }
+
+    setRole(resolvePrimaryRole((data || []).map((entry) => entry.role)));
   };
 
   useEffect(() => {

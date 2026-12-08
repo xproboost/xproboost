@@ -28,7 +28,7 @@ AS $$
   ORDER BY pm.sort_order
 $$;
 
-REVOKE ALL ON FUNCTION public.get_public_payment_methods() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_public_payment_methods() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_payment_methods() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.validate_coupon(_code text, _base_amount numeric)
@@ -41,7 +41,7 @@ AS $$
 DECLARE
   c record;
   _discount numeric;
-  _normalized_code text := NULLIF(pg_catalog.upper(pg_catalog.trim(COALESCE(_code, ''))), '');
+  _normalized_code text := NULLIF(pg_catalog.upper(pg_catalog.btrim(COALESCE(_code, ''))), '');
 BEGIN
   IF _normalized_code IS NULL OR pg_catalog.length(_normalized_code) > 64
      OR _base_amount IS NULL OR _base_amount < 0 THEN
@@ -100,7 +100,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.validate_coupon(text, numeric) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.validate_coupon(text, numeric) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.validate_coupon(text, numeric) TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.create_order(
@@ -142,7 +142,7 @@ DECLARE
   _commission_rate numeric := 0;
   _raw_base_amount numeric := 0;
   _stored_coupon_code text := NULL;
-  _guest_contact_hash text := CASE WHEN auth.uid() IS NULL THEN pg_catalog.md5(pg_catalog.lower(pg_catalog.trim(COALESCE(_guest_contact, '')))) ELSE NULL END;
+  _guest_contact_hash text := CASE WHEN auth.uid() IS NULL THEN pg_catalog.md5(pg_catalog.lower(pg_catalog.btrim(COALESCE(_guest_contact, '')))) ELSE NULL END;
   _actor_hash text;
   _rate_count integer := 0;
   _is_blocked boolean := false;
@@ -168,7 +168,7 @@ BEGIN
     RAISE EXCEPTION 'notes_too_long';
   END IF;
   IF _auth_uid IS NULL AND (
-    _guest_contact IS NULL OR pg_catalog.length(pg_catalog.trim(_guest_contact)) < 3
+    _guest_contact IS NULL OR pg_catalog.length(pg_catalog.btrim(_guest_contact)) < 3
   ) THEN
     RAISE EXCEPTION 'guest_contact_required';
   END IF;

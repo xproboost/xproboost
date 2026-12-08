@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import BoosterLayout from "@/components/BoosterLayout";
@@ -30,6 +30,7 @@ const BoosterWallet = () => {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ amount: "", method: "usdt", details: "" });
   const [loadError, setLoadError] = useState<string | null>(null);
+  const requestIdRef = useRef<string | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user) {
@@ -71,7 +72,7 @@ const BoosterWallet = () => {
 
   const handleWithdraw = async () => {
     const amount = Number(form.amount);
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount * 100) || amount >= 1000000000) {
+    if (!/^\\d+(\\.\\d{1,2})?$/.test(form.amount.trim()) || !Number.isFinite(amount) || amount <= 0 || amount >= 1000000000) {
       toast({ title: "مبلغ غير صالح", description: "أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين.", variant: "destructive" });
       return;
     }
@@ -82,7 +83,7 @@ const BoosterWallet = () => {
     setSubmitting(true);
     try {
       const { data, error } = await supabase.rpc("request_withdrawal", {
-        _request_id: crypto.randomUUID(),
+        _request_id: requestIdRef.current ?? (requestIdRef.current = crypto.randomUUID()),
         _amount: amount,
         _payment_method: form.method,
         _payment_details: form.details.trim(),
@@ -92,6 +93,7 @@ const BoosterWallet = () => {
         title: "تم إرسال طلب السحب",
         description: data?.already_processed ? "تم العثور على الطلب السابق دون إنشاء طلب مكرر." : "تم حجز المبلغ بأمان وإرسال الطلب للمراجعة.",
       });
+      requestIdRef.current = null;
       setDialogOpen(false);
       setForm({ amount: "", method: "usdt", details: "" });
       await fetchData();

@@ -1,3 +1,5 @@
+import { createOrder, parseCoupon, ORDER_UNAVAILABLE } from "@/lib/orderApi";
+import GameImage from "@/components/GameImage";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -105,13 +107,14 @@ const ClientOrder = () => {
       _base_amount: calculatedPrice.subtotalBeforeCoupon,
     });
 
-    if (error || !data?.valid) {
-      const message = data?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
+    const coupon = parseCoupon(data);
+    if (error || !coupon?.valid) {
+      const message = coupon?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
       setCouponError(message);
       setCheckingCoupon(false);
       return;
     }
-    setCouponData(data);
+    setCouponData(coupon);
     setCheckingCoupon(false);
   };
 
@@ -174,7 +177,7 @@ const ClientOrder = () => {
     if (!user || !selectedService || !selectedGame) return;
     setOrdering(true);
     try {
-      const { data, error } = await supabase.rpc("create_order", {
+      const { data, error } = await createOrder({
         _service_id: selectedService.id,
         _quantity: quantity,
         _selected_modifiers: selectedModifiers,
@@ -295,7 +298,7 @@ const ClientOrder = () => {
                           )}
                         >
                           {getGameImage(game.name) ? (
-                            <img src={getGameImage(game.name)!} alt={game.name} className="h-14 w-14 mx-auto mb-2 rounded-lg object-contain" />
+                            <GameImage game={game.name} className="h-14 w-14 mx-auto mb-2 rounded-lg" />
                           ) : (
                             <Gamepad2 className={cn("h-10 w-10 mx-auto mb-2", selectedGame === game.id ? "text-primary" : "text-muted-foreground")} />
                           )}
@@ -589,7 +592,7 @@ const ClientOrder = () => {
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-muted-foreground">اللعبة</span>
                       <div className="flex items-center gap-2">
-                        {getGameImage(gameName) && <img src={getGameImage(gameName)!} className="h-5 w-5 rounded" alt="" />}
+                        {getGameImage(gameName) && <GameImage game={gameName} className="h-5 w-5 rounded" />}
                         <span className="font-display font-bold text-sm">{gameName}</span>
                       </div>
                     </div>

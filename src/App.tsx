@@ -58,6 +58,8 @@ import NotFound from "./pages/NotFound";
 import OAuthConsent from "./pages/OAuthConsent";
 import OrderSuccess from "./pages/OrderSuccess";
 import RoleMobileShell from "./components/mobile/RoleMobileShell";
+import ImageReliability from "./components/ImageReliability";
+import { roleHome, canAccessRole } from "@/lib/roles";
 
 const queryClient = new QueryClient();
 
@@ -71,13 +73,7 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode;
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles) {
     if (!role) return <Navigate to="/login" replace />;
-    if (!allowedRoles.includes(role)) {
-      if (role === "client") return <Navigate to="/client" replace />;
-      if (role === "booster") return <Navigate to="/booster" replace />;
-      if (role === "employee") return <Navigate to="/employee" replace />;
-      if (role === "marketer") return <Navigate to="/marketer" replace />;
-      return <Navigate to="/dashboard" replace />;
-    }
+    if (!canAccessRole(role, allowedRoles)) return <Navigate to={roleHome(role)} replace />;
   }
   return <>{children}</>;
 };
@@ -88,6 +84,7 @@ const App = () => (
     <AuthProvider>
       <CurrencyProvider>
       <TooltipProvider>
+        <ImageReliability />
         <Toaster />
         <Sonner />
         <BrowserRouter>

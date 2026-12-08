@@ -6,11 +6,11 @@
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.6.2";
 
 // src/lib/mcp/tools/list_games.ts
-import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { createClient } from "npm:@supabase/supabase-js@2.97.0";
 import { defineTool } from "npm:@lovable.dev/mcp-js@3.6.2";
 import { z } from "npm:zod@^4.4.3";
 function supabaseForUser(ctx) {
-  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+  return createClient("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -28,7 +28,7 @@ var list_games_default = defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const supabase = supabaseForUser(ctx);
-    const { data, error } = await supabase.from("games").select("id, name, slug, image_url, banner_url, is_active").eq("is_active", true).limit(limit ?? 20);
+    const { data, error } = await supabase.from("games").select("id, name, image_url, banner_url, is_active").eq("is_active", true).limit(limit ?? 20);
     if (error) {
       return { content: [{ type: "text", text: error.message }], isError: true };
     }
@@ -40,11 +40,11 @@ var list_games_default = defineTool({
 });
 
 // src/lib/mcp/tools/get_game.ts
-import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.120.0";
+import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.97.0";
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@3.6.2";
 import { z as z2 } from "npm:zod@^4.4.3";
 function supabaseForUser2(ctx) {
-  return createClient2(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+  return createClient2("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -77,11 +77,11 @@ var get_game_default = defineTool2({
 });
 
 // src/lib/mcp/tools/list_services.ts
-import { createClient as createClient3 } from "npm:@supabase/supabase-js@2.120.0";
+import { createClient as createClient3 } from "npm:@supabase/supabase-js@2.97.0";
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@3.6.2";
 import { z as z3 } from "npm:zod@^4.4.3";
 function supabaseForUser3(ctx) {
-  return createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+  return createClient3("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -112,10 +112,10 @@ var list_services_default = defineTool3({
 });
 
 // src/lib/mcp/tools/get_my_profile.ts
-import { createClient as createClient4 } from "npm:@supabase/supabase-js@2.120.0";
+import { createClient as createClient4 } from "npm:@supabase/supabase-js@2.97.0";
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@3.6.2";
 function supabaseForUser4(ctx) {
-  return createClient4(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+  return createClient4("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });

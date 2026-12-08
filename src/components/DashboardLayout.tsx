@@ -174,7 +174,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
       </div>
 
       {/* Main content */}
-      <main className="flex-1 lg:mr-60 pt-14 lg:pt-0 pb-24 lg:pb-0">
+      <main className="min-w-0 w-full flex-1 lg:mr-60 pt-14 lg:pt-0 pb-24 lg:pb-0">
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: 12 }}

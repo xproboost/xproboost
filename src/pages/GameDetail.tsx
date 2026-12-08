@@ -1,3 +1,5 @@
+import { createOrder, parseCoupon, ORDER_UNAVAILABLE } from "@/lib/orderApi";
+import GameImage from "@/components/GameImage";
 import { useEffect, useState, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -136,13 +138,14 @@ const GameDetail = () => {
       _code: couponCode.toUpperCase().trim(),
       _base_amount: calculatedPrice.subtotalBeforeCoupon,
     });
-    if (error || !data?.valid) {
-      const message = data?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
+    const coupon = parseCoupon(data);
+    if (error || !coupon?.valid) {
+      const message = coupon?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
       setCouponError(message);
       setCheckingCoupon(false);
       return;
     }
-    setCouponData(data);
+    setCouponData(coupon);
     setCheckingCoupon(false);
   };
 
@@ -154,7 +157,7 @@ const GameDetail = () => {
     }
     setOrdering(true);
     try {
-      const { data, error } = await supabase.rpc("create_order", {
+      const { data, error } = await createOrder({
         _service_id: selectedService.id,
         _quantity: quantity,
         _selected_modifiers: selectedModifiers,
@@ -305,13 +308,13 @@ const GameDetail = () => {
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
-                    <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mb-1.5 drop-shadow-2xl">{game.name}</h1>
+                    <h1 className="font-display text-2xl sm:text-4xl md:text-5xl font-bold mb-1.5 break-words">{game.name}</h1>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       <Badge variant="outline" className="border-primary/50 bg-background/60 backdrop-blur-sm gap-1">
                         <Package className="h-3 w-3" /> {services.length} خدمة
                       </Badge>
                       <Badge variant="outline" className="border-emerald-500/40 bg-background/60 backdrop-blur-sm text-emerald-400 gap-1">
-                        <Star className="h-3 w-3 fill-current" /> 4.9
+                        <Package className="h-3 w-3" /> خدمات الألعاب
                       </Badge>
                       <Badge variant="outline" className="border-amber-500/40 bg-background/60 backdrop-blur-sm text-amber-400 gap-1">
                         <Award className="h-3 w-3" /> أبطال محترفون
@@ -331,7 +334,7 @@ const GameDetail = () => {
           {[
             { icon: Shield, label: "ضمان كامل", desc: "حساب آمن 100%", color: "text-emerald-400" },
             { icon: Clock, label: "بدء سريع", desc: "خلال 15 دقيقة", color: "text-blue-400" },
-            { icon: Users, label: "+5000 عميل", desc: "موثوق به", color: "text-amber-400" },
+            { icon: Users, label: "حسابك", desc: "متابعة الطلبات", color: "text-primary" },
             { icon: MessageCircle, label: "دعم 24/7", desc: "متاح دائماً", color: "text-primary" },
           ].map((item, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
@@ -389,7 +392,7 @@ const GameDetail = () => {
             {Object.entries(groupedServices).map(([type, svcs]) => (
               <div key={type}>
                 <h2 className="font-display text-lg font-bold mb-3 flex items-center gap-2">
-                  <span className="text-xl">{serviceTypeIcons[type] || "⚡"}</span>
+                  <GameImage game={game.name} className="h-6 w-6 rounded" />
                   {serviceTypeLabels[type] || type}
                 </h2>
                 <div className="grid sm:grid-cols-2 gap-3">

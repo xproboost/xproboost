@@ -1,3 +1,4 @@
+import GameImage from "@/components/GameImage";
 import { lazy, memo } from "react";
 import { getGameImage } from "@/lib/gameImages";
 
@@ -22,12 +23,12 @@ const GameMarquee = memo(({ gameNames }: GameMarqueeProps) => {
               className="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2 sm:py-3 rounded-xl bg-card/40 border border-border/20 backdrop-blur-sm shrink-0 hover:border-primary/30 transition-colors"
             >
               {img ? (
-                <img src={img} alt={game} className="h-6 w-6 sm:h-8 sm:w-8 object-contain" loading="lazy" />
+                <GameImage game={game} sizes="32px" className="h-6 w-6 sm:h-8 sm:w-8" />
               ) : (
                 <div className="h-6 w-6 sm:h-8 sm:w-8 rounded bg-primary/10 flex items-center justify-center text-xs">🎮</div>
               )}
               <span className="font-display font-bold text-xs sm:text-sm text-foreground whitespace-nowrap">{game}</span>
-              <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-gaming-green animate-pulse" />
             </div>
           );
         })}

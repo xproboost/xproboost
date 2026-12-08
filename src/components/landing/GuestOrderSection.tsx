@@ -1,3 +1,5 @@
+import { createOrder, parseCoupon, ORDER_UNAVAILABLE } from "@/lib/orderApi";
+import GameImage from "@/components/GameImage";
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
@@ -212,7 +214,7 @@ const GuestOrderSection = () => {
       if (quantity < getServiceMinQuantity(selectedService) || quantity > getServiceMaxQuantity(selectedService)) {
         throw new Error("service_quantity_out_of_range");
       }
-      const { data, error } = await supabase.rpc("create_order", {
+      const { data, error } = await createOrder({
         _service_id: selectedService.id,
         _quantity: quantity,
         _selected_modifiers: selectedModifiers,
@@ -252,7 +254,7 @@ const GuestOrderSection = () => {
         account_blocked: "لا يمكن إنشاء طلب لهذا الحساب حالياً",
         idempotency_key_conflict: "تعذر التحقق من إعادة المحاولة. أعد تحميل النموذج",
       };
-      const msg = knownMessages[error?.message] || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
+      const msg = (error?.message === ORDER_UNAVAILABLE ? ORDER_UNAVAILABLE : knownMessages[error?.message]) || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
       toast({ title: "خطأ", description: msg, variant: "destructive" });
     } finally {
       setOrdering(false);
@@ -446,7 +448,7 @@ const GuestOrderSection = () => {
                     >
                       <div className="flex items-center justify-center h-20 mb-3">
                         {img ? (
-                          <img src={img} alt={game.name} className="h-16 w-16 object-contain" />
+                          <GameImage game={game.name} className="h-16 w-16" />
                         ) : (
                           <Gamepad2 className="h-12 w-12 text-primary/30" />
                         )}

@@ -1,186 +1,56 @@
-// Eagerly glob all generated variants — Vite returns hashed URLs
-const bannerVariants = import.meta.glob<{ default: string }>(
-  "@/assets/games/banners/thumbs/*.webp",
-  { eager: true, query: "?url", import: "default" },
-) as unknown as Record<string, string>;
-
-const iconVariants = import.meta.glob<{ default: string }>(
-  "@/assets/games/icons/*.webp",
-  { eager: true, query: "?url", import: "default" },
-) as unknown as Record<string, string>;
-
-// Full-resolution originals (fallback)
-import pubgBanner from "@/assets/games/banners/pubg-mobile.jpg";
-import mlBanner from "@/assets/games/banners/mobile-legends.jpg";
-import cocBanner from "@/assets/games/banners/clash-of-clans.jpg";
-import brawlBanner from "@/assets/games/banners/brawl-stars.jpg";
-import crBanner from "@/assets/games/banners/clash-royale.jpg";
-import squadBanner from "@/assets/games/banners/squad-busters.jpg";
-import mocoBanner from "@/assets/games/banners/moco.jpg";
-import ffBanner from "@/assets/games/banners/free-fire.jpg";
-import codBanner from "@/assets/games/banners/cod-mobile.jpg";
-import genshinBanner from "@/assets/games/banners/genshin-impact.jpg";
-import hokBanner from "@/assets/games/banners/honor-of-kings.jpg";
-import fortniteBanner from "@/assets/games/banners/fortnite.jpg";
-
-import pubgAsset from "@/assets/games/uploaded/pubg.webp.asset.json";
-import codmAsset from "@/assets/games/uploaded/codm.webp.asset.json";
-import cocAsset from "@/assets/games/uploaded/coc.webp.asset.json";
-import crAsset from "@/assets/games/uploaded/cr.webp.asset.json";
-import mlAsset from "@/assets/games/uploaded/ml.webp.asset.json";
-import ffAsset from "@/assets/games/uploaded/ff.webp.asset.json";
-import fortniteAsset from "@/assets/games/uploaded/fortnite.jpeg.asset.json";
-import hokAsset from "@/assets/games/uploaded/hok.jpeg.asset.json";
-import squadAsset from "@/assets/games/uploaded/squad.jpeg.asset.json";
-import mocoAsset from "@/assets/games/uploaded/moco.jpeg.asset.json";
-import brawlAsset from "@/assets/games/uploaded/brawl.webp.asset.json";
-import genshinAsset from "@/assets/games/uploaded/genshin.webp.asset.json";
-
-// Maps: game name -> short key used in generated thumbnail filenames
-const gameKey: Record<string, string> = {
-  "PUBG Mobile": "pubg",
-  "Mobile Legends: Bang Bang": "ml",
-  "Clash of Clans": "coc",
-  "Brawl Stars": "brawl",
-  "Clash Royale": "cr",
-  "Squad Busters": "squad",
-  "MO.CO": "moco",
-  "Free Fire": "ff",
-  "Call of Duty: Mobile": "codm",
-  "Genshin Impact": "genshin",
-  "Honor of Kings": "hok",
-  "Fortnite Mobile": "fortnite",
-};
-
-// Banner base file stems match in src/assets/games/banners/thumbs/<stem>-<w>.webp
-const bannerStem: Record<string, string> = {
-  "PUBG Mobile": "pubg-mobile",
-  "Mobile Legends: Bang Bang": "mobile-legends",
-  "Clash of Clans": "clash-of-clans",
-  "Brawl Stars": "brawl-stars",
-  "Clash Royale": "clash-royale",
-  "Squad Busters": "squad-busters",
-  "MO.CO": "moco",
-  "Free Fire": "free-fire",
-  "Call of Duty: Mobile": "cod-mobile",
-  "Genshin Impact": "genshin-impact",
-  "Honor of Kings": "honor-of-kings",
-  "Fortnite Mobile": "fortnite",
-};
-
-const gameImageMap: Record<string, string> = {
-  "PUBG Mobile": pubgAsset.url,
-  "Mobile Legends: Bang Bang": mlAsset.url,
-  "Clash of Clans": cocAsset.url,
-  "Brawl Stars": brawlAsset.url,
-  "Clash Royale": crAsset.url,
-  "Squad Busters": squadAsset.url,
-  "MO.CO": mocoAsset.url,
-  "Free Fire": ffAsset.url,
-  "Call of Duty: Mobile": codmAsset.url,
-  "Genshin Impact": genshinAsset.url,
-  "Honor of Kings": hokAsset.url,
-  "Fortnite Mobile": fortniteAsset.url,
-};
-
-const gameBannerMap: Record<string, string> = {
-  "PUBG Mobile": pubgBanner,
-  "Mobile Legends: Bang Bang": mlBanner,
-  "Clash of Clans": cocBanner,
-  "Brawl Stars": brawlBanner,
-  "Clash Royale": crBanner,
-  "Squad Busters": squadBanner,
-  "MO.CO": mocoBanner,
-  "Free Fire": ffBanner,
-  "Call of Duty: Mobile": codBanner,
-  "Genshin Impact": genshinBanner,
-  "Honor of Kings": hokBanner,
-  "Fortnite Mobile": fortniteBanner,
-};
-
-function findVariant(map: Record<string, string>, suffix: string): string | null {
-  const hit = Object.entries(map).find(([path]) => path.endsWith(suffix));
-  return hit ? hit[1] : null;
+// Local media is resolved by Vite at build time, never by constructed browser paths.
+import fallbackIcon from "@/assets/xpro-logo.png";
+const files = import.meta.glob<string>("/src/assets/games/**/*.{webp,jpg,png}", {
+  eager: true, query: "?url", import: "default",
+});
+export interface ResponsiveImage { src: string; srcSet: string; sizes: string }
+export interface GameAsset { name: string; aliases: readonly string[]; icon: ResponsiveImage; banner: ResponsiveImage }
+function media(folder: string, stem: string, widths: readonly number[], sizes: string): ResponsiveImage {
+  const variants = widths.map(width => ({ width, url: files[`/src/assets/games/${folder}/${stem}-${width}.webp`] }));
+  if (variants.some(v => !v.url)) throw new Error(`Missing bundled game asset: ${folder}/${stem}`);
+  return { src: variants[1]?.url || variants[0].url, srcSet: variants.map(v => `${v.url} ${v.width}w`).join(", "), sizes };
 }
-
-// ---------------- Runtime override registry ----------------
-// Allows the app to override icon/banner URLs per game at runtime
-// from values stored in the `games` table by admins.
-type Media = { image_url?: string | null; banner_url?: string | null };
-const registry: Record<string, Media> = {};
-
-export function registerGameMedia(
-  items: Array<{ name: string; image_url?: string | null; banner_url?: string | null }>,
-) {
-  for (const it of items) {
-    if (!it?.name) continue;
-    registry[it.name] = {
-      image_url: it.image_url ?? null,
-      banner_url: it.banner_url ?? null,
-    };
-  }
+function asset(name: string, key: string, stem: string, aliases: readonly string[]): GameAsset {
+  return { name, aliases, icon: media("icons", key, [96,192,384], "(min-width: 640px) 96px, 64px"),
+    banner: media("banners/thumbs", stem, [480,800,1280], "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw") };
 }
-
-export function clearGameMediaRegistry() {
-  for (const k of Object.keys(registry)) delete registry[k];
+export const GAME_ASSETS = {
+  pubg: asset("PUBG Mobile", "pubg", "pubg-mobile", ["PUBG"]),
+  ml: asset("Mobile Legends: Bang Bang", "ml", "mobile-legends", ["Mobile Legends", "MLBB"]),
+  coc: asset("Clash of Clans", "coc", "clash-of-clans", []),
+  brawl: asset("Brawl Stars", "brawl", "brawl-stars", []),
+  cr: asset("Clash Royale", "cr", "clash-royale", []),
+  squad: asset("Squad Busters", "squad", "squad-busters", []),
+  moco: asset("MO.CO", "moco", "moco", ["mo co"]),
+  ff: asset("Free Fire", "ff", "free-fire", []),
+  codm: asset("Call of Duty: Mobile", "codm", "cod-mobile", ["Call of Duty Mobile", "COD Mobile", "CODM"]),
+  genshin: asset("Genshin Impact", "genshin", "genshin-impact", []),
+  hok: asset("Honor of Kings", "hok", "honor-of-kings", []),
+  fortnite: asset("Fortnite Mobile", "fortnite", "fortnite", ["Fortnite"]),
+} satisfies Record<string, GameAsset>;
+export type GameAssetKey = keyof typeof GAME_ASSETS;
+const normalize = (name: string) => name.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, "");
+export function resolveGameAsset(name: string): GameAsset | undefined {
+  const key = normalize(name);
+  return Object.values(GAME_ASSETS).find(a => [a.name, ...a.aliases].some(n => normalize(n) === key));
 }
-
-export function getGameImage(gameName: string): string | null {
-  return registry[gameName]?.image_url || gameImageMap[gameName] || null;
+// Only same-origin hosted media is trusted as a catalog override. Existing database values are not altered.
+export function isSafeMediaUrl(url: string | null | undefined): url is string {
+  return typeof url === "string" && /^\/(?:__l5e\/assets-v1\/|assets\/)[^\s]+$/.test(url) && !url.includes("..");
 }
-
-export function getGameBanner(gameName: string): string | null {
-  return registry[gameName]?.banner_url || gameBannerMap[gameName] || null;
+type Media = { name: string; image_url?: string | null; banner_url?: string | null };
+const overrides = new Map<string, Media>();
+export function registerGameMedia(items: Media[]) { for (const item of items) overrides.set(normalize(item.name), item); }
+export function clearGameMediaRegistry() { overrides.clear(); }
+export function getGameImage(name: string): string {
+  const local = resolveGameAsset(name)?.icon.src;
+  const override = overrides.get(normalize(name))?.image_url;
+  return local || (isSafeMediaUrl(override) ? override : fallbackIcon);
 }
-
-export interface ResponsiveImage {
-  src: string;
-  srcSet: string;
-  sizes: string;
+export function getGameBanner(name: string): string {
+  const local = resolveGameAsset(name)?.banner.src;
+  const override = overrides.get(normalize(name))?.banner_url;
+  return local || (isSafeMediaUrl(override) ? override : fallbackIcon);
 }
-
-const BANNER_WIDTHS = [480, 800, 1280];
-const ICON_WIDTHS = [96, 192, 384];
-
-export function getGameBannerResponsive(gameName: string): ResponsiveImage | null {
-  // If an admin override is registered, skip responsive variants
-  if (registry[gameName]?.banner_url) return null;
-  const stem = bannerStem[gameName];
-  if (!stem) return null;
-  const parts: string[] = [];
-  let largest: string | null = null;
-  for (const w of BANNER_WIDTHS) {
-    const url = findVariant(bannerVariants, `/${stem}-${w}.webp`);
-    if (url) {
-      parts.push(`${url} ${w}w`);
-      largest = url;
-    }
-  }
-  if (!largest) return null;
-  return {
-    src: largest,
-    srcSet: parts.join(", "),
-    sizes: "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw",
-  };
-}
-
-export function getGameIconResponsive(gameName: string): ResponsiveImage | null {
-  if (registry[gameName]?.image_url) return null;
-  const key = gameKey[gameName];
-  if (!key) return null;
-  const parts: string[] = [];
-  let largest: string | null = null;
-  for (const w of ICON_WIDTHS) {
-    const url = findVariant(iconVariants, `/${key}-${w}.webp`);
-    if (url) {
-      parts.push(`${url} ${w}w`);
-      largest = url;
-    }
-  }
-  if (!largest) return null;
-  return {
-    src: largest,
-    srcSet: parts.join(", "),
-    sizes: "(min-width: 640px) 96px, 64px",
-  };
-}
+export function getGameBannerResponsive(name: string): ResponsiveImage | null { return resolveGameAsset(name)?.banner || null; }
+export function getGameIconResponsive(name: string): ResponsiveImage | null { return resolveGameAsset(name)?.icon || null; }

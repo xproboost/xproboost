@@ -20,7 +20,6 @@ const GuestOrderSection = lazy(() => import("@/components/landing/GuestOrderSect
 const PaymentMethodsBar = lazy(() => import("@/components/landing/PaymentMethodsBar"));
 const PricingComparison = lazy(() => import("@/components/landing/PricingComparison"));
 const FeaturesSection = lazy(() => import("@/components/landing/FeaturesSection"));
-const TopBoosters = lazy(() => import("@/components/landing/TopBoosters"));
 const TrustBadges = lazy(() => import("@/components/landing/TrustBadges"));
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
@@ -153,11 +152,6 @@ const Index = () => {
         {/* 11. Why us */}
         <Suspense fallback={<SectionFallback />}>
           <FeaturesSection />
-        </Suspense>
-
-        {/* 12. Team / boosters */}
-        <Suspense fallback={<SectionFallback />}>
-          <TopBoosters />
         </Suspense>
 
         {/* 13. Trust */}

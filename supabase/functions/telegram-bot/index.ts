@@ -792,6 +792,8 @@ async function showPaymentMethodSelection(chatId: number, msgId: number, gameId:
   const state = userStates[chatId];
   const botUserId = state?.botUserId || "";
   
+  // Wallet checkout remains read-only until an atomic debit + order-creation RPC is available.
+  // The callback is also rejected server-side in placeSmartOrder to prevent forged/stale buttons.
   // Get wallet balance
   const { data: wallet } = await supabase.from("wallets").select("balance").eq("bot_user_id", botUserId).single();
   const walletBalance = wallet?.balance || 0;
@@ -832,9 +834,9 @@ async function showPaymentMethodSelection(chatId: number, msgId: number, gameId:
 
   const btns: any[][] = [];
   
-  // Add wallet payment option if sufficient balance
-  if (walletBalance >= orderPrice) {
-    btns.push([inlineBtn(`💰 الدفع من المحفظة ($${walletBalance.toFixed(2)})`, `opm_wallet`)]);
+  // Do not offer wallet payment until debit + order creation are one atomic database operation.
+  if (walletBalance > 0) {
+    text += `ℹ️ الدفع من المحفظة متوقف مؤقتًا لحماية الرصيد حتى تفعيل المعالجة الآمنة.\n\n`;
   }
   
   // Use short callback: opm_{methodId} (max 4+36=40 bytes)
@@ -848,6 +850,9 @@ async function showPaymentMethodSelection(chatId: number, msgId: number, gameId:
 }
 
 async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string, paymentMethodId: string | null = null) {
+  if (paymentMethodId === "wallet") {
+    return editMsg(chatId, msgId, "⚠️ الدفع من المحفظة متوقف مؤقتًا لحماية رصيدك. اختر وسيلة دفع أخرى.", backBtn(`oc_${serviceId}`));
+  }
   const state = userStates[chatId];
   const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
   const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
@@ -876,22 +881,8 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     }
   }
 
-  // Check if paying with wallet
-  let paidFromWallet = false;
-  if (paymentMethodId === "wallet") {
-    const { data: wallet } = await supabase.from("wallets").select("*").eq("bot_user_id", botUserId).single();
-    if (!wallet || wallet.balance < price.final) {
-      return editMsg(chatId, msgId, 
-        `❌ <b>رصيد غير كافٍ</b>\n\nرصيدك: $${wallet?.balance.toFixed(2) || "0.00"}\nالمطلوب: $${price.final.toFixed(2)}\n\nاختر طريقة دفع أخرى.`,
-        backBtn(`oc_${serviceId}`)
-      );
-    }
-    // Deduct from wallet
-    await supabase.from("wallets").update({
-      balance: wallet.balance - price.final
-    }).eq("id", wallet.id);
-    paidFromWallet = true;
-  }
+  // Wallet debits are disabled until a database RPC can atomically debit and create the order.
+  const paidFromWallet = false;
 
   // Ensure package exists
   const pkgName = `${service.name} × ${fmtNum(qty)}`;
@@ -1387,54 +1378,13 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
     return editMsg(chatId, msgId, "❌ لا يمكن تأكيد الطلب في هذه الحالة.", backBtn("menu_my_orders"));
   }
 
-  await supabase.from("orders").update({ status: "completed" }).eq("id", orderId);
-
-  // Add earnings to booster wallet
+  // Do not complete a booster-paid order while the wallet credit is non-atomic.
+  // This avoids marking the order complete without a durable, exactly-once earnings entry.
   if (order.assigned_booster_id && order.booster_profit > 0) {
-    const { data: wallet } = await supabase.from("wallets")
-      .select("id, balance, total_earned").eq("bot_user_id", order.assigned_booster_id).single();
-
-    if (wallet) {
-      await supabase.from("wallets").update({
-        balance: wallet.balance + order.booster_profit,
-        total_earned: wallet.total_earned + order.booster_profit,
-      }).eq("id", wallet.id);
-    } else {
-      await supabase.from("wallets").insert({
-        bot_user_id: order.assigned_booster_id,
-        balance: order.booster_profit,
-        total_earned: order.booster_profit,
-      });
-    }
-
-    // Update gamification
-    const { data: gam } = await supabase.from("booster_gamification")
-      .select("*").eq("bot_user_id", order.assigned_booster_id).single();
-    if (gam) {
-      const newXp = gam.xp + 100;
-      const newLevel = Math.floor(newXp / 500) + 1;
-      const badges = ["bronze", "silver", "gold", "diamond"];
-      const badgeIdx = Math.min(Math.floor(newLevel / 5), badges.length - 1);
-      await supabase.from("booster_gamification").update({
-        xp: newXp,
-        monthly_xp: gam.monthly_xp + 100,
-        level: newLevel,
-        badge: badges[badgeIdx],
-        total_orders_completed: gam.total_orders_completed + 1,
-        total_earnings: gam.total_earnings + order.booster_profit,
-        streak_days: gam.streak_days + 1,
-      }).eq("id", gam.id);
-    }
-
-    // Notify booster
-    const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", order.assigned_booster_id).single();
-    if (booster?.telegram_id) {
-      await send(booster.telegram_id,
-        `💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>$${order.booster_profit}</b> لمحفظتك.\n⭐ +100 XP`,
-        { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
-      );
-    }
+    return editMsg(chatId, msgId, "⚠️ تأكيد إكمال هذا الطلب متوقف مؤقتًا لحماية مستحقات المعزز. سيعود بعد تفعيل تسجيل الأرباح الذري.", backBtn("menu_my_orders"));
   }
+
+  await supabase.from("orders").update({ status: "completed" }).eq("id", orderId);
 
   // Prompt client to rate
   await editMsg(chatId, msgId,
@@ -1492,7 +1442,6 @@ async function showWalletDisplay(chatId: number, msgId: number, wallet: any) {
     `📤 تم سحبها: <b>$${wallet.total_withdrawn.toFixed(2)}</b>\n` +
     `⏳ معلّق: <b>$${wallet.pending_withdrawal.toFixed(2)}</b>`,
     { inline_keyboard: [
-      [inlineBtn("📤 طلب سحب", `wallet_withdraw_${wallet.id}`)],
       [inlineBtn("📜 سجل السحوبات", `wallet_history_${wallet.bot_user_id}`)],
       [inlineBtn("🏠 الرئيسية", "menu_main")],
     ]}
@@ -1515,10 +1464,7 @@ async function showClientWalletDisplay(chatId: number, msgId: number, wallet: an
     `💰 <b>محفظتي</b>\n\n` +
     `💵 الرصيد المتاح: <b>$${wallet.balance.toFixed(2)}</b>\n` +
     `📈 إجمالي الإضافات: <b>$${wallet.total_earned.toFixed(2)}</b>\n\n` +
-    `ℹ️ يمكنك استخدام رصيدك لدفع ثمن الطلبات الجديدة.\n` +
-    `💡 يتم إضافة الرصيد عند:\n` +
-    `  • إلغاء الطلبات المدفوعة\n` +
-    `  • العروض والهدايا من الإدارة`,
+    `ℹ️ عرض الرصيد متاح، أما الدفع والسحب فمتوقفان مؤقتًا حتى تفعيل العمليات المالية الآمنة.\n`,
     { inline_keyboard: [
       [inlineBtn("🔙 الرئيسية", "menu_main")],
     ]}
@@ -1526,107 +1472,6 @@ async function showClientWalletDisplay(chatId: number, msgId: number, wallet: an
 }
 
 // ─── Withdraw Request ──────────────────────────────────
-async function startWithdraw(chatId: number, msgId: number, walletId: string, botUserId: string) {
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();
-  if (!wallet || wallet.balance <= 0) {
-    return editMsg(chatId, msgId, "❌ لا يوجد رصيد كافٍ للسحب.", backBtn("menu_wallet"));
-  }
-
-  const amounts: number[] = [];
-  if (wallet.balance >= 5) amounts.push(5);
-  if (wallet.balance >= 10) amounts.push(10);
-  if (wallet.balance >= 25) amounts.push(25);
-  if (wallet.balance >= 50) amounts.push(50);
-
-  const btns = amounts.map(a => [inlineBtn(`💵 $${a}`, `withdraw_amt_${walletId}_${a}`)]);
-  btns.push([inlineBtn(`💰 سحب الكل ($${wallet.balance.toFixed(2)})`, `withdraw_amt_${walletId}_${wallet.balance}`)]);
-  btns.push([inlineBtn("✏️ مبلغ مخصص", `withdraw_custom_${walletId}`)]);
-  btns.push([inlineBtn("🔙 المحفظة", "menu_wallet")]);
-
-  await editMsg(chatId, msgId,
-    `📤 <b>طلب سحب</b>\n\n💵 رصيدك: <b>$${wallet.balance.toFixed(2)}</b>\n\nاختر المبلغ:`,
-    { inline_keyboard: btns }
-  );
-}
-
-async function selectWithdrawAmount(chatId: number, msgId: number, walletId: string, amount: number, botUserId: string) {
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();
-  if (!wallet || wallet.balance < amount) {
-    return editMsg(chatId, msgId, "❌ رصيد غير كافٍ.", backBtn("menu_wallet"));
-  }
-
-  await editMsg(chatId, msgId,
-    `📤 <b>طريقة الدفع</b>\n\n💵 المبلغ: <b>$${amount}</b>\n\nاختر طريقة الاستلام:`,
-    { inline_keyboard: [
-      [inlineBtn("💳 فودافون كاش", `withdraw_method_${walletId}_${amount}_vodafone`)],
-      [inlineBtn("📱 انستاباي", `withdraw_method_${walletId}_${amount}_instapay`)],
-      [inlineBtn("🏦 تحويل بنكي", `withdraw_method_${walletId}_${amount}_bank`)],
-      [inlineBtn("₿ USDT (TRC20)", `withdraw_method_${walletId}_${amount}_usdt`)],
-      [inlineBtn("🔙 اختر مبلغ آخر", `wallet_withdraw_${walletId}`)],
-    ]}
-  );
-}
-
-async function selectWithdrawMethod(chatId: number, msgId: number, walletId: string, amount: number, method: string, botUserId: string) {
-  const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT (TRC20)" };
-
-  userStates[chatId] = { step: "withdraw_details", walletId, amount, method, botUserId };
-  await saveState(chatId);
-
-  let detailPrompt = "";
-  switch (method) {
-    case "vodafone": detailPrompt = "📱 أرسل رقم الفودافون كاش:"; break;
-    case "instapay": detailPrompt = "📱 أرسل رقم انستاباي أو الحساب:"; break;
-    case "bank": detailPrompt = "🏦 أرسل اسم البنك ورقم الحساب (IBAN):"; break;
-    case "usdt": detailPrompt = "₿ أرسل عنوان محفظة USDT (TRC20):"; break;
-    default: detailPrompt = "📝 أرسل تفاصيل الدفع:";
-  }
-
-  await editMsg(chatId, msgId,
-    `📤 <b>طلب سحب</b>\n\n💵 المبلغ: <b>$${amount}</b>\n💳 الطريقة: <b>${methodLabels[method] || method}</b>\n\n${detailPrompt}`
-  );
-}
-
-async function submitWithdrawRequest(chatId: number, details: string) {
-  const state = userStates[chatId];
-  if (!state || state.step !== "withdraw_details") return;
-
-  const { walletId, amount, method, botUserId } = state;
-
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();
-  if (!wallet || wallet.balance < amount) {
-    delete userStates[chatId];
-    return send(chatId, "❌ رصيد غير كافٍ أو حدث خطأ.", backBtn("menu_wallet"));
-  }
-
-  const { error } = await supabase.from("withdraw_requests").insert({
-    bot_user_id: botUserId,
-    wallet_id: walletId,
-    amount,
-    payment_method: method,
-    payment_details: details.trim(),
-    status: "pending",
-  });
-
-  if (error) {
-    delete userStates[chatId];
-    return send(chatId, `❌ خطأ: ${error.message}`, backBtn("menu_wallet"));
-  }
-
-  await supabase.from("wallets").update({
-    balance: wallet.balance - amount,
-    pending_withdrawal: wallet.pending_withdrawal + amount,
-  }).eq("id", walletId);
-
-  delete userStates[chatId];
-
-  const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT (TRC20)" };
-  await send(chatId,
-    `✅ <b>تم تقديم طلب السحب!</b>\n\n💵 المبلغ: <b>$${amount}</b>\n💳 الطريقة: ${methodLabels[method] || method}\n📝 التفاصيل: ${details.trim()}\n\n⏳ سيتم مراجعة طلبك وتحويل المبلغ خلال 24-48 ساعة.`,
-    { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
-  );
-}
-
 async function showWithdrawHistory(chatId: number, msgId: number, botUserId: string) {
   const { data: requests } = await supabase.from("withdraw_requests")
     .select("amount, status, payment_method, created_at, admin_note")
@@ -2388,16 +2233,14 @@ async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
 
   let text = `💳 <b>طلبات السحب المعلقة:</b>\n\n`;
   const btns: any[][] = [];
+  text += `⚠️ إجراءات الموافقة والرفض متوقفة مؤقتًا حتى تتم معالجة الرصيد والطلب داخل معاملة واحدة.\n\n`;
 
   requests.forEach((r, i) => {
     const user = (r as any).bot_users;
     text += `${i + 1}. <b>$${r.amount}</b> — ${methodLabels[r.payment_method || ""] || r.payment_method || "-"}\n`;
     text += `   👤 ${user?.first_name || user?.username || "-"}\n`;
     text += `   📅 ${new Date(r.created_at).toLocaleDateString("ar")}\n\n`;
-    btns.push([
-      inlineBtn(`✅ قبول $${r.amount}`, `adm_wd_approve_${r.id}`),
-      inlineBtn(`❌ رفض`, `adm_wd_reject_${r.id}`),
-    ]);
+    // No approval/rejection buttons until wallet and request transitions are atomic.
   });
 
   const navRow: any[] = [];
@@ -2407,47 +2250,6 @@ async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
 
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
-}
-
-async function adminHandleWithdrawal(chatId: number, msgId: number, requestId: string, approve: boolean) {
-  const newStatus = approve ? "approved" : "rejected";
-  const { data: req } = await supabase.from("withdraw_requests")
-    .select("amount, bot_user_id, wallet_id").eq("id", requestId).single();
-
-  if (!req) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_withdrawals"));
-
-  await supabase.from("withdraw_requests").update({
-    status: newStatus,
-    processed_at: new Date().toISOString(),
-  }).eq("id", requestId);
-
-  if (!approve) {
-    const { data: wallet } = await supabase.from("wallets").select("balance, pending_withdrawal").eq("id", req.wallet_id).single();
-    if (wallet) {
-      await supabase.from("wallets").update({
-        balance: wallet.balance + req.amount,
-        pending_withdrawal: Math.max(0, wallet.pending_withdrawal - req.amount),
-      }).eq("id", req.wallet_id);
-    }
-  } else {
-    const { data: wallet } = await supabase.from("wallets").select("pending_withdrawal, total_withdrawn").eq("id", req.wallet_id).single();
-    if (wallet) {
-      await supabase.from("wallets").update({
-        pending_withdrawal: Math.max(0, wallet.pending_withdrawal - req.amount),
-        total_withdrawn: wallet.total_withdrawn + req.amount,
-      }).eq("id", req.wallet_id);
-    }
-  }
-
-  const { data: user } = await supabase.from("bot_users").select("telegram_id").eq("id", req.bot_user_id).single();
-  if (user?.telegram_id) {
-    const msg = approve
-      ? `✅ <b>تمت الموافقة على طلب السحب!</b>\n\n💵 $${req.amount}\nسيتم التحويل قريباً.`
-      : `❌ <b>تم رفض طلب السحب</b>\n\n💵 $${req.amount}\nتم إرجاع المبلغ لمحفظتك.`;
-    await send(user.telegram_id, msg);
-  }
-
-  await adminShowWithdrawals(chatId, msgId);
 }
 
 // ─── Admin: Stats ──────────────────────────────────────
@@ -2579,9 +2381,11 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
-  // Withdraw details flow
+  // Legacy withdrawal conversations are stopped without creating requests or reserving funds.
   if (state.step === "withdraw_details") {
-    await submitWithdrawRequest(chatId, text);
+    await clearPersistedState(chatId);
+    delete userStates[chatId];
+    await send(chatId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز أي مبلغ.", backBtn("menu_wallet"));
     return;
   }
 
@@ -3675,19 +3479,8 @@ Deno.serve(async (req) => {
       // ── Wallet ──
       else if (data === "menu_wallet") { await showWallet(chatId, msgId, cbUser.id); }
       else if (data === "menu_client_wallet") { await showClientWallet(chatId, msgId, cbUser.id); }
-      else if (data.startsWith("wallet_withdraw_")) { await startWithdraw(chatId, msgId, data.replace("wallet_withdraw_", ""), cbUser.id); }
-      else if (data.startsWith("withdraw_amt_")) {
-        const parts = data.replace("withdraw_amt_", "").split("_");
-        await selectWithdrawAmount(chatId, msgId, parts[0], parseFloat(parts[1]), cbUser.id);
-      }
-      else if (data.startsWith("withdraw_method_")) {
-        const parts = data.replace("withdraw_method_", "").split("_");
-        await selectWithdrawMethod(chatId, msgId, parts[0], parseFloat(parts[1]), parts[2], cbUser.id);
-      }
-      else if (data.startsWith("withdraw_custom_")) {
-        userStates[chatId] = { step: "withdraw_custom_amount", walletId: data.replace("withdraw_custom_", ""), botUserId: cbUser.id };
-        await saveState(chatId);
-        await editMsg(chatId, msgId, `✏️ أرسل المبلغ المراد سحبه:`);
+      else if (data.startsWith("wallet_withdraw_") || data.startsWith("withdraw_amt_") || data.startsWith("withdraw_method_") || data.startsWith("withdraw_custom_")) {
+        await editMsg(chatId, msgId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز مبلغ.", backBtn("menu_wallet"));
       }
       else if (data.startsWith("wallet_history_")) { await showWithdrawHistory(chatId, msgId, data.replace("wallet_history_", "")); }
 
@@ -3835,8 +3628,9 @@ Deno.serve(async (req) => {
       else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
       else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
       else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
-      else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true); }
-      else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
+      else if (data.startsWith("adm_wd_approve_") || data.startsWith("adm_wd_reject_")) {
+        await editMsg(chatId, msgId, "⚠️ معالجة السحب متوقفة مؤقتًا. لم يتم تغيير حالة الطلب أو رصيد المحفظة.", backBtn("adm_withdrawals"));
+      }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
       if (userStates[chatId]) await saveState(chatId);

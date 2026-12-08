@@ -27,10 +27,4 @@ CREATE POLICY "Public can view active payment_methods" ON public.payment_methods
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS payment_method_id uuid REFERENCES public.payment_methods(id);
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS payment_proof_url text;
 
--- Seed default payment methods
-INSERT INTO public.payment_methods (name, name_ar, type, icon, details, instructions_ar, sort_order) VALUES
-  ('Vodafone Cash', 'فودافون كاش', 'manual', '📱', '{"phone": "01XXXXXXXXX"}', 'حوّل المبلغ على الرقم أعلاه ثم أرسل إثبات التحويل', 1),
-  ('Binance Pay', 'بينانس', 'manual', '🪙', '{"binance_id": "XXXXXXXX"}', 'حوّل المبلغ عبر Binance Pay للـ ID أعلاه ثم أرسل إثبات', 2),
-  ('PayPal', 'باي بال', 'online', '💰', '{"email": "pay@example.com"}', 'أرسل المبلغ عبر PayPal للإيميل أعلاه ثم أرسل إثبات', 3),
-  ('Visa / Card', 'فيزا / بطاقة', 'online', '💳', '{}', 'ادفع عبر رابط الدفع المباشر', 4),
-  ('Bank Transfer', 'حساب بنكي', 'manual', '🏦', '{"bank": "البنك", "account": "XXXX", "iban": "EGXXXX"}', 'حوّل المبلغ للحساب البنكي أعلاه ثم أرسل إثبات', 5);
+-- No placeholder payment methods are seeded. Add only verified merchant payment details from the admin dashboard.

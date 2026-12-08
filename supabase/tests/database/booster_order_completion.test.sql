@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(18);
+SELECT plan(19);
 
 DO $$
 DECLARE

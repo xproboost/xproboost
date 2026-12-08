@@ -89,6 +89,8 @@ const Orders = () => {
   }, [fetchOrders, fetchBoosters, fetchRatings]);
 
   const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
+    if (busyOrderId) return;
+    setBusyOrderId(orderId);
     // Get order details for better notification context
     const { data: orderData } = await supabase
       .from("orders")
@@ -96,7 +98,6 @@ const Orders = () => {
       .eq("id", orderId)
       .single();
 
-    setBusyOrderId(orderId);
     const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
     if (error) {
       setBusyOrderId(null);
@@ -141,6 +142,8 @@ const Orders = () => {
   };
 
   const assignBooster = async (orderId: string, boosterId: string) => {
+    if (busyOrderId) return;
+    setBusyOrderId(orderId);
     // Get order and booster details for notifications
     const { data: orderData } = await supabase
       .from("orders")
@@ -154,7 +157,6 @@ const Orders = () => {
       .eq("id", boosterId)
       .single();
 
-    setBusyOrderId(orderId);
     const { error } = await supabase
       .from("orders")
       .update({ assigned_booster_id: boosterId, status: "in_progress" })

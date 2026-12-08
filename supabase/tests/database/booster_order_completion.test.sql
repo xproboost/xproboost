@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(19);
+SELECT plan(21);
 
 DO $$
 DECLARE
@@ -15,6 +15,7 @@ DECLARE
   v_package uuid;
   v_order uuid := '40000000-0000-4000-8000-000000000001';
   v_unstarted_order uuid := '40000000-0000-4000-8000-000000000002';
+  v_service_order uuid := '40000000-0000-4000-8000-000000000003';
 BEGIN
   INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   VALUES
@@ -50,6 +51,12 @@ BEGIN
   )
   SELECT v_unstarted_order, id, v_package, v_booster, 'new', 5
   FROM public.bot_users WHERE linked_auth_user_id = v_client;
+
+  INSERT INTO public.orders (
+    id, bot_user_id, package_id, assigned_booster_id, status, booster_profit
+  )
+  SELECT v_service_order, id, v_package, v_booster, 'delivered', 7.25
+  FROM public.bot_users WHERE linked_auth_user_id = v_other_client;
 END;
 $$;
 
@@ -161,6 +168,25 @@ SELECT throws_ok(
   '55000',
   'wallet ledger entries are append-only',
   'financial ledger cannot be updated'
+);
+
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT is(
+  public.confirm_order_completion(
+    '40000000-0000-4000-8000-000000000003',
+    '50000000-0000-4000-8000-000000000003',
+    (SELECT id FROM public.bot_users WHERE username='completion_other')
+  )->>'status',
+  'completed',
+  'trusted Telegram service role can confirm only the matching client order'
+);
+RESET ROLE;
+SELECT is(
+  (SELECT balance FROM public.wallets WHERE bot_user_id=(SELECT id FROM public.bot_users WHERE username='completion_booster')),
+  19.75::numeric,
+  'service-role confirmation settles the second order through the same ledger'
 );
 
 SELECT * FROM finish();

@@ -16,6 +16,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { getGameImage } from "@/lib/gameImages";
+import { getServiceMinQuantity, getServiceMaxQuantity, clampServiceQuantity } from "@/lib/servicePricing";
 import {
   Gamepad2, Zap, SlidersHorizontal, ShoppingCart, ArrowLeft, ArrowRight,
   Loader2, CheckCircle, X, Ticket, LogIn, Info, CreditCard, Coins,
@@ -46,7 +47,7 @@ const serviceTypeLabels: Record<string, string> = {
   rank_boost: "رفع رتبة", trophy_push: "دفع كؤوس", farming: "فارمنج",
   coaching: "تدريب", challenge: "تحديات", placement: "تصنيف",
   event: "أحداث", top_up: "شحن", level_boost: "رفع مستوى",
-  win_boost: "فوز مضمون", prestige: "برستيج",
+  win_boost: "تعزيز الفوز", prestige: "برستيج",
 };
 
 const STEPS = [
@@ -66,6 +67,7 @@ const GuestOrderSection = () => {
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [ordering, setOrdering] = useState(false);
+  const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
   const [orderComplete, setOrderComplete] = useState(false);
 
   // Selections
@@ -175,7 +177,7 @@ const GuestOrderSection = () => {
     if (couponData?.discount_amount) {
       couponDiscount = Math.min(Number(couponData.discount_amount), subtotalBeforeCoupon);
     }
-    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
+    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 0);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
     const boosterProfit = final - commission;
     const r = (n: number) => Math.round(n * 100) / 100;
@@ -204,35 +206,53 @@ const GuestOrderSection = () => {
     setConfirmOpen(false);
     setOrdering(true);
     try {
-      const { data, error } = await supabase.rpc("guest_create_order", {
-        _payload: {
-          game_id: selectedGame,
-          service_id: selectedService.id,
-          quantity,
-          selected_modifiers: selectedModifiers,
-          base_amount: calculatedPrice.base,
-          final_price: calculatedPrice.final,
-          commission_rate: selectedService.commission_rate || 15,
-          commission_amount: calculatedPrice.commission,
-          booster_profit: calculatedPrice.boosterProfit,
-          notes: notes || null,
-          coupon_code: couponData?.code || null,
-          coupon_discount: calculatedPrice.couponDiscount,
-          payment_method_id: selectedPaymentMethod || null,
-          guest_name: guestName || (user?.user_metadata?.display_name ?? user?.email?.split("@")[0]) || null,
-          guest_contact: guestContact || user?.email || null,
-        },
+      if (!selectedService || !selectedPaymentMethod) {
+        throw new Error("order_details_required");
+      }
+      if (quantity < getServiceMinQuantity(selectedService) || quantity > getServiceMaxQuantity(selectedService)) {
+        throw new Error("service_quantity_out_of_range");
+      }
+      const { data, error } = await supabase.rpc("create_order", {
+        _service_id: selectedService.id,
+        _quantity: quantity,
+        _selected_modifiers: selectedModifiers,
+        _coupon_code: couponData?.code || null,
+        _payment_method_id: selectedPaymentMethod,
+        _notes: notes || null,
+        _guest_name: guestName || (user?.user_metadata?.display_name ?? user?.email?.split("@")[0]) || null,
+        _guest_contact: guestContact || user?.email || null,
+        _request_id: orderRequestId,
       });
       if (error) throw error;
 
-      const orderId = (data as any)?.order_id || null;
-      setCompletedOrderId(orderId);
+      const result = data as { order_id?: string; final_price?: number; replayed?: boolean } | null;
+      if (!result?.order_id) throw new Error("order_creation_unconfirmed");
+      setCompletedOrderId(result.order_id);
+      setOrderRequestId(crypto.randomUUID());
       setOrderComplete(true);
-      toast({ title: "✅ تم إنشاء الطلب!", description: `${selectedService.name} - $${calculatedPrice.final}` });
+      toast({
+        title: "✅ تم إنشاء الطلب!",
+        description: `${selectedService.name} - ${Number(result.final_price ?? calculatedPrice.final).toFixed(2)}`,
+      });
     } catch (error: any) {
-      const msg = error?.message === "guest_contact_required"
-        ? "يرجى إدخال بيانات تواصل صحيحة"
-        : error?.message || "حدث خطأ أثناء إنشاء الطلب";
+      const knownMessages: Record<string, string> = {
+        guest_contact_required: "يرجى إدخال بيانات تواصل صحيحة",
+        order_details_required: "اختر الخدمة وطريقة الدفع أولاً",
+        service_quantity_out_of_range: "الكمية خارج الحدود المسموحة لهذه الخدمة",
+        service_min_price_not_met: "الكمية أقل من الحد الأدنى للخدمة",
+        service_max_price_exceeded: "الكمية تتجاوز الحد الأقصى للخدمة",
+        order_rate_limited: "وصلت إلى الحد المؤقت للطلبات. حاول مرة أخرى بعد قليل",
+        service_unavailable: "الخدمة لم تعد متاحة. حدّث الصفحة واختر خدمة أخرى",
+        payment_method_unavailable: "طريقة الدفع لم تعد متاحة. اختر طريقة أخرى",
+        modifier_unavailable: "إحدى الإضافات لم تعد متاحة. حدّث الاختيارات",
+        coupon_invalid: "الكوبون غير صالح",
+        coupon_expired: "انتهت صلاحية الكوبون",
+        coupon_exhausted: "تم استنفاذ استخدامات الكوبون",
+        coupon_min_order_not_met: "قيمة الطلب أقل من الحد الأدنى للكوبون",
+        account_blocked: "لا يمكن إنشاء طلب لهذا الحساب حالياً",
+        idempotency_key_conflict: "تعذر التحقق من إعادة المحاولة. أعد تحميل النموذج",
+      };
+      const msg = knownMessages[error?.message] || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
       toast({ title: "خطأ", description: msg, variant: "destructive" });
     } finally {
       setOrdering(false);
@@ -247,6 +267,7 @@ const GuestOrderSection = () => {
     setSelectedGame(null);
     setSelectedService(null);
     setQuantity(1);
+    setOrderRequestId(crypto.randomUUID());
     setSelectedModifiers([]);
     setNotes("");
     setCouponCode("");
@@ -469,7 +490,7 @@ const GuestOrderSection = () => {
                         key={service.id}
                         whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.99 }}
-                        onClick={() => { setSelectedService(service); setQuantity(1); setSelectedModifiers([]); setStep(2); }}
+                        onClick={() => { setSelectedService(service); setQuantity(getServiceMinQuantity(service)); setSelectedModifiers([]); setStep(2); }}
                         className={cn(
                           "flex items-center justify-between p-4 rounded-xl border transition-all text-right w-full",
                           selectedService?.id === service.id

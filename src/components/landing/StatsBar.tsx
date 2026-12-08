@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Users, CheckCircle, Star, Gamepad2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface StatData {
   value: number;
   suffix: string;
   label: string;
-  icon: React.ComponentType<any>;
+  icon: LucideIcon;
 }
 
 const StatsBar = () => {

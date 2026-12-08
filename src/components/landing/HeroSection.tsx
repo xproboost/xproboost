@@ -57,7 +57,7 @@ const HeroSection = ({ gameNames, onScrollToOrder }: HeroSectionProps) => {
             className="mx-auto mb-8 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg lg:mx-0"
           >
             تعزيز رتب، شحن، تدريب وخدمات ألعاب متنوعة — اختر لعبتك، حدّد الخدمة المناسبة،
-            وتابع طلبك من مكان واحد مع فريق دعم يساعدك في كل خطوة.
+            وتابع طلبك من مكان واحد، وراجع قنوات المساعدة المتاحة عند الحاجة.
           </motion.p>
 
           <motion.div

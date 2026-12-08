@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { registerGameMedia } from "@/lib/gameImages";
 import Navbar from "@/components/landing/Navbar";
 import AnnouncementBar from "@/components/landing/AnnouncementBar";
 import HeroSection from "@/components/landing/HeroSection";
@@ -15,8 +16,6 @@ import SectionDivider from "@/components/landing/SectionDivider";
 const ServicesOverview = lazy(() => import("@/components/landing/ServicesOverview"));
 const HowItWorks = lazy(() => import("@/components/landing/HowItWorks"));
 const FeaturedPackages = lazy(() => import("@/components/landing/FeaturedPackages"));
-const BeforeAfterShowcase = lazy(() => import("@/components/landing/BeforeAfterShowcase"));
-const VideoShowcase = lazy(() => import("@/components/landing/VideoShowcase"));
 const SpecialOffers = lazy(() => import("@/components/landing/SpecialOffers"));
 const GuestOrderSection = lazy(() => import("@/components/landing/GuestOrderSection"));
 const PaymentMethodsBar = lazy(() => import("@/components/landing/PaymentMethodsBar"));
@@ -25,7 +24,6 @@ const FeaturesSection = lazy(() => import("@/components/landing/FeaturesSection"
 const TopBoosters = lazy(() => import("@/components/landing/TopBoosters"));
 const TrustBadges = lazy(() => import("@/components/landing/TrustBadges"));
 const RecentOrders = lazy(() => import("@/components/landing/RecentOrders"));
-const TestimonialsSection = lazy(() => import("@/components/landing/TestimonialsSection"));
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
@@ -37,23 +35,42 @@ const SectionFallback = () => (
   </div>
 );
 
+type ServicePreview = { id: string; name: string; description: string | null };
+
 const Index = () => {
   // Only render games returned by the active catalog; never imply unsupported games are available.
   const [gameNames, setGameNames] = useState<string[]>([]);
+  const [servicePreviews, setServicePreviews] = useState<ServicePreview[]>([]);
 
   useEffect(() => {
-    import("@/lib/gameImages").then(({ registerGameMedia }) => {
-      supabase
-        .from("games")
-        .select("name, image_url, banner_url")
-        .eq("is_active", true)
-        .then(({ data }) => {
-          if (data && data.length > 0) {
-            registerGameMedia(data as any);
-            setGameNames(data.map((g: any) => g.name));
-          }
-        });
-    });
+    let active = true;
+    const loadCatalog = async () => {
+      const [gamesResult, servicesResult] = await Promise.all([
+        supabase
+          .from("games")
+          .select("name, image_url, banner_url")
+          .eq("is_active", true)
+          .order("name"),
+        supabase
+          .from("services")
+          .select("id, name, description")
+          .eq("is_active", true)
+          .order("sort_order")
+          .limit(6),
+      ]);
+
+      if (!active) return;
+      if (gamesResult.data) {
+        registerGameMedia(gamesResult.data);
+        setGameNames(gamesResult.data.map((game) => game.name));
+      }
+      if (!servicesResult.error && servicesResult.data) {
+        setServicePreviews(servicesResult.data);
+      }
+    };
+
+    void loadCatalog();
+    return () => { active = false; };
   }, []);
 
   const scrollToOrder = () => {
@@ -85,7 +102,7 @@ const Index = () => {
         {/* 3. What we offer */}
         <Suspense fallback={<SectionFallback />}>
           <div id="services">
-            <ServicesOverview onScrollToOrder={scrollToOrder} />
+            <ServicesOverview services={servicePreviews} onScrollToOrder={scrollToOrder} />
           </div>
         </Suspense>
 
@@ -102,16 +119,6 @@ const Index = () => {
         {/* 6. Featured packages */}
         <Suspense fallback={<SectionFallback />}>
           <FeaturedPackages onScrollToOrder={scrollToOrder} />
-        </Suspense>
-
-        {/* 7. Before / After results */}
-        <Suspense fallback={<SectionFallback />}>
-          <BeforeAfterShowcase onScrollToOrder={scrollToOrder} />
-        </Suspense>
-
-        {/* 7b. Video showcase — gameplay trailers */}
-        <Suspense fallback={<SectionFallback />}>
-          <VideoShowcase />
         </Suspense>
 
         {/* 8. Special offers */}
@@ -133,7 +140,7 @@ const Index = () => {
           <PaymentMethodsBar />
         </Suspense>
 
-        {/* 10. Pricing vs competitors */}
+        {/* 10. Active catalog prices */}
         <Suspense fallback={<SectionFallback />}>
           <PricingComparison onScrollToOrder={scrollToOrder} />
         </Suspense>
@@ -161,11 +168,6 @@ const Index = () => {
         {/* 14. Live social proof */}
         <Suspense fallback={<SectionFallback />}>
           <RecentOrders />
-        </Suspense>
-
-        {/* 15. Testimonials */}
-        <Suspense fallback={<SectionFallback />}>
-          <TestimonialsSection />
         </Suspense>
 
         {/* 16. FAQ */}

@@ -92,14 +92,15 @@ BEGIN
 
   -- Serialize retries with the same request key. A retry returns the original order.
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(_request::text, 0));
-  SELECT i.auth_user_id, i.order_id INTO _existing
+  SELECT i.auth_user_id, i.order_id, o.final_price INTO _existing
   FROM public.order_request_idempotency AS i
+  JOIN public.orders AS o ON o.id = i.order_id
   WHERE i.request_id = _request;
   IF FOUND THEN
     IF _existing.auth_user_id IS DISTINCT FROM _auth_uid THEN
       RAISE EXCEPTION 'idempotency_key_conflict';
     END IF;
-    RETURN pg_catalog.jsonb_build_object('order_id', _existing.order_id, 'replayed', true);
+    RETURN pg_catalog.jsonb_build_object('order_id', _existing.order_id, 'final_price', _existing.final_price, 'replayed', true);
   END IF;
 
   SELECT s.id, s.game_id, s.name, s.pricing_type, s.base_price,
@@ -168,7 +169,13 @@ BEGIN
     IF _subtotal < COALESCE(_coupon.min_order_amount, 0) THEN
       RAISE EXCEPTION 'coupon_min_order_not_met';
     END IF;
+    IF _coupon.discount_value < 0 OR _coupon.max_discount_amount < 0 THEN
+      RAISE EXCEPTION 'coupon_invalid_value';
+    END IF;
     IF _coupon.discount_type = 'percentage' THEN
+      IF _coupon.discount_value > 100 THEN
+        RAISE EXCEPTION 'coupon_invalid_value';
+      END IF;
       _coupon_discount := _subtotal * (_coupon.discount_value / 100.0);
       IF _coupon.max_discount_amount IS NOT NULL THEN
         _coupon_discount := LEAST(_coupon_discount, _coupon.max_discount_amount);
@@ -178,7 +185,7 @@ BEGIN
     ELSE
       RAISE EXCEPTION 'coupon_invalid_type';
     END IF;
-    IF _coupon.discount_value < 0 OR _coupon.discount_value > 1000000 THEN
+    IF _coupon.discount_type = 'fixed' AND _coupon.discount_value > 1000000 THEN
       RAISE EXCEPTION 'coupon_invalid_value';
     END IF;
   END IF;

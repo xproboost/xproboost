@@ -247,8 +247,13 @@ BEGIN
   -- price, profit, ownership, notes, assignment, or jump to delivered/completed.
   IF OLD.status = 'new'
      AND NEW.status = 'in_progress'
-     AND NEW.assigned_booster_id IS NOT DISTINCT FROM OLD.assigned_booster_id
-     AND (to_jsonb(NEW) - 'status') = (to_jsonb(OLD) - 'status')
+     AND NEW.assigned_booster_id IS NOT NULL
+     AND (
+       NEW.assigned_booster_id IS NOT DISTINCT FROM OLD.assigned_booster_id
+       OR OLD.assigned_booster_id IS NULL
+     )
+     AND (to_jsonb(NEW) - ARRAY['status', 'assigned_booster_id'])
+         = (to_jsonb(OLD) - ARRAY['status', 'assigned_booster_id'])
      AND EXISTS (
        SELECT 1
        FROM public.bot_users AS bu

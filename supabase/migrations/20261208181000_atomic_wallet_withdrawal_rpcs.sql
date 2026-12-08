@@ -246,6 +246,20 @@ BEGIN
     RAISE EXCEPTION 'Withdrawal request already processed' USING ERRCODE = '55000';
   END IF;
 
+  -- Legacy requests were created by code that deducted balance up front and did not
+  -- write a reservation ledger event. Their reject/approve accounting differs, so
+  -- require manual reconciliation rather than risk silently losing or duplicating funds.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM private.wallet_ledger_entries AS le
+    WHERE le.reference_type = 'withdrawal'
+      AND le.reference_id = v_request.id
+      AND le.event_type = 'withdrawal_reserved'
+  ) THEN
+    RAISE EXCEPTION 'Legacy withdrawal requires manual reconciliation'
+      USING ERRCODE = '55000';
+  END IF;
+
   SELECT *
     INTO v_wallet
   FROM public.wallets AS w

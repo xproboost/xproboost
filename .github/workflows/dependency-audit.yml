@@ -22,4 +22,4 @@ jobs:
         with:
           node-version: "22"
       - name: Audit locked dependencies
-        run: npm audit --audit-level=high
+        run: npm audit

@@ -3846,6 +3846,9 @@ Deno.serve(async (req) => {
     return new Response("OK", { headers: corsHeaders });
   } catch (err) {
     console.error("Bot error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), { status: 500, headers: corsHeaders });
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 });

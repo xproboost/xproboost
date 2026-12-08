@@ -1354,10 +1354,18 @@ async function deliverOrder(chatId: number, msgId: number, orderId: string, botU
 }
 
 async function confirmDeliverOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { error } = await supabase.from("orders").update({ status: "delivered" })
-    .eq("id", orderId).eq("assigned_booster_id", botUserId);
+  const { data: updatedOrder, error } = await supabase.from("orders")
+    .update({ status: "delivered" })
+    .eq("id", orderId)
+    .eq("assigned_booster_id", botUserId)
+    .eq("status", "in_progress")
+    .select("id")
+    .maybeSingle();
 
   if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_my_orders"));
+  if (!updatedOrder) {
+    return editMsg(chatId, msgId, "❌ لا يمكن تسليم الطلب: يجب أن يكون معيّناً لك وقيد التنفيذ.", backBtn("menu_my_orders"));
+  }
 
   const { data: order } = await supabase.from("orders")
     .select("bot_user_id, packages(name)").eq("id", orderId).single();
@@ -2121,9 +2129,9 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
 }
 
 async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: string, newStatus: string) {
-  if (newStatus === "completed") {
+  if (newStatus === "completed" || newStatus === "delivered") {
     return editMsg(chatId, msgId,
-      "⚠️ لا يمكن إكمال الطلب يدوياً. يجب أن يؤكد العميل الاستلام عبر مسار التسوية المالية الذرية.",
+      "⚠️ لا يمكن للإدارة تجاوز مراحل التسليم أو الإكمال. المعزز يسلّم الطلب، والعميل يؤكد الاستلام عبر مسار التسوية المالية الذرية.",
       backBtn(`adm_order_${orderId}`)
     );
   }

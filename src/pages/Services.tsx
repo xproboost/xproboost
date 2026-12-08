@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "@/hooks/use-toast";
 import { Pencil, Plus, Trash2, Zap, TrendingUp, DollarSign } from "lucide-react";
 import ServiceFormDialog from "@/components/services/ServiceFormDialog";
+import { useCurrency } from "@/hooks/useCurrency";
 
 const serviceTypeLabels: Record<string, string> = {
   rank_boost: "🏆 تعزيز رانك",
@@ -29,6 +30,7 @@ const pricingTypeLabels: Record<string, string> = {
 };
 
 const Services = () => {
+  const { format } = useCurrency();
   const [services, setServices] = useState<any[]>([]);
   const [games, setGames] = useState<any[]>([]);
   const [selectedGame, setSelectedGame] = useState("all");
@@ -190,9 +192,9 @@ const Services = () => {
                         <Badge variant="outline" className="text-xs">{serviceTypeLabels[s.service_type] || s.service_type}</Badge>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{pricingTypeLabels[s.pricing_type]}</TableCell>
-                      <TableCell className="font-mono text-gaming-green">{`$${+s.base_price}`}</TableCell>
+                      <TableCell className="font-mono text-gaming-green">{format(Number(s.base_price))}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {`$${+s.min_price}`} {s.max_price ? `– $${+s.max_price}` : ""}
+                        {format(Number(s.min_price))} {s.max_price !== null && s.max_price !== undefined ? `– ${format(Number(s.max_price))}` : ""}
                       </TableCell>
                       <TableCell>
                         <Badge className="bg-gaming-orange/20 text-gaming-orange border-0">{s.commission_rate}%</Badge>

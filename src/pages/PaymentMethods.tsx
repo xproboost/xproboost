@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
-import { CreditCard, Plus, Pencil, Loader2, Trash2 } from "lucide-react";
+import { CreditCard, Plus, Pencil, Loader2, Trash2, RefreshCw } from "lucide-react";
 
 interface PaymentMethod {
   id: string;
@@ -38,14 +38,23 @@ const PaymentMethods = () => {
   const [editing, setEditing] = useState<PaymentMethod | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const fetch_ = async () => {
-    const { data } = await supabase.from("payment_methods").select("*").order("sort_order");
-    setMethods((data as any[]) || []);
+  const fetch_ = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    const { data, error } = await supabase.from("payment_methods").select("*").order("sort_order");
+    if (error) {
+      setLoadError(error.message);
+      toast({ title: "تعذر تحميل طرق الدفع", description: error.message, variant: "destructive" });
+    } else {
+      setMethods((data as PaymentMethod[]) || []);
+    }
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => { fetch_(); }, []);
+  useEffect(() => { void fetch_(); }, [fetch_]);
 
   const openNew = () => { setEditing(null); setForm(emptyForm); setOpen(true); };
   const openEdit = (m: PaymentMethod) => {
@@ -85,19 +94,31 @@ const PaymentMethods = () => {
       : await supabase.from("payment_methods").insert(payload);
 
     if (error) toast({ title: "خطأ", description: error.message, variant: "destructive" });
-    else { toast({ title: "تم الحفظ" }); setOpen(false); fetch_(); }
+    else { toast({ title: "تم الحفظ" }); setOpen(false); await fetch_(); }
     setSaving(false);
   };
 
   const toggleActive = async (m: PaymentMethod) => {
-    await supabase.from("payment_methods").update({ is_active: !m.is_active }).eq("id", m.id);
-    fetch_();
+    setUpdatingId(m.id);
+    const { error } = await supabase.from("payment_methods").update({ is_active: !m.is_active }).eq("id", m.id);
+    setUpdatingId(null);
+    if (error) {
+      toast({ title: "تعذر تغيير حالة طريقة الدفع", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: m.is_active ? "تم إيقاف طريقة الدفع" : "تم تفعيل طريقة الدفع" });
+    await fetch_();
   };
 
   const deleteMethod = async (id: string) => {
-    await supabase.from("payment_methods").delete().eq("id", id);
-    toast({ title: "تم الحذف" });
-    fetch_();
+    if (!confirm("تأكيد حذف طريقة الدفع؟")) return;
+    const { error } = await supabase.from("payment_methods").delete().eq("id", id);
+    if (error) {
+      toast({ title: "تعذر حذف طريقة الدفع", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "تم حذف طريقة الدفع" });
+    await fetch_();
   };
 
   return (
@@ -111,6 +132,9 @@ const PaymentMethods = () => {
             </h1>
             <p className="text-muted-foreground">إدارة طرق الدفع المتاحة للعملاء</p>
           </div>
+          <Button variant="outline" onClick={() => void fetch_()} disabled={loading}>
+            <RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} /> تحديث
+          </Button>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={openNew}><Plus className="h-4 w-4 ml-2" /> إضافة طريقة</Button>
@@ -177,8 +201,13 @@ const PaymentMethods = () => {
 
         <Card className="border-border/50 bg-card/80">
           <CardContent className="p-0">
-            {loading ? (
+            {loading && methods.length === 0 ? (
               <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+            ) : loadError && methods.length === 0 ? (
+              <div className="py-10 text-center space-y-3">
+                <p className="text-sm text-destructive">تعذر تحميل طرق الدفع: {loadError}</p>
+                <Button variant="outline" onClick={() => void fetch_()}>إعادة المحاولة</Button>
+              </div>
             ) : (
               <Table>
                 <TableHeader>
@@ -210,7 +239,7 @@ const PaymentMethods = () => {
                         {Object.entries(m.details || {}).map(([k, v]) => `${k}: ${v}`).join(" | ")}
                       </TableCell>
                       <TableCell>
-                        <Switch checked={m.is_active} onCheckedChange={() => toggleActive(m)} />
+                        <Switch checked={m.is_active} disabled={updatingId === m.id} onCheckedChange={() => toggleActive(m)} />
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1">

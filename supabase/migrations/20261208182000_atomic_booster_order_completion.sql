@@ -181,9 +181,11 @@ BEGIN
       total_earnings = public.booster_gamification.total_earnings + EXCLUDED.total_earnings,
       streak_days = public.booster_gamification.streak_days + 1;
 
+  PERFORM set_config('app.order_completion_rpc', 'on', true);
   UPDATE public.orders
   SET status = 'completed'
   WHERE id = _order_id AND status = 'delivered';
+  PERFORM set_config('app.order_completion_rpc', 'off', true);
 
   RETURN jsonb_build_object(
     'order_id', _order_id,
@@ -212,13 +214,18 @@ AS $function$
 DECLARE
   v_user_id uuid := auth.uid();
 BEGIN
-  IF NEW.status IS NOT DISTINCT FROM OLD.status THEN
+  IF to_jsonb(NEW) = to_jsonb(OLD) THEN
     RETURN NEW;
   END IF;
 
-  -- SECURITY DEFINER settlement RPCs run as their owner; trusted edge functions
-  -- run with service_role. Both have dedicated validation before updating status.
-  IF current_user IN ('postgres', 'service_role') THEN
+  -- Only the validated settlement RPC may bypass this trigger. A custom GUC is
+  -- set transaction-locally inside that SECURITY DEFINER function, never by the client.
+  IF current_setting('app.order_completion_rpc', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
+
+  -- Telegram's trusted Edge Function runs with the service-role JWT.
+  IF auth.role() = 'service_role' THEN
     RETURN NEW;
   END IF;
 

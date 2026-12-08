@@ -3,7 +3,7 @@
 -- every existing profile as admin. This migration fixes future signups only;
 -- existing grants are intentionally preserved for a separate owner-reviewed audit.
 
-DO $
+DO $role_migration$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -14,7 +14,7 @@ BEGIN
     ALTER TABLE public.profiles ALTER COLUMN role SET DEFAULT 'client';
   END IF;
 END;
-$;
+$role_migration$;
 
 CREATE OR REPLACE FUNCTION public.handle_new_user_role()
 RETURNS trigger

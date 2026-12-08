@@ -88,7 +88,7 @@ const TestimonialsSection = () => {
           </span>
           <div className="flex items-center gap-1 text-green-500 text-xs">
             <Shield className="h-3.5 w-3.5" />
-            <span>موثق</span>
+            <span>من قاعدة التقييمات</span>
           </div>
         </motion.div>
       </motion.div>
@@ -131,7 +131,7 @@ const TestimonialsSection = () => {
                   <div className="font-display font-bold text-sm text-foreground">{item.name}</div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <MessageCircle className="h-3 w-3" />
-                    عميل موثق
+                    تقييم عميل
                   </div>
                 </div>
               </div>

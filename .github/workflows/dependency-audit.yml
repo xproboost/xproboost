@@ -2,7 +2,7 @@ name: Dependency Security Audit
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/atomic-withdrawal-ui]
   push:
     branches: [main]
   schedule:

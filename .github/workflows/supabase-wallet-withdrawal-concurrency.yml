@@ -1,0 +1,106 @@
+name: Supabase Wallet Withdrawal Concurrency Test
+
+on:
+  push:
+    branches: ["ci/verify-wallet-withdrawal-concurrency"]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase-wallet-withdrawal-concurrency.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  concurrency-test:
+    name: Isolated two-client wallet race test
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Install PostgreSQL client and pgbench
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client postgresql-contrib
+
+      - name: Start isolated local Supabase
+        run: supabase start
+
+      - name: Rebuild local database from migrations
+        run: supabase db reset
+
+      - name: Create disposable concurrency fixture
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            -v ON_ERROR_STOP=1 -f supabase/tests/concurrency/wallet_withdrawal_setup.sql
+
+      - name: Run two simultaneous withdrawal requests
+        env:
+          PGPASSWORD: postgres
+        run: |
+          pgbench -n -h 127.0.0.1 -p 54322 -U postgres -d postgres \
+            -c 2 -j 2 -t 1 \
+            -f supabase/tests/concurrency/wallet_withdrawal_race.sql
+
+      - name: Assert exactly one reservation and one rejection
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          DECLARE
+            v_accepted integer;
+            v_rejected integer;
+            v_requests integer;
+            v_reservations integer;
+            v_pending numeric;
+          BEGIN
+            SELECT count(*) FILTER (WHERE outcome = 'accepted'),
+                   count(*) FILTER (WHERE outcome = 'insufficient_balance')
+              INTO v_accepted, v_rejected
+            FROM public.wallet_concurrency_test_results;
+
+            SELECT count(*) INTO v_requests
+            FROM public.withdraw_requests
+            WHERE request_id IN (
+              md5('xpro-wallet-concurrency-0')::uuid,
+              md5('xpro-wallet-concurrency-1')::uuid
+            );
+
+            SELECT count(*) INTO v_reservations
+            FROM private.wallet_ledger_entries
+            WHERE event_type = 'withdrawal_reserved'
+              AND reference_id IN (
+                SELECT id FROM public.withdraw_requests
+                WHERE request_id IN (
+                  md5('xpro-wallet-concurrency-0')::uuid,
+                  md5('xpro-wallet-concurrency-1')::uuid
+                )
+              );
+
+            SELECT pending_withdrawal INTO v_pending
+            FROM public.wallets w
+            JOIN public.bot_users b ON b.id = w.bot_user_id
+            WHERE b.linked_auth_user_id = '30000000-0000-4000-8000-000000000001';
+
+            IF v_accepted <> 1 OR v_rejected <> 1 OR v_requests <> 1
+               OR v_reservations <> 1 OR v_pending <> 70 THEN
+              RAISE EXCEPTION
+                'Concurrency invariant failed: accepted=%, rejected=%, requests=%, reservations=%, pending=%',
+                v_accepted, v_rejected, v_requests, v_reservations, v_pending;
+            END IF;
+
+            RAISE NOTICE
+              'PASS: one request accepted, one rejected; one reservation of 70 from balance 100';
+          END
+          $verify$;
+          SQL

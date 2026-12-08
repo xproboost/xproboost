@@ -82,10 +82,10 @@ const RecentOrders = () => {
         className="text-center mb-8"
       >
         <h2 className="font-display text-3xl md:text-4xl font-bold mb-2">
-          طلبات <span className="text-primary text-glow">اكتملت للتو</span>
+          طلبات <span className="text-primary text-glow">مكتملة مؤخرًا</span>
         </h2>
         <p className="text-muted-foreground text-sm">
-          آخر الطلبات المنفذة بنجاح — دليل حي على جودة خدماتنا
+          نماذج من الطلبات المكتملة المسجلة على المنصة
         </p>
       </motion.div>
 
@@ -101,7 +101,7 @@ const RecentOrders = () => {
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
           </span>
-          <span className="text-xs font-medium text-green-500">مباشر</span>
+          <span className="text-xs font-medium text-green-500">آخر الطلبات</span>
         </div>
 
         <div className="relative min-h-[80px]">

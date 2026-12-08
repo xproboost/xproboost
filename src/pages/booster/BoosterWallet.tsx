@@ -72,7 +72,7 @@ const BoosterWallet = () => {
 
   const handleWithdraw = async () => {
     const amount = Number(form.amount);
-    if (!/^\\d+(\\.\\d{1,2})?$/.test(form.amount.trim()) || !Number.isFinite(amount) || amount <= 0 || amount >= 1000000000) {
+    if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim()) || !Number.isFinite(amount) || amount <= 0 || amount >= 1000000000) {
       toast({ title: "مبلغ غير صالح", description: "أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين.", variant: "destructive" });
       return;
     }
@@ -149,7 +149,7 @@ const BoosterWallet = () => {
                   <Input
                     type="number"
                     value={form.amount}
-                    onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
+                    onChange={e => { requestIdRef.current = null; setForm(f => ({ ...f, amount: e.target.value })); }}
                     placeholder="0.00"
                     dir="ltr"
                     className="bg-secondary/50 border-border/50"
@@ -158,7 +158,7 @@ const BoosterWallet = () => {
                 </div>
                 <div className="space-y-2">
                   <Label>طريقة الدفع</Label>
-                  <Select value={form.method} onValueChange={v => setForm(f => ({ ...f, method: v }))}>
+                  <Select value={form.method} onValueChange={v => { requestIdRef.current = null; setForm(f => ({ ...f, method: v })); }}>
                     <SelectTrigger className="bg-secondary/50 border-border/50">
                       <SelectValue />
                     </SelectTrigger>
@@ -174,7 +174,7 @@ const BoosterWallet = () => {
                   <Label>تفاصيل الدفع</Label>
                   <Textarea
                     value={form.details}
-                    onChange={e => setForm(f => ({ ...f, details: e.target.value }))}
+                    onChange={e => { requestIdRef.current = null; setForm(f => ({ ...f, details: e.target.value })); }}
                     placeholder="عنوان المحفظة أو رقم الحساب..."
                     className="bg-secondary/50 border-border/50"
                   />

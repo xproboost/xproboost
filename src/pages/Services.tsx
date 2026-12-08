@@ -36,16 +36,16 @@ const Services = () => {
   const [editing, setEditing] = useState<any>(null);
 
   const fetchData = async () => {
-    const [{ data: gamesData }, { data: servicesData }] = await Promise.all([
+    const [gamesRes, servicesRes] = await Promise.all([
       supabase.from("games").select("id, name").eq("is_active", true).order("name"),
-      supabase
-        .from("services")
-        .select("*, games(name)")
-        .order("sort_order")
-        .order("created_at"),
+      supabase.from("services").select("*, games(name)").order("sort_order").order("created_at"),
     ]);
-    setGames(gamesData || []);
-    setServices(servicesData || []);
+    if (gamesRes.error || servicesRes.error) {
+      toast({ title: "تعذر تحميل الخدمات", description: gamesRes.error?.message || servicesRes.error?.message, variant: "destructive" });
+      return;
+    }
+    setGames(gamesRes.data || []);
+    setServices(servicesRes.data || []);
   };
 
   useEffect(() => {
@@ -64,16 +64,18 @@ const Services = () => {
 
 
   const toggleService = async (id: string, active: boolean) => {
-    await supabase.from("services").update({ is_active: active }).eq("id", id);
-    fetchData();
+    const { error } = await supabase.from("services").update({ is_active: active }).eq("id", id);
+    if (error) toast({ title: "تعذر تغيير حالة الخدمة", description: error.message, variant: "destructive" });
+    else await fetchData();
   };
 
   const deleteService = async (id: string) => {
+    if (!confirm("تأكيد حذف الخدمة؟")) return;
     const { error } = await supabase.from("services").delete().eq("id", id);
     if (error) toast({ title: "خطأ", description: error.message, variant: "destructive" });
     else {
       toast({ title: "تم الحذف" });
-      fetchData();
+      await fetchData();
     }
   };
 

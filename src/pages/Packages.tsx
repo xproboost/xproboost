@@ -35,6 +35,10 @@ const Packages = () => {
       supabase.from("games").select("*").order("created_at", { ascending: false }),
       supabase.from("packages").select("*, games(name)").order("created_at", { ascending: false }),
     ]);
+    if (gamesRes.error || pkgRes.error) {
+      toast({ title: "تعذر تحميل الكتالوج", description: gamesRes.error?.message || pkgRes.error?.message, variant: "destructive" });
+      return;
+    }
     setGames(gamesRes.data || []);
     setPackages(pkgRes.data || []);
   };
@@ -42,53 +46,70 @@ const Packages = () => {
   useEffect(() => { fetchData(); }, []);
 
   const saveGame = async () => {
-    if (editingGame) {
-      await supabase.from("games").update({ name: gameName, description: gameDesc }).eq("id", editingGame.id);
-    } else {
-      await supabase.from("games").insert({ name: gameName, description: gameDesc });
+    if (!gameName.trim()) {
+      toast({ title: "اسم اللعبة مطلوب", variant: "destructive" });
+      return;
+    }
+    const result = editingGame
+      ? await supabase.from("games").update({ name: gameName.trim(), description: gameDesc.trim() || null }).eq("id", editingGame.id)
+      : await supabase.from("games").insert({ name: gameName.trim(), description: gameDesc.trim() || null });
+    if (result.error) {
+      toast({ title: "تعذر حفظ اللعبة", description: result.error.message, variant: "destructive" });
+      return;
     }
     setGameDialog(false);
     setEditingGame(null);
     setGameName("");
     setGameDesc("");
-    toast({ title: "تم الحفظ" });
-    fetchData();
+    toast({ title: "تم حفظ اللعبة" });
+    await fetchData();
   };
 
   const savePackage = async () => {
-    const data = { name: pkgName, description: pkgDesc, price: parseFloat(pkgPrice) || 0, game_id: pkgGameId };
-    if (editingPackage) {
-      await supabase.from("packages").update(data).eq("id", editingPackage.id);
-    } else {
-      await supabase.from("packages").insert(data);
+    const price = Number(pkgPrice);
+    if (!pkgGameId || !pkgName.trim() || !Number.isFinite(price) || price <= 0) {
+      toast({ title: "راجع بيانات الباقة", description: "اختر اللعبة واكتب اسمًا وسعرًا أكبر من صفر.", variant: "destructive" });
+      return;
+    }
+    const data = { name: pkgName.trim(), description: pkgDesc.trim() || null, price, game_id: pkgGameId };
+    const result = editingPackage
+      ? await supabase.from("packages").update(data).eq("id", editingPackage.id)
+      : await supabase.from("packages").insert(data);
+    if (result.error) {
+      toast({ title: "تعذر حفظ الباقة", description: result.error.message, variant: "destructive" });
+      return;
     }
     setPackageDialog(false);
     setEditingPackage(null);
     setPkgName(""); setPkgDesc(""); setPkgPrice(""); setPkgGameId("");
-    toast({ title: "تم الحفظ" });
-    fetchData();
+    toast({ title: "تم حفظ الباقة" });
+    await fetchData();
   };
 
   const toggleGame = async (id: string, active: boolean) => {
-    await supabase.from("games").update({ is_active: active }).eq("id", id);
-    fetchData();
+    const { error } = await supabase.from("games").update({ is_active: active }).eq("id", id);
+    if (error) toast({ title: "تعذر تغيير حالة اللعبة", description: error.message, variant: "destructive" });
+    else await fetchData();
   };
 
   const togglePackage = async (id: string, active: boolean) => {
-    await supabase.from("packages").update({ is_active: active }).eq("id", id);
-    fetchData();
+    const { error } = await supabase.from("packages").update({ is_active: active }).eq("id", id);
+    if (error) toast({ title: "تعذر تغيير حالة الباقة", description: error.message, variant: "destructive" });
+    else await fetchData();
   };
 
   const deleteGame = async (id: string) => {
-    await supabase.from("games").delete().eq("id", id);
-    toast({ title: "تم الحذف" });
-    fetchData();
+    if (!confirm("حذف اللعبة؟ قد يمنعك النظام إذا كانت مرتبطة بخدمات أو طلبات.")) return;
+    const { error } = await supabase.from("games").delete().eq("id", id);
+    if (error) toast({ title: "تعذر حذف اللعبة", description: error.message, variant: "destructive" });
+    else { toast({ title: "تم حذف اللعبة" }); await fetchData(); }
   };
 
   const deletePackage = async (id: string) => {
-    await supabase.from("packages").delete().eq("id", id);
-    toast({ title: "تم الحذف" });
-    fetchData();
+    if (!confirm("تأكيد حذف الباقة؟")) return;
+    const { error } = await supabase.from("packages").delete().eq("id", id);
+    if (error) toast({ title: "تعذر حذف الباقة", description: error.message, variant: "destructive" });
+    else { toast({ title: "تم حذف الباقة" }); await fetchData(); }
   };
 
   const openEditGame = (game: any) => {

@@ -99,25 +99,14 @@ const ClientOrder = () => {
     setCheckingCoupon(true);
     setCouponError("");
     setCouponData(null);
-    const { data, error } = await supabase
-      .from("discount_coupons")
-      .select("*")
-      .eq("code", couponCode.toUpperCase().trim())
-      .eq("is_active", true)
-      .single();
-    
-    if (error || !data) {
-      setCouponError("كود غير صالح أو غير موجود");
-      setCheckingCoupon(false);
-      return;
-    }
-    if (data.expires_at && new Date(data.expires_at) < new Date()) {
-      setCouponError("هذا الكوبون منتهي الصلاحية");
-      setCheckingCoupon(false);
-      return;
-    }
-    if (data.max_uses !== null && data.used_count >= data.max_uses) {
-      setCouponError("تم استنفاذ عدد الاستخدامات لهذا الكوبون");
+    const { data, error } = await supabase.rpc("validate_coupon", {
+      _code: couponCode.toUpperCase().trim(),
+      _base_amount: calculatedPrice.subtotalBeforeCoupon,
+    });
+
+    if (error || !data?.valid) {
+      const message = data?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
+      setCouponError(message);
       setCheckingCoupon(false);
       return;
     }
@@ -169,16 +158,7 @@ const ClientOrder = () => {
     // Apply coupon
     let couponDiscount = 0;
     if (couponData) {
-      if (couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount) {
-        // Doesn't meet minimum — no discount
-      } else if (couponData.discount_type === "percentage") {
-        couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
-        if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount) {
-          couponDiscount = couponData.max_discount_amount;
-        }
-      } else {
-        couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
-      }
+      couponDiscount = Math.min(Number(couponData.discount_amount) || 0, subtotalBeforeCoupon);
     }
 
     const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);

@@ -2,9 +2,9 @@ name: Vite Build
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feat/atomic-order-completion-ledger" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "security/atomic-wallet-withdrawal-rpcs" ]
 
 jobs:
   build:

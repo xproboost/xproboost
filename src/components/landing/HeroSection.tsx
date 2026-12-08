@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowLeft, ShieldCheck, Zap, Star, Headphones, Send } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Zap, Headphones, Send, Sparkles, Gamepad2, CheckCircle2 } from "lucide-react";
 import { getGameIconResponsive } from "@/lib/gameImages";
 import heroBg from "@/assets/sections/hero-bg.jpg";
 
@@ -16,197 +16,162 @@ const FEATURED_GAMES = [
   "Clash Royale",
 ];
 
-const tile = (delay: number) => ({
-  initial: { opacity: 0, y: 24 },
-  animate: { opacity: 1, y: 0 },
-  transition: { delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
-});
-
 const HeroSection = ({ onScrollToOrder }: HeroSectionProps) => {
   const scrollToGames = () =>
     document.getElementById("games-showcase")?.scrollIntoView({ behavior: "smooth" });
 
   return (
-    <section className="relative z-10 px-3 sm:px-6 pt-4 pb-10 md:pt-8 md:pb-16">
-      <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-12 gap-3 sm:gap-4 auto-rows-[minmax(110px,auto)]">
-        {/* Main hero tile */}
-        <motion.div
-          {...tile(0.05)}
-          className="bento col-span-2 md:col-span-8 md:row-span-4 relative overflow-hidden p-6 sm:p-10 md:p-12 flex flex-col justify-end group min-h-[380px] md:min-h-[440px]"
-        >
-          <img
-            src={heroBg}
-            alt=""
-            aria-hidden
-            loading="eager"
-            {...({ fetchpriority: "high" } as any)}
-            className="absolute inset-0 h-full w-full object-cover opacity-25 transition-transform duration-[1.4s] group-hover:scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-card via-card/85 to-card/40" />
-          <div className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-accent/25 blur-[120px] transition-opacity duration-700 group-hover:opacity-80" />
+    <section className="relative isolate overflow-hidden px-4 pb-16 pt-10 sm:px-6 sm:pt-16 md:pb-24">
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -right-40 top-10 h-96 w-96 rounded-full bg-primary/15 blur-[130px]" />
+        <div className="absolute -left-32 bottom-0 h-80 w-80 rounded-full bg-accent/10 blur-[120px]" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
+      </div>
 
-          <div className="relative z-10">
-            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-accent/10 border border-accent/30 text-primary text-xs sm:text-sm font-display font-bold mb-5">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-              المنصة رقم #1 في الشرق الأوسط — متاح 24/7
+      <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
+        {/* Brand message and conversion */}
+        <div className="relative z-10 order-2 text-center lg:order-1 lg:text-right">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55 }}
+            className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-4 py-2 text-xs font-bold text-primary sm:text-sm"
+          >
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
             </span>
+            منصة خدمات الألعاب — جاهز تبدأ؟
+          </motion.div>
 
-            <h1 className="font-display text-4xl sm:text-6xl md:text-7xl font-black text-foreground leading-[1.1] mb-5">
-              ارتقِ بمستواك
-              <br />
-              <span className="bg-gradient-to-l from-primary to-accent bg-clip-text text-transparent">
-                في ثوانٍ.
-              </span>
-            </h1>
+          <motion.h1
+            initial={{ opacity: 0, y: 22 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.08, duration: 0.6 }}
+            className="mx-auto mb-6 max-w-3xl font-display text-4xl font-black leading-[1.2] tracking-tight text-foreground sm:text-5xl md:text-6xl lg:mx-0 lg:text-7xl"
+          >
+            لعبتك تستحق
+            <br />
+            <span className="bg-gradient-to-l from-primary via-primary to-accent bg-clip-text text-transparent">
+              مستوى أعلى.
+            </span>
+          </motion.h1>
 
-            <p className="text-muted-foreground text-base sm:text-lg md:text-xl max-w-xl leading-relaxed">
-              خدمات تعزيز وشحن احترافية لجميع ألعابك المفضلة — أمان تام، سرعة فائقة،
-              ودعم فني على مدار الساعة. بدون تسجيل.
-            </p>
+          <motion.p
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.16, duration: 0.6 }}
+            className="mx-auto mb-8 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg lg:mx-0"
+          >
+            تعزيز رتب، شحن، تدريب وخدمات ألعاب متنوعة — اختر لعبتك، حدّد الخدمة المناسبة،
+            وتابع طلبك من مكان واحد مع فريق دعم يساعدك في كل خطوة.
+          </motion.p>
 
-            <div className="mt-7 flex flex-wrap gap-3">
-              <button
-                onClick={onScrollToOrder}
-                className="group/btn inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-primary text-primary-foreground font-display font-bold text-base transition-all hover:bg-accent active:scale-95 shadow-[0_18px_45px_-18px_hsl(var(--primary)/0.7)]"
-              >
-                اطلب الآن
-                <ArrowLeft className="h-5 w-5 transition-transform group-hover/btn:-translate-x-1" />
-              </button>
-              <a
-                href="https://t.me/XPROBOOSTBOT"
-                target="_blank"
-                rel="noopener"
-                className="inline-flex items-center gap-2 px-7 py-4 rounded-2xl bg-foreground/5 border border-foreground/10 text-foreground font-display font-bold text-base transition-all hover:bg-foreground/10 active:scale-95"
-              >
-                <Send className="h-4 w-4" />
-                اطلب عبر تلجرام
-              </a>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Stats tile — gradient */}
-        <motion.div
-          {...tile(0.12)}
-          className="bento col-span-2 md:col-span-4 md:row-span-2 gradient-red border-transparent p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden"
-        >
-          <Zap className="absolute top-4 left-4 h-24 w-24 text-primary-foreground/15" />
-          <div className="relative z-10">
-            <div className="font-display text-4xl sm:text-5xl font-black text-primary-foreground mb-1">
-              12,000+
-            </div>
-            <div className="text-primary-foreground/90 font-bold">طلب مكتمل بنجاح</div>
-          </div>
-          <div className="relative z-10 mt-4 flex items-center gap-3">
-            <div className="flex flex-row-reverse">
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="h-9 w-9 -mr-3 rounded-full border-2 border-primary-foreground/25 bg-card"
-                />
-              ))}
-            </div>
-            <span className="text-xs font-bold text-primary-foreground/90">+5,000 عميل سعيد</span>
-          </div>
-        </motion.div>
-
-        {/* Supported games tile */}
-        <motion.div
-          {...tile(0.18)}
-          className="bento bento-hover col-span-2 md:col-span-4 md:row-span-2 p-5 sm:p-6 flex flex-col justify-center gap-4"
-        >
-          <div className="flex items-center justify-between px-1">
-            <span className="font-display font-bold text-foreground">الألعاب المدعومة</span>
-            <button
-              onClick={scrollToGames}
-              className="text-primary text-[11px] font-display font-bold uppercase tracking-widest hover:underline"
-            >
-              مشاهدة الكل
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-            {FEATURED_GAMES.map((name) => {
-              const icon = getGameIconResponsive(name);
-              return (
-                <button
-                  key={name}
-                  onClick={scrollToGames}
-                  aria-label={name}
-                  className="group aspect-square overflow-hidden rounded-2xl border border-foreground/5 bg-foreground/5 hover:border-primary/50 transition-colors"
-                >
-                  {icon ? (
-                    <img
-                      src={icon.src}
-                      srcSet={icon.srcSet}
-                      sizes="96px"
-                      alt={name}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground px-1 text-center">
-                      {name}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </motion.div>
-
-        {/* Protection tile */}
-        <motion.div
-          {...tile(0.24)}
-          className="bento bento-hover col-span-1 md:col-span-3 md:row-span-2 p-5 sm:p-8 flex flex-col items-center justify-center text-center group"
-        >
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground/5 group-hover:bg-primary/10 transition-colors">
-            <ShieldCheck className="h-7 w-7 text-primary" />
-          </div>
-          <h3 className="font-display font-bold text-foreground text-base sm:text-lg mb-1">
-            حماية كاملة 100%
-          </h3>
-          <p className="text-muted-foreground text-xs sm:text-sm">أنظمة تشفير و VPN متطورة</p>
-        </motion.div>
-
-        {/* CTA tile */}
-        <motion.div
-          {...tile(0.3)}
-          className="bento col-span-2 md:col-span-6 md:row-span-2 p-6 sm:p-8 flex flex-col justify-center"
-        >
-          <h3 className="font-display font-bold text-foreground text-xl sm:text-2xl mb-2">
-            جاهز للانطلاق؟
-          </h3>
-          <p className="text-muted-foreground text-sm mb-5 max-w-md">
-            اختر لعبتك وابدأ رحلة الصعود اليوم مع أفضل المعززين المحترفين — تسليم فوري ومتابعة مباشرة.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.22, duration: 0.55 }}
+            className="mb-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start"
+          >
             <button
               onClick={onScrollToOrder}
-              className="flex-1 py-4 rounded-2xl bg-foreground text-background font-display font-black text-base sm:text-lg transition-all hover:bg-primary hover:text-primary-foreground active:scale-95"
+              className="group inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-primary px-8 py-4 font-display text-base font-black text-primary-foreground shadow-[0_18px_55px_-20px_hsl(var(--primary)/0.8)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_65px_-18px_hsl(var(--primary)/0.65)] active:scale-[0.98]"
             >
-              ابدأ الطلب الآن
+              ابدأ طلبك الآن
+              <ArrowLeft className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
             </button>
-            <div className="flex items-center justify-center gap-2 px-5 py-4 rounded-2xl border border-foreground/10">
-              <Star className="h-4 w-4 fill-current text-yellow-500" />
-              <span className="font-display font-bold text-foreground text-sm">4.9/5</span>
-              <span className="text-muted-foreground text-xs">تقييم العملاء</span>
+            <a
+              href="https://t.me/XPROBOOSTBOT"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-border/70 bg-card/70 px-7 py-4 font-display text-sm font-bold text-foreground backdrop-blur transition hover:border-primary/40 hover:bg-card"
+            >
+              <Send className="h-4 w-4 text-primary" />
+              اطلب عبر Telegram
+            </a>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3, duration: 0.6 }}
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-xs font-semibold text-muted-foreground lg:justify-start sm:text-sm"
+          >
+            <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> متابعة واضحة للطلب</span>
+            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> خطوات طلب سهلة</span>
+            <span className="inline-flex items-center gap-2"><Headphones className="h-4 w-4 text-primary" /> دعم ومساعدة</span>
+          </motion.div>
+        </div>
+
+        {/* Distinctive game-focused visual */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96, y: 18 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ delay: 0.12, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          className="relative order-1 mx-auto w-full max-w-[620px] lg:order-2"
+        >
+          <div className="absolute -inset-5 rounded-[2.5rem] bg-primary/15 blur-3xl" />
+          <div className="relative min-h-[360px] overflow-hidden rounded-[2rem] border border-white/10 bg-card shadow-[0_35px_100px_-35px_rgba(0,0,0,0.75)] sm:min-h-[470px] sm:rounded-[2.5rem]">
+            <img src={heroBg} alt="" aria-hidden="true" loading="eager" fetchPriority="high"
+              className="absolute inset-0 h-full w-full object-cover opacity-65" />
+            <div className="absolute inset-0 bg-gradient-to-br from-background/20 via-background/45 to-background/95" />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-primary/10" />
+            <div className="absolute -left-20 top-12 h-56 w-56 rounded-full bg-primary/25 blur-[90px]" />
+
+            <div className="absolute inset-x-5 top-5 flex items-center justify-between sm:inset-x-7 sm:top-7">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3 py-2 text-[10px] font-bold text-white backdrop-blur-md sm:text-xs">
+                <Sparkles className="h-3.5 w-3.5 text-primary" /> اكتشف خدمات الألعاب
+              </span>
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-[10px] font-bold text-emerald-300 backdrop-blur-md sm:text-xs">
+                <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                ابدأ في أي وقت
+              </span>
+            </div>
+
+            <div className="absolute inset-x-5 bottom-5 sm:inset-x-7 sm:bottom-7">
+              <div className="mb-4 flex items-end justify-between gap-3">
+                <div>
+                  <p className="mb-1 text-xs font-bold text-primary sm:text-sm">كل لعبتك في مكان واحد</p>
+                  <h2 className="font-display text-2xl font-black text-white sm:text-4xl">اختر ساحة لعبك</h2>
+                </div>
+                <div className="mb-1 hidden rounded-2xl border border-white/15 bg-black/30 p-3 text-white/90 backdrop-blur-md sm:block">
+                  <Gamepad2 className="h-7 w-7" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                {FEATURED_GAMES.map((name, index) => {
+                  const icon = getGameIconResponsive(name);
+                  return (
+                    <button
+                      key={name}
+                      onClick={scrollToGames}
+                      aria-label={`استعرض خدمات ${name}`}
+                      className="group flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-black/35 p-2 text-right backdrop-blur-md transition hover:-translate-y-1 hover:border-primary/60 hover:bg-black/55 sm:gap-3 sm:rounded-2xl sm:p-3"
+                    >
+                      {icon ? (
+                        <img src={icon.src} srcSet={icon.srcSet} sizes="48px" alt="" loading="lazy"
+                          className="h-9 w-9 shrink-0 rounded-lg object-cover sm:h-11 sm:w-11 sm:rounded-xl" />
+                      ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white"><Gamepad2 className="h-4 w-4" /></span>
+                      )}
+                      <span className="min-w-0 truncate text-[9px] font-bold text-white/90 sm:text-xs">{name}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </motion.div>
 
-        {/* Support tile */}
-        <motion.div
-          {...tile(0.36)}
-          className="bento bento-hover col-span-1 md:col-span-3 md:row-span-2 gradient-dark p-5 sm:p-8 flex flex-col items-center justify-center gap-1.5 text-center"
-        >
-          <Headphones className="h-6 w-6 text-primary mb-1" />
-          <div className="font-display text-3xl sm:text-4xl font-black text-primary tracking-tight">
-            24/7
+          <div className="absolute -right-2 top-1/2 hidden -translate-y-1/2 rounded-2xl border border-white/10 bg-card/90 p-4 shadow-2xl backdrop-blur-xl sm:-right-5 sm:block">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><CheckCircle2 className="h-5 w-5" /></span>
+              <div>
+                <p className="text-xs font-black text-foreground">تجربة منظمة</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">من الاختيار حتى المتابعة</p>
+              </div>
+            </div>
           </div>
-          <div className="text-muted-foreground text-sm font-medium">دعم مباشر</div>
         </motion.div>
       </div>
     </section>

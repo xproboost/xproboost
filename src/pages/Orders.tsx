@@ -89,6 +89,10 @@ const Orders = () => {
   }, [fetchOrders, fetchBoosters, fetchRatings]);
 
   const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
+    if (newStatus === "completed") {
+      toast({ title: "الإكمال غير متاح يدوياً", description: "يجب تأكيد استلام العميل عبر مسار التسوية المالية الذرية.", variant: "destructive" });
+      return;
+    }
     if (busyOrderId) return;
     setBusyOrderId(orderId);
     // Get order details for better notification context
@@ -418,7 +422,6 @@ const Orders = () => {
                               <SelectItem value="new">جديد</SelectItem>
                               <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
                               <SelectItem value="delivered">تم التسليم</SelectItem>
-                              <SelectItem value="completed">مكتمل</SelectItem>
                               <SelectItem value="cancelled">ملغي</SelectItem>
                             </SelectContent>
                           </Select>

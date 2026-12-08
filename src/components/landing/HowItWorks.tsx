@@ -16,39 +16,38 @@ const steps = [
   {
     num: "1", icon: Gamepad2, image: step1Img,
     title: "اختر لعبتك",
-    desc: "تصفح قائمة الألعاب المدعومة واختر اللعبة",
+    desc: "تصفح الألعاب النشطة واختر اللعبة التي تريد خدمتها.",
   },
   {
     num: "2", icon: Star, image: step2Img,
     title: "حدد الخدمة",
-    desc: "تعزيز، شحن، تدريب، أو أي خدمة أخرى",
+    desc: "اختر الخدمة أو الباقة، وراجع تفاصيلها وسعرها قبل المتابعة.",
   },
   {
     num: "3", icon: Coins, image: step3Img,
-    title: "ادفع واستلم",
-    desc: "ادفع بطريقتك المفضلة واستلم فوراً!",
+    title: "أرسل طلبك وتابعه",
+    desc: "اتبع تعليمات وسيلة الدفع المتاحة، ثم تابع حالة الطلب من حسابك.",
   },
 ];
 
 const HowItWorks = () => (
-  <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-16 md:py-24">
+  <section className="relative z-10 mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
     <motion.div
       initial={{ opacity: 0 }}
       whileInView={{ opacity: 1 }}
       viewport={{ once: true }}
-      className="text-center mb-12"
+      className="mb-12 text-center"
     >
-      <h2 className="font-display text-3xl md:text-5xl font-bold mb-3">
+      <h2 className="mb-3 font-display text-3xl font-bold md:text-5xl">
         كيف <span className="text-primary text-glow">تطلب</span>؟
       </h2>
-      <p className="text-muted-foreground text-sm sm:text-base">
-        ثلاث خطوات بسيطة فقط — بدون تعقيد
+      <p className="text-sm text-muted-foreground sm:text-base">
+        خطوات واضحة من اختيار اللعبة إلى متابعة الطلب
       </p>
     </motion.div>
 
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 relative">
-      {/* Connector line - desktop only */}
-      <div className="hidden md:block absolute top-1/2 left-[12%] right-[12%] h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent -z-10" />
+    <div className="relative grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-3">
+      <div className="absolute left-[12%] right-[12%] top-1/2 -z-10 hidden h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent md:block" />
 
       {steps.map((s, i) => (
         <motion.div
@@ -58,9 +57,8 @@ const HowItWorks = () => (
           whileInView="visible"
           viewport={{ once: true, margin: "-50px" }}
           variants={fadeUp}
-          className="group relative rounded-2xl overflow-hidden border border-border/40 bg-card hover:border-primary/50 transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_12px_40px_hsl(var(--primary)/0.25)]"
+          className="group relative overflow-hidden rounded-2xl border border-border/40 bg-card transition-all duration-500 hover:-translate-y-1 hover:border-primary/50 hover:shadow-[0_12px_40px_hsl(var(--primary)/0.25)]"
         >
-          {/* Cinematic AI image */}
           <div className="relative aspect-square overflow-hidden">
             <img
               src={s.image}
@@ -69,31 +67,25 @@ const HowItWorks = () => (
               height={1024}
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-card via-card/50 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-primary/15 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
-            {/* Step number badge */}
-            <div className="absolute top-3 right-3 flex items-center gap-2">
-              <div className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-background/85 backdrop-blur-md border border-primary/40 shadow-[0_4px_20px_hsl(var(--primary)/0.35)]">
-                <span className="font-display text-xl font-bold text-primary text-glow">
-                  {s.num}
-                </span>
-                <div className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-background flex items-center justify-center">
+            <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-primary/15 opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+            <div className="absolute right-3 top-3 flex items-center gap-2">
+              <div className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-primary/40 bg-background/85 shadow-[0_4px_20px_hsl(var(--primary)/0.35)] backdrop-blur-md">
+                <span className="font-display text-xl font-bold text-primary text-glow">{s.num}</span>
+                <div className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background">
                   <CheckCircle className="h-4 w-4 text-emerald-500" />
                 </div>
               </div>
-              <div className="h-10 w-10 rounded-xl bg-background/85 backdrop-blur-md border border-border/40 flex items-center justify-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border/40 bg-background/85 backdrop-blur-md">
                 <s.icon className="h-5 w-5 text-primary" />
               </div>
             </div>
           </div>
-
-          {/* Text content */}
-          <div className="p-4 sm:p-5 border-t border-border/30 bg-card/80 backdrop-blur-sm text-center">
-            <h3 className="font-display text-lg sm:text-xl font-bold mb-1.5">{s.title}</h3>
-            <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">{s.desc}</p>
+          <div className="border-t border-border/30 bg-card/80 p-4 text-center backdrop-blur-sm sm:p-5">
+            <h3 className="mb-1.5 font-display text-lg font-bold sm:text-xl">{s.title}</h3>
+            <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{s.desc}</p>
           </div>
         </motion.div>
       ))}

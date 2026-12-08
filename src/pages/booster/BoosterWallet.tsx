@@ -70,11 +70,36 @@ const BoosterWallet = () => {
   }, [fetchData]);
 
   const handleWithdraw = async () => {
-    toast({
-      title: "طلبات السحب متوقفة مؤقتًا",
-      description: "يجب حجز المبلغ وتسجيل طلب السحب داخل معاملة قاعدة بيانات واحدة لمنع تكرار الطلبات وتجاوز الرصيد.",
-      variant: "destructive",
-    });
+    const amount = Number(form.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount * 100) || amount >= 1000000000) {
+      toast({ title: "مبلغ غير صالح", description: "أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين.", variant: "destructive" });
+      return;
+    }
+    if (form.details.trim().length < 3 || form.details.trim().length > 500) {
+      toast({ title: "تفاصيل الدفع غير مكتملة", description: "أدخل بيانات دفع صحيحة بين 3 و500 حرف.", variant: "destructive" });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc("request_withdrawal", {
+        _request_id: crypto.randomUUID(),
+        _amount: amount,
+        _payment_method: form.method,
+        _payment_details: form.details.trim(),
+      });
+      if (error) throw error;
+      toast({
+        title: "تم إرسال طلب السحب",
+        description: data?.already_processed ? "تم العثور على الطلب السابق دون إنشاء طلب مكرر." : "تم حجز المبلغ بأمان وإرسال الطلب للمراجعة.",
+      });
+      setDialogOpen(false);
+      setForm({ amount: "", method: "usdt", details: "" });
+      await fetchData();
+    } catch (error: any) {
+      toast({ title: "تعذر تقديم طلب السحب", description: error?.message || "حدث خطأ غير متوقع.", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -90,10 +115,10 @@ const BoosterWallet = () => {
   return (
     <BoosterLayout>
       <div className="space-y-6">
-        <Alert variant="destructive">
+        <Alert>
           <ShieldAlert className="h-4 w-4" />
           <AlertTitle>حماية رصيد المعزز</AlertTitle>
-          <AlertDescription>عرض الرصيد وسجل السحب متاح. إنشاء طلبات سحب متوقف مؤقتًا حتى يتم حجز الرصيد ومنع الطلبات المكررة داخل معاملة آمنة.</AlertDescription>
+          <AlertDescription>طلبات السحب تُسجّل الآن عبر معاملة ذرية تحجز المبلغ وتمنع تجاوز الرصيد والطلبات المكررة. يظل الدفع الفعلي خاضعًا لمراجعة الإدارة.</AlertDescription>
         </Alert>
         {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
         <div className="flex justify-end"><Button variant="outline" onClick={() => void fetchData()} disabled={loading}><RefreshCw className="h-4 w-4 ml-2" /> تحديث البيانات</Button></div>
@@ -107,7 +132,7 @@ const BoosterWallet = () => {
           </div>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="glow-primary font-display" disabled title="متوقف لحين تجهيز حجز الرصيد الآمن">
+              <Button className="glow-primary font-display" disabled={submitting || !wallet}>
                 <ArrowDownToLine className="h-4 w-4 ml-2" />
                 طلب سحب
               </Button>
@@ -127,7 +152,7 @@ const BoosterWallet = () => {
                     dir="ltr"
                     className="bg-secondary/50 border-border/50"
                   />
-                  <p className="text-xs text-muted-foreground">المتاح: ${wallet?.balance || 0}</p>
+                  <p className="text-xs text-muted-foreground">المتاح: ${Math.max(0, Number(wallet?.balance || 0) - Number(wallet?.pending_withdrawal || 0))}</p>
                 </div>
                 <div className="space-y-2">
                   <Label>طريقة الدفع</Label>

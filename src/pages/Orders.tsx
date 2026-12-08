@@ -40,7 +40,6 @@ const Orders = () => {
   const [filter, setFilter] = useState("all");
   const [cancelOrder, setCancelOrder] = useState<any>(null);
   const [cancelReason, setCancelReason] = useState("");
-  const refundToWallet = false;
   const [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -205,12 +204,8 @@ const Orders = () => {
     void fetchOrders();
   };
 
-  const handleCancelAndRefund = async () => {
+  const handleCancelOrder = async () => {
     if (!cancelOrder) return;
-    if (refundToWallet) {
-      toast({ title: "ميزة الاسترداد معلّقة للحماية", description: "لا يوجد حتى الآن سجل معاملات ودالة استرداد ذرّية تضمن عدم تكرار إضافة الرصيد. ألغِ خيار الإرجاع أو انتظر تجهيز نظام المحفظة الآمن.", variant: "destructive" });
-      return;
-    }
     setCancelling(true);
     try {
       // 1. Update order status to cancelled
@@ -222,7 +217,7 @@ const Orders = () => {
       // 3. Notify client via telegram
       const clientTgId = cancelOrder.bot_users?.telegram_id;
       if (clientTgId) {
-        const refundText = refundToWallet ? `\n💰 تم إرجاع <b>${cancelOrder.final_price}$</b> إلى محفظتك.` : "";
+        const refundText = "";
         const reasonText = cancelReason ? `\n📝 السبب: ${cancelReason}` : "";
         await supabase.functions.invoke("telegram-bot", {
           body: {
@@ -247,7 +242,7 @@ const Orders = () => {
 
       toast({
         title: "تم الإلغاء",
-        description: refundToWallet ? `تم إلغاء الطلب وإرجاع ${cancelOrder.final_price}$ للمحفظة` : "تم إلغاء الطلب",
+        description: "تم إلغاء الطلب بدون تعديل رصيد المحفظة.",
       });
       setCancelOrder(null);
       setCancelReason("");
@@ -488,7 +483,7 @@ const Orders = () => {
             <Button variant="outline" onClick={() => setCancelOrder(null)} disabled={cancelling}>
               تراجع
             </Button>
-            <Button variant="destructive" onClick={handleCancelAndRefund} disabled={cancelling}>
+            <Button variant="destructive" onClick={handleCancelOrder} disabled={cancelling}>
               {cancelling ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Trash2 className="h-4 w-4 ml-2" />}
               إلغاء الطلب فقط
             </Button>

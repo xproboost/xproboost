@@ -1381,74 +1381,58 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
 }
 
 async function completeOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("status, assigned_booster_id, booster_profit").eq("id", orderId).single();
-  if (!order || order.status !== "delivered") {
-    return editMsg(chatId, msgId, "❌ لا يمكن تأكيد الطلب في هذه الحالة.", backBtn("menu_my_orders"));
+  const { data: settlement, error } = await supabase.rpc("confirm_order_completion", {
+    _order_id: orderId,
+    _request_id: crypto.randomUUID(),
+    _actor_bot_user_id: botUserId,
+  });
+
+  if (error) {
+    console.error("Atomic order completion failed:", error.message);
+    return editMsg(chatId, msgId,
+      "❌ تعذر تأكيد الاستلام أو تسجيل مستحقات المعزز. لم يتم إكمال الطلب، يرجى التواصل مع الدعم.",
+      backBtn("menu_my_orders")
+    );
   }
 
-  await supabase.from("orders").update({ status: "completed" }).eq("id", orderId);
+  const { data: order } = await supabase
+    .from("orders")
+    .select("assigned_booster_id, packages(name)")
+    .eq("id", orderId)
+    .single();
 
-  // Add earnings to booster wallet
-  if (order.assigned_booster_id && order.booster_profit > 0) {
-    const { data: wallet } = await supabase.from("wallets")
-      .select("id, balance, total_earned").eq("bot_user_id", order.assigned_booster_id).single();
+  if (order?.assigned_booster_id) {
+    const { data: booster } = await supabase
+      .from("bot_users")
+      .select("telegram_id")
+      .eq("id", order.assigned_booster_id)
+      .single();
 
-    if (wallet) {
-      await supabase.from("wallets").update({
-        balance: wallet.balance + order.booster_profit,
-        total_earned: wallet.total_earned + order.booster_profit,
-      }).eq("id", wallet.id);
-    } else {
-      await supabase.from("wallets").insert({
-        bot_user_id: order.assigned_booster_id,
-        balance: order.booster_profit,
-        total_earned: order.booster_profit,
-      });
-    }
-
-    // Update gamification
-    const { data: gam } = await supabase.from("booster_gamification")
-      .select("*").eq("bot_user_id", order.assigned_booster_id).single();
-    if (gam) {
-      const newXp = gam.xp + 100;
-      const newLevel = Math.floor(newXp / 500) + 1;
-      const badges = ["bronze", "silver", "gold", "diamond"];
-      const badgeIdx = Math.min(Math.floor(newLevel / 5), badges.length - 1);
-      await supabase.from("booster_gamification").update({
-        xp: newXp,
-        monthly_xp: gam.monthly_xp + 100,
-        level: newLevel,
-        badge: badges[badgeIdx],
-        total_orders_completed: gam.total_orders_completed + 1,
-        total_earnings: gam.total_earnings + order.booster_profit,
-        streak_days: gam.streak_days + 1,
-      }).eq("id", gam.id);
-    }
-
-    // Notify booster
-    const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", order.assigned_booster_id).single();
-    if (booster?.telegram_id) {
+    if (booster?.telegram_id && !settlement?.already_processed) {
+      const amount = Number(settlement?.amount || 0);
       await send(booster.telegram_id,
-        `💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>$${order.booster_profit}</b> لمحفظتك.\n⭐ +100 XP`,
+        `💰 <b>تم تأكيد استلام الطلب!</b>\\n\\n✅ تمت إضافة <b>$${amount.toFixed(2)}</b> لمحفظتك.\\n⭐ +100 XP`,
         { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
       );
     }
   }
 
-  // Prompt client to rate
   await editMsg(chatId, msgId,
-    `✅ <b>تم تأكيد الاستلام!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
-    { inline_keyboard: [
-      [
-        inlineBtn("⭐ 1", `rate_${orderId}_1`),
-        inlineBtn("⭐ 2", `rate_${orderId}_2`),
-        inlineBtn("⭐ 3", `rate_${orderId}_3`),
-        inlineBtn("⭐ 4", `rate_${orderId}_4`),
-        inlineBtn("⭐ 5", `rate_${orderId}_5`),
-      ],
-      [inlineBtn("⏭️ تخطي", "menu_main")],
-    ]}
+    settlement?.already_processed
+      ? `✅ <b>تم تأكيد استلام هذا الطلب مسبقاً.</b>\\n\\nشكراً لاستخدامك XproBOOST.`
+      : `✅ <b>تم تأكيد الاستلام وتسجيل مستحقات المعزز بنجاح!</b>\\n\\nشكراً لاستخدامك XproBOOST.\\n\\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
+    settlement?.already_processed
+      ? { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
+      : { inline_keyboard: [
+          [
+            inlineBtn("⭐ 1", `rate_${orderId}_1`),
+            inlineBtn("⭐ 2", `rate_${orderId}_2`),
+            inlineBtn("⭐ 3", `rate_${orderId}_3`),
+            inlineBtn("⭐ 4", `rate_${orderId}_4`),
+            inlineBtn("⭐ 5", `rate_${orderId}_5`),
+          ],
+          [inlineBtn("⏭️ تخطي", "menu_main")],
+        ]}
   );
 }
 
@@ -2137,6 +2121,12 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
 }
 
 async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: string, newStatus: string) {
+  if (newStatus === "completed") {
+    return editMsg(chatId, msgId,
+      "⚠️ لا يمكن إكمال الطلب يدوياً. يجب أن يؤكد العميل الاستلام عبر مسار التسوية المالية الذرية.",
+      backBtn(`adm_order_${orderId}`)
+    );
+  }
   const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
   if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("adm_orders"));
 

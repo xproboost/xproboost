@@ -44,6 +44,31 @@ const Orders = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
+  const [proofPreviewLoading, setProofPreviewLoading] = useState<string | null>(null);
+
+  const openPaymentProof = async (order: any) => {
+    if (!order?.payment_proof_url || proofPreviewLoading) return;
+    setProofPreviewLoading(order.id);
+    try {
+      const storedValue = String(order.payment_proof_url);
+      // Support legacy public URLs by extracting their object path; new records store paths directly.
+      const publicUrlMatch = storedValue.match(/\\/storage\\/v1\\/object\\/(?:public|sign|authenticated)\\/payment-proofs\\/(.+)$/);
+      const objectPath = publicUrlMatch ? decodeURIComponent(publicUrlMatch[1]) : storedValue;
+      if (/^https?:\\/\\//i.test(objectPath)) {
+        throw new Error("تعذر قراءة مسار الإيصال المخزن. يلزم مراجعة السجل القديم.");
+      }
+      const { data, error } = await supabase.storage
+        .from("payment-proofs")
+        .createSignedUrl(objectPath, 300);
+      if (error || !data?.signedUrl) throw error || new Error("تعذر إنشاء رابط عرض آمن.");
+      setProofPreviewUrl(data.signedUrl);
+    } catch (error: any) {
+      toast({ title: "تعذر عرض الإيصال", description: error?.message || "حدث خطأ غير متوقع.", variant: "destructive" });
+    } finally {
+      setProofPreviewLoading(null);
+    }
+  };
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -320,17 +345,20 @@ const Orders = () => {
                       </TableCell>
                       <TableCell>
                         {order.payment_proof_url ? (
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
-                                <Image className="h-3.5 w-3.5 text-primary" />
-                                عرض
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-lg">
-                              <img src={order.payment_proof_url} alt="إثبات الدفع" className="w-full rounded-lg" />
-                            </DialogContent>
-                          </Dialog>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs gap-1"
+                            disabled={proofPreviewLoading === order.id}
+                            onClick={() => void openPaymentProof(order)}
+                          >
+                            {proofPreviewLoading === order.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Image className="h-3.5 w-3.5 text-primary" />
+                            )}
+                            عرض
+                          </Button>
                         ) : <span className="text-xs text-muted-foreground">—</span>}
                       </TableCell>
                       <TableCell>
@@ -416,6 +444,15 @@ const Orders = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Private payment proof preview: signed URL expires after five minutes. */}
+      <Dialog open={!!proofPreviewUrl} onOpenChange={(open) => { if (!open) setProofPreviewUrl(null); }}>
+        <DialogContent className="max-w-lg">
+          {proofPreviewUrl ? (
+            <img src={proofPreviewUrl} alt="إثبات الدفع" className="w-full rounded-lg" />
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {/* Cancel & Refund Dialog */}
       <Dialog open={!!cancelOrder} onOpenChange={(open) => { if (!open) setCancelOrder(null); }}>

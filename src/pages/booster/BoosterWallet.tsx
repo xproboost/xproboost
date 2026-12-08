@@ -89,7 +89,14 @@ const BoosterWallet = () => {
 
   return (
     <BoosterLayout>
-      <div className="space-y-6">\n        <Alert variant="destructive">\n          <ShieldAlert className="h-4 w-4" />\n          <AlertTitle>حماية رصيد المعزز</AlertTitle>\n          <AlertDescription>عرض الرصيد وسجل السحب متاح. إنشاء طلبات سحب متوقف مؤقتًا حتى يتم حجز الرصيد ومنع الطلبات المكررة داخل معاملة آمنة.</AlertDescription>\n        </Alert>\n        {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}\n        <div className="flex justify-end"><Button variant="outline" onClick={() => void fetchData()} disabled={loading}><RefreshCw className="h-4 w-4 ml-2" /> تحديث البيانات</Button></div>
+      <div className="space-y-6">
+        <Alert variant="destructive">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertTitle>حماية رصيد المعزز</AlertTitle>
+          <AlertDescription>عرض الرصيد وسجل السحب متاح. إنشاء طلبات سحب متوقف مؤقتًا حتى يتم حجز الرصيد ومنع الطلبات المكررة داخل معاملة آمنة.</AlertDescription>
+        </Alert>
+        {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
+        <div className="flex justify-end"><Button variant="outline" onClick={() => void fetchData()} disabled={loading}><RefreshCw className="h-4 w-4 ml-2" /> تحديث البيانات</Button></div>
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold flex items-center gap-2">

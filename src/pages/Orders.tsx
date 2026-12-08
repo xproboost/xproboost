@@ -404,7 +404,8 @@ const Orders = () => {
                         <div className="flex gap-1 items-center">
                           <Select
                             value={order.status}
-                            disabled={busyOrderId === order.id}\n                            onValueChange={(val) => void updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
+                            disabled={busyOrderId === order.id}
+                            onValueChange={(val) => void updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
                           >
                             <SelectTrigger className="w-28 h-8 text-xs">
                               <SelectValue />

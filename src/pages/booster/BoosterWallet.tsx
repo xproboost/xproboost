@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import BoosterLayout from "@/components/BoosterLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
-import { Wallet, ArrowDownToLine, DollarSign, Clock, CheckCircle, XCircle, Loader2, TrendingUp } from "lucide-react";
+import { Wallet, ArrowDownToLine, DollarSign, Clock, CheckCircle, XCircle, Loader2, TrendingUp, ShieldAlert, RefreshCw } from "lucide-react";
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
   pending: { label: "قيد المراجعة", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },
@@ -28,65 +29,52 @@ const BoosterWallet = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ amount: "", method: "usdt", details: "" });
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const fetchData = async () => {
-    if (!user) return;
-
-    // Get wallets (for booster, we show the first wallet or aggregate)
-    const { data: wallets } = await supabase
-      .from("wallets")
-      .select("*")
-      .limit(1)
-      .single();
-
-    setWallet(wallets);
-
-    if (wallets) {
-      const { data: wr } = await supabase
-        .from("withdraw_requests")
-        .select("*")
-        .eq("wallet_id", wallets.id)
-        .order("created_at", { ascending: false });
-      setWithdrawals(wr || []);
+  const fetchData = useCallback(async () => {
+    if (!user) {
+      setLoading(false);
+      return;
     }
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const { data: walletData, error: walletError } = await supabase
+        .from("wallets")
+        .select("*")
+        .maybeSingle();
+      if (walletError) throw walletError;
+      setWallet(walletData);
 
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchData();
+      if (walletData) {
+        const { data: withdrawalData, error: withdrawalError } = await supabase
+          .from("withdraw_requests")
+          .select("*")
+          .eq("wallet_id", walletData.id)
+          .order("created_at", { ascending: false });
+        if (withdrawalError) throw withdrawalError;
+        setWithdrawals(withdrawalData || []);
+      } else {
+        setWithdrawals([]);
+      }
+    } catch (error: any) {
+      setLoadError(error?.message || "تعذر تحميل بيانات المحفظة");
+      toast({ title: "تعذر تحميل المحفظة", description: error?.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
+
   const handleWithdraw = async () => {
-    if (!wallet || !form.amount || parseFloat(form.amount) <= 0) {
-      toast({ title: "خطأ", description: "أدخل مبلغاً صحيحاً", variant: "destructive" });
-      return;
-    }
-    if (parseFloat(form.amount) > (wallet?.balance || 0)) {
-      toast({ title: "خطأ", description: "المبلغ أكبر من الرصيد المتاح", variant: "destructive" });
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const { error } = await supabase.from("withdraw_requests").insert({
-        bot_user_id: wallet.bot_user_id,
-        wallet_id: wallet.id,
-        amount: parseFloat(form.amount),
-        payment_method: form.method,
-        payment_details: form.details,
-      });
-      if (error) throw error;
-
-      toast({ title: "تم تقديم الطلب", description: "سيتم مراجعة طلب السحب من الإدارة" });
-      setDialogOpen(false);
-      setForm({ amount: "", method: "usdt", details: "" });
-      fetchData();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
-    } finally {
-      setSubmitting(false);
-    }
+    toast({
+      title: "طلبات السحب متوقفة مؤقتًا",
+      description: "يجب حجز المبلغ وتسجيل طلب السحب داخل معاملة قاعدة بيانات واحدة لمنع تكرار الطلبات وتجاوز الرصيد.",
+      variant: "destructive",
+    });
   };
 
   if (loading) {
@@ -102,6 +90,13 @@ const BoosterWallet = () => {
   return (
     <BoosterLayout>
       <div className="space-y-6">
+        <Alert variant="destructive">
+          <ShieldAlert className="h-4 w-4" />
+          <AlertTitle>حماية رصيد المعزز</AlertTitle>
+          <AlertDescription>عرض الرصيد وسجل السحب متاح. إنشاء طلبات سحب متوقف مؤقتًا حتى يتم حجز الرصيد ومنع الطلبات المكررة داخل معاملة آمنة.</AlertDescription>
+        </Alert>
+        {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
+        <div className="flex justify-end"><Button variant="outline" onClick={() => void fetchData()} disabled={loading}><RefreshCw className="h-4 w-4 ml-2" /> تحديث البيانات</Button></div>
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold flex items-center gap-2">
@@ -112,7 +107,7 @@ const BoosterWallet = () => {
           </div>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="glow-primary font-display">
+              <Button className="glow-primary font-display" disabled title="متوقف لحين تجهيز حجز الرصيد الآمن">
                 <ArrowDownToLine className="h-4 w-4 ml-2" />
                 طلب سحب
               </Button>

@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(26);
+SELECT plan(27);
 
 DO '
 DECLARE
@@ -235,6 +235,24 @@ SELECT is(
   4,
   'ledger records reservation and settlement events'
 );
+
+INSERT INTO public.withdraw_requests (bot_user_id, wallet_id, amount, status)
+SELECT b.id, w.id, 10, 'pending'
+FROM public.bot_users b
+JOIN public.wallets w ON w.bot_user_id = b.id
+WHERE b.linked_auth_user_id = '10000000-0000-4000-8000-000000000001';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+SELECT throws_ok(
+  'SELECT public.process_withdrawal((SELECT id FROM public.withdraw_requests WHERE amount = 10 AND status = ''pending''), ''reject'', ''legacy test'')',
+  '55000',
+  NULL,
+  'legacy pending withdrawal without reservation ledger requires manual reconciliation'
+);
+
+RESET ROLE;
 
 INSERT INTO public.withdraw_requests (bot_user_id, wallet_id, amount, status)
 SELECT b.id, w.id, -5, 'pending'

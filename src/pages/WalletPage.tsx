@@ -139,7 +139,7 @@ const WalletPage = () => {
     }
   };
 
-  const totalBalance = wallets.reduce((s, w) => s + Number(w.balance || 0), 0);
+  const totalBalance = wallets.reduce((s, w) => s + Math.max(0, Number(w.balance || 0) - Number(w.pending_withdrawal || 0)), 0);
   const totalEarned = wallets.reduce((s, w) => s + Number(w.total_earned || 0), 0);
   const totalWithdrawn = wallets.reduce((s, w) => s + Number(w.total_withdrawn || 0), 0);
   const pendingWithdrawals = withdrawals.filter(w => w.status === "pending");

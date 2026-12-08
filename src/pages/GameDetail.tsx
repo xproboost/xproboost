@@ -74,7 +74,7 @@ const GameDetail = () => {
       supabase.from("games").select("*").eq("id", id).single(),
       supabase.from("services").select("*").eq("game_id", id).eq("is_active", true).order("sort_order"),
       supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
-      supabase.from("payment_methods").select("*").eq("is_active", true).order("sort_order"),
+      supabase.rpc("get_public_payment_methods"),
     ]).then(([gameRes, servRes, modsRes, pmRes]) => {
       setGame(gameRes.data);
       setServices(servRes.data || []);
@@ -119,15 +119,7 @@ const GameDetail = () => {
     const subtotalBeforeCoupon = base + modifierTotal;
     let couponDiscount = 0;
     if (couponData) {
-      if (!(couponData.min_order_amount > 0 && subtotalBeforeCoupon < couponData.min_order_amount)) {
-        if (couponData.discount_type === "percentage") {
-          couponDiscount = subtotalBeforeCoupon * (couponData.discount_value / 100);
-          if (couponData.max_discount_amount && couponDiscount > couponData.max_discount_amount)
-            couponDiscount = couponData.max_discount_amount;
-        } else {
-          couponDiscount = Math.min(couponData.discount_value, subtotalBeforeCoupon);
-        }
-      }
+      couponDiscount = Math.min(Number(couponData.discount_amount) || 0, subtotalBeforeCoupon);
     }
     const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
@@ -139,11 +131,18 @@ const GameDetail = () => {
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
     setCheckingCoupon(true); setCouponError(""); setCouponData(null);
-    const { data, error } = await supabase.from("discount_coupons").select("*").eq("code", couponCode.toUpperCase().trim()).eq("is_active", true).single();
-    if (error || !data) { setCouponError("كود غير صالح"); setCheckingCoupon(false); return; }
-    if (data.expires_at && new Date(data.expires_at) < new Date()) { setCouponError("كوبون منتهي"); setCheckingCoupon(false); return; }
-    if (data.max_uses !== null && data.used_count >= data.max_uses) { setCouponError("تم استنفاذ الاستخدامات"); setCheckingCoupon(false); return; }
-    setCouponData(data); setCheckingCoupon(false);
+    const { data, error } = await supabase.rpc("validate_coupon", {
+      _code: couponCode.toUpperCase().trim(),
+      _base_amount: calculatedPrice.subtotalBeforeCoupon,
+    });
+    if (error || !data?.valid) {
+      const message = data?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
+      setCouponError(message);
+      setCheckingCoupon(false);
+      return;
+    }
+    setCouponData(data);
+    setCheckingCoupon(false);
   };
 
   const handleOrder = async () => {

@@ -2938,34 +2938,43 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  // Health/diagnostic GET (safe: masks token, no secrets)
   if (req.method === "GET") {
-    await ensureWebhook();
-    try {
-      const infoRes = await fetch(`${API}/getWebhookInfo`);
-      const info = await infoRes.json();
-      const r = info?.result || {};
-      return new Response(JSON.stringify({
-        ok: info?.ok ?? false,
-        url: r.url || null,
-        has_custom_certificate: r.has_custom_certificate,
-        pending_update_count: r.pending_update_count,
-        last_error_date: r.last_error_date,
-        last_error_message: r.last_error_message,
-        max_connections: r.max_connections,
-        allowed_updates: r.allowed_updates,
-        bot_token_present: !!BOT_TOKEN,
-        webhook_secret_present: !!Deno.env.get("TELEGRAM_WEBHOOK_SECRET"),
-      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    } catch (e) {
-      return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
+    // Public uptime probes receive no webhook diagnostics or bot metadata.
+    return new Response(JSON.stringify({ ok: true, service: "telegram-bot" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
   }
 
-  ensureWebhook(); // fire-and-forget on every POST cold start
-
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json", Allow: "GET, POST, OPTIONS" },
+    });
+  }
 
   try {
+    const contentLength = Number(req.headers.get("content-length") || "0");
+    if (Number.isFinite(contentLength) && contentLength > 64 * 1024) {
+      return new Response(JSON.stringify({ error: "Payload too large" }), { status: 413, headers: corsHeaders });
+    }
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) {
+      return new Response(JSON.stringify({ error: "Payload too large" }), { status: 413, headers: corsHeaders });
+    }
+    if (!req.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return new Response(JSON.stringify({ error: "Content-Type must be application/json" }), { status: 415, headers: corsHeaders });
+    }
+
+    let body: Record<string, any>;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400, headers: corsHeaders });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return new Response(JSON.stringify({ error: "Invalid request body" }), { status: 400, headers: corsHeaders });
+    }
+
     const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") || "";
     const tgSecretHeader = req.headers.get("x-telegram-bot-api-secret-token");
     const internalSecretHeader = req.headers.get("x-internal-secret");
@@ -2973,32 +2982,37 @@ Deno.serve(async (req) => {
     const isFromTelegram = WEBHOOK_SECRET.length > 0 && tgSecretHeader === WEBHOOK_SECRET;
     const isInternalCall = WEBHOOK_SECRET.length > 0 && internalSecretHeader === WEBHOOK_SECRET;
 
-    const body = await req.json();
-
+    let isAdminUser = false;
     if (body.action) {
-      // Action endpoints: allow internal secret OR authenticated user with admin/employee/booster role
+      // Action endpoints: internal secret OR authenticated admin/employee/booster.
       let allowed = isInternalCall;
       if (!allowed && authHeader?.startsWith("Bearer ")) {
-        const token = authHeader.replace("Bearer ", "");
+        const token = authHeader.slice("Bearer ".length);
         const authClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!);
-        const { data: ud } = await authClient.auth.getUser(token);
-        if (ud?.user) {
+        const { data: ud, error: authError } = await authClient.auth.getUser(token);
+        if (!authError && ud?.user) {
           const checks = await Promise.all([
             supabase.rpc("has_role", { _user_id: ud.user.id, _role: "admin" }),
             supabase.rpc("has_role", { _user_id: ud.user.id, _role: "employee" }),
             supabase.rpc("has_role", { _user_id: ud.user.id, _role: "booster" }),
           ]);
-          allowed = checks.some((c: any) => c?.data === true);
+          isAdminUser = checks[0]?.data === true;
+          allowed = checks.some((check: any) => check?.data === true);
         }
       }
       if (!allowed) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
+      if (["set_webhook", "get_webhook_info"].includes(String(body.action)) && !isInternalCall && !isAdminUser) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
     } else {
-      // Incoming Telegram update — must come from Telegram (secret_token verified)
+      // Incoming Telegram update — must come from Telegram (secret_token verified).
       if (!isFromTelegram) {
         return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
+      // Only a webhook request authenticated by Telegram may trigger webhook maintenance.
+      void ensureWebhook();
     }
 
     if (body.action === "set_webhook") {

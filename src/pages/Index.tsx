@@ -123,7 +123,7 @@ const Index = () => {
 
         {/* 6. Featured packages */}
         <Suspense fallback={<SectionFallback />}>
-          <FeaturedPackages onScrollToOrder={scrollToOrder} />
+          <FeaturedPackages />
         </Suspense>
 
         {/* 8. Special offers */}

@@ -4,7 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sparkles, ArrowLeft, Zap } from "lucide-react";
+import { Link } from "react-router-dom";
 import { getGameImage } from "@/lib/gameImages";
+import { useCurrency } from "@/hooks/useCurrency";
 
 interface PackageItem {
   id: string;
@@ -12,129 +14,144 @@ interface PackageItem {
   description: string | null;
   price: number;
   gameName: string;
+  gameId: string;
 }
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 30 },
+  hidden: { opacity: 0, y: 24 },
   visible: (i: number) => ({
-    opacity: 1, y: 0,
-    transition: { delay: i * 0.1, duration: 0.5, ease: "easeOut" as const },
+    opacity: 1,
+    y: 0,
+    transition: { delay: i * 0.07, duration: 0.4, ease: "easeOut" as const },
   }),
 };
 
-interface FeaturedPackagesProps {
-  onScrollToOrder: () => void;
-}
-
-const FeaturedPackages = ({ onScrollToOrder }: FeaturedPackagesProps) => {
+const FeaturedPackages = () => {
+  const { format } = useCurrency();
   const [packages, setPackages] = useState<PackageItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetch = async () => {
-      const { data: games } = await supabase
+    let active = true;
+    const loadPackages = async () => {
+      const { data: games, error: gamesError } = await supabase
         .from("games")
         .select("id, name")
-        .eq("is_active", true);
+        .eq("is_active", true)
+        .order("name");
 
-      if (!games) { setLoading(false); return; }
+      if (!active) return;
+      if (gamesError || !games?.length) {
+        setPackages([]);
+        setLoading(false);
+        return;
+      }
 
-      const gameMap = Object.fromEntries(games.map(g => [g.id, g.name]));
-
-      const { data: pkgs } = await supabase
+      const gameMap = new Map(games.map((game) => [game.id, game.name]));
+      const { data: rows, error: packagesError } = await supabase
         .from("packages")
         .select("id, name, description, price, game_id")
         .eq("is_active", true)
+        .in("game_id", games.map((game) => game.id))
         .order("price", { ascending: true })
         .limit(6);
 
-      if (pkgs && pkgs.length > 0) {
-        setPackages(pkgs.map(p => ({
-          ...p,
-          gameName: gameMap[p.game_id] || "لعبة",
+      if (!active) return;
+      if (!packagesError && rows) {
+        setPackages(rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          description: row.description,
+          price: Number(row.price),
+          gameName: gameMap.get(row.game_id) || "لعبة",
+          gameId: row.game_id,
         })));
       }
       setLoading(false);
     };
-    fetch();
+
+    void loadPackages();
+    return () => { active = false; };
   }, []);
 
   if (loading || packages.length === 0) return null;
 
   return (
-    <section className="relative z-10 max-w-7xl mx-auto px-6 py-16">
+    <section className="relative z-10 mx-auto max-w-7xl px-4 py-16 sm:px-6">
       <motion.div
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
+        initial={{ opacity: 0, y: 18 }}
+        whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        className="text-center mb-10"
+        className="mb-10 text-center"
       >
-        <div className="inline-flex items-center gap-2 glass-card rounded-full px-4 py-1.5 mb-4 border-glow">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full glass-card border-glow px-4 py-1.5">
           <Sparkles className="h-4 w-4 text-primary" />
-          <span className="text-xs font-display text-primary font-bold">باقات مميزة</span>
+          <span className="font-display text-xs font-bold text-primary">من الكتالوج النشط</span>
         </div>
-        <h2 className="font-display text-3xl md:text-5xl font-bold mb-3">
-          باقات <span className="text-primary text-glow">التوفير</span>
+        <h2 className="mb-3 font-display text-3xl font-bold md:text-5xl">
+          باقات <span className="text-primary text-glow">متاحة حالياً</span>
         </h2>
-        <p className="text-muted-foreground text-base max-w-xl mx-auto">
-          وفّر أكثر مع باقاتنا المجمّعة — خدمات متعددة بسعر واحد
+        <p className="mx-auto max-w-xl text-sm text-muted-foreground sm:text-base">
+          استعرض الباقات المرتبطة بالألعاب المفعّلة، وافتح صفحة اللعبة لمراجعة التفاصيل قبل الطلب.
         </p>
       </motion.div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {packages.map((pkg, i) => {
-          const img = getGameImage(pkg.gameName);
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+        {packages.map((pkg, index) => {
+          const image = getGameImage(pkg.gameName);
           return (
-            <motion.div
+            <motion.article
               key={pkg.id}
-              custom={i}
+              custom={index}
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
               variants={fadeUp}
-              whileHover={{ y: -6, transition: { duration: 0.2 } }}
-              className="glass-card rounded-xl border-glow overflow-hidden group cursor-pointer"
-              onClick={onScrollToOrder}
+              whileHover={{ y: -5 }}
+              className="group overflow-hidden rounded-2xl glass-card border-glow transition-shadow hover:shadow-[0_18px_50px_-25px_hsl(var(--primary)/0.35)]"
             >
               <div className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <Badge variant="secondary" className="text-[10px] font-display">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <Badge variant="secondary" className="max-w-[70%] truncate text-[10px] font-display">
                     {pkg.gameName}
                   </Badge>
-                  {i === 0 && (
-                    <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px]">
-                      <Zap className="h-3 w-3 ml-1" />
-                      الأقل سعراً
+                  {index === 0 && (
+                    <Badge className="border-primary/30 bg-primary/15 text-[10px] text-primary">
+                      <Zap className="ml-1 h-3 w-3" />
+                      أقل سعر ضمن المعروض
                     </Badge>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 mb-3">
-                  {img && (
-                    <img src={img} alt={pkg.gameName} className="h-10 w-10 object-contain rounded-lg" />
+                <div className="mb-3 flex items-center gap-3">
+                  {image ? (
+                    <img src={image} alt="" aria-hidden="true" loading="lazy" decoding="async" className="h-11 w-11 rounded-lg object-contain" />
+                  ) : (
+                    <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">🎮</span>
                   )}
-                  <h3 className="font-display font-bold text-foreground text-lg leading-tight">
-                    {pkg.name}
-                  </h3>
+                  <h3 className="font-display text-lg font-bold leading-tight text-foreground">{pkg.name}</h3>
                 </div>
 
                 {pkg.description && (
-                  <p className="text-muted-foreground text-xs leading-relaxed mb-4 line-clamp-2">
+                  <p className="mb-4 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                     {pkg.description}
                   </p>
                 )}
 
-                <div className="flex items-center justify-between pt-3 border-t border-border/30">
+                <div className="flex items-center justify-between gap-3 border-t border-border/30 pt-4">
                   <div>
-                    <span className="font-display text-2xl font-bold text-primary">${pkg.price}</span>
+                    <span className="block text-[10px] text-muted-foreground">السعر الأساسي</span>
+                    <span className="font-display text-xl font-bold text-primary">{format(pkg.price)}</span>
                   </div>
-                  <Button size="sm" className="glow-primary font-display text-xs gap-1">
-                    اطلب الآن
-                    <ArrowLeft className="h-3 w-3" />
+                  <Button asChild size="sm" className="gap-1.5 font-display text-xs" variant="outline">
+                    <Link to={"/game/" + pkg.gameId}>
+                      تفاصيل اللعبة
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </Link>
                   </Button>
                 </div>
               </div>
-            </motion.div>
+            </motion.article>
           );
         })}
       </div>

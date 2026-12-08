@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Star, Trophy, Zap, Award, Shield } from "lucide-react";
+import { Star, Trophy, Zap, Award } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface TopBooster {
@@ -59,7 +59,7 @@ const TopBoosters = () => {
           أفضل <span className="text-primary text-glow">المعززين</span>
         </h2>
         <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
-          معززون محترفون موثقون — اختر الأفضل لطلبك
+          ترتيب يعكس بيانات الإنجاز والتقييم المسجلة على المنصة
         </p>
       </motion.div>
 
@@ -108,10 +108,12 @@ const TopBoosters = () => {
                   <Trophy className="h-3 w-3 text-primary" />
                   {b.completedOrders} طلب
                 </span>
-                <span className="flex items-center gap-1">
-                  <Shield className="h-3 w-3 text-green-500" />
-                  موثق
-                </span>
+                {b.totalRatings > 0 && (
+                  <span className="flex items-center gap-1">
+                    <Star className="h-3 w-3 text-yellow-400" />
+                    {b.totalRatings} تقييم
+                  </span>
+                )}
               </div>
             </div>
           </motion.div>

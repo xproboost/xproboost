@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Shield, Award, Verified } from "lucide-react";
+import { ClipboardList, Activity, MessageCircle } from "lucide-react";
 
 const TrustBadges = () => (
   <section className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -17,21 +17,21 @@ const TrustBadges = () => (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       {[
         {
-          icon: Shield,
+          icon: ClipboardList,
           title: "خطوات واضحة",
           desc: "تفاصيل الخدمة والطلب تظهر لك بوضوح قبل البدء.",
           stat: "01",
           statLabel: "اختر خدمتك",
         },
         {
-          icon: Award,
+          icon: Activity,
           title: "متابعة الطلب",
           desc: "تابع حالة طلبك من خلال المنصة بعد إرساله.",
           stat: "02",
           statLabel: "تابع الحالة",
         },
         {
-          icon: Verified,
+          icon: MessageCircle,
           title: "قنوات مساعدة",
           desc: "تواصل مع الدعم عبر القنوات المتاحة عند الحاجة.",
           stat: "03",

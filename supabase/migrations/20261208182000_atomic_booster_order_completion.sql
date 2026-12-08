@@ -263,5 +263,5 @@ REVOKE ALL ON FUNCTION private.guard_order_status_transition()
 
 DROP TRIGGER IF EXISTS guard_order_status_transition ON public.orders;
 CREATE TRIGGER guard_order_status_transition
-BEFORE UPDATE OF status ON public.orders
+BEFORE UPDATE ON public.orders
 FOR EACH ROW EXECUTE FUNCTION private.guard_order_status_transition();

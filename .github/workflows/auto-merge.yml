@@ -1,20 +1,25 @@
-name: Auto Merge Successful PRs
+name: Auto Merge Fully Verified PRs
 
 on:
   workflow_run:
-    workflows: ["Vite Build"]
+    workflows:
+      - "Vite Build"
+      - "CodeQL Security Analysis"
+      - "Dependency Security Audit"
     types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
+  actions: read
 
 jobs:
   auto-merge:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Merge the exact PR commit after all build jobs pass
+      - name: Wait for every required check on the exact commit
+        id: gate
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -22,10 +27,25 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+          RUNS="$(gh run list --repo "$GH_REPO" --commit "$HEAD_SHA" --json name,status,conclusion,event,headSha --limit 100)"
+          REQUIRED=("Vite Build" "CodeQL Security Analysis" "Dependency Security Audit")
+          for NAME in "${REQUIRED[@]}"; do
+            MATCH="$(jq -c --arg name "$NAME" --arg sha "$HEAD_SHA" '[.[] | select(.name == $name and .event == "pull_request" and .headSha == $sha)][0] // empty' <<< "$RUNS")"
+            if [ -z "$MATCH" ]; then
+              echo "Waiting: $NAME has not reported for $HEAD_SHA."
+              exit 0
+            fi
+            STATUS="$(jq -r '.status' <<< "$MATCH")"
+            CONCLUSION="$(jq -r '.conclusion // ""' <<< "$MATCH")"
+            if [ "$STATUS" != "completed" ] || [ "$CONCLUSION" != "success" ]; then
+              echo "Not merging: $NAME is $STATUS ($CONCLUSION)."
+              exit 0
+            fi
+          done
           PR_NUMBER="$(gh pr list --repo "$GH_REPO" --state open --base main --head "$HEAD_BRANCH" --json number,headRefOid --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -n 1)"
           if [ -z "$PR_NUMBER" ]; then
             echo "No open PR matches this exact successful commit. Nothing to merge."
             exit 0
           fi
-          echo "Merging PR #$PR_NUMBER after successful Vite Build checks."
+          echo "All required checks passed for $HEAD_SHA. Merging PR #$PR_NUMBER."
           gh pr merge "$PR_NUMBER" --repo "$GH_REPO" --merge

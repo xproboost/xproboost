@@ -19,7 +19,7 @@ Do not publish exploit details, credentials, customer records, or proof-of-conce
 - Keep dependencies locked and review dependency alerts before release.
 
 ## Release checklist
-1. Run build, unit tests, static analysis, dependency review, and CodeQL.
+1. Run build, unit tests, static analysis, dependency audit, and CodeQL.
 2. Review database migrations and RLS policies against the actual production project.
 3. Test guest and authenticated order flows, retries, coupon limits, and authorization boundaries in staging.
 4. Verify Vercel headers, environment configuration, runtime errors, and rollback readiness.

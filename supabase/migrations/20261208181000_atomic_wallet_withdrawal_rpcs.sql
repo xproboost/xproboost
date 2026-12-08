@@ -20,10 +20,10 @@ CREATE TABLE IF NOT EXISTS private.wallet_ledger_entries (
     'withdrawal_paid',
     'withdrawal_released'
   )),
-  amount numeric(14,2) NOT NULL DEFAULT 0,
-  reserved_delta numeric(14,2) NOT NULL DEFAULT 0,
-  balance_after numeric(14,2) NOT NULL,
-  reserved_after numeric(14,2) NOT NULL,
+  amount numeric NOT NULL DEFAULT 0,
+  reserved_delta numeric NOT NULL DEFAULT 0,
+  balance_after numeric NOT NULL,
+  reserved_after numeric NOT NULL,
   reference_type text NOT NULL,
   reference_id uuid NOT NULL REFERENCES public.withdraw_requests(id),
   idempotency_key text NOT NULL UNIQUE,
@@ -70,7 +70,7 @@ DECLARE
   v_wallet public.wallets%ROWTYPE;
   v_existing public.withdraw_requests%ROWTYPE;
   v_withdrawal_id uuid;
-  v_reserved_after numeric(14,2);
+  v_reserved_after numeric;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
@@ -194,10 +194,10 @@ DECLARE
   v_user_id uuid := auth.uid();
   v_request public.withdraw_requests%ROWTYPE;
   v_wallet public.wallets%ROWTYPE;
-  v_balance_after numeric(14,2);
-  v_reserved_after numeric(14,2);
+  v_balance_after numeric;
+  v_reserved_after numeric;
   v_event_type text;
-  v_balance_delta numeric(14,2);
+  v_balance_delta numeric;
   v_decision_status text;
   v_idempotency_key text;
 BEGIN

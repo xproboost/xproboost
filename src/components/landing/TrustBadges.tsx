@@ -10,7 +10,7 @@ const TrustBadges = () => (
       className="text-center mb-8"
     >
       <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold mb-2">
-        لماذا يثقون <span className="text-primary text-glow">بنا</span>؟
+        كيف تستخدم <span className="text-primary text-glow">المنصة</span>؟
       </h2>
     </motion.div>
 

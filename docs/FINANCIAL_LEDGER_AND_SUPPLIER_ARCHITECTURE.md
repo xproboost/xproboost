@@ -12,8 +12,9 @@ Inspected read-only against Supabase project `dmwvdyhmcgxzgcxhseur` on 2026-12-0
 - Admin wallet and withdrawal policies allow admin operations; user policies allow viewing their own wallet and withdrawal rows.
 - Existing wallet/withdrawal triggers only maintain `updated_at`; no trigger was found that reserves/releases funds atomically.
 - `public.orders` contains the order's monetary snapshot fields (`base_amount`, `final_price`, `commission_rate`, `commission_amount`, `booster_profit`, `coupon_discount`).
-- `public.order_request_idempotency` has a primary key on `request_id`, and `public.create_order(..., _request_id uuid)` already provides an idempotency pattern for signed-in and guest orders.
-- `public.guest_create_order(_payload jsonb)` currently reads monetary values such as `base_amount`, `final_price`, `commission_rate`, `commission_amount`, `booster_profit`, and `coupon_discount` from the caller payload. This must be reviewed and replaced with server-side price calculation before relying on it for checkout.
+- `public.order_request_idempotency` has a primary key on `request_id`.
+- `public.create_order(..., _request_id uuid)` is the current client-callable order RPC (EXECUTE granted to `anon` and `authenticated`). It is `SECURITY DEFINER` with an empty `search_path`, validates request IDs and inputs, serializes idempotent retries with an advisory transaction lock, calculates prices from active service/game/modifier/coupon rows on the server, and records the order and idempotency key in one database transaction. It supports both authenticated and guest checkout. This is the preferred checkout path, subject to full authorization and integration tests.
+- `public.guest_create_order(_payload jsonb)` reads monetary values from its JSON payload, but its inspected EXECUTE ACL grants only `postgres` and `service_role`, not `anon` or `authenticated`. Therefore it was not exposed as a direct client RPC in the inspected ACL. It remains unsafe as a general backend entry point if any trusted service forwards caller-supplied price fields to it; remove or harden it after confirming there are no legitimate service-role callers. Its `search_path` is set to `public`, unlike the safer empty path used by `create_order`.
 - No supplier/provider tables were found in the inspected public schema.
 - The UI must not be treated as the security boundary. A disabled button does not prevent direct Data API requests.
 
@@ -108,9 +109,9 @@ No state transition may silently move a customer order to completed. Only a veri
 
 - Critical: direct INSERT policy on `withdraw_requests` currently permits a request row without a corresponding atomic reservation.
 - Critical: current frontend money actions must remain disabled until database-side ledger RPCs exist.
-- High: audit and replace `guest_create_order` because caller-supplied price fields are not a trusted pricing source.
+- High: confirm that every checkout path calls `create_order`; search the application and backend for any remaining calls to `guest_create_order`. The latter is not client-callable under the inspected grants, but it accepts caller-provided monetary values and is unsafe if a privileged backend forwards untrusted payload fields.
 - High: complete grants, indexes, and migration-history inventory before writing SQL. The corrected constraint inventory found no amount/status validation or pending-request uniqueness constraint on `withdraw_requests`; it did confirm the wallet owner uniqueness constraint.
-- High: confirm the precise identity mapping for booster wallets. The main-branch UI source inspected used an unscoped `wallets.limit(1).single()` query, which is unsafe for per-user wallet selection; verify the current PR #34 branch before merging.
+- High: the PR #34 booster-wallet read uses `.maybeSingle()` without an explicit user filter. This relies on RLS to return only the current booster wallet; verify the exact identity mapping and test two different booster users before merge.
 - High: supplier integration must remain sandbox/manual until supplier contracts, country/region coverage, price list, funding terms, refund policy, API idempotency, and test credentials are verified.
 
 ## 6. Current release posture

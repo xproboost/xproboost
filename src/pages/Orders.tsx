@@ -287,7 +287,9 @@ const Orders = () => {
             <h1 className="font-display text-3xl font-bold">إدارة الطلبات</h1>
             <p className="text-muted-foreground">عرض وإدارة جميع طلبات التعزيز وتعيين المعززين</p>
           </div>
-          <div className="flex items-center gap-2">\n          <Button variant="outline" onClick={() => void fetchOrders()} disabled={loading}><RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} /> تحديث</Button>\n          <Select value={filter} onValueChange={setFilter}>
+          <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => void fetchOrders()} disabled={loading}><RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} /> تحديث</Button>
+          <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="w-40">
               <SelectValue />
             </SelectTrigger>

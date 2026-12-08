@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(24);
+SELECT plan(26);
 
 DO '
 DECLARE
@@ -199,6 +199,13 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 
+SELECT throws_ok(
+  'SELECT public.process_withdrawal((SELECT id FROM public.withdraw_requests WHERE request_id=''20000000-0000-4000-8000-000000000002''), NULL, ''test'')',
+  '22023',
+  NULL,
+  'null withdrawal decision is rejected'
+);
+
 SELECT is(
   public.process_withdrawal(
     (SELECT id FROM public.withdraw_requests WHERE request_id='20000000-0000-4000-8000-000000000002'),
@@ -228,6 +235,24 @@ SELECT is(
   4,
   'ledger records reservation and settlement events'
 );
+
+INSERT INTO public.withdraw_requests (bot_user_id, wallet_id, amount, status)
+SELECT b.id, w.id, -5, 'pending'
+FROM public.bot_users b
+JOIN public.wallets w ON w.bot_user_id = b.id
+WHERE b.linked_auth_user_id = '10000000-0000-4000-8000-000000000001';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+
+SELECT throws_ok(
+  'SELECT public.process_withdrawal((SELECT id FROM public.withdraw_requests WHERE amount = -5), ''approve'', ''test'')',
+  '22023',
+  NULL,
+  'legacy negative withdrawal cannot be settled'
+);
+
+RESET ROLE;
 
 SELECT throws_ok(
   'UPDATE private.wallet_ledger_entries SET amount = 1 WHERE id = (SELECT id FROM private.wallet_ledger_entries LIMIT 1)',

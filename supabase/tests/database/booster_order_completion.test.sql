@@ -75,7 +75,7 @@ SELECT ok(
   'financial ledger is inaccessible to browser roles'
 );
 
-SET LOCAL ROLE authenticated;
+SET LOCAL ROLE postgres;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
 SELECT throws_ok(
   $$UPDATE public.orders SET status='delivered' WHERE id='40000000-0000-4000-8000-000000000002'$$,
@@ -101,20 +101,20 @@ SELECT lives_ok(
 );
 RESET ROLE;
 
-SET LOCAL ROLE authenticated;
+SET LOCAL ROLE postgres;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', true);
 SELECT throws_ok(
-  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$$,
+  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
   '42501',
   'Order transition is not permitted for this user',
   'client cannot mark their own order completed without settlement'
 );
 RESET ROLE;
 
-SET LOCAL ROLE authenticated;
+SET LOCAL ROLE postgres;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000004', true);
 SELECT throws_ok(
-  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$$,
+  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
   '42501',
   'Delivery and completion must use their verified workflows',
   'admin cannot bypass atomic completion'

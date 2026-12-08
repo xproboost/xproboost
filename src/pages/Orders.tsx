@@ -89,8 +89,8 @@ const Orders = () => {
   }, [fetchOrders, fetchBoosters, fetchRatings]);
 
   const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
-    if (newStatus === "completed") {
-      toast({ title: "الإكمال غير متاح يدوياً", description: "يجب تأكيد استلام العميل عبر مسار التسوية المالية الذرية.", variant: "destructive" });
+    if (newStatus === "completed" || newStatus === "delivered") {
+      toast({ title: "الإجراء غير متاح للإدارة", description: "المعزز يسلّم الطلب، والعميل يؤكد الاستلام عبر مسار التسوية المالية الذرية.", variant: "destructive" });
       return;
     }
     if (busyOrderId) return;

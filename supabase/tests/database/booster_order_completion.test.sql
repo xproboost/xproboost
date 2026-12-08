@@ -84,13 +84,13 @@ SELECT throws_ok(
   'booster cannot bypass delivery verification'
 );
 SELECT throws_ok(
-  $UPDATE public.orders SET booster_profit=999 WHERE id='40000000-0000-4000-8000-000000000002'$,
+  $$UPDATE public.orders SET booster_profit=999 WHERE id='40000000-0000-4000-8000-000000000002'$$,
   '42501',
   'Order transition is not permitted for this user',
   'booster cannot alter financial fields on an order'
 );
 SELECT throws_ok(
-  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000002'$,
+  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000002'$$,
   '42501',
   'Order transition is not permitted for this user',
   'booster cannot complete an order directly'
@@ -104,7 +104,7 @@ RESET ROLE;
 SET LOCAL ROLE postgres;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', true);
 SELECT throws_ok(
-  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
+  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$$,
   '42501',
   'Order transition is not permitted for this user',
   'client cannot mark their own order completed without settlement'
@@ -114,7 +114,7 @@ RESET ROLE;
 SET LOCAL ROLE postgres;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000004', true);
 SELECT throws_ok(
-  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
+  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$$,
   '42501',
   'Delivery and completion must use their verified workflows',
   'admin cannot bypass atomic completion'

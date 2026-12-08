@@ -48,24 +48,29 @@ const Index = () => {
       const [gamesResult, servicesResult] = await Promise.all([
         supabase
           .from("games")
-          .select("name, image_url, banner_url")
+          .select("id, name, image_url, banner_url")
           .eq("is_active", true)
           .order("name"),
         supabase
           .from("services")
-          .select("id, name, description")
+          .select("id, name, description, game_id")
           .eq("is_active", true)
           .order("sort_order")
           .limit(6),
       ]);
 
       if (!active) return;
+      const activeGameIds = new Set((gamesResult.data || []).map((game) => game.id));
       if (gamesResult.data) {
         registerGameMedia(gamesResult.data);
         setGameNames(gamesResult.data.map((game) => game.name));
       }
       if (!servicesResult.error && servicesResult.data) {
-        setServicePreviews(servicesResult.data);
+        setServicePreviews(
+          servicesResult.data
+            .filter((service) => activeGameIds.has(service.game_id))
+            .slice(0, 6)
+        );
       }
     };
 

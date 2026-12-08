@@ -17,6 +17,7 @@ import {
   Info, Star, ChevronLeft, Ticket, Check, X
 } from "lucide-react";
 import { getGameImage } from "@/lib/gameImages";
+import { getServiceMinQuantity, getServiceMaxQuantity, clampServiceQuantity } from "@/lib/servicePricing";
 import xproLogo from "@/assets/xpro-logo.png";
 import { cn } from "@/lib/utils";
 
@@ -161,7 +162,7 @@ const ClientOrder = () => {
       couponDiscount = Math.min(Number(couponData.discount_amount) || 0, subtotalBeforeCoupon);
     }
 
-    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 5);
+    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 0);
     const commission = final * ((selectedService.commission_rate || 15) / 100);
     const boosterProfit = final - commission;
 
@@ -204,7 +205,7 @@ const ClientOrder = () => {
   const canNext = () => {
     if (step === 0) return !!selectedGame;
     if (step === 1) return !!selectedService;
-    if (step === 2) return quantity >= 1;
+    if (step === 2) return quantity >= getServiceMinQuantity(selectedService) && quantity <= getServiceMaxQuantity(selectedService);
     return true;
   };
 
@@ -334,7 +335,7 @@ const ClientOrder = () => {
                               key={svc.id}
                               onClick={() => {
                                 setSelectedService(svc);
-                                setQuantity(1);
+                                setQuantity(getServiceMinQuantity(svc));
                               }}
                               className={cn(
                                 "w-full flex items-center justify-between rounded-lg border p-4 transition-all duration-200 text-right",
@@ -399,21 +400,21 @@ const ClientOrder = () => {
                     <div className="flex items-center gap-4">
                       <Button
                         variant="outline" size="icon"
-                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        disabled={quantity <= 1}
+                        onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity - 1))}
+                        disabled={quantity <= getServiceMinQuantity(selectedService)}
                         className="h-10 w-10 shrink-0"
                       >-</Button>
                       <Input
                         type="number"
-                        min={1}
-                        max={selectedService.max_price ? Math.ceil(selectedService.max_price / selectedService.base_price) : 100}
+                        min={getServiceMinQuantity(selectedService)}
+                        max={getServiceMaxQuantity(selectedService)}
                         value={quantity}
-                        onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                        onChange={(e) => setQuantity(clampServiceQuantity(selectedService, Number(e.target.value)))}
                         className="text-center font-display text-2xl font-bold h-12"
                       />
                       <Button
                         variant="outline" size="icon"
-                        onClick={() => setQuantity(quantity + 1)}
+                        onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity + 1))}
                         className="h-10 w-10 shrink-0"
                       >+</Button>
                     </div>
@@ -432,8 +433,8 @@ const ClientOrder = () => {
                         <Slider
                           value={[quantity]}
                           onValueChange={([v]) => setQuantity(v)}
-                          min={1}
-                          max={Math.ceil(selectedService.max_price / selectedService.base_price)}
+                          min={getServiceMinQuantity(selectedService)}
+                          max={getServiceMaxQuantity(selectedService)}
                           step={1}
                           className="py-2"
                         />

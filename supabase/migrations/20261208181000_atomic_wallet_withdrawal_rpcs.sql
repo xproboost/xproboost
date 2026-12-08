@@ -229,6 +229,12 @@ BEGIN
 
   v_decision_status := CASE WHEN _decision = 'approve' THEN 'approved' ELSE 'rejected' END;
 
+  IF v_request.amount IS NULL OR v_request.amount <= 0
+     OR v_request.amount >= 1000000000
+     OR v_request.amount <> round(v_request.amount, 2) THEN
+    RAISE EXCEPTION 'Invalid stored withdrawal amount' USING ERRCODE = '22023';
+  END IF;
+
   IF v_request.status <> 'pending' THEN
     IF v_request.status = v_decision_status THEN
       RETURN jsonb_build_object(
@@ -249,6 +255,11 @@ BEGIN
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Withdrawal wallet not found' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_wallet.balance < 0 OR v_wallet.pending_withdrawal < 0
+     OR v_wallet.pending_withdrawal > v_wallet.balance THEN
+    RAISE EXCEPTION 'Wallet balance invariant violated' USING ERRCODE = '23514';
   END IF;
 
   IF v_wallet.pending_withdrawal < v_request.amount THEN

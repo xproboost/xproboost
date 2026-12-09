@@ -251,7 +251,11 @@ BEGIN
   _commission_amount := pg_catalog.round(_final_price * (_commission_rate / 100.0), 2);
   _booster_profit := pg_catalog.round(_final_price - _commission_amount, 2);
 
-  IF _payment_method_id IS NOT NULL AND NOT EXISTS (
+  IF _payment_method_id IS NULL THEN
+    RAISE EXCEPTION 'payment_method_required';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM public.payment_methods AS pm
     WHERE pm.id = _payment_method_id AND pm.is_active = true
   ) THEN

@@ -341,6 +341,24 @@ Deno.test("Telegram callback queries are acknowledged once after authorization a
   }
 });
 
+Deno.test("every literal Telegram inline button callback is routed and within Telegram's 64-byte limit", () => {
+  const buttonPattern = /inlineBtn\\(\\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\\s*,\\s*(["'])([^"'\\\\]+)\\1\\s*\\)/g;
+  const callbacks = [...source.matchAll(buttonPattern)].map((match) => match[2]);
+  if (callbacks.length === 0) throw new Error("No literal Telegram inline button callbacks were inspected");
+
+  const uniqueCallbacks = [...new Set(callbacks)];
+  for (const callback of uniqueCallbacks) {
+    const exactRoute = source.includes(`data === "${callback}"`) || source.includes(`data === '${callback}'`);
+    const prefixRoute = source.includes(`data.startsWith("${callback}")`) || source.includes(`data.startsWith('${callback}')`);
+    if (!exactRoute && !prefixRoute) {
+      throw new Error("Telegram inline button has no matching callback route: " + callback);
+    }
+    if (new TextEncoder().encode(callback).length > 64) {
+      throw new Error("Telegram callback_data exceeds 64 bytes: " + callback);
+    }
+  }
+});
+
 Deno.test("Telegram callback handler safely rejects inline or malformed callbacks", () => {
   const marker = "if (callback) {";
   const start = source.indexOf(marker);

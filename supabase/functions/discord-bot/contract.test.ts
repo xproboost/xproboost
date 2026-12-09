@@ -118,3 +118,54 @@ Deno.test("Discord ticket access is bound to the interaction guild", () => {
     throw new Error("Ticket access must derive the expected server from the interaction");
   }
 });
+
+Deno.test("Discord support ticket creation reuses one open ticket and stops on ambiguous duplicates", () => {
+  const start = source.indexOf("async function runCreateSupportTicket");
+  const end = source.indexOf("\nasync function getTicketAccess", start);
+  if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "const ownedOpenTickets = channels.filter",
+    "if (ownedOpenTickets.length > 1)",
+    "const existing = ownedOpenTickets[0]",
+    "if (existing)",
+    '"xproboost-ticket:"',
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Ticket duplicate protection missing: " + marker);
+  }
+  if (!handler.includes("return;")) throw new Error("Ambiguous duplicate tickets must stop creation");
+});
+
+Deno.test("Discord ticket close and reopen preserve unrelated permission overwrites", () => {
+  const closeStart = source.indexOf("async function runCloseSupportTicket");
+  const reopenStart = source.indexOf("async function runReopenSupportTicket");
+  const afterClose = source.indexOf("\nfunction interactionMessage", closeStart);
+  if (closeStart < 0 || reopenStart < 0 || afterClose < 0) {
+    throw new Error("Ticket close/reopen handlers not found");
+  }
+  const closeHandler = source.slice(closeStart, afterClose);
+  const reopenHandler = source.slice(reopenStart, closeStart);
+  for (const [name, handler] of [["close", closeHandler], ["reopen", reopenHandler]] as const) {
+    if (!handler.includes("access.channel.permission_overwrites.map((item: any) => ({ ...item }))")) {
+      throw new Error(name + " must preserve existing channel permission overwrites");
+    }
+    if (!handler.includes("findIndex((item: any) => String(item.id) === access.ownerId && Number(item.type) === 1)")) {
+      throw new Error(name + " must update only the ticket owner's member overwrite");
+    }
+  }
+  if (!closeHandler.includes("!access.isOwner && !access.isSupport")) {
+    throw new Error("Only the ticket owner or support staff may close a ticket");
+  }
+  if (!reopenHandler.includes("if (!access.isSupport)")) {
+    throw new Error("Only support staff may reopen a ticket");
+  }
+});
+
+Deno.test("Discord ticket priority controls require support staff and an open ticket", () => {
+  const start = source.indexOf("async function runToggleTicketPriority");
+  const end = source.indexOf("\nasync function runReopenSupportTicket", start);
+  if (start < 0 || end < 0) throw new Error("Ticket priority handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("if (!access.isSupport)")) throw new Error("Priority must be staff-only");
+  if (!handler.includes("if (access.isClosed)")) throw new Error("Closed tickets must not be reprioritized");
+});

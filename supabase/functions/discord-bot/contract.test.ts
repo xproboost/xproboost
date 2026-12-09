@@ -34,6 +34,21 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   if (unrouted.length) throw new Error("Registered commands without routes: " + unrouted.join(", "));
 });
 
+Deno.test("legacy /ticket alias remains routed and existing Discord commands are preserved", () => {
+  if (!source.includes('case "support":\\n      case "ticket":')) {
+    throw new Error("Legacy /ticket alias must continue to use the support ticket flow");
+  }
+  const syncStart = source.indexOf("async function syncDiscordCommands");
+  const syncEnd = source.indexOf("\\nfunction ", syncStart);
+  const syncBlock = source.slice(syncStart, syncEnd < 0 ? undefined : syncEnd);
+  if (!syncBlock.includes("dedupeDiscordCommandDefinitions(current.map(toCommandDefinition))")) {
+    throw new Error("Discord command sync must begin with existing commands, not replace them with a reduced list");
+  }
+  if (!syncBlock.includes("commands.push(command)")) {
+    throw new Error("New required commands should be added without dropping legacy commands");
+  }
+});
+
 Deno.test("new help topics, health, and support actions are actually routed", () => {
   for (const id of ["xpb_help_orders", "xpb_help_account", "xpb_help_safety", "xpb_admin_health"]) {
     if (!source.includes(id)) throw new Error("Missing button: " + id);

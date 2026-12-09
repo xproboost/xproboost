@@ -10,6 +10,7 @@ DO $concurrency$
 DECLARE
   v_client_id text := current_setting('xpro.client_id');
   v_request_id uuid := md5('xpro-wallet-concurrency-' || current_setting('xpro.client_id'))::uuid;
+  v_outcome text;
 BEGIN
   BEGIN
     PERFORM public.request_withdrawal(
@@ -18,12 +19,12 @@ BEGIN
       'instapay',
       'concurrency-test-account'
     );
-    INSERT INTO public.wallet_concurrency_test_results(client_id, outcome)
-    VALUES (v_client_id, 'accepted');
+    v_outcome := 'accepted';
   EXCEPTION WHEN SQLSTATE '22023' THEN
-    INSERT INTO public.wallet_concurrency_test_results(client_id, outcome)
-    VALUES (v_client_id, 'insufficient_balance');
+    v_outcome := 'insufficient_balance';
   END;
+  INSERT INTO public.wallet_concurrency_test_results(client_id, request_id, outcome)
+  VALUES (v_client_id, v_request_id, v_outcome);
 END
 $concurrency$;
 COMMIT;

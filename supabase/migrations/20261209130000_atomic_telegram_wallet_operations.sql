@@ -567,3 +567,94 @@ $$;
 
 REVOKE ALL ON FUNCTION public.telegram_create_manual_order(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.telegram_create_manual_order(uuid, uuid, jsonb) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.telegram_process_withdrawal(
+  p_request_id uuid,
+  p_approve boolean
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_request public.withdraw_requests%ROWTYPE;
+  v_wallet public.wallets%ROWTYPE;
+  v_new_status text;
+BEGIN
+  IF p_request_id IS NULL OR p_approve IS NULL THEN
+    RAISE EXCEPTION 'invalid_request';
+  END IF;
+
+  SELECT * INTO v_request
+  FROM public.withdraw_requests
+  WHERE id = p_request_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_request.status <> 'pending' THEN
+    RETURN pg_catalog.jsonb_build_object('processed', false, 'reason', 'not_pending');
+  END IF;
+
+  SELECT * INTO v_wallet
+  FROM public.wallets
+  WHERE id = v_request.wallet_id AND bot_user_id = v_request.bot_user_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'withdrawal_wallet_mismatch';
+  END IF;
+
+  IF p_approve THEN
+    UPDATE public.wallets
+    SET pending_withdrawal = GREATEST(0, pending_withdrawal - v_request.amount),
+        total_withdrawn = total_withdrawn + v_request.amount,
+        updated_at = pg_catalog.now()
+    WHERE id = v_wallet.id
+    RETURNING * INTO v_wallet;
+    v_new_status := 'approved';
+
+    INSERT INTO public.wallet_transactions (
+      wallet_id, bot_user_id, transaction_type, amount, balance_after,
+      reference_type, reference_id, idempotency_key, metadata
+    ) VALUES (
+      v_wallet.id, v_request.bot_user_id, 'withdrawal_settled',
+      v_request.amount, v_wallet.balance,
+      'withdrawal', v_request.id, 'withdrawal:' || v_request.id::text || ':settled',
+      pg_catalog.jsonb_build_object('source', 'telegram_admin')
+    );
+  ELSE
+    UPDATE public.wallets
+    SET balance = balance + v_request.amount,
+        pending_withdrawal = GREATEST(0, pending_withdrawal - v_request.amount),
+        updated_at = pg_catalog.now()
+    WHERE id = v_wallet.id
+    RETURNING * INTO v_wallet;
+    v_new_status := 'rejected';
+
+    INSERT INTO public.wallet_transactions (
+      wallet_id, bot_user_id, transaction_type, amount, balance_after,
+      reference_type, reference_id, idempotency_key, metadata
+    ) VALUES (
+      v_wallet.id, v_request.bot_user_id, 'withdrawal_reversal',
+      v_request.amount, v_wallet.balance,
+      'withdrawal', v_request.id, 'withdrawal:' || v_request.id::text || ':reversal',
+      pg_catalog.jsonb_build_object('source', 'telegram_admin')
+    );
+  END IF;
+
+  UPDATE public.withdraw_requests
+  SET status = v_new_status,
+      processed_at = pg_catalog.now(),
+      updated_at = pg_catalog.now()
+  WHERE id = v_request.id;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'processed', true,
+    'status', v_new_status,
+    'bot_user_id', v_request.bot_user_id,
+    'amount', v_request.amount
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.telegram_process_withdrawal(uuid, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.telegram_process_withdrawal(uuid, boolean) TO service_role;

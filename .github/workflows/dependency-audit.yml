@@ -2,9 +2,9 @@ name: Dependency Security Audit
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/atomic-wallet-withdrawal-rpcs]
   push:
-    branches: [main]
+    branches: [main, security/telegram-wallet-safety-on-atomic-wallet]
   schedule:
     - cron: "41 4 * * 1"
 

@@ -1,0 +1,23 @@
+name: Deno Edge Function Checks
+
+on:
+  push:
+    branches: [security/telegram-wallet-safety-on-atomic-wallet]
+  pull_request:
+    branches: [security/atomic-wallet-withdrawal-rpcs]
+
+permissions:
+  contents: read
+
+jobs:
+  check-edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Lint Telegram and user-management functions
+        run: deno lint --rules-exclude=no-explicit-any,no-import-prefix,no-unused-vars,require-await supabase/functions/telegram-bot/index.ts supabase/functions/manage-users/index.ts

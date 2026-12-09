@@ -332,7 +332,7 @@ Deno.test("Telegram callback queries are acknowledged once after authorization a
   if (!(load < ownerCheck && ownerCheck < adminCheck && adminCheck < acknowledge)) {
     throw new Error("Valid callbacks must be acknowledged only after session and authorization checks");
   }
-  const acknowledgements = handler.match(/answerCb\\(callback\\.id/g) ?? [];
+  const acknowledgements = handler.match(/answerCb\(callback\.id/g) ?? [];
   if (acknowledgements.length !== 5) {
     throw new Error("Callback query must have only four rejection branches plus one success acknowledgement");
   }

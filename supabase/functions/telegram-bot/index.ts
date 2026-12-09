@@ -1220,7 +1220,7 @@ async function showPackages(chatId: number, msgId: number, gameId: string) {
 async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string, requestedPage = 0) {
   if (userType === "booster") {
     const pageSize = 5;
-    const requested = Math.min(99, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)));
+    const requested = Math.min(100, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)));
     const end = (requested + 1) * pageSize - 1;
     const { data: myGames, error: gamesError } = await supabase.from("booster_games")
       .select("game_id").eq("bot_user_id", botUserId);
@@ -1259,7 +1259,7 @@ async function showMyOrders(chatId: number, msgId: number, botUserId: string, us
 
   // Client: bounded, count-aware pages; includes pending_payment orders.
   const pageSize = 5;
-  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  const requested = Math.min(100, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)));
   const loadPage = (page: number) => supabase.from("orders")
     .select("id, status, final_price, created_at, booster_profit, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })
     .eq("bot_user_id", botUserId)
@@ -1325,7 +1325,7 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
   if (pagination && pagination.totalPages > 1) {
     const navigation = [];
     if (pagination.page > 0) navigation.push(inlineBtn("⬅️ السابق", `my_orders_page_${pagination.page - 1}`));
-    if (pagination.page + 1 < pagination.totalPages) navigation.push(inlineBtn("التالي ➡️", `my_orders_page_${pagination.page + 1}`));
+    if (pagination.page + 1 < pagination.totalPages && pagination.page < 100) navigation.push(inlineBtn("التالي ➡️", `my_orders_page_${pagination.page + 1}`));
     if (navigation.length) btns.push(navigation);
   }
   if (!isBooster) btns.push([inlineBtn("📦 طلب جديد", "menu_new_order")]);

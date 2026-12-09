@@ -1311,7 +1311,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
       (index <= activeStep ? "🟢 " : "⚪ ") + step.label
     ).join("  ›  ") + "\n";
   }
-  if (order.updated_at) text += `🕒 آخر تحديث: ${new Date(order.updated_at).toLocaleString("ar")}\\n`;
+  if (order.updated_at) text += `🕒 آخر تحديث: ${new Date(order.updated_at).toLocaleString("ar")}\n`;
   if (order.assigned_booster && (isClientOwner || isAssignedBooster)) {
     text += `🎮 المعزز: ${order.assigned_booster.first_name || order.assigned_booster.username || "-"}\n`;
   }

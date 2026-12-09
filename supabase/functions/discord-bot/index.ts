@@ -551,10 +551,7 @@ async function ensureRole(guildId: string, roles: any[], baseName: string, color
       throw new Error("Role conflict: " + String(existing.name) + " (ID " + String(existing.id) +
         ") has permissions that require manual review. No Team duplicate was created.");
     }
-    if (String(existing.name) !== baseName) {
-      const renamed = await discordApi("/guilds/" + guildId + "/roles/" + existing.id, "PATCH", { name: baseName });
-      existing.name = String(renamed.name ?? baseName);
-    }
+    // Reuse the existing role exactly as-is; never rename server resources during setup.
     return { id: String(existing.id), name: String(existing.name), created: false };
   }
   const created = await discordApi("/guilds/" + guildId + "/roles", "POST", {
@@ -580,10 +577,7 @@ async function ensureCategory(guildId: string, channels: any[], spec: {
       throw new Error("Category conflict: " + String(existing.name) + " (ID " + String(existing.id) +
         ") has incompatible visibility permissions. Review it manually; no duplicate category was created.");
     }
-    if (String(existing.name) !== spec.name) {
-      const renamed = await discordApi("/channels/" + existing.id, "PATCH", { name: spec.name });
-      existing.name = String(renamed.name ?? spec.name);
-    }
+    // Reuse the existing category exactly as-is; never rename server resources during setup.
     return { channel: existing, created: false };
   }
   const channel = await discordApi("/guilds/" + guildId + "/channels", "POST", {
@@ -664,10 +658,7 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
       throw new Error("Channel conflict: #" + String(existing.name) + " (ID " + String(existing.id) +
         ") has incompatible permissions. Review /audit; no public/private duplicate was created.");
     }
-    if (String(existing.name) !== spec.name) {
-      const renamed = await discordApi("/channels/" + existing.id, "PATCH", { name: spec.name });
-      existing.name = String(renamed.name ?? spec.name);
-    }
+    // Reuse the existing channel exactly as-is; never rename server resources during setup.
     return { created: false, name: String(existing.name) };
   }
   const { privateForRoleId: _privateForRoleId, additionalPrivateRoleIds: _additionalPrivateRoleIds,
@@ -725,7 +716,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   ]);
   const created: string[] = [];
   const existing: string[] = [];
-  await normalizeLegacyServerNames(guildId, roles, channels);
+  // Setup is additive and non-destructive: existing role/channel/category names are never changed.
   const staff = await ensureRole(guildId, roles, "Xpro Staff | الإدارة", 3447003);
   const support = await ensureRole(guildId, roles, "Xpro Support | الدعم", 3066993);
   (staff.created ? created : existing).push("رتبة " + staff.name);

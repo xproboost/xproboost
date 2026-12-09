@@ -163,3 +163,18 @@ Deno.test("Telegram admin order pagination retains callback routes and adds a re
     throw new Error("Admin callback authorization guard missing");
   }
 });
+
+Deno.test("Telegram admin order pagination parses underscore-containing status filters safely", () => {
+  const route = source.indexOf('data.startsWith("adm_orders_p_")');
+  const routeEnd = source.indexOf('else if (data.startsWith("adm_order_status_"))', route);
+  const block = source.slice(route, routeEnd);
+  for (const marker of [
+    'payload.lastIndexOf("_")',
+    'payload.slice(0, separator)',
+    'payload.slice(separator + 1)',
+    'page <= 100',
+    'await adminShowOrders(chatId, msgId, filter, page)',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Admin order page parser missing: " + marker);
+  }
+});

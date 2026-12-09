@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(22);
+SELECT plan(23);
 
 DO $$
 BEGIN
@@ -22,6 +22,9 @@ BEGIN
 
   INSERT INTO public.games (id, name, is_active)
   VALUES ('43200000-0000-4000-8000-000000000001', 'Unified Order Game', true);
+
+  INSERT INTO public.payment_methods (id, name, name_ar, details, is_active)
+  VALUES ('43600000-0000-4000-8000-000000000001', 'Test Transfer', 'تحويل تجريبي', '{"account_number":"TEST-ACCOUNT"}'::jsonb, true);
 
   INSERT INTO public.services (
     id, game_id, name, pricing_type, base_price, min_price,
@@ -86,8 +89,8 @@ SELECT throws_ok(
   NULL,
   'unlinked Telegram-only user cannot create a website order'
 );
-SELECT lives_ok(
-  $$SELECT public.create_order_from_bot(
+SELECT throws_ok(
+  $SELECT public.create_order_from_bot(
     '43100000-0000-4000-8000-000000000001',
     '43300000-0000-4000-8000-000000000001',
     5,
@@ -95,8 +98,23 @@ SELECT lives_ok(
     NULL,
     NULL,
     NULL,
+    '43500000-0000-4000-8000-000000000002'
+  )$,
+  'P0001',
+  NULL,
+  'linked Telegram user cannot create an order without a payment method'
+);
+SELECT lives_ok(
+  $SELECT public.create_order_from_bot(
+    '43100000-0000-4000-8000-000000000001',
+    '43300000-0000-4000-8000-000000000001',
+    5,
+    '[]'::jsonb,
+    NULL,
+    '43600000-0000-4000-8000-000000000001',
+    NULL,
     '43500000-0000-4000-8000-000000000001'
-  )$$,
+  )$,
   'Telegram order is created through the shared server-side order function'
 );
 SELECT is(
@@ -151,7 +169,7 @@ SELECT is(
     5,
     '[]'::jsonb,
     NULL,
-    NULL,
+    '43600000-0000-4000-8000-000000000001',
     NULL,
     '43500000-0000-4000-8000-000000000001'
   )->>'replayed')::boolean,

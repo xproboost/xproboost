@@ -287,7 +287,7 @@ Deno.test("staged Discord bot exposes the support slash command and keeps its ma
 
 Deno.test("Discord support tickets grant access to both existing staff roles", () => {
   const start = source.indexOf("async function runCreateSupportTicket");
-  const end = source.indexOf("\\nasync function getTicketAccess", start);
+  const end = source.indexOf("\nasync function getTicketAccess", start);
   if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
   const handler = source.slice(start, end);
   if (!handler.includes("const supportRoles = roles.filter")) {

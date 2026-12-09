@@ -42,16 +42,47 @@ async function clearPersistedState(chatId: number): Promise<void> {
 
 // ─── Helpers ───────────────────────────────────────────
 async function tg(method: string, body: Record<string, any>) {
-  const res = await fetch(`${API}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const result = await res.json();
-  if (!result.ok) {
-    console.error(`TG API error [${method}]:`, JSON.stringify(result));
+  // Retry only Telegram's explicit 429 rejection. Never retry ambiguous network/5xx
+  // outcomes for sendMessage, which could create duplicate messages.
+  const maxRateLimitRetries = 2;
+  for (let attempt = 0; attempt <= maxRateLimitRetries; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${API}/${method}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12000),
+      });
+    } catch (error) {
+      console.error(`TG API transport failure [${method}]:`, error instanceof Error ? error.name : "unknown");
+      return { ok: false, description: "Telegram API transport failure" };
+    }
+
+    let result: Record<string, any>;
+    try {
+      result = await res.json();
+    } catch {
+      console.error(`TG API returned invalid JSON [${method}]: HTTP ${res.status}`);
+      return { ok: false, description: "Telegram API returned invalid JSON" };
+    }
+
+    if (res.status === 429 && attempt < maxRateLimitRetries) {
+      const retryAfter = Number(result?.parameters?.retry_after);
+      const delaySeconds = Number.isFinite(retryAfter) ? Math.min(3, Math.max(1, retryAfter)) : 1;
+      await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
+      continue;
+    }
+
+    if (!res.ok || !result.ok) {
+      console.error(`TG API error [${method}]: HTTP ${res.status}`, {
+        error_code: result?.error_code ?? null,
+        description: String(result?.description ?? "Telegram request failed").slice(0, 180),
+      });
+    }
+    return result;
   }
-  return result;
+  return { ok: false, description: "Telegram API rate limit retry exhausted" };
 }
 
 function send(chatId: number, text: string, keyboard?: any) {

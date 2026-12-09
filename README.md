@@ -1,73 +1,67 @@
-# Welcome to your Lovable project
+# XproBOOST
 
-## Project info
+منصة لخدمات الألعاب والشحن والتعزيز. هذا المستودع يحتوي على تطبيق الويب ومكونات الواجهة وتكامل Supabase وملفات التطوير.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## روابط المشروع
 
-## How can I edit this code?
+- GitHub: https://github.com/xproboost/xproboost
+- Lovable: https://lovable.dev/projects/950a446e-5b14-42e6-8956-9a93bbb53dd0
+- Supabase project: `dmwvdyhmcgxzgcxhseur`
 
-There are several ways of editing your application.
+## حالة التطوير
 
-**Use Lovable**
+فرع العمل الحالي هو `feat/xpro-global-landing-bots`. التغييرات الموجودة عليه مخصصة للمراجعة والاختبار. لا تعتبر أي ميزة مكتملة أو جاهزة للإنتاج لمجرد وجود كودها في المستودع. لم يتم دمج هذه التحديثات إلى `main` أو اعتماد نشر Production.
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+**دليل تسليم المشروع بالعربية:** [docs/PROJECT_HANDOFF_AR.md](docs/PROJECT_HANDOFF_AR.md)
 
-Changes made via Lovable will be committed automatically to this repo.
+## التقنيات
 
-**Use your preferred IDE**
+- React 18 + TypeScript
+- Vite
+- Tailwind CSS + shadcn/ui
+- Supabase
+- Vitest + ESLint
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+## متطلبات التشغيل
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+- Node.js بإصدار حديث متوافق مع Vite
+- npm
 
-Follow these steps:
+## التشغيل المحلي
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+```bash
+git clone https://github.com/xproboost/xproboost.git
+cd xproboost
+git checkout feat/xpro-global-landing-bots
+npm install
+```
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+انسخ `.env.example` إلى `.env` وأدخل بيانات مشروع Supabase الخاص ببيئة التطوير. لا تضع أي مفاتيح سرية في متغيرات تبدأ بـ `VITE_`.
 
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+```bash
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+## أوامر الفحص
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+```bash
+npm run lint
+npm test
+npm run build
+```
 
-**Use GitHub Codespaces**
+## تكامل Telegram وDiscord
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+ملفات المعالجة الخلفية موجودة في `integrations/staged-functions` كملفات مرحلية فقط. لم يتم نشرها على Supabase المشترك. اقرأ [integrations/staged-functions/README.md](integrations/staged-functions/README.md) قبل أي إعداد أو نشر.
 
-## What technologies are used for this project?
+## المساهمة والتعديلات
 
-This project is built with:
+- نفّذ التعديلات على فرع تطوير، وليس مباشرة على `main`.
+- لا ترفع ملفات البيئة أو كلمات المرور أو مفاتيح API.
+- شغّل lint والاختبارات وbuild قبل فتح Pull Request.
+- اختبر Preview deployment قبل الدمج.
+- لا تنشر إلى Production أو تغيّر قاعدة البيانات الحية دون موافقة صريحة ومراجعة مناسبة.
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+## ملاحظة
 
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+الأسعار، المدفوعات، صلاحيات الإدارة، تكاملات البوتات، وعمليات الطلب تحتاج اختبارات تشغيلية على بيئة آمنة قبل اعتبارها جاهزة تجاريًا.

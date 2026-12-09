@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Gamepad2, ArrowLeft, Search, Sparkles, X, Tag, ArrowDownUp, Zap, Star } from "lucide-react";
+import { Gamepad2, ArrowLeft, Search, Sparkles, X, Tag, ArrowDownUp, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getGameImage, getGameBanner, getGameBannerResponsive, getGameIconResponsive } from "@/lib/gameImages";
@@ -224,11 +224,12 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
             <p className="text-muted-foreground">لا توجد نتائج مطابقة</p>
           </motion.div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6 items-stretch">
             {filteredGames.map((game, i) => {
               const banner = getGameBanner(game.name);
               const logo = getGameImage(game.name);
               const bannerR = getGameBannerResponsive(game.name);
+              const isFeatured = false;
               return (
                 <motion.div
                   key={game.id}
@@ -237,15 +238,28 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                   whileInView="visible"
                   viewport={{ once: true, margin: "-50px" }}
                   variants={fadeUp}
+                  whileHover={{ y: -4, scale: 1.01 }}
+                  whileTap={{ scale: 0.985 }}
                   layout
-                  className="group relative h-full"
+                  className={cn(
+                    "group relative h-full [perspective:1200px]",
+                    ""
+                  )}
                 >
                   {/* Outer neon glow ring on hover */}
-                  <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-primary/40 via-primary/0 to-primary/40 opacity-0 group-hover:opacity-100 blur-md transition-opacity duration-500 pointer-events-none" />
+                  <div className="hidden" />
 
-                  <div className="relative h-full rounded-2xl overflow-hidden border border-border/40 bg-card flex flex-col hover:border-primary/60 transition-all duration-500 hover:shadow-[0_8px_50px_hsl(var(--primary)/0.3)] hover:-translate-y-1">
+                  <div className={cn(
+                    "relative h-full rounded-2xl overflow-hidden border border-border/60 bg-card flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-xl",
+                    isFeatured && "lg:flex-row lg:min-h-[440px] lg:border-primary/50 lg:shadow-[0_24px_80px_hsl(var(--primary)/0.16)]"
+                  )}>
+                    {/* 3D ambient light */}
+                    <div aria-hidden="true" className="hidden" />
                     {/* Cinematic banner — clickable area */}
-                    <Link to={`/game/${game.id}`} className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background block">
+                    <Link to={`/game/${game.id}`} className={cn(
+                      "relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background block [transform-style:preserve-3d]",
+                      isFeatured && "lg:aspect-auto lg:w-[58%] lg:min-h-[440px] lg:shrink-0"
+                    )}>
                       {banner ? (
                         <img
                           src={bannerR?.src || banner}
@@ -272,6 +286,11 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
 
                       {/* Top badges */}
                       <div className="absolute top-3 right-3 flex flex-col gap-1.5 items-end z-10">
+                        {isFeatured && (
+                          <span className="inline-flex items-center gap-1 bg-primary text-primary-foreground text-[10px] sm:text-xs font-extrabold px-3 py-1 rounded-full shadow-lg shadow-primary/40">
+                            <Sparkles className="h-3 w-3" /> لعبة مميزة
+                          </span>
+                        )}
                         {game.hasManyServices && (
                           <span className="inline-flex items-center gap-1 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg shadow-primary/40">
                             <Sparkles className="h-3 w-3" /> خدمات متعددة
@@ -292,12 +311,15 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                       )}
 
                       {/* Title block */}
-                      <div className="absolute bottom-0 inset-x-0 p-4 z-10">
+                      <div className={cn(
+                        "absolute bottom-0 inset-x-0 p-4 z-10 [transform:translateZ(34px)]",
+                        isFeatured && "sm:p-6 lg:p-8"
+                      )}>
                         <div className="flex items-end gap-3">
                           {logo && (() => {
                             const iconR = getGameIconResponsive(game.name);
                             return (
-                              <div className="shrink-0 h-14 w-14 rounded-xl bg-card/90 backdrop-blur-md border border-primary/30 p-1.5 shadow-xl group-hover:border-primary/70 transition-colors">
+                              <div className="shrink-0 h-14 w-14 rounded-xl bg-card/90 backdrop-blur-md border border-primary/30 p-1.5 shadow-[0_14px_30px_hsl(0_0%_0%/0.45)] group-hover:border-primary/70 group-hover:scale-110 transition-all duration-500 [transform:translateZ(48px)]">
                                 <img
                                   src={iconR?.src || logo}
                                   srcSet={iconR?.srcSet}
@@ -314,16 +336,9 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                             <h3 className="font-display font-bold text-foreground text-base sm:text-lg leading-tight truncate drop-shadow-lg">
                               {game.name}
                             </h3>
-                            <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
-                              <span className="inline-flex items-center gap-0.5 text-amber-400">
-                                <Star className="h-3 w-3 fill-current" /> 4.9
-                              </span>
-                              {game.serviceCount > 0 && (
-                                <>
-                                  <span className="text-border">•</span>
-                                  <span>{game.serviceCount} خدمة</span>
-                                </>
-                              )}
+                            <div className="flex items-center gap-2 mt-1 text-[11px] sm:text-xs text-muted-foreground">
+                              {game.serviceCount > 0 && <span>{game.serviceCount} خدمة متاحة</span>}
+                              {isFeatured && <span className="text-primary font-semibold">• استكشف خدمات اللعبة</span>}
                             </div>
                           </div>
                         </div>
@@ -331,7 +346,10 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                     </Link>
 
                     {/* Footer: tags + dual CTA — fills remaining height */}
-                    <div className="p-4 border-t border-border/30 bg-card/60 backdrop-blur-sm flex flex-col gap-3 flex-1">
+                    <div className={cn(
+                      "p-4 border-t border-border/30 bg-card/60 backdrop-blur-sm flex flex-col gap-3 flex-1",
+                      isFeatured && "lg:justify-center lg:p-7 lg:border-t-0 lg:border-r lg:border-border/30"
+                    )}>
                       {game.serviceTypes.length > 0 ? (
                         <div className="flex flex-wrap items-center gap-1.5 min-h-[24px]">
                           {game.serviceTypes.map(type => (
@@ -344,7 +362,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                         <div className="min-h-[24px]" />
                       )}
 
-                      <div className="grid grid-cols-2 gap-2 mt-auto">
+                      <div className={cn("grid grid-cols-2 gap-2 mt-auto", isFeatured && "lg:mt-5")}>
                         <Link
                           to={`/game/${game.id}`}
                           className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg border border-border/50 bg-background/50 hover:border-primary/60 hover:text-primary text-xs font-bold transition-all"

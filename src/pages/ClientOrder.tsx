@@ -60,6 +60,8 @@ const ClientOrder = () => {
   const [services, setServices] = useState<any[]>([]);
   const [modifiers, setModifiers] = useState<any[]>([]);
   const [discountTiers, setDiscountTiers] = useState<Database["public"]["Tables"]["discount_tiers"]["Row"][]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<Database["public"]["Tables"]["payment_methods"]["Row"][]>([]);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [ordering, setOrdering] = useState(false);
   const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
@@ -107,6 +109,21 @@ const ClientOrder = () => {
       .order("sort_order", { ascending: false })
       .order("created_at", { ascending: false })
       .then(({ data }) => setDiscountTiers(data || []));
+  }, []);
+
+  useEffect(() => {
+    supabase.from("payment_methods")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order")
+      .then(({ data, error }) => {
+        if (error) {
+          toast({ title: "تعذر تحميل وسائل الدفع", description: error.message, variant: "destructive" });
+          setPaymentMethods([]);
+          return;
+        }
+        setPaymentMethods(data || []);
+      });
   }, []);
 
   // Coupon validation
@@ -212,6 +229,10 @@ const ClientOrder = () => {
 
   const handleOrder = async () => {
     if (!user || !selectedService || !selectedGame) return;
+    if (!selectedPaymentMethodId || !paymentMethods.some((method) => method.id === selectedPaymentMethodId)) {
+      toast({ title: "اختر وسيلة دفع", description: "لا يمكن إنشاء الطلب دون وسيلة دفع مفعلة.", variant: "destructive" });
+      return;
+    }
     setOrdering(true);
     try {
       const { data, error } = await createOrder({
@@ -219,7 +240,7 @@ const ClientOrder = () => {
         _quantity: quantity,
         _selected_modifiers: selectedModifiers,
         _coupon_code: couponData?.code || null,
-        _payment_method_id: null,
+        _payment_method_id: selectedPaymentMethodId,
         _notes: notes || null,
         _guest_name: user.user_metadata?.display_name || user.email?.split("@")[0] || null,
         _guest_contact: null,
@@ -234,8 +255,8 @@ const ClientOrder = () => {
         description: `${selectedService.name} - $${Number(result.final_price ?? calculatedPrice.final).toFixed(2)}`,
       });
       navigate("/client");
-    } catch (error: any) {
-      toast({ title: "خطأ", description: error.message || "تعذر إنشاء الطلب", variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "خطأ", description: error instanceof Error ? error.message : "تعذر إنشاء الطلب", variant: "destructive" });
     } finally {
       setOrdering(false);
     }
@@ -703,9 +724,73 @@ const ClientOrder = () => {
                     </div>
                   </div>
 
+                  <div className="space-y-3 rounded-xl border border-border/50 p-4">
+                    <div>
+                      <h3 className="font-display font-bold">وسيلة الدفع</h3>
+                      <p className="text-xs text-muted-foreground">اختر وسيلة دفع مفعلة قبل إرسال الطلب.</p>
+                    </div>
+                    {paymentMethods.length === 0 ? (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                        لا توجد وسائل دفع مفعلة حاليًا. لن يتم إنشاء طلب حتى تضيف الإدارة وسيلة دفع صحيحة من لوحة التحكم.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {paymentMethods.map((method) => {
+                          const details = method.details && typeof method.details === "object" && !Array.isArray(method.details)
+                            ? method.details as Record<string, unknown>
+                            : {};
+                          const detailLabels: Record<string, string> = {
+                            account_number: "رقم الحساب",
+                            account_name: "اسم الحساب",
+                            wallet_number: "رقم المحفظة",
+                            phone_number: "رقم الهاتف",
+                            bank_name: "البنك",
+                            wallet_provider: "المحفظة",
+                          };
+                          return (
+                            <label
+                              key={method.id}
+                              className={cn(
+                                "block cursor-pointer rounded-lg border p-3 transition-colors",
+                                selectedPaymentMethodId === method.id ? "border-primary bg-primary/5" : "border-border/50 hover:border-primary/40"
+                              )}
+                            >
+                              <div className="flex items-center gap-3">
+                                <input
+                                  type="radio"
+                                  name="payment_method"
+                                  checked={selectedPaymentMethodId === method.id}
+                                  onChange={() => setSelectedPaymentMethodId(method.id)}
+                                  className="accent-primary"
+                                />
+                                <span className="text-xl">{method.icon || "💳"}</span>
+                                <span className="font-display font-bold">{method.name_ar || method.name}</span>
+                                <Badge variant="outline" className="mr-auto text-[10px]">
+                                  {method.type === "online" ? "أونلاين" : "تحويل يدوي"}
+                                </Badge>
+                              </div>
+                              {Object.entries(details).filter(([, value]) => typeof value === "string" || typeof value === "number").length > 0 && (
+                                <div className="mt-2 space-y-1 pr-8 text-xs text-muted-foreground">
+                                  {Object.entries(details)
+                                    .filter(([, value]) => typeof value === "string" || typeof value === "number")
+                                    .map(([key, value]) => (
+                                      <p key={key}>{detailLabels[key] || key}: <span className="font-semibold text-foreground">{String(value)}</span></p>
+                                    ))}
+                                </div>
+                              )}
+                              {(method.instructions_ar || method.instructions) && (
+                                <p className="mt-2 pr-8 text-xs text-muted-foreground">{method.instructions_ar || method.instructions}</p>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <Button
                     onClick={handleOrder}
-                    disabled={ordering}
+                    disabled={ordering || !selectedPaymentMethodId || paymentMethods.length === 0}
                     className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
                   >
                     {ordering ? <Loader2 className="animate-spin ml-2" /> : <ShoppingCart className="ml-2 h-5 w-5" />}

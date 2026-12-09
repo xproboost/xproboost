@@ -56,6 +56,7 @@ import MarketerEarnings from "./pages/marketer/MarketerEarnings";
 import MarketerLinks from "./pages/marketer/MarketerLinks";
 import NotFound from "./pages/NotFound";
 import OAuthConsent from "./pages/OAuthConsent";
+import TelegramLink from "./pages/TelegramLink";
 import OrderSuccess from "./pages/OrderSuccess";
 import RoleMobileShell from "./components/mobile/RoleMobileShell";
 import ImageReliability from "./components/ImageReliability";
@@ -93,6 +94,7 @@ const App = () => (
             <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/account/link-telegram" element={<ProtectedRoute><TelegramLink /></ProtectedRoute>} />
             
             {/* Client Routes */}
             <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><RoleMobileShell role="client"><ClientDashboard /></RoleMobileShell></ProtectedRoute>} />

@@ -933,16 +933,7 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       const role = await ensureRole(guildId, roles, bilingualRoleName, 0x5865f2);
       (role.created ? created : existing).push("رتبة " + role.name);
       const channelName = gameChannelSlug(String(game.name ?? ""), gameId);
-      const legacyChannelName = "game-" + String(game.name ?? "").toLowerCase().normalize("NFKD")
-        .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
-      const legacyChannel = channels.find((item: any) => item.type === 0 &&
-        item.name === legacyChannelName && String(item.parent_id ?? "") === String(gameCategory.id));
-      if (legacyChannel && !channels.some((item: any) => item.id !== legacyChannel.id &&
-        item.name === channelName && item.type === 0 && String(item.parent_id ?? "") === String(gameCategory.id))) {
-        const renamed = await discordApi("/channels/" + legacyChannel.id, "PATCH", { name: channelName });
-        legacyChannel.name = String(renamed.name ?? channelName);
-        existing.push("تم تحديث اسم قناة اللعبة #" + channelName);
-      }
+      // ensureChannel matches legacy and bilingual resource identities; never rename existing channels.
       const result = await ensureChannel(guildId, channels, {
         name: channelName, type: 0, parent_id: String(gameCategory.id),
         privateForRoleId: role.id, additionalPrivateRoleIds: staffRoleId ? [staffRoleId] : [],

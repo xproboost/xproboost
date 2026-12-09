@@ -3241,7 +3241,7 @@ Deno.serve(async (req) => {
       return new Response("OK", { headers: corsHeaders });
     }
 
-    if (message?.text === "/help") {
+    if (/^\\/help(?:@\\w+)?(?:\\s|$)/i.test(String(message?.text ?? ""))) {
       const user = await ensureUser(message.from);
       if (!user || user.is_blocked) {
         await send(message.chat.id, "⛔ لا يمكن فتح المساعدة لهذا الحساب.");

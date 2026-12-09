@@ -1063,14 +1063,26 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
 async function confirmPayment(chatId: number, msgId: number, orderId: string, botUserId: string) {
   const { data: order } = await supabase.from("orders")
     .select("status, final_price, packages(name, games:game_id(name))")
-    .eq("id", orderId).single();
-  
+    .eq("id", orderId)
+    .eq("bot_user_id", botUserId)
+    .single();
+
   if (!order || order.status !== "pending_payment") {
-    return editMsg(chatId, msgId, "❌ هذا الطلب ليس في حالة انتظار الدفع.", backBtn("menu_my_orders"));
+    return editMsg(chatId, msgId, "❌ هذا الطلب غير متاح لحسابك أو ليس في انتظار الدفع.", backBtn("menu_my_orders"));
   }
 
-  // Update status to "new" (payment claimed, awaiting admin verification)
-  await supabase.from("orders").update({ status: "new" }).eq("id", orderId);
+  // Claim the transition atomically: only the owner can confirm, and duplicate clicks cannot re-notify.
+  const { data: claimedOrder, error: claimError } = await supabase.from("orders")
+    .update({ status: "new" })
+    .eq("id", orderId)
+    .eq("bot_user_id", botUserId)
+    .eq("status", "pending_payment")
+    .select("id")
+    .maybeSingle();
+
+  if (claimError || !claimedOrder) {
+    return editMsg(chatId, msgId, "⚠️ تم التعامل مع الطلب بالفعل أو تعذر تحديثه. حدّث قائمة طلباتك.", backBtn("menu_my_orders"));
+  }
 
   await editMsg(chatId, msgId,
     `✅ <b>تم تأكيد الدفع!</b>\n\n` +
@@ -1382,12 +1394,27 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
 
 async function completeOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
   const { data: order } = await supabase.from("orders")
-    .select("status, assigned_booster_id, booster_profit").eq("id", orderId).single();
+    .select("status, bot_user_id, assigned_booster_id, booster_profit")
+    .eq("id", orderId)
+    .eq("bot_user_id", botUserId)
+    .single();
   if (!order || order.status !== "delivered") {
-    return editMsg(chatId, msgId, "❌ لا يمكن تأكيد الطلب في هذه الحالة.", backBtn("menu_my_orders"));
+    return editMsg(chatId, msgId, "❌ هذا الطلب غير متاح لحسابك أو لا يمكن تأكيده الآن.", backBtn("menu_my_orders"));
   }
 
-  await supabase.from("orders").update({ status: "completed" }).eq("id", orderId);
+  // Atomically claim delivery confirmation. Only the customer who owns the order
+  // may confirm it, and concurrent/replayed callbacks cannot credit earnings twice.
+  const { data: completedOrder, error: completionError } = await supabase.from("orders")
+    .update({ status: "completed" })
+    .eq("id", orderId)
+    .eq("bot_user_id", botUserId)
+    .eq("status", "delivered")
+    .select("id")
+    .maybeSingle();
+
+  if (completionError || !completedOrder) {
+    return editMsg(chatId, msgId, "⚠️ تم تأكيد الطلب بالفعل أو تعذر تحديثه. حدّث قائمة طلباتك.", backBtn("menu_my_orders"));
+  }
 
   // Add earnings to booster wallet
   if (order.assigned_booster_id && order.booster_profit > 0) {

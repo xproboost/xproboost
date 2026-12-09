@@ -216,3 +216,19 @@ Deno.test("Telegram support and admin messages escape untrusted HTML content", (
     throw new Error("Admin outbound message must escape user-visible content");
   }
 });
+
+Deno.test("Telegram admin broadcasts escape HTML, cap message size, and count only confirmed deliveries", () => {
+  const start = source.indexOf("async function adminSendBroadcast");
+  const end = source.indexOf("\\n}", start) + 2;
+  if (start < 0 || end < 2) throw new Error("Admin broadcast handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    'text.trim().slice(0, 2000)',
+    'escapeTelegramHtml(broadcastText)',
+    'if (result?.ok === true) sent++',
+    'status: sent === users.length ? "sent" : "partial"',
+    'if (usersError) throw usersError',
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin broadcast hardening missing: " + marker);
+  }
+});

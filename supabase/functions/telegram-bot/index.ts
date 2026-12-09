@@ -987,7 +987,7 @@ async function placeSmartOrder(
   }
 
   const state = await loadState(chatId);
-  if (!state || state.serviceId !== serviceId) {
+  if (!state || (state.serviceId && state.serviceId !== serviceId)) {
     return editMsg(chatId, msgId, "⚠️ انتهت جلسة الطلب. ابدأ طلبًا جديدًا من القائمة.", backBtn("menu_main"));
   }
 
@@ -1038,6 +1038,11 @@ async function placeSmartOrder(
   const finalPrice = Number(orderResult.final_price || 0);
   await clearPersistedState(chatId);
 
+  const [{ data: serviceInfo }, { data: gameInfo }] = await Promise.all([
+    supabase.from("services").select("name").eq("id", serviceId).maybeSingle(),
+    supabase.from("games").select("name").eq("id", gameId).maybeSingle(),
+  ]);
+
   let paymentText = "";
   if (paymentMethodId) {
     const { data: pm } = await supabase.from("payment_methods")
@@ -1054,7 +1059,7 @@ async function placeSmartOrder(
   }
 
   await send(chatId,
-    `✅ <b>تم إنشاء طلبك بنجاح!</b>\\n\\n🆔 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\\n🎮 اللعبة: ${escapeTelegramHtml(state.gameName || gameId)}\\n🛠 الخدمة: ${escapeTelegramHtml(state.serviceName || serviceId)}\\n📦 الكمية: ${Number(state.quantity || 1)}\\n💰 المبلغ النهائي: <b>${fmtPrice(finalPrice)}</b>${paymentText}\\n\\n⏳ الحالة: في انتظار الدفع وإثباته. لن يظهر الطلب للمعززين حتى تؤكد الإدارة استلام المبلغ.`,
+    `✅ <b>تم إنشاء طلبك بنجاح!</b>\\n\\n🆔 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\\n🎮 اللعبة: ${escapeTelegramHtml(state.gameName || gameInfo?.name || gameId)}\\n🛠 الخدمة: ${escapeTelegramHtml(state.serviceName || serviceInfo?.name || serviceId)}\\n📦 الكمية: ${Number(state.quantity || 1)}\\n💰 المبلغ النهائي: <b>${fmtPrice(finalPrice)}</b>${paymentText}\\n\\n⏳ الحالة: في انتظار الدفع وإثباته. لن يظهر الطلب للمعززين حتى تؤكد الإدارة استلام المبلغ.`,
     { inline_keyboard: [
       [inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)],
       [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],

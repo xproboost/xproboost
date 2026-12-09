@@ -752,6 +752,25 @@ Deno.serve(async (request: Request) => {
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإعداد السيرفر." });
         return componentResponse(interaction, setupPreview());
       }
+      if (customId === "xpb_admin_channels") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة القنوات." });
+        return componentResponse(interaction, channelToolsMenu());
+      }
+      if (customId === "xpb_admin_roles") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة الرتب." });
+        return componentResponse(interaction, roleToolsMenu());
+      }
+      if (customId === "xpb_admin_channel_create" || customId === "xpb_admin_staff_channel") {
+        if (!hasPermission(interaction, 16n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Channels." });
+        if (customId === "xpb_admin_staff_channel" && !hasPermission(interaction, 268435456n)) return interactionMessage({ content: "إنشاء قناة طاقم يتطلب Manage Roles أيضاً." });
+        EdgeRuntime.waitUntil(customId === "xpb_admin_staff_channel" ? runCreatePrivateStaffChannel(interaction) : runCreatePublicChannel(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_role_create") {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        EdgeRuntime.waitUntil(runCreateCommunityRole(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
       if (customId === "xpb_admin_publish") {
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بنشر لوحة البوت." });
         EdgeRuntime.waitUntil(runPublishMenu(interaction));

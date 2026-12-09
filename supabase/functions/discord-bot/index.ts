@@ -549,6 +549,44 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   channels.push(created);
   return { created: true, name: String(created.name ?? payload.name) };
 }
+async function normalizeLegacyServerNames(guildId: string, roles: any[], channels: any[]): Promise<void> {
+  const roleRenames: Record<string, string> = {
+    "Xpro Staff": "Xpro Staff | الإدارة", "Xpro Support": "Xpro Support | الدعم",
+    "Xpro • Member": "Xpro • Member | عضو", "Xpro • Customer": "Xpro • Customer | عميل",
+    "Xpro • Booster": "Xpro • Booster | معزز", "Xpro • Seller": "Xpro • Seller | تاجر",
+    "Xpro • Marketer": "Xpro • Marketer | مسوق", "Xpro • Partner": "Xpro • Partner | شريك",
+    "Xpro • Arabic": "Xpro • Arabic | العربية", "Xpro • English": "Xpro • English | الإنجليزية",
+  };
+  for (const role of roles) {
+    const nextName = roleRenames[String(role.name)];
+    if (!nextName || roles.some((other: any) => other.id !== role.id && other.name === nextName)) continue;
+    await discordApi("/guilds/" + guildId + "/roles/" + role.id, "PATCH", { name: nextName });
+    role.name = nextName;
+  }
+  const channelRenames: Record<string, string> = {
+    "announcements": "announcements-الإعلانات", "rules": "rules-القوانين",
+    "catalog": "catalog-الكتالوج", "general": "general-العام", "support": "support-الدعم",
+    "welcome": "welcome-الترحيب", "introductions": "introductions-التعارف",
+    "community-chat": "community-chat-دردشة-المجتمع", "media": "media-الوسائط",
+    "off-topic": "off-topic-مواضيع-متنوعة", "staff-chat": "staff-chat-دردشة-الإدارة",
+    "staff-updates": "staff-updates-تحديثات-الإدارة", "arabic-lounge": "arabic-lounge-المجتمع-العربي",
+    "english-lounge": "english-lounge-المجتمع-الإنجليزي",
+    "booster-workbench": "booster-workbench-مساحة-المعززين",
+    "seller-studio": "seller-studio-استوديو-التجار",
+    "customer-lounge": "customer-lounge-مجتمع-العملاء",
+    "marketer-hub": "marketer-hub-مركز-المسوقين",
+    "partner-lounge": "partner-lounge-مجتمع-الشركاء",
+    "Xpro BOOST": "Xpro BOOST | المجتمع", "Xpro BOOST Community": "Xpro BOOST | المجتمع",
+    "Staff Area": "Staff Area | الإدارة", "Language Hubs": "Language Hubs | أقسام اللغات",
+    "Member Workspaces": "Member Workspaces | مساحات الأعضاء",
+  };
+  for (const channel of channels) {
+    const nextName = channelRenames[String(channel.name)];
+    if (!nextName || channels.some((other: any) => other.id !== channel.id && other.name === nextName && other.type === channel.type && String(other.parent_id ?? "") === String(channel.parent_id ?? ""))) continue;
+    await discordApi("/channels/" + channel.id, "PATCH", { name: nextName });
+    channel.name = nextName;
+  }
+}
 async function provisionServer(guildId: string): Promise<{ created: string[]; existing: string[] }> {
   const [roles, channels] = await Promise.all([
     discordApi("/guilds/" + guildId + "/roles"),
@@ -556,6 +594,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   ]);
   const created: string[] = [];
   const existing: string[] = [];
+  await normalizeLegacyServerNames(guildId, roles, channels);
   const staff = await ensureRole(guildId, roles, "Xpro Staff | الإدارة", 3447003);
   const support = await ensureRole(guildId, roles, "Xpro Support | الدعم", 3066993);
   (staff.created ? created : existing).push("رتبة " + staff.name);

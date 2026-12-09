@@ -198,13 +198,11 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `تم إنشاء كود الإحالة الخاص بك:\n` +
       `📋 الكود: <code>${code}</code>\n` +
       `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\n` +
-      `🌐 رابط الموقع: https://xproboost.lovable.app/login?ref=${code}\n\n` +
+      `🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\n\n` +
       `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
-      `هل تريد ربط حسابك بالموقع؟ أرسل الإيميل المسجل به:`,
-      { inline_keyboard: [[inlineBtn("⏭️ تخطي الربط", "skip_link")]] }
+      `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
+      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
     );
-    userStates[chatId] = { step: "link_email", botUserId };
-    await saveState(chatId);
   } else {
     // Client
     await editMsg(
@@ -214,11 +212,9 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `📦 طلب تعزيز جديد\n` +
       `📋 متابعة طلباتك\n` +
       `💬 التواصل مع فريق الدعم\n\n` +
-      `هل تريد ربط حسابك بالموقع؟ أرسل الإيميل المسجل به:`,
-      { inline_keyboard: [[inlineBtn("⏭️ تخطي", "skip_link"), inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
+      `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
+      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
     );
-    userStates[chatId] = { step: "link_email", botUserId };
-    await saveState(chatId);
   }
 }
 
@@ -2837,40 +2833,13 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       ]}
     );
   } else if (state.step === "link_email") {
-    const email = text.trim().toLowerCase();
-    let linkedUserId: string | null = null;
-    
-    // Search in auth users via admin API
-    const { data: authUsers } = await supabase.auth.admin.listUsers({ perPage: 1000 });
-    if (authUsers?.users) {
-      const found = authUsers.users.find(u => u.email?.toLowerCase() === email);
-      if (found) linkedUserId = found.id;
-    }
-    
-    // Fallback: search profiles by display_name matching email
-    if (!linkedUserId) {
-      const { data: profiles } = await supabase.from("profiles").select("user_id, display_name").ilike("display_name", email);
-      if (profiles?.length) linkedUserId = profiles[0].user_id;
-    }
-    
-    if (linkedUserId) {
-      await supabase.from("bot_users").update({ linked_auth_user_id: linkedUserId }).eq("id", state.botUserId);
-      await clearPersistedState(chatId);
-      
-      // Re-fetch current user type
-      const { data: currentBu } = await supabase.from("bot_users").select("user_type").eq("id", state.botUserId).single();
-      const userType = currentBu?.user_type || botUser.user_type || "client";
-      
-      await send(chatId, 
-        `✅ <b>تم ربط حسابك بالموقع بنجاح!</b>\n\nالآن يمكنك رؤية طلباتك ومحادثاتك من الموقع أيضاً.`, 
-        getMenuKeyboard(userType)
-      );
-    } else {
-      await clearPersistedState(chatId);
-      await send(chatId, `⚠️ لم يتم العثور على حساب بهذا الإيميل.\n\nتأكد من التسجيل أولاً في الموقع:\n🌐 https://xproboost.lovable.app/login`,
-        { inline_keyboard: [[inlineBtn("🔄 محاولة أخرى", "settings_link"), inlineBtn("⏭️ تخطي", "skip_link")]] }
-      );
-    }
+    // Legacy persisted email-link states are deliberately not accepted:
+    // an email address is not proof of ownership of a site account.
+    await clearPersistedState(chatId);
+    await send(chatId,
+      "🔐 لأمان حسابك، تم إيقاف الربط باستخدام البريد الإلكتروني. سجّل الدخول إلى الموقع وأنشئ رابط ربط مؤقتًا من صفحة ربط Telegram.",
+      { inline_keyboard: [[{ text: "🔗 فتح صفحة الربط الآمن", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+    );
   }
   if (userStates[chatId]) await saveState(chatId);
 }
@@ -3249,6 +3218,36 @@ Deno.serve(async (req) => {
       }
 
       const startParam = message.text.split(" ")[1];
+      if (startParam?.startsWith("link_")) {
+        const token = startParam.slice("link_".length);
+        const { data: linkedUserId, error: linkError } = await supabase.rpc("consume_telegram_link_challenge", {
+          p_token: token,
+          p_telegram_id: message.from.id,
+        });
+
+        if (linkError || !linkedUserId) {
+          await send(message.chat.id,
+            "⚠️ رابط الربط غير صالح أو منتهي أو مستخدم من قبل. أنشئ رابطًا جديدًا من حسابك على الموقع.",
+            { inline_keyboard: [[{ text: "🔐 إنشاء رابط جديد", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+          );
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        await clearPersistedState(message.chat.id);
+        const { data: linkedBotUser } = await supabase.from("bot_users")
+          .select("id, user_type, is_blocked")
+          .eq("telegram_id", message.from.id)
+          .maybeSingle();
+
+        if (!linkedBotUser || linkedBotUser.is_blocked) {
+          await send(message.chat.id, "❌ تعذر إكمال الربط. تواصل مع الدعم.");
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", linkedBotUser.user_type || "client", linkedBotUser.id);
+        return new Response("OK", { headers: corsHeaders });
+      }
+
       if (startParam?.startsWith("ref_")) {
         const refCode = startParam.replace("ref_", "");
         const { data: referrerCode } = await supabase.from("referral_codes").select("bot_user_id").eq("code", refCode).eq("is_active", true).single();
@@ -3996,9 +3995,10 @@ const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_us
       // ── Settings ──
       else if (data === "menu_settings") { await showSettings(chatId, msgId, cbUser.id, cbUser.user_type || "client"); }
       else if (data === "settings_link") {
-        userStates[chatId] = { step: "link_email", botUserId: cbUser.id };
-        await saveState(chatId);
-        await editMsg(chatId, msgId, `🔗 <b>ربط الحساب</b>\n\nأرسل الإيميل المسجل به في الموقع:`);
+        await editMsg(chatId, msgId,
+          `🔗 <b>ربط الحساب بالموقع</b>\n\nلأمان حسابك، لا ترسل بريدك إلى البوت. افتح صفحة الربط وأنت مسجل الدخول، ثم استخدم الرابط المؤقت هنا:`,
+          { inline_keyboard: [[{ text: "🔐 فتح صفحة الربط الآمن", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
+        );
       }
       else if (data === "settings_become_seller") { await becomeSeller(chatId, msgId, cbUser.id); }
       else if (data === "settings_change_type") {

@@ -3340,6 +3340,12 @@ Deno.serve(async (req) => {
 
     // Handle callback queries
     if (callback) {
+      // This bot uses private-chat keyboards, not Telegram inline-mode callbacks.
+      // Reject callbacks without a chat message safely instead of throwing a 500.
+      if (!callback.id || !callback.message?.chat?.id) {
+        if (callback.id) await answerCb(callback.id, "افتح البوت من المحادثة الخاصة لاستخدام هذه الأزرار.");
+        return new Response("OK", { headers: corsHeaders });
+      }
       const chatId = callback.message.chat.id;
       const msgId = callback.message.message_id;
       const data = callback.data;

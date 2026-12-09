@@ -313,19 +313,22 @@ function everyoneCannotView(channel: any, guildId: string): boolean {
 function everyoneCanUsePublicCategory(channel: any, guildId: string, everyonePermissions: unknown): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   const everyone = overwrites.find((item: any) => String(item.id) === guildId && Number(item.type) === 0);
-  if (everyone) {
-    return hasPermissionBit(everyone.allow, VIEW_CHANNEL) &&
-      hasPermissionBit(everyone.allow, SEND_MESSAGES) &&
-      !hasPermissionBit(everyone.deny, VIEW_CHANNEL) &&
-      !hasPermissionBit(everyone.deny, SEND_MESSAGES);
-  }
-  return hasPermissionBit(everyonePermissions, VIEW_CHANNEL) && hasPermissionBit(everyonePermissions, SEND_MESSAGES);
+  const baseView = hasPermissionBit(everyonePermissions, VIEW_CHANNEL);
+  const baseSend = hasPermissionBit(everyonePermissions, SEND_MESSAGES);
+  const canView = everyone
+    ? (baseView && !hasPermissionBit(everyone.deny, VIEW_CHANNEL)) || hasPermissionBit(everyone.allow, VIEW_CHANNEL)
+    : baseView;
+  const canSend = everyone
+    ? (baseSend && !hasPermissionBit(everyone.deny, SEND_MESSAGES)) || hasPermissionBit(everyone.allow, SEND_MESSAGES)
+    : baseSend;
+  return canView && canSend;
 }
 function everyoneCanViewChannel(channel: any, guildId: string, everyonePermissions: unknown): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   const everyone = overwrites.find((item: any) => String(item.id) === guildId && Number(item.type) === 0);
-  if (everyone) return hasPermissionBit(everyone.allow, VIEW_CHANNEL) && !hasPermissionBit(everyone.deny, VIEW_CHANNEL);
-  return hasPermissionBit(everyonePermissions, VIEW_CHANNEL);
+  const baseView = hasPermissionBit(everyonePermissions, VIEW_CHANNEL);
+  if (!everyone) return baseView;
+  return (baseView && !hasPermissionBit(everyone.deny, VIEW_CHANNEL)) || hasPermissionBit(everyone.allow, VIEW_CHANNEL);
 }
 function roleCanView(channel: any, roleId: string): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];

@@ -1459,6 +1459,33 @@ export type Database = {
         }[]
       }
       get_landing_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      process_withdrawal: {
+        Args: {
+          _admin_note?: string | null
+          _decision: string
+          _withdrawal_id: string
+        }
+        Returns: {
+          already_processed: boolean
+          status: string
+          withdrawal_id: string
+        }
+      }
+      request_withdrawal: {
+        Args: {
+          _amount: number
+          _payment_details: string
+          _payment_method: string
+          _request_id: string
+        }
+        Returns: {
+          already_processed: boolean
+          amount: number
+          request_id: string
+          status: string
+          withdrawal_id: string
+        }
+      }
       get_public_payment_methods: {
         Args: Record<PropertyKey, never>
         Returns: {

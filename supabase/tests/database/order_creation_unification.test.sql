@@ -8,11 +8,16 @@ BEGIN
     id, aud, role, email, encrypted_password, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at
   ) VALUES
-    ('43000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'order-create-client@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+    ('43000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'order-create-client@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+    ('43000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'order-create-referrer@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES ('43000000-0000-4000-8000-000000000002', 'marketer'::public.app_role)
+  ON CONFLICT (user_id, role) DO NOTHING;
 
   INSERT INTO public.bot_users (id, telegram_id, first_name, user_type, linked_auth_user_id) VALUES
     ('43100000-0000-4000-8000-000000000001', 930000001, 'Order Creator', 'client', '43000000-0000-4000-8000-000000000001'),
-    ('43100000-0000-4000-8000-000000000002', 930000002, 'Order Referrer', 'marketer', NULL),
+    ('43100000-0000-4000-8000-000000000002', 930000002, 'Order Referrer', 'marketer', '43000000-0000-4000-8000-000000000002'),
     ('43100000-0000-4000-8000-000000000003', 930000003, 'Unlinked Telegram', 'client', NULL);
 
   INSERT INTO public.games (id, name, is_active)

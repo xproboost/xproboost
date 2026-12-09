@@ -258,3 +258,21 @@ Deno.test("Telegram broadcast completion updates only its own broadcast record",
     throw new Error("Broadcast update failures must not be silently ignored");
   }
 });
+
+Deno.test("Telegram admin withdrawal pagination is bounded, stable, and reports query failures", () => {
+  const start = source.indexOf("async function adminShowWithdrawals");
+  const end = source.indexOf("\n// ─── Admin: Stats", start);
+  if (start < 0 || end < 0) throw new Error("Admin withdrawal list handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    'Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)))',
+    '.select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })',
+    '.order("created_at", { ascending: true }).order("id", { ascending: true })',
+    '.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)',
+    'if (initial.error)',
+    'const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))',
+    'إجراءات الموافقة والرفض متوقفة مؤقتًا',
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin withdrawal pagination contract missing: " + marker);
+  }
+});

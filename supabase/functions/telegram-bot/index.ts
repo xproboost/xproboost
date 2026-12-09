@@ -1276,7 +1276,9 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
   const statusEmoji: Record<string, string> = { pending_payment: "💳", new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌", delivered: "📬" };
   const statusLabel: Record<string, string> = { pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي", delivered: "تم التسليم" };
 
-  let text = `<b>📋 ${isBooster ? "الطلبات المتاحة والمعيّنة" : "طلباتي"}:</b>`;\n  if (pagination) text += `\nالصفحة ${pagination.page + 1} من ${pagination.totalPages} • إجمالي الطلبات: ${pagination.total}`;\n  text += `\n\n`;
+  let text = `<b>📋 ${isBooster ? "الطلبات المتاحة والمعيّنة" : "طلباتي"}:</b>`;
+  if (pagination) text += `\nالصفحة ${pagination.page + 1} من ${pagination.totalPages} • إجمالي الطلبات: ${pagination.total}`;
+  text += `\n\n`;
   const btns: any[][] = [];
 
   orders.forEach((o, i) => {

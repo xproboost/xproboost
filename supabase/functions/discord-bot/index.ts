@@ -545,8 +545,15 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   const sameScope = (channel: any) =>
     channel.type === spec.type &&
     String(channel.parent_id ?? "") === String(spec.parent_id ?? "");
-  const isManagedName = (name: string) =>
-    name === spec.name || name.startsWith(spec.name + "-public") || name.startsWith(spec.name + "-private");
+  const isManagedName = (name: string) => {
+    if (name === spec.name) return true;
+    for (const suffixType of ["public", "private"]) {
+      const prefix = spec.name + "-" + suffixType;
+      if (name === prefix) return true;
+      if (name.startsWith(prefix + "-") && /^\\d+$/.test(name.slice(prefix.length + 1))) return true;
+    }
+    return false;
+  };
   const candidates = channels.filter((channel) => sameScope(channel) && isManagedName(String(channel.name ?? "")));
 
   // Reuse any previously-created variant that already has the requested visibility.

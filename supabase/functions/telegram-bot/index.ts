@@ -2785,6 +2785,30 @@ async function ensureWebhook() {
   }
 }
 
+// Register a small, truthful command menu once per isolate. Existing handlers remain authoritative.
+let telegramCommandsChecked = false;
+async function ensureTelegramCommands() {
+  if (telegramCommandsChecked) return;
+  telegramCommandsChecked = true;
+  try {
+    const result = await tg("setMyCommands", {
+      commands: [
+        { command: "start", description: "بدء البوت أو فتح حسابك" },
+        { command: "menu", description: "فتح القائمة الرئيسية" },
+        { command: "help", description: "مركز المساعدة والدعم" },
+        { command: "status", description: "تشخيص البوت — للإدارة فقط" },
+      ],
+    });
+    if (!result?.ok) {
+      telegramCommandsChecked = false;
+      console.warn("[ensureTelegramCommands] Telegram command menu could not be synchronized.");
+    }
+  } catch (error) {
+    telegramCommandsChecked = false;
+    console.warn("[ensureTelegramCommands] command menu sync failed:", error);
+  }
+}
+
 // ─── Main Handler ──────────────────────────────────────
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -2866,6 +2890,7 @@ Deno.serve(async (req) => {
       }
       // Only a webhook request authenticated by Telegram may trigger webhook maintenance.
       void ensureWebhook();
+      void ensureTelegramCommands();
     }
 
     if (body.action === "set_webhook") {
@@ -2973,6 +2998,25 @@ Deno.serve(async (req) => {
       if (user && !user.is_blocked) {
         await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
       }
+      return new Response("OK", { headers: corsHeaders });
+    }
+
+    if (message?.text === "/help") {
+      const user = await ensureUser(message.from);
+      if (!user || user.is_blocked) {
+        await send(message.chat.id, "⛔ لا يمكن فتح المساعدة لهذا الحساب.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+      await send(message.chat.id,
+        "🛟 <b>مركز المساعدة — XproBOOST</b>\\n\\nاختر القسم المناسب:",
+        { inline_keyboard: [
+          [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
+          [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
+          [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
+          [inlineBtn("🎫 الدعم الفني", "menu_chat")],
+          [inlineBtn("🏠 الرئيسية", "menu_main")],
+        ] }
+      );
       return new Response("OK", { headers: corsHeaders });
     }
 

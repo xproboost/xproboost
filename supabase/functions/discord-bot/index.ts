@@ -124,20 +124,9 @@ async function syncDiscordCommands(): Promise<void> {
   const guildCurrent = await guildCurrentResponse.json() as Record<string, unknown>[];
   const guildCommands = dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition));
   let guildChanged = guildCommands.length !== guildCurrent.length;
-  const guildRequired: DiscordCommand[] = [
-    {
-      type: 1,
-      name: "audit",
-      description: "مراجعة القنوات والفئات والرتب دون حذف",
-      default_member_permissions: "32",
-    },
-    {
-      type: 1,
-      name: "health",
-      description: "فحص اتصال البوت وصلاحياته وأوامره",
-      default_member_permissions: "32",
-    },
-  ];
+  // Mirror the complete supported command set into this guild so new commands
+  // become available immediately instead of waiting for global propagation.
+  const guildRequired: DiscordCommand[] = required;
   for (const command of guildRequired) {
     if (!guildCommands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
       guildCommands.push(command);

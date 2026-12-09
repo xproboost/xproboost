@@ -2637,10 +2637,12 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
   // Order note flow (existing order)
   if (state.step === "order_note") {
-    const { data: noteUpdated } = await supabase.from("orders").update({ notes: text.trim().slice(0, 500) })
-      .eq("id", state.orderId).eq("bot_user_id", botUser.id).select("id").maybeSingle();
+    const note = text.trim().slice(0, 500);
+    const { data: noteUpdated, error: noteError } = await supabase.from("orders").update({ notes: note })
+      .eq("id", state.orderId).eq("assigned_booster_id", botUser.id)
+      .in("status", ["new", "in_progress"]).select("id").maybeSingle();
     await clearPersistedState(chatId);
-    if (!noteUpdated) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ الطلب غير تابع لحسابك أو لم يعد متاحًا.");
+    if (noteError || !noteUpdated) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ يجب أن تكون المعزز المعيّن والطلب ما زال مفتوحًا.");
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
     return;
   }

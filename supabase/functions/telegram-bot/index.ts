@@ -2083,77 +2083,72 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
 
   const btns: any[][] = [];
 
-  // Admin can confirm payment (move from pending_payment → new)
-  if (order.status === "pending_payment") {
-    btns.push([inlineBtn("💳 تأكيد الدفع", `adm_order_status_${orderId}_new`)]);
+  // Payment proof must be reviewed before an admin can publish the order.
+  if (order.status === "pending_payment" && order.payment_proof_url) {
+    const { data: signedProof } = await supabase.storage
+      .from("payment-proofs")
+      .createSignedUrl(order.payment_proof_url, 300);
+    if (signedProof?.signedUrl) {
+      btns.push([{ text: "👁️ عرض إثبات الدفع", url: signedProof.signedUrl }]);
+    }
+    btns.push([inlineBtn("💳 تأكيد الدفع بعد المراجعة", `adm_order_status_${orderId}_new`)]);
   }
 
-  if (order.status !== "completed" && order.status !== "cancelled") {
-    const statusOptions: { label: string; value: string }[] = [];
-    if (order.status !== "in_progress") statusOptions.push({ label: "⏳ قيد التنفيذ", value: "in_progress" });
-    if (order.status !== "delivered") statusOptions.push({ label: "📬 تسليم", value: "delivered" });
-    statusOptions.push({ label: "✅ مكتمل", value: "completed" });
-    statusOptions.push({ label: "❌ إلغاء", value: "cancelled" });
-    const statusCodes: Record<string, string> = {
-      new: "n", in_progress: "p", delivered: "d", completed: "c", cancelled: "x",
-    };
-    btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_os_${orderId}_${statusCodes[s.value]}`)));
-  }
-
-  if (!order.assigned_booster_id && (order.status === "new" || order.status === "in_progress")) {
-    btns.push([inlineBtn("🎮 تعيين معزز", `adm_order_assign_${orderId}`)]);
+  // Assignment is available only after payment has been confirmed.
+  if (!order.assigned_booster_id && order.status === "new") {
+    btns.push([inlineBtn("🎮 تعيين معزز موثق", `adm_order_assign_${orderId}`)]);
   }
 
   btns.push([inlineBtn("🔙 الطلبات", "adm_orders"), inlineBtn("🛡️ التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: string, newStatus: string) {
-  const allowedStatuses = ["new", "in_progress", "delivered", "completed", "cancelled"];
-  if (!allowedStatuses.includes(newStatus)) return editMsg(chatId, msgId, "❌ حالة الطلب غير مسموح بها.", backBtn("adm_orders"));
-  const { data: currentOrder } = await supabase.from("orders").select("status, booster_profit, assigned_booster_id").eq("id", orderId).maybeSingle();
-  if (!currentOrder) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_orders"));
-  if (newStatus === "completed" && currentOrder.assigned_booster_id && Number(currentOrder.booster_profit || 0) > 0) {
-    return editMsg(chatId, msgId, "⚠️ إكمال الطلب من لوحة الإدارة متوقف حتى تفعيل تسجيل أرباح المعزز بشكل ذري.", backBtn(`adm_order_${orderId}`));
+async function adminChangeOrderStatus(
+  chatId: number,
+  msgId: number,
+  orderId: string,
+  newStatus: string,
+  actorBotUserId: string
+) {
+  if (newStatus !== "new") {
+    return editMsg(chatId, msgId,
+      "⚠️ تغيير الحالة يدويًا متوقف. تأكيد الدفع فقط متاح من البوت بعد مراجعة الإثبات؛ الإلغاء والاسترداد يتمان من لوحة الإدارة بمسار منفصل.",
+      backBtn(`adm_order_${orderId}`)
+    );
   }
-  const { data: changedOrder, error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId).eq("status", currentOrder.status).select("id").maybeSingle();
-  if (error || !changedOrder) return editMsg(chatId, msgId, "⚠️ لم تتغير حالة الطلب؛ ربما تم تحديثه من جهة أخرى.", backBtn("adm_orders"));
 
-  // Notify client
+  const { data: currentOrder } = await supabase.from("orders")
+    .select("status, payment_proof_url")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (!currentOrder) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_orders"));
+  if (currentOrder.status !== "pending_payment" || !currentOrder.payment_proof_url) {
+    return editMsg(chatId, msgId, "⚠️ لا يمكن نشر الطلب قبل وجود إثبات دفع ومراجعة حالته.", backBtn(`adm_order_${orderId}`));
+  }
+
+  const { error } = await supabase.rpc("confirm_order_payment", {
+    _order_id: orderId,
+    _actor_bot_user_id: actorBotUserId,
+  });
+  if (error) {
+    return editMsg(chatId, msgId, "⚠️ تعذر تأكيد الدفع. تحقق من صلاحية الأدمن وحالة الطلب والإثبات.", backBtn(`adm_order_${orderId}`));
+  }
+
   const { data: order } = await supabase.from("orders")
-    .select("bot_user_id, packages(name, games:game_id(name)), assigned_booster_id").eq("id", orderId).single();
-  if (order) {
-    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
-    const statusLabel: Record<string, string> = { new: "تم تأكيد الدفع ✅ — بانتظار تعيين معزز", in_progress: "قيد التنفيذ ⏳", completed: "مكتمل ✅", cancelled: "ملغي ❌", delivered: "تم التسليم 📬" };
-    if (client?.telegram_id) {
-      await send(client.telegram_id, `📦 <b>تحديث الطلب</b>\n\n${relationOne(order.packages)?.name || "طلب"}\nالحالة الجديدة: <b>${statusLabel[newStatus] || newStatus}</b>`);
-    }
+    .select("bot_user_id, packages(name, games:game_id(name))")
+    .eq("id", orderId)
+    .single();
 
-    // If status changed to "new" (payment confirmed), notify boosters about available order
-    if (newStatus === "new") {
-      // Get game_id from the order's package
-      const { data: orderPkg } = await supabase.from("orders")
-        .select("package_id, packages(game_id)").eq("id", orderId).single();
-      const gameId = relationOne(orderPkg?.packages)?.game_id;
-      if (gameId) {
-        const { data: boosterGames } = await supabase.from("booster_games").select("bot_user_id").eq("game_id", gameId);
-        if (boosterGames?.length) {
-          const boosterIds = boosterGames.map((bg: any) => bg.bot_user_id);
-          const { data: boosters } = await supabase.from("bot_users")
-            .select("telegram_id").in("id", boosterIds)
-            .eq("user_type", "booster").eq("is_blocked", false);
-          if (boosters) {
-            for (const b of boosters) {
-              try {
-                await send(b.telegram_id,
-                  `🔔 <b>طلب جديد متاح!</b>\n\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n📦 ${relationOne(order.packages)?.name || "-"}\n\n⚡ سارع بقبول الطلب!`,
-                  { inline_keyboard: [[inlineBtn("📋 عرض الطلبات", "menu_my_orders")]] }
-                );
-              } catch (_) { /* skip */ }
-            }
-          }
-        }
-      }
+  if (order) {
+    const { data: client } = await supabase.from("bot_users")
+      .select("telegram_id")
+      .eq("id", order.bot_user_id)
+      .single();
+    if (client?.telegram_id) {
+      await send(client.telegram_id,
+        `✅ <b>تم تأكيد الدفع ونشر طلبك!</b>\\n\\n📦 ${relationOne(order.packages)?.name || "طلب"}\\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\\n\\nسيتم تعيين معزز مؤهل من الإدارة وإبلاغك ببدء التنفيذ.`
+      );
     }
   }
 
@@ -2189,29 +2184,39 @@ async function adminAssignBooster(chatId: number, msgId: number, orderId: string
   await editMsg(chatId, msgId, `🎮 <b>اختر معزز للتعيين:</b>`, { inline_keyboard: btns });
 }
 
-async function adminConfirmAssign(chatId: number, msgId: number, orderId: string, boosterId: string) {
-  const { data: booster } = await supabase.from("bot_users").select("id, telegram_id, is_blocked, user_type").eq("id", boosterId).maybeSingle();
-  const { data: kyc } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", boosterId).maybeSingle();
-  if (!booster || booster.is_blocked || booster.user_type !== "booster" || kyc?.status !== "approved") {
-    return editMsg(chatId, msgId, "❌ لا يمكن تعيين هذا الحساب؛ يجب أن يكون معززًا نشطًا وموثقًا.", backBtn(`adm_order_${orderId}`));
+async function adminConfirmAssign(
+  chatId: number,
+  msgId: number,
+  orderId: string,
+  boosterId: string,
+  actorBotUserId: string
+) {
+  const { error: assignError } = await supabase.rpc("admin_assign_order_booster", {
+    _order_id: orderId,
+    _booster_id: boosterId,
+    _actor_bot_user_id: actorBotUserId,
+  });
+  if (assignError) {
+    return editMsg(chatId, msgId, "⚠️ تعذر تعيين المعزز. تأكد من تأكيد الدفع وأهلية المعزز وتوثيقه للعبة.", backBtn(`adm_order_${orderId}`));
   }
-  const { data: assigned, error: assignError } = await supabase.from("orders").update({ assigned_booster_id: boosterId, status: "in_progress" })
-    .eq("id", orderId).eq("status", "new").is("assigned_booster_id", null).select("id").maybeSingle();
-  if (assignError || !assigned) return editMsg(chatId, msgId, "⚠️ لم يعد الطلب متاحًا للتعيين.", backBtn(`adm_order_${orderId}`));
-  const { data: order } = await supabase.from("orders").select("booster_profit, bot_user_id, packages(name, games:game_id(name))").eq("id", orderId).single();
+
+  const [{ data: booster }, { data: order }] = await Promise.all([
+    supabase.from("bot_users").select("id, telegram_id, first_name, username").eq("id", boosterId).maybeSingle(),
+    supabase.from("orders").select("booster_profit, bot_user_id, packages(name, games:game_id(name))").eq("id", orderId).single(),
+  ]);
+
   if (booster?.telegram_id && order) {
     await send(booster.telegram_id,
-      `🎉 <b>تم تعيينك لطلب جديد!</b>\n\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n📦 ${relationOne(order.packages)?.name || "-"}\n💰 الربح: $${order.booster_profit}`,
+      `🎉 <b>تم تعيينك لطلب جديد!</b>\\n\\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\\n📦 ${relationOne(order.packages)?.name || "-"}\\n💰 المستحق المتوقع: ${fmtPrice(+order.booster_profit)}\\n\\nافتح طلباتي واضغط "بدء العمل" لتسجيل بداية التنفيذ.`,
       { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
     );
   }
 
-  // Notify client
   if (order) {
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(order.packages)?.name}\n\nالمعزز بدأ العمل على طلبك.`,
+        `🎯 <b>تم تعيين معزز موثق لطلبك!</b>\\n\\n📦 ${relationOne(order.packages)?.name || "طلب"}\\n\\nسيبدأ المعزز التنفيذ بعد تأكيد بدء العمل.`,
         { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
       );
     }

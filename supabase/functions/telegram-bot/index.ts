@@ -69,7 +69,9 @@ async function tg(method: string, body: Record<string, any>) {
 
     if (res.status === 429 && attempt < maxRateLimitRetries) {
       const retryAfter = Number(result?.parameters?.retry_after);
-      const delaySeconds = Number.isFinite(retryAfter) ? Math.min(3, Math.max(1, retryAfter)) : 1;
+      const delaySeconds = Number.isFinite(retryAfter) ? Math.max(1, retryAfter) : 1;
+      // Do not sleep through long Telegram cooldowns inside a webhook invocation.
+      if (delaySeconds > 5) return result;
       await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
       continue;
     }

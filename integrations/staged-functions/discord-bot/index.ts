@@ -830,6 +830,32 @@ Deno.serve(async (request: Request) => {
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة الرتب." });
         return componentResponse(interaction, roleToolsMenu());
       }
+      if (customId === "xpb_admin_moderation") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "لوحة إدارة الأعضاء متاحة لمديري السيرفر فقط." });
+        return componentResponse(interaction, moderationMenu());
+      }
+      if (customId === "xpb_mod_user" && selectedValue) {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة الأعضاء." });
+        if (!/^\d{17,20}$/.test(selectedValue)) return interactionMessage({ content: "اختيار العضو غير صالح." });
+        return componentResponse(interaction, moderationActionsMenu(selectedValue));
+      }
+      if (customId === "xpb_mod_cancel") return componentResponse(interaction, moderationMenu());
+      if (customId.startsWith("xpb_mod_timeout10:") || customId.startsWith("xpb_mod_kick:") || customId.startsWith("xpb_mod_ban:")) {
+        const [prefix, userId] = customId.split(":");
+        const action = prefix.replace("xpb_mod_", "");
+        const permission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : 4n;
+        if (!hasPermission(interaction, permission)) return interactionMessage({ content: "ليس لديك صلاحية تنفيذ هذا الإجراء." });
+        if (!/^\d{17,20}$/.test(userId ?? "")) return interactionMessage({ content: "معرّف العضو غير صالح." });
+        return componentResponse(interaction, moderationConfirmMenu(action, userId));
+      }
+      if (customId.startsWith("xpb_mod_execute:")) {
+        const [, action, userId] = customId.split(":");
+        const permission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : action === "ban" ? 4n : 0n;
+        if (!permission || !hasPermission(interaction, permission)) return interactionMessage({ content: "ليس لديك صلاحية تنفيذ هذا الإجراء." });
+        if (!/^\d{17,20}$/.test(userId ?? "")) return interactionMessage({ content: "معرّف العضو غير صالح." });
+        EdgeRuntime.waitUntil(runModerationAction(interaction, action, userId));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
       if (customId === "xpb_admin_channel_create" || customId === "xpb_admin_staff_channel") {
         if (!hasPermission(interaction, 16n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Channels." });
         if (customId === "xpb_admin_staff_channel" && !hasPermission(interaction, 268435456n)) return interactionMessage({ content: "إنشاء قناة طاقم يتطلب Manage Roles أيضاً." });

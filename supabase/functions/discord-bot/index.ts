@@ -691,10 +691,29 @@ function createOnboardingSnowflake(): string {
   const timestamp = BigInt(Date.now()) - discordEpoch;
   return ((timestamp << 22n) | BigInt(random[0] & 0x3fffff)).toString();
 }
+const GAME_ARABIC_NAMES: Record<string, string> = {
+  "mobile legends: bang bang": "موبايل ليجندز",
+  "call of duty: mobile": "كول اوف ديوتي",
+  "fortnite mobile": "فورتنايت",
+  "clash of clans": "كلاش اوف كلانس",
+  "honor of kings": "هونر اوف كينجز",
+  "genshin impact": "جينشن امباكت",
+  "squad busters": "سكواد باسترز",
+  "clash royale": "كلاش رويال",
+  "pubg mobile": "ببجي موبايل",
+  "brawl stars": "براول ستارز",
+  "free fire": "فري فاير",
+  "mo.co": "موكو",
+};
+function gameArabicName(name: string): string {
+  return GAME_ARABIC_NAMES[name.trim().toLowerCase()] ?? "لعبة";
+}
 function gameChannelSlug(name: string, id: string): string {
   const slug = name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
-  return "game-" + (slug || id.replace(/[^a-zA-Z0-9]/g, "").slice(-8) || "hub");
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 55);
+  const arabic = gameArabicName(name).replace(/\s+/g, "-");
+  const fallback = id.replace(/[^a-zA-Z0-9]/g, "").slice(-8) || "hub";
+  return "game-" + (slug || fallback) + "-" + arabic;
 }
 async function provisionMemberOnboarding(guildId: string): Promise<{ created: string[]; existing: string[]; enabled: boolean; warning?: string }> {
   const guild = await discordApi("/guilds/" + guildId);
@@ -829,7 +848,7 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
   if (gamesError) throw gamesError;
   const gameOptions: OnboardingOption[] = [];
   if ((games ?? []).length) {
-    const gameCategoryName = "Game Hubs";
+    const gameCategoryName = "Game Hubs | مجتمعات الألعاب";
     let gameCategory = channels.find((channel: any) =>
       channel.type === 4 && channel.name === gameCategoryName && staffRoleId &&
       everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId)
@@ -849,9 +868,33 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
 
     for (const game of games ?? []) {
       const gameId = String(game.id);
-      const role = await ensureRole(guildId, roles, "Game • " + cleanText(game.name, 70), 0x5865f2);
-      (role.created ? created : existing).push("رتبة " + role.name);
+      const gameName = cleanText(game.name, 55);
+      const arabicGameName = gameArabicName(gameName);
+      const legacyRoleName = "Game • " + gameName;
+      const bilingualRoleName = "Game • " + gameName + " | " + arabicGameName;
+      let role = roles.find((item: any) => item.name === bilingualRoleName);
+      const legacyRole = roles.find((item: any) => item.name === legacyRoleName);
+      if (!role && legacyRole && !roles.some((item: any) => item.id !== legacyRole.id && item.name === bilingualRoleName)) {
+        const renamed = await discordApi("/guilds/" + guildId + "/roles/" + legacyRole.id, "PATCH", { name: bilingualRoleName });
+        legacyRole.name = String(renamed.name ?? bilingualRoleName);
+        role = legacyRole;
+        existing.push("تم تحديث اسم رتبة اللعبة " + bilingualRoleName);
+      }
+      if (!role) {
+        role = await ensureRole(guildId, roles, bilingualRoleName, 0x5865f2);
+        (role.created ? created : existing).push("رتبة " + role.name);
+      }
       const channelName = gameChannelSlug(String(game.name ?? ""), gameId);
+      const legacyChannelName = "game-" + String(game.name ?? "").toLowerCase().normalize("NFKD")
+        .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
+      const legacyChannel = channels.find((item: any) => item.type === 0 &&
+        item.name === legacyChannelName && String(item.parent_id ?? "") === String(gameCategory.id));
+      if (legacyChannel && !channels.some((item: any) => item.id !== legacyChannel.id &&
+        item.name === channelName && item.type === 0 && String(item.parent_id ?? "") === String(gameCategory.id))) {
+        const renamed = await discordApi("/channels/" + legacyChannel.id, "PATCH", { name: channelName });
+        legacyChannel.name = String(renamed.name ?? channelName);
+        existing.push("تم تحديث اسم قناة اللعبة #" + channelName);
+      }
       const result = await ensureChannel(guildId, channels, {
         name: channelName, type: 0, parent_id: String(gameCategory.id),
         privateForRoleId: role.id, additionalPrivateRoleIds: staffRoleId ? [staffRoleId] : [],

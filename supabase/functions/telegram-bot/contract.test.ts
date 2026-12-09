@@ -195,3 +195,24 @@ Deno.test("Telegram support message callback cannot impersonate another bot user
     throw new Error("Support callback must use the authenticated callback user");
   }
 });
+
+Deno.test("Telegram support and admin messages escape untrusted HTML content", () => {
+  if (!source.includes("function escapeTelegramHtml(value: unknown): string")) {
+    throw new Error("Shared Telegram HTML escaping helper is missing");
+  }
+  const supportStart = source.indexOf("async function sendChatToAdmin");
+  const supportEnd = source.indexOf("\n// ─── Legacy Package Order", supportStart);
+  const support = source.slice(supportStart, supportEnd);
+  if (!support.includes("escapeTelegramHtml(text.trim().slice(0, 2000))")) {
+    throw new Error("Customer support text must be escaped and length-bounded");
+  }
+  if (!support.includes("escapeTelegramHtml(bu?.username")) {
+    throw new Error("Customer identity shown to admin must be escaped");
+  }
+  const adminStart = source.indexOf("async function adminSendMsg(");
+  const adminEnd = source.indexOf("\n// ─── Admin: Broadcast", adminStart);
+  const admin = source.slice(adminStart, adminEnd);
+  if (!admin.includes("escapeTelegramHtml(text.trim().slice(0, 2000))")) {
+    throw new Error("Admin outbound message must escape user-visible content");
+  }
+});

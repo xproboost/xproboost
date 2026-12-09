@@ -1793,7 +1793,7 @@ async function runAdminOverview(interaction: any) {
       ])],
       components: [
         row(button("🔄 تحديث", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")),
-        row(button("🩺 تشخيص البوت", "xpb_admin_health"), button("🎫 إدارة التذاكر", "xpb_admin_channels")),
+        row(button("🩺 تشخيص البوت", "xpb_admin_health"), button("💬 أدوات القنوات", "xpb_admin_channels")),
         row(button("🎭 الرتب", "xpb_admin_roles"), button("👥 إدارة الأعضاء", "xpb_admin_moderation")),
         row(button("↩️ لوحة الإدارة", "xpb_admin"), button("🏠 الرئيسية", "xpb_home")),
       ],

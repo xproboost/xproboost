@@ -184,24 +184,49 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       ]}
     );
   } else if (userType === "marketer") {
+    const { data: linkedBotUser } = await supabase.from("bot_users")
+      .select("linked_auth_user_id")
+      .eq("id", botUserId)
+      .maybeSingle();
+    let isApprovedMarketer = false;
+    if (linkedBotUser?.linked_auth_user_id) {
+      const { data: marketerRole } = await supabase.from("user_roles")
+        .select("user_id")
+        .eq("user_id", linkedBotUser.linked_auth_user_id)
+        .eq("role", "marketer")
+        .maybeSingle();
+      isApprovedMarketer = Boolean(marketerRole);
+    }
+
     const code = `XP${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    await supabase.from("referral_codes").upsert({
+    const { error: referralCodeError } = await supabase.from("referral_codes").upsert({
       bot_user_id: botUserId,
       code,
       commission_rate: 5,
-      is_active: true,
+      is_active: isApprovedMarketer,
     }, { onConflict: "bot_user_id" });
+
+    if (referralCodeError) {
+      return editMsg(chatId, msgId, "⚠️ تعذر إعداد كود الإحالة. حاول لاحقًا أو تواصل مع الدعم.", backBtn("menu_main"));
+    }
+
+    const activationMessage = isApprovedMarketer
+      ? "✅ تم اعتماد دور المسوق وتفعيل كود الإحالة."
+      : "⏳ الكود غير مفعل حاليًا. اربط حساب الموقع وقدّم طلب اعتماد دور المسوق؛ لن تُحتسب أي عمولة قبل الاعتماد وتفعيل الكود من الإدارة.";
 
     await editMsg(
       chatId, msgId,
-      `📢 <b>مرحباً بك كمسوّق!</b>\n\n` +
-      `تم إنشاء كود الإحالة الخاص بك:\n` +
-      `📋 الكود: <code>${code}</code>\n` +
-      `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\n` +
-      `🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\n\n` +
-      `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
-      `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
-      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+      `📢 <b>مرحباً بك في مسار التسويق!</b>\\n\\n` +
+      `كود الإحالة: <code>${code}</code>\\n` +
+      `${activationMessage}\\n\\n` +
+      (isApprovedMarketer
+        ? `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\\n🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\\n\\n`
+        : "") +
+      `لربط حسابك، سجّل الدخول إلى الموقع ثم افتح إعدادات Telegram الآمنة:`,
+      { inline_keyboard: [
+        [inlineBtn("🔗 ربط حساب الموقع", "settings_link")],
+        [inlineBtn("🏠 القائمة الرئيسية", "menu_main")],
+      ]}
     );
   } else {
     // Client

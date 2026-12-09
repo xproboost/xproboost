@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(20);
+SELECT plan(21);
 
 DO $$
 BEGIN
@@ -49,6 +49,13 @@ BEGIN
 END;
 $$;
 
+SELECT throws_ok(
+  $INSERT INTO public.referral_codes (bot_user_id, code, commission_rate, is_active)
+    VALUES ('43100000-0000-4000-8000-000000000003', 'UNAPPROVED1', 5, true)$,
+  'P0001',
+  NULL,
+  'unlinked or unapproved Telegram user cannot activate a referral code'
+);
 SELECT ok(
   has_function_privilege('service_role', 'public.create_order_from_bot(uuid,uuid,numeric,jsonb,text,uuid,text,uuid)', 'EXECUTE'),
   'trusted Telegram service role can call the canonical order creation wrapper'

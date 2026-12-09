@@ -43,6 +43,8 @@ jobs:
 
       - name: Type-check Telegram bot
         run: deno check supabase/functions/telegram-bot/index.ts
+      - name: Test Telegram callback compatibility
+        run: deno test supabase/functions/telegram-bot/contract.test.ts
 
       - name: Type-check production Discord bot
         run: deno check supabase/functions/discord-bot/index.ts

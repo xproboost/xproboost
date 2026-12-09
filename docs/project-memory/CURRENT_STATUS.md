@@ -33,3 +33,12 @@ The existing project [Xpro BOOST — Unified Platform](https://linear.app/x-pro-
 - CI success does not prove Discord/Telegram interactions or end-to-end customer journeys work in production.
 - Context7 and Superpowers are available as assistant capabilities; neither replaces the repository memory files or evidence.
 - Update this document only with fresh, reproducible evidence and preserve historical failures.
+
+
+## Assistant-memory setup PR
+
+- [PR #90](https://github.com/xproboost/xproboost/pull/90) is open as Draft from `chore/project-memory-assistant-setup-20261210` to `main`; it is not merged.
+- Tracking issue: [XPR-9](https://linear.app/x-pro-boost/issue/XPR-9/tthbyt-thakrh-almshrwa-wmrajah-msaad-albrmjh-wci).
+- Branch comparison at PR creation: 10 commits ahead of main, 0 behind; 10 changed files scoped to assistant memory, CI, and CodeQL.
+- The validator was executed under Node.js 22 in a local harness: all six required files passed; the missing-file negative test failed as intended.
+- PR checks were started for Project Memory Validation, CodeQL Security Analysis (v4), and Dependency Security Audit. Their final status must be read from the live [PR checks](https://github.com/xproboost/xproboost/pull/90/checks); do not infer success from the in-progress snapshot.

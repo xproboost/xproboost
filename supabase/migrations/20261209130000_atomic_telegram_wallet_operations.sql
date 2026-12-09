@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.wallet_transactions (
   wallet_id uuid NOT NULL REFERENCES public.wallets(id) ON DELETE RESTRICT,
   bot_user_id uuid NOT NULL REFERENCES public.bot_users(id) ON DELETE RESTRICT,
   transaction_type text NOT NULL CHECK (
-    transaction_type IN ('wallet_debit', 'booster_credit', 'withdrawal_hold', 'wallet_refund')
+    transaction_type IN ('wallet_debit', 'booster_credit', 'withdrawal_hold', 'wallet_refund', 'withdrawal_settled', 'withdrawal_reversal')
   ),
   amount numeric(14,2) NOT NULL CHECK (amount > 0),
   balance_after numeric(14,2) NOT NULL CHECK (balance_after >= 0),

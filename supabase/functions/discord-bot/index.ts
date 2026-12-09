@@ -1211,29 +1211,79 @@ async function runServerOrganize(interaction: any, confirm = false) {
     };
     inspect(publicNames, publicCategory, "public");
     inspect(staffNames, staffCategory, "staff");
-    // Move game hubs only when they are already private and have no ambiguous duplicate identity.
+
+    const privateCategorySpecs = [
+      {
+        names: ["arabic-lounge-المجتمع-العربي", "english-lounge-المجتمع-الإنجليزي"],
+        category: "Language Hubs | أقسام اللغات",
+      },
+      {
+        names: ["booster-workbench-مساحة-المعززين", "seller-studio-استوديو-التجار",
+          "customer-lounge-مجتمع-العملاء", "marketer-hub-مركز-المسوقين", "partner-lounge-مجتمع-الشركاء"],
+        category: "Member Workspaces | مساحات الأعضاء",
+      },
+    ];
+    for (const spec of privateCategorySpecs) {
+      const targets = findLogicalDiscordResources(channels, spec.category, 4);
+      if (targets.length !== 1) {
+        skipped.push(spec.category + " — الفئة غير موجودة أو مكررة.");
+        continue;
+      }
+      const target = targets[0];
+      if (!everyoneCannotView(target, guildId) || !roleCanView(target, String(staffRole.id))) {
+        skipped.push(spec.category + " — صلاحيات الفئة لا تثبت أنها خاصة.");
+        continue;
+      }
+      for (const name of spec.names) {
+        const matches = findLogicalDiscordResources(channels, name, 0);
+        if (matches.length > 1) {
+          conflicts.push(name + " — IDs: " + matches.map((item: any) => String(item.id)).join(", "));
+          continue;
+        }
+        const channel = matches[0];
+        if (!channel) continue;
+        const privateForRole = everyoneCannotView(channel, guildId) &&
+          Array.isArray(channel.permission_overwrites) && channel.permission_overwrites.some((item: any) =>
+            String(item.id) !== guildId && hasPermissionBit(item.allow, VIEW_CHANNEL)
+          );
+        if (!privateForRole) {
+          skipped.push("#" + String(channel.name) + " — لم تثبت خصوصيته.");
+          continue;
+        }
+        if (String(channel.parent_id ?? "") === String(target.id)) {
+          already.push("#" + String(channel.name));
+          continue;
+        }
+        plan.push({ channel, target, label: "#" + String(channel.name) });
+      }
+    }
+
+    // Game hubs are grouped only when they are already private and unambiguous.
     const gameChannels = channels.filter((channel: any) =>
       Number(channel.type) === 0 && String(channel.name ?? "").startsWith("game-")
     );
     const gameCategories = findLogicalDiscordResources(channels, "Game Hubs | مجتمعات الألعاب", 4);
-    if (gameChannels.length && gameCategories.length === 1) {
+    if (gameChannels.length && gameCategories.length === 1 &&
+      everyoneCannotView(gameCategories[0], guildId) && roleCanView(gameCategories[0], String(staffRole.id))) {
       for (const channel of gameChannels) {
         const matches = findLogicalDiscordResources(channels, String(channel.name), 0);
         if (matches.length !== 1) continue;
         const explicitPrivate = everyoneCannotView(channel, guildId) &&
-          (Array.isArray(channel.permission_overwrites) && channel.permission_overwrites.some((item: any) =>
+          Array.isArray(channel.permission_overwrites) && channel.permission_overwrites.some((item: any) =>
             String(item.id) !== guildId && hasPermissionBit(item.allow, VIEW_CHANNEL)
-          ));
+          );
         if (!explicitPrivate) {
           skipped.push("#" + String(channel.name) + " — لم تثبت خصوصيته.");
           continue;
         }
-        if (String(channel.parent_id ?? "") !== String(gameCategories[0].id)) {
+        if (String(channel.parent_id ?? "") === String(gameCategories[0].id)) {
+          already.push("#" + String(channel.name));
+        } else {
           plan.push({ channel, target: gameCategories[0], label: "#" + String(channel.name) });
         }
       }
     } else if (gameChannels.length) {
-      skipped.push("قنوات الألعاب — فئة الألعاب غير موجودة أو مكررة.");
+      skipped.push("قنوات الألعاب — الفئة غير موجودة أو مكررة أو ليست خاصة.");
     }
     if (!confirm) {
       const preview = plan.slice(0, 20).map((item) => "• " + item.label + " ← " + String(item.target.name));

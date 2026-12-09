@@ -550,7 +550,7 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
     for (const suffixType of ["public", "private"]) {
       const prefix = spec.name + "-" + suffixType;
       if (name === prefix) return true;
-      if (name.startsWith(prefix + "-") && /^\\d+$/.test(name.slice(prefix.length + 1))) return true;
+      if (name.startsWith(prefix + "-") && /^\d+$/.test(name.slice(prefix.length + 1))) return true;
     }
     return false;
   };

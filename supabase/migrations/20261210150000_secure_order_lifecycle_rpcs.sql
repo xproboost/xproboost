@@ -15,8 +15,7 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION private.user_has_role(uuid, public.app_role) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.user_has_role(uuid, public.app_role) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION private.user_has_role(uuid, public.app_role) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION private.resolve_order_actor(_actor_bot_user_id uuid DEFAULT NULL)
 RETURNS TABLE(actor_user_id uuid, actor_bot_user_id uuid)
@@ -56,8 +55,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.resolve_order_actor(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.resolve_order_actor(uuid) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION private.resolve_order_actor(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.confirm_order_payment(
   _order_id uuid,

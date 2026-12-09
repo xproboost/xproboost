@@ -223,7 +223,7 @@ Deno.test("server setup reuses existing resources without renaming them", () => 
   }
   const role = source.slice(roleStart, categoryStart);
   const category = source.slice(categoryStart, source.indexOf("function hasPermissionBit", categoryStart));
-  const channel = source.slice(channelStart, source.indexOf("async function normalizeLegacyServerNames", channelStart));
+  const channel = source.slice(channelStart, source.indexOf("async function provisionServer", channelStart));
   const setup = source.slice(setupStart, onboardingStart);
   for (const [name, block] of [["role", role], ["category", category], ["channel", channel]] as const) {
     if (/discordApi\([^\n]*,\s*"PATCH"[^\n]*\{\s*name:/.test(block)) {

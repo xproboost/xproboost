@@ -79,7 +79,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
 SELECT set_config('app.order_completion_rpc', 'on', true);
 SELECT throws_ok(
-  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
+  $$UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$$,
   '42501',
   NULL,
   'authenticated users cannot spoof the internal completion GUC'

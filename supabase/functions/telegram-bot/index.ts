@@ -445,44 +445,54 @@ async function showReferralEarnings(chatId: number, msgId: number, botUserId: st
 }
 
 // ─── Services ──────────────────────────────────────────
-async function showGames(chatId: number, msgId: number, action: string) {
-  const { data: games } = await supabase
+async function showGames(chatId: number, msgId: number, action: string, requestedPage = 0) {
+  const { data: games, error } = await supabase
     .from("games").select("id, name").eq("is_active", true).order("name");
-
+  if (error) throw error;
   if (!games?.length) return editMsg(chatId, msgId, "❌ لا توجد ألعاب متاحة حالياً.", backBtn("menu_main"));
 
-  const kb = {
-    inline_keyboard: [
-      ...games.map(g => [inlineBtn(`🎮 ${g.name}`, `${action}_${g.id}`)]),
-      [inlineBtn("🔙 القائمة الرئيسية", "menu_main")],
-    ],
-  };
-  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>`, kb);
+  const pageSize = 8;
+  const totalPages = Math.ceil(games.length / pageSize);
+  const page = Math.max(0, Math.min(Number.isFinite(requestedPage) ? requestedPage : 0, totalPages - 1));
+  const pageGames = games.slice(page * pageSize, (page + 1) * pageSize);
+  const keyboard = pageGames.map(g => [inlineBtn(`🎮 ${g.name}`, `${action}_${g.id}`)]);
+  const navigation = [];
+  if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `svc_games_page_${action}_${page - 1}`));
+  if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `svc_games_page_${action}_${page + 1}`));
+  if (navigation.length) keyboard.push(navigation);
+  keyboard.push([inlineBtn("🔙 القائمة الرئيسية", "menu_main")]);
+  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>\nالصفحة ${page + 1} من ${totalPages}`, { inline_keyboard: keyboard });
 }
 
-async function showServices(chatId: number, msgId: number, gameId: string) {
-  const { data: services } = await supabase
+async function showServices(chatId: number, msgId: number, gameId: string, requestedPage = 0) {
+  const { data: services, error } = await supabase
     .from("services").select("id, name, base_price, pricing_type, unit_label, description")
     .eq("game_id", gameId).eq("is_active", true).order("sort_order");
-  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+  const { data: game, error: gameError } = await supabase.from("games").select("name").eq("id", gameId).eq("is_active", true).maybeSingle();
+  if (error || gameError) throw error || gameError;
+  if (!game) return editMsg(chatId, msgId, "❌ اللعبة غير متاحة حالياً.", backBtn("menu_services"));
+  if (!services?.length) return editMsg(chatId, msgId, `❌ لا توجد خدمات متاحة لـ ${game.name}.`, backBtn("menu_services"));
 
-  if (!services?.length) return editMsg(chatId, msgId, `❌ لا توجد خدمات متاحة لـ ${game?.name || "هذه اللعبة"}.`, backBtn("menu_services"));
-
-  let text = `<b>🎮 خدمات ${game?.name}:</b>\n\n`;
-  services.forEach((s, i) => {
-    text += `${i + 1}. <b>${s.name}</b>\n   💲 السعر: $${s.base_price}`;
+  const pageSize = 5;
+  const totalPages = Math.ceil(services.length / pageSize);
+  const page = Math.max(0, Math.min(Number.isFinite(requestedPage) ? requestedPage : 0, totalPages - 1));
+  const pageServices = services.slice(page * pageSize, (page + 1) * pageSize);
+  let text = `<b>🎮 خدمات ${game.name}:</b>\nالصفحة ${page + 1} من ${totalPages}\n\n`;
+  pageServices.forEach((s, i) => {
+    text += `${page * pageSize + i + 1}. <b>${s.name}</b>\n   💲 السعر: ${s.base_price}`;
     if (s.unit_label) text += ` / ${s.unit_label}`;
     text += `\n`;
-    if (s.description) text += `   📝 ${s.description}\n`;
+    if (s.description) text += `   📝 ${String(s.description).slice(0, 180)}\n`;
     text += `\n`;
   });
 
-  await editMsg(chatId, msgId, text, {
-    inline_keyboard: [
-      [inlineBtn("📦 طلب من هذه اللعبة", `game_order_${gameId}`)],
-      [inlineBtn("🔙 الألعاب", "menu_services"), inlineBtn("🏠 الرئيسية", "menu_main")],
-    ],
-  });
+  const keyboard = [[inlineBtn("📦 طلب من هذه اللعبة", `game_order_${gameId}`)]];
+  const navigation = [];
+  if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `svc_page_${gameId}_${page - 1}`));
+  if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `svc_page_${gameId}_${page + 1}`));
+  if (navigation.length) keyboard.push(navigation);
+  keyboard.push([inlineBtn("🔙 الألعاب", "menu_services"), inlineBtn("🏠 الرئيسية", "menu_main")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: keyboard });
 }
 
 // ─── Smart Quantity Config ──────────────────────────────
@@ -2273,21 +2283,37 @@ async function adminShowStats(chatId: number, msgId: number) {
 // ─── Help ──────────────────────────────────────────────
 function showHelp(chatId: number, msgId: number) {
   return editMsg(chatId, msgId,
-    `ℹ️ <b>المساعدة — XproBOOST</b>\n\n` +
-    `🎮 <b>الخدمات</b> — استعرض الألعاب والأسعار\n` +
-    `📦 <b>طلب جديد</b> — اختر لعبة وباقة واطلب\n` +
-    `📋 <b>طلباتي</b> — تتبع حالة طلباتك\n` +
-    `💰 <b>محفظتي</b> — إدارة الأرباح والسحب\n` +
-    `🏪 <b>سوق الحسابات</b> — بيع وشراء\n` +
-    `🏆 <b>المزادات</b> — مزايدة على طلبات VIP\n` +
-    `📢 <b>التسويق</b> — اكسب عمولة من الإحالات\n` +
-    `🎮 <b>ألعابي</b> (للمعززين) — اختر ألعابك\n` +
-    `⚖️ <b>النزاعات</b> — فتح ومتابعة النزاعات\n` +
-    `⚙️ <b>الإعدادات</b> — ربط الحساب والتحويل\n\n` +
+    `🛟 <b>مركز المساعدة — XproBOOST</b>\n\n` +
+    `اختر القسم المناسب للوصول إلى إرشادات مختصرة:\n\n` +
+    `📦 الطلبات والخدمات — تصفح الخدمات ومتابعة الطلبات.\n` +
+    `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\n` +
+    `🛡️ الأمان — حماية حسابك وبياناتك.\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
     `🌐 الموقع: xproboost.lovable.app`,
-    backBtn("menu_main")
+    { inline_keyboard: [
+      [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
+      [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
+      [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
+      [inlineBtn("🎫 الدعم الفني", "menu_chat")],
+      [inlineBtn("🏠 الرئيسية", "menu_main")]
+    ]}
   );
+}
+
+function showHelpTopic(chatId: number, msgId: number, topic: string) {
+  const topics: Record<string, { title: string; body: string }> = {
+    orders: { title: "📦 الطلبات والخدمات", body: "• تصفح الألعاب والخدمات من قائمة الخدمات والأسعار.\n• راجع تفاصيل الخدمة قبل المتابعة.\n• تابع حالة الطلب من «طلباتي».\n• لا ترسل كلمة المرور أو رموز التحقق داخل المحادثة." },
+    account: { title: "👤 الحساب والإعدادات", body: "• استخدم الإعدادات لمراجعة نوع حسابك وربط حساب الموقع.\n• استخدم حسابك الشخصي فقط.\n• لا تشارك رموز تسجيل الدخول أو بيانات الاسترداد." },
+    safety: { title: "🛡️ أمان الحساب", body: "• لا تشارك كلمة المرور أو رموز التحقق أو رموز الاسترداد.\n• لا تثق في روابط مجهولة تدّعي أنها دعم رسمي.\n• عند الشك، تواصل مع الدعم من داخل البوت." }
+  };
+  const item = topics[topic];
+  if (!item) return showHelp(chatId, msgId);
+  return editMsg(chatId, msgId, `<b>${item.title}</b>\n\n${item.body}`, {
+    inline_keyboard: [
+      [inlineBtn("↩️ مركز المساعدة", "menu_help")],
+      [inlineBtn("🎫 التواصل مع الدعم", "menu_chat"), inlineBtn("🏠 الرئيسية", "menu_main")]
+    ]
+  });
 }
 
 // ─── Submit Rating ─────────────────────────────────────
@@ -3365,6 +3391,17 @@ Deno.serve(async (req) => {
         );
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
+      else if (data.startsWith("svc_games_page_")) {
+        const match = data.match(/^svc_games_page_(svc_game|game_order)_(\\d+)$/);
+        if (match) await showGames(chatId, msgId, match[1], Number(match[2]));
+      }
+      else if (data.startsWith("svc_page_")) {
+        const value = data.slice("svc_page_".length);
+        const separator = value.lastIndexOf("_");
+        const gameId = value.slice(0, separator);
+        const page = Number(value.slice(separator + 1));
+        if (separator > 0 && Number.isInteger(page) && page >= 0 && page <= 100) await showServices(chatId, msgId, gameId, page);
+      }
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
       else if (data.startsWith("game_order_")) { console.log(`[CB] game_order_ detected, data=${data}`); await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
@@ -3592,6 +3629,7 @@ Deno.serve(async (req) => {
       else if (data.startsWith("dispute_order_")) { await startDisputeForOrder(chatId, msgId, data.replace("dispute_order_", ""), cbUser.id); }
 
       // ── Help ──
+      else if (data.startsWith("help_topic_")) { showHelpTopic(chatId, msgId, data.replace("help_topic_", "")); }
       else if (data === "menu_help") { showHelp(chatId, msgId); }
 
       // ── Booster Games ──

@@ -4,6 +4,7 @@ import {
   findLogicalDiscordResources,
   groupLogicalDiscordResources,
   normalizeDiscordResourceName,
+  normalizeDiscordRoleName,
 } from "./resource-identity.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
@@ -519,8 +520,8 @@ async function discordApi(path: string, method = "GET", body?: Record<string, un
   return await response.json();
 }
 async function ensureRole(guildId: string, roles: any[], baseName: string, color: number): Promise<{ id: string; name: string; created: boolean }> {
-  const key = normalizeDiscordResourceName(baseName);
-  const matches = roles.filter((role: any) => normalizeDiscordResourceName(role.name) === key);
+  const key = normalizeDiscordRoleName(baseName);
+  const matches = roles.filter((role: any) => normalizeDiscordRoleName(role.name) === key);
   if (matches.length > 1) {
     throw new Error("Role conflict: multiple roles match " + baseName + " (IDs: " +
       matches.map((role: any) => String(role.id)).join(", ") + "). Review /audit; no extra role was created.");
@@ -1090,7 +1091,7 @@ async function runServerAudit(interaction: any) {
     const roleGroups = new Map<string, any[]>();
     for (const role of roles) {
       if (String(role.id) === guildId) continue;
-      const key = normalizeDiscordResourceName(role.name);
+      const key = normalizeDiscordRoleName(role.name);
       if (!key) continue;
       const list = roleGroups.get(key) ?? [];
       list.push(role);
@@ -1479,7 +1480,7 @@ async function runBotHealthCheck(interaction: any) {
     const duplicateRoleGroups = new Map<string, any[]>();
     for (const role of roles) {
       if (String(role.id) === guildId) continue;
-      const key = normalizeDiscordResourceName(role.name);
+      const key = normalizeDiscordRoleName(role.name);
       if (!key) continue;
       const group = duplicateRoleGroups.get(key) ?? [];
       group.push(role);

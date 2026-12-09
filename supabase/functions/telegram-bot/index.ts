@@ -1566,6 +1566,7 @@ async function confirmBuyAccount(chatId: number, msgId: number, accountId: strin
   const { data: acc } = await supabase.from("marketplace_accounts")
     .select("title, price, games:game_id(name)").eq("id", accountId).eq("status", "approved").single();
   if (!acc) return editMsg(chatId, msgId, "❌ الحساب غير متاح.", backBtn("menu_marketplace"));
+  return editMsg(chatId, msgId, "⚠️ شراء الحسابات متوقف مؤقتًا حتى تفعيل حجز الضمان وتغيير حالة الحساب في معاملة ذرية واحدة. لم يتم خصم أو حجز أي مبلغ.", backBtn("menu_marketplace"));
 
   await editMsg(chatId, msgId,
     `⚠️ <b>تأكيد الشراء</b>\n\n🏪 ${acc.title}\n🎮 ${relationOne(acc.games)?.name}\n💲 $${acc.price}\n\nسيتم حجز المبلغ في نظام الضمان.\nهل تؤكد؟`,
@@ -1575,7 +1576,8 @@ async function confirmBuyAccount(chatId: number, msgId: number, accountId: strin
   );
 }
 
-async function executeBuyAccount(chatId: number, msgId: number, accountId: string, botUserId: string) {
+async function executeBuyAccount(chatId: number, msgId: number, _accountId: string, _botUserId: string) {
+  return editMsg(chatId, msgId, "⚠️ شراء الحسابات متوقف مؤقتًا حتى تفعيل معاملة ضمان ذرية. لم يتم إنشاء عملية شراء أو حجز أي مبلغ.", backBtn("menu_marketplace"));
   const { data: acc } = await supabase.from("marketplace_accounts")
     .select("title, price, seller_bot_user_id").eq("id", accountId).eq("status", "approved").single();
   if (!acc) return editMsg(chatId, msgId, "❌ الحساب غير متاح.", backBtn("menu_marketplace"));

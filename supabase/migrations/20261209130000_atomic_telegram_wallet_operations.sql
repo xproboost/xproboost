@@ -263,7 +263,7 @@ BEGIN
         monthly_xp = monthly_xp + 100,
         level = pg_catalog.floor((xp + 100)::numeric / 500)::integer + 1,
         badge = CASE
-          WHEN pg_catalog.floor((xp + 100)::numeric / 500)::integer + 1 >= 20 THEN 'diamond'
+          WHEN pg_catalog.floor((xp + 100)::numeric / 500)::integer + 1 >= 15 THEN 'diamond'
           WHEN pg_catalog.floor((xp + 100)::numeric / 500)::integer + 1 >= 10 THEN 'gold'
           WHEN pg_catalog.floor((xp + 100)::numeric / 500)::integer + 1 >= 5 THEN 'silver'
           ELSE 'bronze'
@@ -428,3 +428,142 @@ GRANT EXECUTE ON FUNCTION public.telegram_create_wallet_order(uuid, uuid, jsonb)
 GRANT EXECUTE ON FUNCTION public.telegram_complete_order(uuid, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.telegram_create_withdrawal(uuid, uuid, numeric, text, text, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.telegram_cancel_order(uuid, uuid) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.telegram_create_manual_order(
+  p_bot_user_id uuid,
+  p_idempotency_key uuid,
+  p_order_data jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_existing_id uuid;
+  v_order_id uuid;
+  v_bot_user public.bot_users%ROWTYPE;
+  v_price numeric(14,2);
+  v_referrer uuid;
+  v_referral_rate numeric(8,4);
+  v_referral_amount numeric(14,2);
+  v_coupon_code text;
+  v_coupon_id uuid;
+BEGIN
+  IF p_bot_user_id IS NULL OR p_idempotency_key IS NULL OR p_order_data IS NULL
+     OR pg_catalog.jsonb_typeof(p_order_data) <> 'object' THEN
+    RAISE EXCEPTION 'invalid_request';
+  END IF;
+  IF NULLIF(p_order_data->>'bot_user_id', '')::uuid IS DISTINCT FROM p_bot_user_id THEN
+    RAISE EXCEPTION 'order_owner_mismatch';
+  END IF;
+  v_price := NULLIF(p_order_data->>'final_price', '')::numeric;
+  IF v_price IS NULL OR v_price <= 0 OR v_price > 1000000 THEN
+    RAISE EXCEPTION 'invalid_order_price';
+  END IF;
+  IF NULLIF(p_order_data->>'package_id', '') IS NULL
+     OR COALESCE(p_order_data->>'status', '') <> 'pending_payment' THEN
+    RAISE EXCEPTION 'invalid_manual_order';
+  END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_idempotency_key::text, 0));
+  SELECT id INTO v_existing_id
+  FROM public.orders
+  WHERE telegram_idempotency_key = p_idempotency_key;
+  IF FOUND THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.orders
+      WHERE id = v_existing_id AND bot_user_id = p_bot_user_id AND paid_from_wallet = false
+    ) THEN
+      RAISE EXCEPTION 'idempotency_key_conflict';
+    END IF;
+    RETURN pg_catalog.jsonb_build_object('order_id', v_existing_id, 'replayed', true);
+  END IF;
+
+  SELECT * INTO v_bot_user
+  FROM public.bot_users
+  WHERE id = p_bot_user_id
+  FOR SHARE;
+  IF NOT FOUND OR v_bot_user.is_blocked THEN
+    RAISE EXCEPTION 'account_unavailable';
+  END IF;
+
+  IF NULLIF(p_order_data->>'payment_method_id', '') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.payment_methods
+    WHERE id = (p_order_data->>'payment_method_id')::uuid AND is_active = true
+  ) THEN
+    RAISE EXCEPTION 'payment_method_unavailable';
+  END IF;
+
+  v_coupon_code := NULLIF(p_order_data->>'coupon_code', '');
+  IF v_coupon_code IS NOT NULL THEN
+    UPDATE public.discount_coupons
+    SET used_count = used_count + 1
+    WHERE pg_catalog.upper(code) = pg_catalog.upper(v_coupon_code)
+      AND is_active = true
+      AND (expires_at IS NULL OR expires_at > pg_catalog.now())
+      AND (max_uses IS NULL OR used_count < max_uses)
+    RETURNING id INTO v_coupon_id;
+    IF v_coupon_id IS NULL THEN
+      RAISE EXCEPTION 'coupon_no_longer_available';
+    END IF;
+  END IF;
+
+  INSERT INTO public.orders (
+    bot_user_id, package_id, service_id, status, quantity, selected_modifiers,
+    base_amount, final_price, commission_rate, commission_amount, booster_profit,
+    estimated_hours, notes, coupon_code, coupon_discount, payment_method_id,
+    paid_from_wallet, telegram_idempotency_key, referred_by_bot_user_id
+  ) VALUES (
+    p_bot_user_id,
+    (p_order_data->>'package_id')::uuid,
+    NULLIF(p_order_data->>'service_id', '')::uuid,
+    'pending_payment',
+    COALESCE(NULLIF(p_order_data->>'quantity', '')::numeric, 1),
+    COALESCE(p_order_data->'selected_modifiers', '[]'::jsonb),
+    COALESCE(NULLIF(p_order_data->>'base_amount', '')::numeric, 0),
+    v_price,
+    COALESCE(NULLIF(p_order_data->>'commission_rate', '')::numeric, 15),
+    COALESCE(NULLIF(p_order_data->>'commission_amount', '')::numeric, 0),
+    COALESCE(NULLIF(p_order_data->>'booster_profit', '')::numeric, 0),
+    NULLIF(p_order_data->>'estimated_hours', '')::integer,
+    NULLIF(p_order_data->>'notes', ''),
+    v_coupon_code,
+    COALESCE(NULLIF(p_order_data->>'coupon_discount', '')::numeric, 0),
+    NULLIF(p_order_data->>'payment_method_id', '')::uuid,
+    false,
+    p_idempotency_key,
+    NULLIF(p_order_data->>'referred_by_bot_user_id', '')::uuid
+  )
+  RETURNING id INTO v_order_id;
+
+  SELECT r.referrer_bot_user_id INTO v_referrer
+  FROM public.referrals r
+  WHERE r.referred_bot_user_id = p_bot_user_id
+    AND r.referrer_bot_user_id IS DISTINCT FROM p_bot_user_id
+  LIMIT 1;
+
+  IF v_referrer IS NOT NULL THEN
+    SELECT commission_rate INTO v_referral_rate
+    FROM public.referral_codes
+    WHERE bot_user_id = v_referrer AND is_active = true
+    LIMIT 1;
+    v_referral_rate := COALESCE(v_referral_rate, 5);
+    IF v_referral_rate < 0 OR v_referral_rate > 100 THEN
+      RAISE EXCEPTION 'invalid_referral_rate';
+    END IF;
+    v_referral_amount := pg_catalog.round(v_price * v_referral_rate / 100.0, 2);
+    IF v_referral_amount > 0 THEN
+      INSERT INTO public.referral_earnings (
+        referrer_bot_user_id, order_id, amount, commission_rate, source_type
+      ) VALUES (v_referrer, v_order_id, v_referral_amount, v_referral_rate, 'order');
+    END IF;
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'replayed', false);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.telegram_create_manual_order(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.telegram_create_manual_order(uuid, uuid, jsonb) TO service_role;

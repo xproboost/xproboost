@@ -346,15 +346,18 @@ SET search_path = ''
 AS $$
 DECLARE
   v_actor_user_id uuid;
-  v_actor_bot_user_id uuid;
   v_order public.orders%ROWTYPE;
-  v_is_admin boolean;
 BEGIN
-  SELECT actor_user_id, actor_bot_user_id
-  INTO v_actor_user_id, v_actor_bot_user_id
+  SELECT actor_user_id INTO v_actor_user_id
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
-  v_is_admin := private.user_has_role(v_actor_user_id, 'admin'::public.app_role);
+  IF NOT private.user_has_role(v_actor_user_id, 'admin'::public.app_role) THEN
+    RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
+  END IF;
+
+  IF _reason IS NULL OR length(btrim(_reason)) < 5 OR length(_reason) > 500 THEN
+    RAISE EXCEPTION 'cancellation_reason_required';
+  END IF;
 
   SELECT * INTO v_order
   FROM public.orders
@@ -363,10 +366,6 @@ BEGIN
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'order_not_found';
-  END IF;
-
-  IF NOT v_is_admin AND v_order.bot_user_id <> v_actor_bot_user_id THEN
-    RAISE EXCEPTION 'order_owner_or_admin_required' USING ERRCODE = '42501';
   END IF;
 
   IF v_order.status = 'cancelled' THEN
@@ -380,7 +379,7 @@ BEGIN
   UPDATE public.orders
   SET status = 'cancelled',
       notes = NULLIF(
-        concat_ws(E'\n', NULLIF(notes, ''), CASE WHEN NULLIF(btrim(_reason), '') IS NULL THEN NULL ELSE 'إلغاء: ' || left(btrim(_reason), 500) END),
+        concat_ws(E'\\n', NULLIF(notes, ''), 'إلغاء إداري: ' || left(btrim(_reason), 500)),
         ''
       ),
       updated_at = now()

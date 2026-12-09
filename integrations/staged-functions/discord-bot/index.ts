@@ -330,6 +330,7 @@ function staffCategoryIsSafe(channel: any, guildId: string, staffRoleId: string)
   const onlyExpectedRoles = overwrites.every((item: any) => String(item.id) === guildId || String(item.id) === staffRoleId);
   return onlyExpectedRoles && everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId);
 }
+// Reuse channels only when their existing visibility matches the requested public/private scope.
 async function ensureChannel(guildId: string, channels: any[], spec: {
   name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[];
   privateForRoleId?: string; publicForEveryone?: boolean;

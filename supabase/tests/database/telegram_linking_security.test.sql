@@ -1,7 +1,7 @@
 -- One-time Telegram account linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
 
 DO $$
 BEGIN
@@ -19,6 +19,15 @@ BEGIN
     (910000101, 'telegram_link_a', 'Telegram Link A', 'client'),
     (910000102, 'telegram_link_b', 'Telegram Link B', 'client'),
     (910000103, 'telegram_link_c', 'Telegram Link C', 'client');
+
+  -- Simulate a website-created canonical identity before the Telegram account is linked.
+  INSERT INTO public.bot_users (id, linked_auth_user_id, first_name, user_type)
+  VALUES (
+    '33000000-0000-4000-8000-000000000001',
+    '32000000-0000-4000-8000-000000000001',
+    'Site Account A',
+    'client'
+  );
 END;
 $$;
 
@@ -66,6 +75,11 @@ SELECT is(
   (SELECT linked_auth_user_id FROM public.bot_users WHERE telegram_id = 910000101),
   '32000000-0000-4000-8000-000000000001'::uuid,
   'linked account is persisted on the central bot user record'
+);
+SELECT is(
+  (SELECT id FROM public.bot_users WHERE telegram_id = 910000101),
+  '33000000-0000-4000-8000-000000000001'::uuid,
+  'Telegram profile reuses the existing website identity instead of creating a duplicate'
 );
 SELECT is(
   public.consume_telegram_link_challenge(current_setting('xpro.telegram_token_a'), 910000101),

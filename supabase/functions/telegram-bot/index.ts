@@ -4061,7 +4061,7 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         const rest = data.replace("adm_assign_", "");
         const orderId = rest.slice(0, 36);
         const boosterId = rest.slice(37);
-        await adminConfirmAssign(chatId, msgId, orderId, boosterId);
+        await adminConfirmAssign(chatId, msgId, orderId, boosterId, cbUser.id);
       }
       else if (data.startsWith("adm_order_")) { await adminOrderDetail(chatId, msgId, data.replace("adm_order_", "")); }
       else if (data === "adm_users") { await adminShowUsers(chatId, msgId); }

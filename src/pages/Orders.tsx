@@ -15,10 +15,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
 type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
-type BotUserSummary = Pick<Database["public"]["Tables"]["bot_users"]["Row"], "id" | "telegram_id" | "username" | "first_name">;
+type BotUserSummary = Pick<Database["public"]["Tables"]["bot_users"]["Row"], "telegram_id" | "username" | "first_name">;
+type AssignedBoosterSummary = BotUserSummary & Pick<Database["public"]["Tables"]["bot_users"]["Row"], "id">;
 type OrderView = OrderRow & {
   bot_users: BotUserSummary | null;
-  assigned_booster: BotUserSummary | null;
+  assigned_booster: AssignedBoosterSummary | null;
   packages: { name: string; price: number; games: { name: string } | null } | null;
   payment_methods: { name_ar: string; icon: string | null } | null;
 };

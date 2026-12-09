@@ -326,6 +326,9 @@ const ClientOrder = () => {
                             setSelectedService(null);
                             setQuantity(1);
                             setSelectedModifiers([]);
+                            setCouponData(null);
+                            setCouponCode("");
+                            setCouponError("");
                           }}
                           className={cn(
                             "rounded-xl border p-4 text-center transition-all duration-200 hover:border-primary/50 hover:scale-[1.02]",
@@ -375,7 +378,11 @@ const ClientOrder = () => {
                               key={svc.id}
                               onClick={() => {
                                 setSelectedService(svc);
-                                setQuantity(getServiceMinQuantity(svc));\n                                setCouponData(null);\n                                setCouponCode(\"\");\n                                setCouponError(\"\");
+                                setQuantity(getServiceMinQuantity(svc));
+                                setSelectedModifiers([]);
+                                setCouponData(null);
+                                setCouponCode("");
+                                setCouponError("");
                               }}
                               className={cn(
                                 "w-full flex items-center justify-between rounded-lg border p-4 transition-all duration-200 text-right",

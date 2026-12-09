@@ -10,7 +10,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.97.0";
 import { defineTool } from "npm:@lovable.dev/mcp-js@3.6.2";
 import { z } from "npm:zod@^4.4.3";
 function supabaseForUser(ctx) {
-  return createClient("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
+  return createClient("https://c--5ee097a0-a1ca-46dc-a110-6e46bc64fe82-prod.lovable.cloud", "sb_publishable_gtgUQQ0q6gXpSihDl1_DfQ_1t2uwU9f", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -44,7 +44,7 @@ import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.97.0"
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@3.6.2";
 import { z as z2 } from "npm:zod@^4.4.3";
 function supabaseForUser2(ctx) {
-  return createClient2("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
+  return createClient2("https://c--5ee097a0-a1ca-46dc-a110-6e46bc64fe82-prod.lovable.cloud", "sb_publishable_gtgUQQ0q6gXpSihDl1_DfQ_1t2uwU9f", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -81,7 +81,7 @@ import { createClient as createClient3 } from "npm:@supabase/supabase-js@2.97.0"
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@3.6.2";
 import { z as z3 } from "npm:zod@^4.4.3";
 function supabaseForUser3(ctx) {
-  return createClient3("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
+  return createClient3("https://c--5ee097a0-a1ca-46dc-a110-6e46bc64fe82-prod.lovable.cloud", "sb_publishable_gtgUQQ0q6gXpSihDl1_DfQ_1t2uwU9f", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
@@ -115,7 +115,7 @@ var list_services_default = defineTool3({
 import { createClient as createClient4 } from "npm:@supabase/supabase-js@2.97.0";
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@3.6.2";
 function supabaseForUser4(ctx) {
-  return createClient4("https://epcohvyaqpooomyjxato.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwY29odnlhcXBvb29teWp4YXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDA4MzksImV4cCI6MjA4NzAxNjgzOX0.nj0iQbKkY4Sv_UXXYRGVp-eh4shaRMeOQZ-QRcFvBy8", {
+  return createClient4("https://c--5ee097a0-a1ca-46dc-a110-6e46bc64fe82-prod.lovable.cloud", "sb_publishable_gtgUQQ0q6gXpSihDl1_DfQ_1t2uwU9f", {
     global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });

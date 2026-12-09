@@ -378,3 +378,52 @@ Deno.test("Telegram callback handler safely rejects inline or malformed callback
   }
 });
 
+
+
+Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and reject stale assignment panels", () => {
+  const uuid = "00000000-0000-4000-8000-000000000000";
+  const assignmentCallback = "adm_as_" + uuid;
+  const statusCallback = "adm_os_" + uuid + "_p";
+  for (const callback of [assignmentCallback, statusCallback]) {
+    if (new TextEncoder().encode(callback).length > 64) {
+      throw new Error("Compact admin callback exceeds Telegram's 64-byte limit: " + callback);
+    }
+  }
+
+  const assignStart = source.indexOf("async function adminAssignBooster");
+  const assignEnd = source.indexOf("async function adminConfirmAssign", assignStart);
+  const builder = source.slice(assignStart, assignEnd);
+  for (const marker of [
+    "adminAssignOrderId: orderId",
+    "adminAssignMessageId: msgId",
+    "`adm_as_\u0024{b.id}`",
+  ]) {
+    if (!builder.includes(marker)) throw new Error("Admin assignment state binding is missing: " + marker);
+  }
+  if (builder.includes("`adm_assign_\u0024{orderId}_\u0024{b.id}`")) {
+    throw new Error("New assignment buttons must not embed two full UUIDs in callback_data");
+  }
+
+  const routeStart = source.indexOf('else if (data.startsWith("adm_as_"))');
+  const routeEnd = source.indexOf('else if (data.startsWith("adm_assign_"))', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  for (const marker of [
+    "pending?.adminAssignOrderId",
+    "pending?.adminAssignMessageId",
+    "pendingMessageId !== msgId",
+    "delete pending.adminAssignOrderId",
+    "await adminConfirmAssign(chatId, msgId, orderId, boosterId)",
+  ]) {
+    if (!route.includes(marker)) throw new Error("Admin assignment stale-button guard is missing: " + marker);
+  }
+
+  const statusBuilderStart = source.indexOf("const statusCodes: Record<string, string>");
+  const statusBuilderEnd = source.indexOf("\n  }", statusBuilderStart);
+  const statusBuilder = source.slice(statusBuilderStart, statusBuilderEnd);
+  for (const marker of ['new: "n"', 'in_progress: "p"', 'delivered: "d"', 'completed: "c"', 'cancelled: "x"']) {
+    if (!statusBuilder.includes(marker)) throw new Error("Compact order status code is missing: " + marker);
+  }
+  if (!source.includes('data.startsWith("adm_order_status_")')) {
+    throw new Error("Legacy order status callbacks must remain supported");
+  }
+});

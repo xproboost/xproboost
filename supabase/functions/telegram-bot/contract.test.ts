@@ -4,13 +4,13 @@ Deno.test("Telegram game catalog pagination buttons have matching callback route
   const checks = [
     ["game page callback prefix", /svc_games_page_\$\{action\}_/],
     ["game page route", /data\.startsWith\("svc_games_page_"\)/],
-    ["game page parser", /svc_games_page_\(svc_game\|game_order\)_\(\d\+\)/],
+    ["game page parser", source.includes(String.raw`svc_games_page_(svc_game|game_order)_(\d+)`)],
     ["service page callback prefix", /svc_page_\$\{gameId\}_/],
     ["service page route", /data\.startsWith\("svc_page_"\)/],
     ["service page parser", /lastIndexOf\("_"\)/],
   ] as const;
   for (const [label, pattern] of checks) {
-    if (!pattern.test(source)) throw new Error("Missing Telegram pagination contract: " + label);
+    if (typeof pattern === "boolean" ? !pattern : !pattern.test(source)) throw new Error("Missing Telegram pagination contract: " + label);
   }
 });
 

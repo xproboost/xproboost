@@ -1430,6 +1430,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_telegram_link_challenge: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

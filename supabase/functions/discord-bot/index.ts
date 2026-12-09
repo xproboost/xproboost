@@ -1816,6 +1816,7 @@ async function runChannelPermissionAction(interaction: any, lock: boolean) {
     const channelId = String(interaction.channel_id ?? "");
     if (!guildId || !channelId) throw new Error("Guild/channel context missing");
     const channel = await discordApi("/channels/" + channelId);
+    if (String(channel.guild_id ?? "") !== guildId) throw new Error("Channel does not belong to the interaction server");
     const current = (Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [])
       .find((overwrite: any) => String(overwrite.id) === guildId && Number(overwrite.type) === 0);
     const allow = BigInt(String(current?.allow ?? "0"));

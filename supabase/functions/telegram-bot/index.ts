@@ -1253,11 +1253,11 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
 
 // ─── Order Details ─────────────────────────────────────
 async function showOrderDetail(chatId: number, msgId: number, orderId: string, botUserId: string, userType: string) {
-  const isAdmin = await isAdminUser(botUserId);
+  const adminAccess = await isAdmin(botUserId);
   let orderQuery = supabase.from("orders")
     .select("*, packages(name, price, description, games:game_id(name)), assigned_booster:assigned_booster_id(first_name, username)")
     .eq("id", orderId);
-  if (!isAdmin) {
+  if (!adminAccess) {
     orderQuery = userType === "booster"
       ? orderQuery.eq("assigned_booster_id", botUserId)
       : orderQuery.eq("bot_user_id", botUserId);

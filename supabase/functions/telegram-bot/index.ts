@@ -216,11 +216,11 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 
     await editMsg(
       chatId, msgId,
-      `📢 <b>مرحباً بك في مسار التسويق!</b>\\n\\n` +
-      `كود الإحالة: <code>${code}</code>\\n` +
-      `${activationMessage}\\n\\n` +
+      `📢 <b>مرحباً بك في مسار التسويق!</b>\n\n` +
+      `كود الإحالة: <code>${code}</code>\n` +
+      `${activationMessage}\n\n` +
       (isApprovedMarketer
-        ? `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\\n🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\\n\\n`
+        ? `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\n🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\n\n`
         : "") +
       `لربط حسابك، سجّل الدخول إلى الموقع ثم افتح إعدادات Telegram الآمنة:`,
       { inline_keyboard: [
@@ -1078,15 +1078,15 @@ async function placeSmartOrder(
       .eq("is_active", true)
       .maybeSingle();
     if (pm) {
-      paymentText = `\\n\\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name)}</b>`;
-      if (pm.account_number) paymentText += `\\n🔢 رقم الحساب: <code>${escapeTelegramHtml(pm.account_number)}</code>`;
-      if (pm.account_name) paymentText += `\\n👤 اسم الحساب: ${escapeTelegramHtml(pm.account_name)}`;
-      if (pm.instructions) paymentText += `\\n📝 ${escapeTelegramHtml(pm.instructions)}`;
+      paymentText = `\n\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name)}</b>`;
+      if (pm.account_number) paymentText += `\n🔢 رقم الحساب: <code>${escapeTelegramHtml(pm.account_number)}</code>`;
+      if (pm.account_name) paymentText += `\n👤 اسم الحساب: ${escapeTelegramHtml(pm.account_name)}`;
+      if (pm.instructions) paymentText += `\n📝 ${escapeTelegramHtml(pm.instructions)}`;
     }
   }
 
   await send(chatId,
-    `✅ <b>تم إنشاء طلبك بنجاح!</b>\\n\\n🆔 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\\n🎮 اللعبة: ${escapeTelegramHtml(state.gameName || gameInfo?.name || gameId)}\\n🛠 الخدمة: ${escapeTelegramHtml(state.serviceName || serviceInfo?.name || serviceId)}\\n📦 الكمية: ${Number(state.quantity || 1)}\\n💰 المبلغ النهائي: <b>${fmtPrice(finalPrice)}</b>${paymentText}\\n\\n⏳ الحالة: في انتظار الدفع وإثباته. لن يظهر الطلب للمعززين حتى تؤكد الإدارة استلام المبلغ.`,
+    `✅ <b>تم إنشاء طلبك بنجاح!</b>\n\n🆔 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\n🎮 اللعبة: ${escapeTelegramHtml(state.gameName || gameInfo?.name || gameId)}\n🛠 الخدمة: ${escapeTelegramHtml(state.serviceName || serviceInfo?.name || serviceId)}\n📦 الكمية: ${Number(state.quantity || 1)}\n💰 المبلغ النهائي: <b>${fmtPrice(finalPrice)}</b>${paymentText}\n\n⏳ الحالة: في انتظار الدفع وإثباته. لن يظهر الطلب للمعززين حتى تؤكد الإدارة استلام المبلغ.`,
     { inline_keyboard: [
       [inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)],
       [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
@@ -1106,7 +1106,7 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   }
 
   return editMsg(chatId, msgId,
-    `💳 <b>إثبات الدفع مطلوب</b>\\n\\nالمبلغ: ${fmtPrice(+order.final_price)}\\n\\nإرسال إفادة الدفع وحدها لا ينشر الطلب. ارفع صورة الإيصال، وسيظل الطلب مخفيًا عن المعززين حتى مراجعة الإدارة.`,
+    `💳 <b>إثبات الدفع مطلوب</b>\n\nالمبلغ: ${fmtPrice(+order.final_price)}\n\nإرسال إفادة الدفع وحدها لا ينشر الطلب. ارفع صورة الإيصال، وسيظل الطلب مخفيًا عن المعززين حتى مراجعة الإدارة.`,
     { inline_keyboard: [
       [inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)],
       [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
@@ -1355,7 +1355,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
     btns.push([inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)]);
   }
   if (canClaim) {
-    text += "\\nℹ️ الطلب بانتظار تعيين الإدارة. القبول المباشر متوقف حتى تشغيل سوق العروض واختيار العميل.";
+    text += "\nℹ️ الطلب بانتظار تعيين الإدارة. القبول المباشر متوقف حتى تشغيل سوق العروض واختيار العميل.";
   }
   if (isAssignedBooster) {
     if (order.status === "in_progress") btns.push([inlineBtn("✅ تسليم الطلب", `order_deliver_${orderId}`)]);
@@ -2064,7 +2064,7 @@ async function adminChangeOrderStatus(
       .single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `✅ <b>تم تأكيد الدفع ونشر طلبك!</b>\\n\\n📦 ${relationOne(order.packages)?.name || "طلب"}\\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\\n\\nسيتم تعيين معزز مؤهل من الإدارة وإبلاغك ببدء التنفيذ.`
+        `✅ <b>تم تأكيد الدفع ونشر طلبك!</b>\n\n📦 ${relationOne(order.packages)?.name || "طلب"}\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n\nسيتم تعيين معزز مؤهل من الإدارة وإبلاغك ببدء التنفيذ.`
       );
     }
   }
@@ -2156,7 +2156,7 @@ async function adminConfirmAssign(
 
   if (booster?.telegram_id && order) {
     await send(booster.telegram_id,
-      `🎉 <b>تم تعيينك لطلب جديد!</b>\\n\\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\\n📦 ${relationOne(order.packages)?.name || "-"}\\n💰 المستحق المتوقع: ${fmtPrice(+order.booster_profit)}\\n\\nافتح طلباتي واضغط "بدء العمل" لتسجيل بداية التنفيذ.`,
+      `🎉 <b>تم تعيينك لطلب جديد!</b>\n\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n📦 ${relationOne(order.packages)?.name || "-"}\n💰 المستحق المتوقع: ${fmtPrice(+order.booster_profit)}\n\nافتح طلباتي واضغط "بدء العمل" لتسجيل بداية التنفيذ.`,
       { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
     );
   }
@@ -2165,7 +2165,7 @@ async function adminConfirmAssign(
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `🎯 <b>تم تعيين معزز موثق لطلبك!</b>\\n\\n📦 ${relationOne(order.packages)?.name || "طلب"}\\n\\nسيبدأ المعزز التنفيذ بعد تأكيد بدء العمل.`,
+        `🎯 <b>تم تعيين معزز موثق لطلبك!</b>\n\n📦 ${relationOne(order.packages)?.name || "طلب"}\n\nسيبدأ المعزز التنفيذ بعد تأكيد بدء العمل.`,
         { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
       );
     }
@@ -2314,7 +2314,7 @@ async function adminSendBroadcast(chatId: number, text: string) {
     try {
       const result = await send(
         u.telegram_id,
-        `📢 <b>إعلان:</b>\\n\\n${escapeTelegramHtml(broadcastText)}`
+        `📢 <b>إعلان:</b>\n\n${escapeTelegramHtml(broadcastText)}`
       );
       if (result?.ok === true) sent++;
     } catch (_) { /* failed delivery is not counted as sent */ }
@@ -2327,7 +2327,7 @@ async function adminSendBroadcast(chatId: number, text: string) {
   if (broadcastUpdateError) throw broadcastUpdateError;
 
   await send(chatId,
-    `📢 <b>اكتمل تنفيذ الإرسال الجماعي</b>\\n\\n✅ نجح: ${sent}\\n⚠️ لم يصل: ${users.length - sent}\\n👥 الإجمالي: ${users.length}`,
+    `📢 <b>اكتمل تنفيذ الإرسال الجماعي</b>\n\n✅ نجح: ${sent}\n⚠️ لم يصل: ${users.length - sent}\n👥 الإجمالي: ${users.length}`,
     { inline_keyboard: [[inlineBtn("🛡️ لوحة التحكم", "admin_panel")]] }
   );
 }

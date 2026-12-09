@@ -92,7 +92,7 @@ SELECT throws_ok(
       'forged.jpg', 'image/jpeg', 1000
     )
   $$,
-  '42501',
+  'P0001',
   NULL,
   'another applicant cannot attach evidence to someone else application'
 );

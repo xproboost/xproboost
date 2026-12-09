@@ -219,7 +219,7 @@ Deno.test("Discord API helper retries only explicit short rate limits", () => {
     "delayMs <= 5000",
     "await new Promise((resolve) => setTimeout(resolve, delayMs))",
     "attempt < maxRateLimitRetries",
-    "Never replay ambiguous network errors or 5xx writes",
+    "never replay ambiguous network errors or 5xx writes",
   ]) {
     if (!helper.includes(marker)) throw new Error("Discord API resilience contract missing: " + marker);
   }

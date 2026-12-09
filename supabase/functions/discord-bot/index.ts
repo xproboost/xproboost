@@ -1267,6 +1267,10 @@ async function runServerOrganize(interaction: any, confirm = false) {
       everyoneCannotView(gameCategories[0], guildId) && roleCanView(gameCategories[0], String(staffRole.id))) {
       for (const channel of gameChannels) {
         const matches = findLogicalDiscordResources(channels, String(channel.name), 0);
+        if (matches.length > 1) {
+          conflicts.push(String(channel.name) + " — IDs: " + matches.map((item: any) => String(item.id)).join(", "));
+          continue;
+        }
         if (matches.length !== 1) continue;
         const explicitPrivate = everyoneCannotView(channel, guildId) &&
           Array.isArray(channel.permission_overwrites) && channel.permission_overwrites.some((item: any) =>

@@ -22,6 +22,7 @@ Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The Discord function u
    - View Channels
    - Send Messages
    - Read Message History
+   - Manage Server (required to configure native Community Onboarding)
    - Manage Channels
    - Manage Roles
    - Moderate Members
@@ -58,6 +59,21 @@ The admin dashboard checks permissions again on every interaction:
 - Role controls: create the non-administrative `Xpro Community` role and assign/remove it for a selected member while preserving the member's other roles.
 - Publish the reusable public menu panel.
 - Member moderation: select a member, then choose 10-minute timeout, kick, or ban. Every moderation action requires a separate confirmation and the matching Discord permission.
+
+## Smart member onboarding
+
+When the server has Community enabled, the safe `/setup` flow configures Discord's native Community Onboarding. New members are asked to choose:
+- Their account type: customer, booster, seller, marketer, or partner.
+- Their preferred language: Arabic or English.
+- The games they want to follow or provide services for.
+
+The selected answers assign non-administrative roles and opt members into the corresponding language lounge and game channels. Game roles/channels are generated from active games in Supabase (up to the Discord prompt option limit). Members can revisit Discord's Channels & Roles area to change their selections. The `/preferences` command and the **تخصيص تجربتي / My Preferences** button show the member's currently assigned Xpro account, language, and game roles privately, then guide them to Discord's native Customize screen to update their choices. Main menu, help, catalog, game, and service screens use Arabic or English based on the member's assigned `Xpro • Arabic` / `Xpro • English` role. Channel names remain server-wide and are not translated per member.
+
+The `/workspace` command and **مساحة عملي / My Workspace** button open a personalized member dashboard. During setup, the bot provisions private role-specific workspaces for boosters, sellers, customers, marketers, and partners, and links each onboarding account choice to its matching channel. The workspace dashboard shows the member's available role channels and selected game spaces. These Discord spaces are community/support areas; order processing, seller listings, booster payouts, and referral accounting remain on the authenticated website and are not performed by this Discord panel.
+
+The setup adds five additional public starter channels so the onboarding configuration can meet Discord's minimum of seven default channels, including at least five where @everyone can view and send messages. Game and language channels are role-gated; they are not exposed to members who did not select them.
+
+Discord's native onboarding UI handles the join-time questions and channel selection. This HTTP interactions endpoint does not receive Gateway member-join events. Community must be enabled on the server, and the bot needs Manage Server plus Manage Roles and Manage Channels to configure onboarding. Channel names remain server-wide; the language choice controls access to language-specific areas, while bot message localization is a separate enhancement.
 
 ## Safe server setup
 

@@ -9,6 +9,7 @@ on:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
       - "integrations/staged-functions/discord-bot/**"
+      - "integrations/staged-functions/telegram-bot/**"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
   pull_request:
@@ -18,6 +19,7 @@ on:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
       - "integrations/staged-functions/discord-bot/**"
+      - "integrations/staged-functions/telegram-bot/**"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
 
@@ -49,3 +51,6 @@ jobs:
 
       - name: Type-check staged Discord bot
         run: deno check integrations/staged-functions/discord-bot/index.ts
+
+      - name: Type-check staged Telegram bot
+        run: deno check integrations/staged-functions/telegram-bot/index.ts

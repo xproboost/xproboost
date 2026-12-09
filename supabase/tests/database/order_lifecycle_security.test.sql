@@ -1,6 +1,6 @@
 -- Order lifecycle authorization and transition regression tests.
 BEGIN;
-SELECT plan(24);
+SELECT plan(26);
 
 DO $$
 BEGIN
@@ -131,10 +131,23 @@ SELECT is(
   'assignment does not start work automatically'
 );
 SELECT throws_ok(
-  $$SELECT public.admin_assign_order_booster('42400000-0000-4000-8000-000000000004', '42100000-0000-4000-8000-000000000004')$$,
+  $SELECT public.admin_assign_order_booster('42400000-0000-4000-8000-000000000004', '42100000-0000-4000-8000-000000000004')$,
   'P0001',
   NULL,
   'unverified booster cannot be assigned'
+);
+RESET ROLE;
+
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+SELECT lives_ok(
+  $SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000005', '42100000-0000-4000-8000-000000000001')$,
+  'Telegram service role can confirm payment using the linked admin bot identity'
+);
+SELECT is(
+  (SELECT status FROM public.orders WHERE id = '42400000-0000-4000-8000-000000000005'),
+  'new',
+  'Telegram admin confirmation uses the same canonical payment transition'
 );
 RESET ROLE;
 

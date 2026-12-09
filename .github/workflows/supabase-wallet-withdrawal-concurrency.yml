@@ -12,6 +12,10 @@ on:
       - "supabase/**"
       - ".github/workflows/supabase-wallet-withdrawal-concurrency.yml"
 
+concurrency:
+  group: supabase-local-db-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 

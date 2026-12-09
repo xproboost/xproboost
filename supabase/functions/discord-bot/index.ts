@@ -85,6 +85,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "help", description: "عرض المساعدة والدعم" },
     { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
     { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
+    { type: 1, name: "preferences", description: "عرض وتخصيص اللغة والألعاب ونوع العضوية" },
     { type: 1, name: "setup", description: "تهيئة سيرفر Xpro BOOST", default_member_permissions: "32" },
     { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
   ];
@@ -155,6 +156,7 @@ function mainMenu() {
     components: [
       row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
       row(button("🎫 فتح تذكرة دعم", "xpb_ticket", 3), button("🛠️ إدارة السيرفر", "xpb_admin")),
+      row(button("⚙️ تخصيص تجربتي", "xpb_preferences")),
       row(linkButton("🌐 فتح الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
@@ -170,6 +172,44 @@ function helpMenu() {
     allowed_mentions: { parse: [] },
   };
 }
+async function getPreferencesMessage(interaction: any) {
+  const guildId = String(interaction.guild_id ?? "");
+  const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
+  if (!isSnowflake(guildId) || !memberRoleIds.length) {
+    return { content: "افتح هذا القسم من داخل سيرفر Xpro BOOST بعد إكمال الانضمام.", flags: EPHEMERAL };
+  }
+  const roles = await discordApi("/guilds/" + guildId + "/roles");
+  const selected = roles.filter((role: any) => memberRoleIds.includes(String(role.id)) &&
+    (String(role.name).startsWith("Xpro • ") || String(role.name).startsWith("Game • ")));
+  const isEnglish = selected.some((role: any) => role.name === "Xpro • English");
+  const account = selected.find((role: any) => ["Xpro • Customer", "Xpro • Booster", "Xpro • Seller", "Xpro • Marketer", "Xpro • Partner"].includes(String(role.name)));
+  const language = isEnglish ? "English" : selected.some((role: any) => role.name === "Xpro • Arabic") ? "العربية" : (isEnglish ? "English" : "لم يتم الاختيار");
+  const games = selected.filter((role: any) => String(role.name).startsWith("Game • ")).map((role: any) => cleanText(String(role.name).slice(7), 60));
+  const accountLabels: Record<string, string> = {
+    "Xpro • Customer": "عميل / Customer",
+    "Xpro • Booster": "معزز / Booster",
+    "Xpro • Seller": "تاجر / Seller",
+    "Xpro • Marketer": "مسوق / Marketer",
+    "Xpro • Partner": "شريك / Partner",
+  };
+  const lines = [
+    isEnglish ? "Your current Xpro BOOST profile is shown below." : "دي إعدادات عضويتك الحالية في Xpro BOOST.",
+    "",
+    (isEnglish ? "**Account type:** " : "**نوع العضوية:** ") + (account ? (accountLabels[account.name] ?? account.name) : (isEnglish ? "Not selected" : "لم يتم الاختيار")),
+    (isEnglish ? "**Language:** " : "**اللغة:** ") + language,
+    (isEnglish ? "**Selected games:** " : "**الألعاب المختارة:** ") + (games.length ? games.join("، ") : (isEnglish ? "No games selected" : "لم تختر ألعاباً بعد")),
+    "",
+    isEnglish
+      ? "To change your choices, open this server's **Channels & Roles** tab, choose **Customize**, and update your answers. Discord will update the roles and game channels linked to your choices."
+      : "لتعديل اختياراتك: افتح تبويب **Channels & Roles** في السيرفر، ثم **Customize**، وغيّر إجاباتك. Discord سيحدّث الرتب وقنوات الألعاب المرتبطة باختياراتك.",
+  ];
+  return {
+    embeds: [visualCard(isEnglish ? "⚙️ YOUR XPRO PROFILE" : "⚙️ ملفك وإعداداتك", lines.join("\n"), 0x5865f2)],
+    components: [row(button(isEnglish ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), button(isEnglish ? "❓ Help" : "❓ المساعدة", "xpb_help"))],
+    allowed_mentions: { parse: [] },
+  };
+}
+
 function setupPreview() {
   return {
     embeds: [visualCard("🛠️ SERVER SETUP • PREVIEW", "سيتم إنشاء العناصر الناقصة فقط:\n\n• فئة عامة وقنوات المجتمع.\n• فئة خاصة للطاقم وقنواتها.\n• رتب Staff وSupport بدون صلاحيات إدارية.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي عنصر موجود. يلزم Manage Channels وManage Roles وView Channels وSend Messages وRead Message History للبوت.", 0xe67e22)],
@@ -1096,6 +1136,7 @@ Deno.serve(async (request: Request) => {
     if (interaction.type === 3) {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
+      if (customId === "xpb_preferences") return componentResponse(interaction, await getPreferencesMessage(interaction));
       if (customId === "xpb_home") return componentResponse(interaction, mainMenu());
       if (customId === "xpb_help") return componentResponse(interaction, helpMenu());
       if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage());
@@ -1223,6 +1264,7 @@ Deno.serve(async (request: Request) => {
     if (interaction.type !== 2 || !interaction.data?.name) return interactionMessage({ content: "نوع التفاعل غير مدعوم." });
     switch (interaction.data.name) {
       case "menu": return interactionMessage(mainMenu());
+      case "preferences": return interactionMessage(await getPreferencesMessage(interaction));
       case "help": return interactionMessage(helpMenu());
       case "catalog": return interactionMessage(await getCatalogMessage());
       case "setup":

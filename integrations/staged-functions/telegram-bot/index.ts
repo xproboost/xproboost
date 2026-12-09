@@ -461,7 +461,7 @@ async function showGames(chatId: number, msgId: number, action: string, requeste
   if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `svc_games_page_${action}_${page + 1}`));
   if (navigation.length) keyboard.push(navigation);
   keyboard.push([inlineBtn("🔙 القائمة الرئيسية", "menu_main")]);
-  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>\\nالصفحة ${page + 1} من ${totalPages}`, { inline_keyboard: keyboard });
+  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>\nالصفحة ${page + 1} من ${totalPages}`, { inline_keyboard: keyboard });
 }
 
 async function showServices(chatId: number, msgId: number, gameId: string, requestedPage = 0) {
@@ -477,13 +477,13 @@ async function showServices(chatId: number, msgId: number, gameId: string, reque
   const totalPages = Math.ceil(services.length / pageSize);
   const page = Math.max(0, Math.min(Number.isFinite(requestedPage) ? requestedPage : 0, totalPages - 1));
   const pageServices = services.slice(page * pageSize, (page + 1) * pageSize);
-  let text = `<b>🎮 خدمات ${game.name}:</b>\\nالصفحة ${page + 1} من ${totalPages}\\n\\n`;
+  let text = `<b>🎮 خدمات ${game.name}:</b>\nالصفحة ${page + 1} من ${totalPages}\n\n`;
   pageServices.forEach((s, i) => {
-    text += `${page * pageSize + i + 1}. <b>${s.name}</b>\\n   💲 السعر: $${s.base_price}`;
+    text += `${page * pageSize + i + 1}. <b>${s.name}</b>\n   💲 السعر: $${s.base_price}`;
     if (s.unit_label) text += ` / ${s.unit_label}`;
-    text += `\\n`;
-    if (s.description) text += `   📝 ${String(s.description).slice(0, 180)}\\n`;
-    text += `\\n`;
+    text += `\n`;
+    if (s.description) text += `   📝 ${String(s.description).slice(0, 180)}\n`;
+    text += `\n`;
   });
 
   const keyboard = [[inlineBtn("📦 طلب من هذه اللعبة", `game_order_${gameId}`)]];
@@ -2283,12 +2283,12 @@ async function adminShowStats(chatId: number, msgId: number) {
 // ─── Help ──────────────────────────────────────────────
 function showHelp(chatId: number, msgId: number) {
   return editMsg(chatId, msgId,
-    `🛟 <b>مركز المساعدة — XproBOOST</b>\\n\\n` +
-    `اختر القسم المناسب للوصول إلى إرشادات مختصرة:\\n\\n` +
-    `📦 الطلبات والخدمات — تصفح الخدمات ومتابعة الطلبات.\\n` +
-    `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\\n` +
-    `🛡️ الأمان — حماية حسابك وبياناتك.\\n\\n` +
-    `📞 الدعم: @XproBOOST_Support\\n` +
+    `🛟 <b>مركز المساعدة — XproBOOST</b>\n\n` +
+    `اختر القسم المناسب للوصول إلى إرشادات مختصرة:\n\n` +
+    `📦 الطلبات والخدمات — تصفح الخدمات ومتابعة الطلبات.\n` +
+    `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\n` +
+    `🛡️ الأمان — حماية حسابك وبياناتك.\n\n` +
+    `📞 الدعم: @XproBOOST_Support\n` +
     `🌐 الموقع: xproboost.lovable.app`,
     { inline_keyboard: [
       [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
@@ -2302,13 +2302,13 @@ function showHelp(chatId: number, msgId: number) {
 
 function showHelpTopic(chatId: number, msgId: number, topic: string) {
   const topics: Record<string, { title: string; body: string }> = {
-    orders: { title: "📦 الطلبات والخدمات", body: "• تصفح الألعاب والخدمات من قائمة الخدمات والأسعار.\\n• راجع تفاصيل الخدمة قبل المتابعة.\\n• تابع حالة الطلب من «طلباتي».\\n• لا ترسل كلمة المرور أو رموز التحقق داخل المحادثة." },
-    account: { title: "👤 الحساب والإعدادات", body: "• استخدم الإعدادات لمراجعة نوع حسابك وربط حساب الموقع.\\n• استخدم حسابك الشخصي فقط.\\n• لا تشارك رموز تسجيل الدخول أو بيانات الاسترداد." },
-    safety: { title: "🛡️ أمان الحساب", body: "• لا تشارك كلمة المرور أو رموز التحقق أو رموز الاسترداد.\\n• لا تثق في روابط مجهولة تدّعي أنها دعم رسمي.\\n• عند الشك، تواصل مع الدعم من داخل البوت." }
+    orders: { title: "📦 الطلبات والخدمات", body: "• تصفح الألعاب والخدمات من قائمة الخدمات والأسعار.\n• راجع تفاصيل الخدمة قبل المتابعة.\n• تابع حالة الطلب من «طلباتي».\n• لا ترسل كلمة المرور أو رموز التحقق داخل المحادثة." },
+    account: { title: "👤 الحساب والإعدادات", body: "• استخدم الإعدادات لمراجعة نوع حسابك وربط حساب الموقع.\n• استخدم حسابك الشخصي فقط.\n• لا تشارك رموز تسجيل الدخول أو بيانات الاسترداد." },
+    safety: { title: "🛡️ أمان الحساب", body: "• لا تشارك كلمة المرور أو رموز التحقق أو رموز الاسترداد.\n• لا تثق في روابط مجهولة تدّعي أنها دعم رسمي.\n• عند الشك، تواصل مع الدعم من داخل البوت." }
   };
   const item = topics[topic];
   if (!item) return showHelp(chatId, msgId);
-  return editMsg(chatId, msgId, `<b>${item.title}</b>\\n\\n${item.body}`, {
+  return editMsg(chatId, msgId, `<b>${item.title}</b>\n\n${item.body}`, {
     inline_keyboard: [
       [inlineBtn("↩️ مركز المساعدة", "menu_help")],
       [inlineBtn("🎫 التواصل مع الدعم", "menu_chat"), inlineBtn("🏠 الرئيسية", "menu_main")]
@@ -3392,7 +3392,7 @@ Deno.serve(async (req) => {
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
       else if (data.startsWith("svc_games_page_")) {
-        const match = data.match(/^svc_games_page_(svc_game|game_order)_(\\d+)$/);
+        const match = data.match(/^svc_games_page_(svc_game|game_order)_(\d+)$/);
         if (match) await showGames(chatId, msgId, match[1], Number(match[2]));
       }
       else if (data.startsWith("svc_page_")) {

@@ -853,6 +853,16 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       channel.type === 4 && channel.name === gameCategoryName && staffRoleId &&
       everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId)
     );
+    const legacyGameCategory = channels.find((channel: any) =>
+      channel.type === 4 && channel.name === "Game Hubs"
+    );
+    if (!gameCategory && legacyGameCategory &&
+      !channels.some((channel: any) => channel.id !== legacyGameCategory.id && channel.type === 4 && channel.name === gameCategoryName)) {
+      const renamed = await discordApi("/channels/" + legacyGameCategory.id, "PATCH", { name: gameCategoryName });
+      legacyGameCategory.name = String(renamed.name ?? gameCategoryName);
+      gameCategory = legacyGameCategory;
+      existing.push("تم تحديث اسم فئة الألعاب " + gameCategoryName);
+    }
     if (!gameCategory) {
       gameCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", {
         name: gameCategoryName,

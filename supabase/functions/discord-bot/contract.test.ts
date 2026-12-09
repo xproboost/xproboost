@@ -237,7 +237,7 @@ Deno.test("server setup reuses existing resources without renaming them", () => 
 
 Deno.test("server setup status messages accurately describe non-destructive behavior", () => {
   const start = source.indexOf("async function runServerSetup");
-  const end = source.indexOf("\\nfunction interactionMessage", start);
+  const end = source.indexOf("\nfunction interactionMessage", start);
   if (start < 0 || end < 0) throw new Error("Server setup handler not found");
   const handler = source.slice(start, end);
   if (!handler.includes("دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها")) {

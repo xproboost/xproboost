@@ -1990,6 +1990,7 @@ async function getTicketAccess(interaction: any) {
     discordApi("/channels/" + channelId),
     discordApi("/guilds/" + guildId + "/roles"),
   ]);
+  if (String(channel.guild_id ?? "") !== guildId) throw new Error("Ticket channel does not belong to the interaction server");
   const topic = String(channel.topic ?? "");
   const match = topic.match(/^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/);
   if (!match) throw new Error("This channel is not an Xpro BOOST support ticket");

@@ -1,13 +1,20 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, x-signature-ed25519, x-signature-timestamp",
   "Content-Type": "application/json",
 };
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: corsHeaders });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
+const EPHEMERAL = 64;
+const SITE_URL = "https://xproboost.vercel.app";
+const DISCORD_API = "https://discord.com/api/v10";
+const VIEW_CHANNEL = "1024";
+const SEND_MESSAGES = "2048";
+const READ_MESSAGE_HISTORY = "65536";
+const STAFF_CHANNEL_PERMISSIONS = "68608";
 
 function fromHex(value: string): Uint8Array | null {
   if (!/^[0-9a-f]+$/i.test(value) || value.length % 2 !== 0) return null;
@@ -15,55 +22,859 @@ function fromHex(value: string): Uint8Array | null {
   for (let i = 0; i < bytes.length; i++) bytes[i] = Number.parseInt(value.slice(i * 2, i * 2 + 2), 16);
   return bytes;
 }
-
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
 async function verifyDiscordRequest(request: Request, rawBody: string): Promise<boolean> {
   const publicKey = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
   const signature = request.headers.get("x-signature-ed25519") ?? "";
   const timestamp = request.headers.get("x-signature-timestamp") ?? "";
+  const seconds = Number(timestamp);
+  if (!/^\d{1,12}$/.test(timestamp) || !Number.isSafeInteger(seconds) || Math.abs(Date.now() / 1000 - seconds) > 300) return false;
   const keyBytes = fromHex(publicKey);
   const signatureBytes = fromHex(signature);
-  if (!keyBytes || keyBytes.length !== 32 || !signatureBytes || signatureBytes.length !== 64 || !timestamp) return false;
-
+  if (!keyBytes || keyBytes.length !== 32 || !signatureBytes || signatureBytes.length !== 64) return false;
   try {
-    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, ["verify"]);
+    const key = await crypto.subtle.importKey("raw", toArrayBuffer(keyBytes), { name: "Ed25519" }, false, ["verify"]);
     const message = new TextEncoder().encode(timestamp + rawBody);
-    return await crypto.subtle.verify({ name: "Ed25519" }, key, signatureBytes, message);
-  } catch (error) {
-    console.error("Discord signature verification failed:", error);
+    return await crypto.subtle.verify({ name: "Ed25519" }, key, toArrayBuffer(signatureBytes), toArrayBuffer(message));
+  } catch {
+    console.warn("Discord request signature verification failed.");
     return false;
   }
 }
 
-async function getCatalogSummary() {
+type DiscordCommand = {
+  type?: number;
+  name: string;
+  description?: string;
+  name_localizations?: Record<string, string> | null;
+  description_localizations?: Record<string, string> | null;
+  options?: unknown[];
+  default_member_permissions?: string | null;
+  dm_permission?: boolean;
+  contexts?: number[];
+  integration_types?: number[];
+  nsfw?: boolean;
+};
+function toCommandDefinition(command: Record<string, unknown>): DiscordCommand {
+  const allowed = [
+    "type", "name", "description", "name_localizations", "description_localizations",
+    "options", "default_member_permissions", "dm_permission", "contexts", "integration_types", "nsfw",
+  ];
+  const definition: Record<string, unknown> = {};
+  for (const key of allowed) if (key in command) definition[key] = command[key];
+  return definition as DiscordCommand;
+}
+async function syncDiscordCommands(): Promise<void> {
+  const applicationId = Deno.env.get("DISCORD_APPLICATION_ID") ?? "";
+  const botToken = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+  if (!applicationId || !botToken) {
+    console.warn("Discord command registration skipped: required application configuration is missing.");
+    return;
+  }
+  const endpoint = DISCORD_API + "/applications/" + applicationId + "/commands";
+  const headers = { Authorization: "Bot " + botToken, "Content-Type": "application/json" };
+  const currentResponse = await fetch(endpoint, { headers });
+  if (!currentResponse.ok) throw new Error("Discord command list failed (" + currentResponse.status + ")");
+  const current = await currentResponse.json() as Record<string, unknown>[];
+  const commands = current.map(toCommandDefinition);
+  const required: DiscordCommand[] = [
+    { type: 1, name: "help", description: "عرض المساعدة والدعم" },
+    { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
+    { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
+    { type: 1, name: "setup", description: "تهيئة سيرفر Xpro BOOST", default_member_permissions: "32" },
+    { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
+  ];
+  let changed = false;
+  for (const command of required) {
+    if (!commands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
+      commands.push(command);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  const response = await fetch(endpoint, { method: "PUT", headers, body: JSON.stringify(commands) });
+  if (!response.ok) throw new Error("Discord command registration failed (" + response.status + ")");
+  console.info("Discord commands synchronized; existing global commands preserved.");
+}
+void syncDiscordCommands().catch(() => console.error("Discord command synchronization failed."));
+
+type Button = { type: 2; style: number; label: string; custom_id?: string; url?: string };
+type SelectOption = { label: string; value: string; description?: string };
+type SelectMenu = { type: 3; custom_id: string; placeholder: string; min_values: number; max_values: number; options: SelectOption[] };
+type UserSelectMenu = { type: 5; custom_id: string; placeholder: string; min_values: number; max_values: number };
+type Component = Button | SelectMenu | UserSelectMenu;
+type ActionRow = { type: 1; components: Component[] };
+const button = (label: string, customId: string, style = 2): Button => ({ type: 2, style, label, custom_id: customId });
+const linkButton = (label: string, url: string): Button => ({ type: 2, style: 5, label, url });
+const selectMenu = (customId: string, placeholder: string, options: SelectOption[]): SelectMenu => ({
+  type: 3, custom_id: customId, placeholder, min_values: 1, max_values: 1, options: options.slice(0, 25),
+});
+const userSelectMenu = (customId: string, placeholder: string): UserSelectMenu => ({
+  type: 5, custom_id: customId, placeholder, min_values: 1, max_values: 1,
+});
+const row = (...components: Component[]): ActionRow => ({ type: 1, components });
+const cleanText = (value: unknown, max = 90): string =>
+  String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, max) || "—";
+const usd = (value: unknown): string => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? "$" + amount.toFixed(2) + " USD" : "السعر عند الطلب";
+};
+function hasServerManagementPermission(interaction: any): boolean {
+  const raw = interaction.member?.permissions;
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return false;
+  const permissions = BigInt(raw);
+  return (permissions & 8n) === 8n || (permissions & 32n) === 32n;
+}
+
+function visualCard(title: string, description: string, color = 0x6d5dfc, fields: Array<{ name: string; value: string; inline?: boolean }> = []): { title: string; description: string; color: number; fields: Array<{ name: string; value: string; inline?: boolean }>; footer: { text: string }; image?: { url: string } } {
+  return {
+    title,
+    description,
+    color,
+    fields,
+    footer: { text: "XPRO BOOST • PREMIUM GAMING EXPERIENCE" },
+  };
+}
+function safeHttpsUrl(value: unknown): string | null {
+  try {
+    const parsed = new URL(String(value ?? ""));
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch { return null; }
+}
+function mainMenu() {
+  return {
+    embeds: [visualCard("✦ XPRO BOOST • COMMAND CENTER", "منصة الألعاب والخدمات في مكان واحد. اختار وجهتك من الأزرار بالأسفل واستمتع بتجربة سهلة وسريعة.", 0x6d5dfc, [
+      { name: "🎮 GAME HUB", value: "تصفح الألعاب والخدمات والأسعار.", inline: true },
+      { name: "🎫 SUPPORT", value: "افتح تذكرة دعم خاصة.", inline: true },
+      { name: "🛡️ SERVER", value: "لوحة الإدارة تظهر للمشرفين فقط عند فتحها.", inline: true },
+    ])],
+    components: [
+      row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
+      row(button("🎫 فتح تذكرة دعم", "xpb_ticket", 3), button("🛠️ إدارة السيرفر", "xpb_admin")),
+      row(linkButton("🌐 فتح الموقع", SITE_URL)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function helpMenu() {
+  return {
+    embeds: [visualCard("🛟 SUPPORT CENTER", "كل شيء واضح من هنا:\n\n• تصفح الألعاب والخدمات من الكتالوج.\n• الأسعار الأساسية معروضة بالدولار كما هي مسجلة في النظام.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nتحتاج مساعدة من الفريق؟ افتح تذكرة خاصة من الزر بالأسفل.", 0x16a085)],
+    components: [
+      row(button("🎮 عرض الكتالوج", "xpb_catalog", 1), button("🎫 تذكرة دعم", "xpb_ticket", 3)),
+      row(button("🏠 القائمة الرئيسية", "xpb_home"), linkButton("🌐 الموقع", SITE_URL)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function setupPreview() {
+  return {
+    embeds: [visualCard("🛠️ SERVER SETUP • PREVIEW", "سيتم إنشاء العناصر الناقصة فقط:\n\n• فئة عامة وقنوات المجتمع.\n• فئة خاصة للطاقم وقنواتها.\n• رتب Staff وSupport بدون صلاحيات إدارية.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي عنصر موجود. يلزم Manage Channels وManage Roles وView Channels وSend Messages للبوت.", 0xe67e22)],
+    components: [row(button("✅ تأكيد إعداد السيرفر", "xpb_setup_confirm", 3), button("إلغاء", "xpb_setup_cancel", 4))],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function getSupabase() {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!url || !anonKey) throw new Error("Supabase public configuration is missing");
-  const supabase = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-
-  const [{ data: games, error: gamesError }, { data: services, error: servicesError }] = await Promise.all([
-    supabase.from("games").select("name").eq("is_active", true).order("name").limit(25),
-    supabase.from("services").select("name, base_price, pricing_type, games(name)").eq("is_active", true).order("sort_order").limit(25),
+  return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+async function getCatalogMessage() {
+  const supabase = await getSupabase();
+  const { data: games, error } = await supabase.from("games").select("id, name, description")
+    .eq("is_active", true).order("name").limit(25);
+  if (error) throw error;
+  const options = (games ?? []).map((game: any) => ({
+    label: cleanText(game.name, 100),
+    value: String(game.id),
+    description: cleanText(game.description || "عرض الخدمات المتاحة لهذه اللعبة", 100),
+  }));
+  const components: ActionRow[] = [];
+  if (options.length) components.push(row(selectMenu("xpb_game_select", "اختر لعبة لعرض خدماتها", options)));
+  components.push(row(button("❓ المساعدة", "xpb_help"), button("🏠 الرئيسية", "xpb_home")));
+  return {
+    embeds: [visualCard("🛍️ GAME CATALOG", options.length
+      ? "اختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل."
+      : "لا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً.", 0x8e44ad)],
+    components,
+    allowed_mentions: { parse: [] },
+  };
+}
+async function getGameMessage(gameId: string) {
+  const supabase = await getSupabase();
+  const [{ data: game, error: gameError }, { data: services, error: servicesError }] = await Promise.all([
+    supabase.from("games").select("id, name, description, image_url, banner_url").eq("id", gameId).eq("is_active", true).maybeSingle(),
+    supabase.from("services").select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label")
+      .eq("game_id", gameId).eq("is_active", true).order("sort_order").limit(25),
   ]);
-  if (gamesError) throw gamesError;
+  if (gameError) throw gameError;
   if (servicesError) throw servicesError;
+  if (!game) return {
+    content: "اللعبة غير متاحة حالياً أو تم إيقافها.",
+    components: [row(button("↩️ رجوع للكتالوج", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+    allowed_mentions: { parse: [] },
+  };
+  const options = (services ?? []).map((service: any) => ({
+    label: cleanText(service.name, 100),
+    value: String(service.id),
+    description: cleanText(usd(service.base_price) + " • " + (service.pricing_type === "fixed" ? "سعر ثابت" : service.unit_label || "حسب الكمية"), 100),
+  }));
+  const components: ActionRow[] = [];
+  if (options.length) components.push(row(selectMenu("xpb_service_select", "اختر الخدمة لعرض التفاصيل", options)));
+  components.push(row(button("↩️ كل الألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")));
+  const gameEmbed = visualCard("🎮 " + cleanText(game.name, 100),
+    (game.description ? cleanText(game.description, 700) + "\n\n" : "") +
+    (options.length ? "الخدمات المتاحة: اختر خدمة من القائمة لعرض تفاصيلها." : "لا توجد خدمات نشطة لهذه اللعبة حالياً."),
+    0x2980b9);
+  const imageUrl = safeHttpsUrl(game.banner_url || game.image_url);
+  if (imageUrl) gameEmbed.image = { url: imageUrl };
+  return {
+    embeds: [gameEmbed],
+    components,
+    allowed_mentions: { parse: [] },
+  };
+}
+async function getServiceMessage(serviceId: string) {
+  const supabase = await getSupabase();
+  const { data: service, error } = await supabase.from("services")
+    .select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label, games(name)")
+    .eq("id", serviceId).eq("is_active", true).maybeSingle();
+  if (error) throw error;
+  if (!service) return {
+    content: "الخدمة غير متاحة حالياً أو تم إيقافها.",
+    components: [row(button("↩️ رجوع للكتالوج", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+    allowed_mentions: { parse: [] },
+  };
+  const pricingType = service.pricing_type === "fixed"
+    ? "سعر ثابت"
+    : service.pricing_type === "perUnit"
+      ? "السعر لكل " + cleanText(service.unit_label, 40)
+      : "سعر حسب النطاق";
+  const rangeText = service.pricing_type === "range" && service.min_price != null && service.max_price != null
+    ? "\nالنطاق: " + usd(service.min_price) + " إلى " + usd(service.max_price)
+    : "";
+  const relatedGame = Array.isArray(service.games) ? service.games[0] : service.games;
+  const content = "📦 **" + cleanText(service.name, 100) + "**\n" +
+    (relatedGame?.name ? "اللعبة: " + cleanText(relatedGame.name, 80) + "\n" : "") +
+    (service.description ? cleanText(service.description, 700) + "\n" : "") +
+    "\n**السعر الأساسي:** " + usd(service.base_price) +
+    "\n**نظام التسعير:** " + pricingType + rangeText +
+    "\n\nلإتمام الطلب، افتح الموقع وسجّل الدخول إلى حسابك.";
+  return {
+    embeds: [visualCard("📦 " + cleanText(service.name, 100), content.slice(0, 1850), 0x16a085)],
+    components: [
+      row(button("↩️ العودة للألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")),
+      row(linkButton("🛒 اطلب من الموقع", SITE_URL)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
 
-  const gameLines = (games ?? []).map((game) => `• ${game.name}`);
-  const serviceLines = (services ?? []).map((service: any) =>
-    `• ${service.games?.name ?? "لعبة"} — ${service.name}: ${Number(service.base_price).toFixed(2)} USD`
+async function discordApi(path: string, method = "GET", body?: Record<string, unknown>): Promise<any> {
+  const token = Deno.env.get("DISCORD_BOT_TOKEN");
+  if (!token) throw new Error("Discord bot token is not configured");
+  const response = await fetch(DISCORD_API + path, {
+    method,
+    headers: { Authorization: "Bot " + token, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error("Discord server setup request failed (" + response.status + ")");
+  if (response.status === 204) return null;
+  return await response.json();
+}
+async function ensureRole(guildId: string, roles: any[], baseName: string, color: number): Promise<{ id: string; name: string; created: boolean }> {
+  const safeExisting = roles.find((role) => role.name === baseName && String(role.permissions ?? "0") === "0");
+  if (safeExisting) return { id: String(safeExisting.id), name: baseName, created: false };
+  let name = baseName;
+  let suffix = 1;
+  while (roles.some((role) => role.name === name)) {
+    suffix += 1;
+    name = baseName + " Team " + suffix;
+  }
+  const created = await discordApi("/guilds/" + guildId + "/roles", "POST", {
+    name, color, hoist: true, mentionable: false, permissions: "0",
+  });
+  roles.push(created);
+  return { id: String(created.id), name, created: true };
+}
+function hasPermissionBit(value: unknown, bit: string): boolean {
+  try { return (BigInt(String(value ?? "0")) & BigInt(bit)) !== 0n; } catch { return false; }
+}
+function everyoneCannotView(channel: any, guildId: string): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  return overwrites.some((item: any) => String(item.id) === guildId && hasPermissionBit(item.deny, VIEW_CHANNEL));
+}
+function everyoneCanUsePublicCategory(channel: any, guildId: string, everyonePermissions: unknown): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  const everyone = overwrites.find((item: any) => String(item.id) === guildId && Number(item.type) === 0);
+  const baseView = hasPermissionBit(everyonePermissions, VIEW_CHANNEL);
+  const baseSend = hasPermissionBit(everyonePermissions, SEND_MESSAGES);
+  const canView = everyone
+    ? (baseView && !hasPermissionBit(everyone.deny, VIEW_CHANNEL)) || hasPermissionBit(everyone.allow, VIEW_CHANNEL)
+    : baseView;
+  const canSend = everyone
+    ? (baseSend && !hasPermissionBit(everyone.deny, SEND_MESSAGES)) || hasPermissionBit(everyone.allow, SEND_MESSAGES)
+    : baseSend;
+  return canView && canSend;
+}
+function everyoneCanViewChannel(channel: any, guildId: string, everyonePermissions: unknown): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  const everyone = overwrites.find((item: any) => String(item.id) === guildId && Number(item.type) === 0);
+  const baseView = hasPermissionBit(everyonePermissions, VIEW_CHANNEL);
+  if (!everyone) return baseView;
+  return (baseView && !hasPermissionBit(everyone.deny, VIEW_CHANNEL)) || hasPermissionBit(everyone.allow, VIEW_CHANNEL);
+}
+function roleCanView(channel: any, roleId: string): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  return overwrites.some((item: any) => String(item.id) === roleId && hasPermissionBit(item.allow, VIEW_CHANNEL));
+}
+function staffCategoryIsSafe(channel: any, guildId: string, staffRoleId: string): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  const onlyExpectedRoles = overwrites.every((item: any) => String(item.id) === guildId || String(item.id) === staffRoleId);
+  return onlyExpectedRoles && everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId);
+}
+// Reuse channels only when their existing visibility matches the requested public/private scope.
+async function ensureChannel(guildId: string, channels: any[], spec: {
+  name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[];
+  privateForRoleId?: string; publicForEveryone?: boolean; everyonePermissions?: unknown;
+}): Promise<{ created: boolean; name: string }> {
+  const existing = channels.find((channel) =>
+    channel.name === spec.name && channel.type === spec.type &&
+    String(channel.parent_id ?? "") === String(spec.parent_id ?? "")
   );
-  return [
-    "**الألعاب المتاحة**",
-    gameLines.length ? gameLines.join("\n") : "لا توجد ألعاب نشطة حاليًا.",
-    "",
-    "**الخدمات والأسعار**",
-    serviceLines.length ? serviceLines.join("\n") : "قائمة الخدمات والأسعار قيد الإعداد.",
-  ].join("\n");
+  if (existing) {
+    if (spec.privateForRoleId) {
+      const inheritsPrivateCategory = !Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0;
+      const privateOverwrites = Array.isArray(existing.permission_overwrites) ? existing.permission_overwrites : [];
+      const onlyExpectedRoles = privateOverwrites.every((item: any) => String(item.id) === guildId || String(item.id) === String(spec.privateForRoleId));
+      const explicitlyPrivate = onlyExpectedRoles && everyoneCannotView(existing, guildId) && roleCanView(existing, String(spec.privateForRoleId));
+      if (inheritsPrivateCategory || explicitlyPrivate) return { created: false, name: String(existing.name) };
+    } else if (!spec.publicForEveryone || everyoneCanViewChannel(existing, guildId, spec.everyonePermissions)) {
+      return { created: false, name: String(existing.name) };
+    }
+  }
+  const { privateForRoleId: _privateForRoleId, publicForEveryone: _publicForEveryone, everyonePermissions: _everyonePermissions, ...payload } = spec;
+  if (existing) {
+    const suffixType = spec.privateForRoleId ? "private" : "public";
+    let suffix = 1;
+    let safeName = spec.name + "-" + suffixType;
+    while (channels.some((channel) => channel.name === safeName && channel.type === spec.type && String(channel.parent_id ?? "") === String(spec.parent_id ?? ""))) {
+      suffix += 1;
+      safeName = spec.name + "-" + suffixType + "-" + suffix;
+    }
+    payload.name = safeName;
+  }
+  const created = await discordApi("/guilds/" + guildId + "/channels", "POST", payload as unknown as Record<string, unknown>);
+  channels.push(created);
+  return { created: true, name: String(created.name ?? payload.name) };
+}
+async function provisionServer(guildId: string): Promise<{ created: string[]; existing: string[] }> {
+  const [roles, channels] = await Promise.all([
+    discordApi("/guilds/" + guildId + "/roles"),
+    discordApi("/guilds/" + guildId + "/channels"),
+  ]);
+  const created: string[] = [];
+  const existing: string[] = [];
+  const staff = await ensureRole(guildId, roles, "Xpro Staff", 3447003);
+  const support = await ensureRole(guildId, roles, "Xpro Support", 3066993);
+  (staff.created ? created : existing).push("رتبة " + staff.name);
+  (support.created ? created : existing).push("رتبة " + support.name);
+
+  const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
+  let publicCategory = channels.find((channel: any) =>
+    channel.type === 4 && (channel.name === "Xpro BOOST" || channel.name === "Xpro BOOST Community") &&
+    !everyoneCannotView(channel, guildId) &&
+    everyoneCanUsePublicCategory(channel, guildId, everyoneRole?.permissions)
+  );
+  if (!publicCategory) {
+    let name = channels.some((channel: any) => channel.name === "Xpro BOOST" && channel.type === 4)
+      ? "Xpro BOOST Community" : "Xpro BOOST";
+    let suffix = 1;
+    while (channels.some((channel: any) => channel.name === name && channel.type === 4)) {
+      suffix += 1;
+      name = "Xpro BOOST Community " + suffix;
+    }
+    publicCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+      name, type: 4,
+      permission_overwrites: [{ id: guildId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" }],
+    });
+    channels.push(publicCategory);
+    created.push("فئة " + name);
+  } else existing.push("فئة " + publicCategory.name);
+
+  let staffCategory = channels.find((channel: any) => channel.type === 4 && staffCategoryIsSafe(channel, guildId, staff.id));
+  if (!staffCategory) {
+    let name = channels.some((channel: any) => channel.name === "Staff Area" && channel.type === 4)
+      ? "Staff Area - Private" : "Staff Area";
+    let suffix = 1;
+    while (channels.some((channel: any) => channel.name === name && channel.type === 4)) {
+      suffix += 1;
+      name = "Staff Area - Private " + suffix;
+    }
+    staffCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+      name,
+      type: 4,
+      permission_overwrites: [
+        { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+        { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ],
+    });
+    channels.push(staffCategory);
+    created.push("فئة " + name + " الخاصة");
+  } else existing.push("فئة " + staffCategory.name + " الخاصة");
+
+  const publicChannels = [
+    { name: "announcements", topic: "إعلانات وتحديثات Xpro BOOST الرسمية.", readOnly: true },
+    { name: "rules", topic: "قواعد مجتمع Xpro BOOST.", readOnly: true },
+    { name: "catalog", topic: "تصفح الألعاب والخدمات من لوحة الأزرار." },
+    { name: "general", topic: "الدردشة العامة لمجتمع Xpro BOOST." },
+    { name: "support", topic: "الدعم والاستفسارات العامة." },
+  ];
+  for (const spec of publicChannels) {
+    const result = await ensureChannel(guildId, channels, {
+      name: spec.name, type: 0, parent_id: String(publicCategory.id), topic: spec.topic, publicForEveryone: true,
+      everyonePermissions: everyoneRole?.permissions,
+      permission_overwrites: spec.readOnly ? [
+        { id: guildId, type: 0, allow: "66560", deny: SEND_MESSAGES },
+        { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ] : [
+        { id: guildId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ],
+    });
+    (result.created ? created : existing).push("#" + result.name);
+  }
+
+  for (const name of ["staff-chat", "staff-updates"]) {
+    const result = await ensureChannel(guildId, channels, {
+      name, type: 0, parent_id: String(staffCategory.id),
+      privateForRoleId: staff.id,
+      permission_overwrites: [
+        { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+        { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ],
+    });
+    (result.created ? created : existing).push("#" + result.name);
+  }
+  return { created, existing };
+}
+async function editOriginalInteraction(interaction: any, payload: Record<string, unknown>) {
+  const applicationId = String(interaction.application_id ?? "");
+  const token = String(interaction.token ?? "");
+  if (!applicationId || !token) return;
+  const response = await fetch(DISCORD_API + "/webhooks/" + applicationId + "/" + token + "/messages/@original", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) console.warn("Discord original interaction update failed (" + response.status + ").");
+}
+async function runServerSetup(interaction: any) {
+  try {
+    const result = await provisionServer(String(interaction.guild_id));
+    const created = result.created.length ? result.created.map((item) => "• " + item).join("\n") : "لا توجد عناصر جديدة.";
+    const existing = result.existing.length ? result.existing.map((item) => "• " + item).join("\n") : "—";
+    await editOriginalInteraction(interaction, {
+      content: "✅ **اكتمل إعداد سيرفر Xpro BOOST**\n\n**تم إنشاؤه:**\n" + created +
+        "\n\n**كان موجوداً بالفعل:**\n" + existing +
+        "\n\nتم الاحتفاظ بالعناصر الموجودة دون حذف أو إعادة تسمية.",
+      components: [],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر إكمال إعداد السيرفر. راجع صلاحيات البوت: Manage Channels وManage Roles، وتأكد أن رتبة البوت أعلى من الرتب التي ينشئها. العناصر التي أُنشئت قبل الخطأ لم تُحذف؛ يمكنك إعادة المحاولة بأمان.",
+      components: [row(button("🔄 إعادة المحاولة", "xpb_setup_confirm", 3), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+async function runPublishMenu(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const channelId = String(interaction.channel_id ?? "");
+    if (!guildId || !channelId) throw new Error("Guild channel context is missing");
+    const message = await discordApi("/channels/" + channelId + "/messages", "POST", mainMenu());
+    const messageUrl = "https://discord.com/channels/" + guildId + "/" + channelId + "/" + String(message.id);
+    await editOriginalInteraction(interaction, {
+      content: "✅ تم نشر لوحة Xpro BOOST في القناة الحالية.",
+      components: [row(linkButton("فتح اللوحة المنشورة", messageUrl))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر نشر اللوحة. تأكد أن البوت لديه View Channel وSend Messages في هذه القناة.",
+      components: [],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+function adminMenu() {
+  return {
+    embeds: [visualCard("🛡️ XPRO BOOST • ADMIN CONTROL", "لوحة تحكم السيرفر. كل إجراء حساس متاح للمشرفين فقط، وتظل التغييرات الحالية محفوظة ما لم تختَر إجراءً جديداً.", 0x202a44, [
+      { name: "📊 المراقبة", value: "ملخص السيرفر والقنوات والرتب والتذاكر.", inline: true },
+      { name: "🧰 الإعداد", value: "إضافة الهيكل الأساسي دون حذف الموجود.", inline: true },
+      { name: "🔐 التحكم", value: "قفل وفتح الكتابة في القناة الحالية.", inline: true },
+    ])],
+    components: [
+      row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
+      row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
+      row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
+      row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("📌 نشر لوحة البوت", "xpb_admin_publish", 1)),
+      row(button("🏠 الرئيسية", "xpb_home")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function hasPermission(interaction: any, bit: bigint): boolean {
+  const raw = interaction.member?.permissions;
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return false;
+  try {
+    const permissions = BigInt(raw);
+    return (permissions & 8n) === 8n || (permissions & bit) === bit;
+  } catch { return false; }
+}
+function isSnowflake(value: string): boolean {
+  return /^\d{17,20}$/.test(value);
+}
+
+function moderationMenu() {
+  return {
+    embeds: [visualCard("👥 MEMBER CONTROL", "اختر العضو من القائمة، ثم اختر الإجراء. كل إجراء يحتاج تأكيدًا منفصلًا قبل التنفيذ.", 0xc0392b)],
+    components: [
+      row(userSelectMenu("xpb_mod_user", "اختر العضو المراد إدارة حالته")),
+      row(button("↩️ لوحة الإدارة", "xpb_admin")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function moderationActionsMenu(userId: string) {
+  return {
+    embeds: [visualCard("⚖️ MEMBER ACTIONS", "تم اختيار العضو. اختر إجراءً للمراجعة، ولن يتم تنفيذه إلا بعد تأكيد إضافي.", 0x8e44ad)],
+    components: [
+      row(button("⏳ مهلة 10 دقائق", "xpb_mod_timeout10:" + userId, 2), button("🚪 طرد", "xpb_mod_kick:" + userId, 4)),
+      row(button("⛔ حظر", "xpb_mod_ban:" + userId, 4), button("إلغاء", "xpb_mod_cancel", 2)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function moderationConfirmMenu(action: string, userId: string) {
+  const labels: Record<string, string> = {
+    timeout10: "إعطاء مهلة 10 دقائق",
+    kick: "طرد العضو من السيرفر",
+    ban: "حظر العضو من السيرفر",
+  };
+  return {
+    embeds: [visualCard("⚠️ CONFIRM MODERATION ACTION", "الإجراء المطلوب: **" + labels[action] + "**\nمعرّف العضو: " + userId + "\n\nراجع اختيارك. لن يتم التنفيذ إلا عند الضغط على تأكيد.", 0xc0392b)],
+    components: [
+      row(button("تأكيد الإجراء", "xpb_mod_execute:" + action + ":" + userId, 4), button("إلغاء", "xpb_mod_cancel", 2)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function channelToolsMenu() {
+  return {
+    embeds: [visualCard("💬 CHANNEL CONTROL", "إدارة القنوات العامة والخاصة. لن يتم تعديل أو حذف أي قناة موجودة.", 0x34495e)],
+    components: [
+      row(button("➕ إنشاء قناة عامة", "xpb_admin_channel_create", 1), button("🔐 قناة خاصة للطاقم", "xpb_admin_staff_channel")),
+      row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
+      row(button("↩️ لوحة الإدارة", "xpb_admin")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function roleToolsMenu() {
+  return {
+    embeds: [visualCard("🎭 ROLE CONTROL", "إنشاء رتب منظمة بصلاحيات محدودة. تعيين الرتب للأعضاء يظل يدويًا من مدير السيرفر.", 0x9b59b6)],
+    components: [
+      row(button("➕ إنشاء رتبة Xpro Community", "xpb_admin_role_create", 1)),
+      row(button("👤 تعيين رتبة Xpro Community", "xpb_admin_assign_community", 2)),
+      row(button("↩️ لوحة الإدارة", "xpb_admin")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+async function runCreatePublicChannel(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const [channels, roles] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+    ]);
+    const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
+    const result = await ensureChannel(guildId, channels, {
+      name: "community-chat", type: 0, topic: "قناة المجتمع الرسمية في Xpro BOOST.",
+      publicForEveryone: true, everyonePermissions: everyoneRole?.permissions,
+      permission_overwrites: [{ id: guildId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" }],
+    });
+    await editOriginalInteraction(interaction, {
+      content: result.created ? "✅ تم إنشاء قناة #"+result.name : "ℹ️ القناة #"+result.name+" موجودة بالفعل.",
+      components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة. تأكد من صلاحية Manage Channels للبوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
+  }
+}
+async function runCreatePrivateStaffChannel(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const [roles, channels] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/roles"),
+      discordApi("/guilds/" + guildId + "/channels"),
+    ]);
+    const staff = await ensureRole(guildId, roles, "Xpro Staff", 3447003);
+    let category = channels.find((channel: any) => channel.type === 4 && staffCategoryIsSafe(channel, guildId, staff.id));
+    if (!category) {
+      category = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+        name: "Staff Area Private", type: 4,
+        permission_overwrites: [
+          { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+          { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+        ],
+      });
+      channels.push(category);
+    }
+    const result = await ensureChannel(guildId, channels, {
+      name: "staff-room", type: 0, parent_id: String(category.id), privateForRoleId: staff.id,
+      permission_overwrites: [
+        { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+        { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ],
+    });
+    await editOriginalInteraction(interaction, {
+      content: result.created ? "🔐 تم إنشاء القناة الخاصة #"+result.name+". امنح رتبة Xpro Staff للأشخاص المصرح لهم فقط." : "ℹ️ القناة الخاصة #"+result.name+" موجودة بالفعل.",
+      components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة الخاصة. راجع Manage Channels وManage Roles وترتيب رتبة البوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
+  }
+}
+async function runRoleMembershipAction(interaction: any, action: "assign" | "remove", roleId: string, userId: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    if (!guildId || !isSnowflake(roleId) || !isSnowflake(userId)) throw new Error("Invalid role or user");
+    if (!hasPermission(interaction, 268435456n)) throw new Error("Missing Manage Roles");
+    const member = await discordApi("/guilds/" + guildId + "/members/" + userId);
+    const roles = Array.isArray(member.roles) ? member.roles.map(String) : [];
+    const hasRole = roles.includes(roleId);
+    if (action === "assign" && !hasRole) roles.push(roleId);
+    if (action === "remove" && hasRole) {
+      const index = roles.indexOf(roleId);
+      if (index >= 0) roles.splice(index, 1);
+    }
+    if ((action === "assign" && hasRole) || (action === "remove" && !hasRole)) {
+      await editOriginalInteraction(interaction, {
+        content: action === "assign" ? "ℹ️ العضو لديه هذه الرتبة بالفعل." : "ℹ️ العضو لا يحمل هذه الرتبة.",
+        components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"), button("🏠 الرئيسية", "xpb_home"))],
+        allowed_mentions: { parse: [] },
+      });
+      return;
+    }
+    await discordApi("/guilds/" + guildId + "/members/" + userId, "PATCH", { roles });
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("✅ ROLE UPDATED", action === "assign" ? "تم تعيين الرتبة للعضو." : "تمت إزالة الرتبة من العضو.", 0x27ae60)],
+      components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تعديل رتبة العضو. تأكد من صلاحية Manage Roles وأن رتبة البوت أعلى من الرتبة المستهدفة.",
+      components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runCreateCommunityRole(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const roles = await discordApi("/guilds/" + guildId + "/roles");
+    const result = await ensureRole(guildId, roles, "Xpro Community", 5793266);
+    await editOriginalInteraction(interaction, {
+      content: result.created ? "✅ تم إنشاء رتبة "+result.name+" بصلاحيات إدارية صفرية. عيّنها يدويًا للأعضاء المناسبين." : "ℹ️ الرتبة "+result.name+" موجودة بالفعل بصلاحيات آمنة.",
+      components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء الرتبة. تأكد من صلاحية Manage Roles وأن رتبة البوت أعلى من الرتبة الجديدة.", components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"))], allowed_mentions: { parse: [] } });
+  }
+}
+async function runAdminOverview(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const [guild, channels, roles] = await Promise.all([
+      discordApi("/guilds/" + guildId + "?with_counts=true"),
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+    ]);
+    const tickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API.", 0x2980b9, [
+        { name: "👥 الأعضاء التقريبي", value: String(guild.approximate_member_count ?? "غير متاح"), inline: true },
+        { name: "💬 القنوات", value: String(channels.length), inline: true },
+        { name: "🎭 الرتب", value: String(Math.max(0, roles.length - 1)), inline: true },
+        { name: "🎫 التذاكر المفتوحة", value: String(tickets), inline: true },
+        { name: "🛡️ السيرفر", value: cleanText(guild.name, 100), inline: true },
+      ])],
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ لم أستطع قراءة إحصائيات السيرفر. تحقق من صلاحية View Channels للبوت.",
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runChannelPermissionAction(interaction: any, lock: boolean) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const channelId = String(interaction.channel_id ?? "");
+    if (!guildId || !channelId) throw new Error("Guild/channel context missing");
+    const channel = await discordApi("/channels/" + channelId);
+    const current = (Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [])
+      .find((overwrite: any) => String(overwrite.id) === guildId && Number(overwrite.type) === 0);
+    const allow = BigInt(String(current?.allow ?? "0"));
+    const deny = BigInt(String(current?.deny ?? "0"));
+    const bit = BigInt(SEND_MESSAGES);
+    if (lock && (deny & bit) !== bit) {
+      await discordApi("/channels/" + channelId + "/permissions/" + guildId, "PUT", {
+        type: 0, allow: String(allow), deny: String(deny | bit),
+      });
+    } else if (!lock && (deny & bit) === bit) {
+      await discordApi("/channels/" + channelId + "/permissions/" + guildId, "PUT", {
+        type: 0, allow: String(allow), deny: String(deny & ~bit),
+      });
+    }
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard(lock ? "🔒 CHANNEL LOCKED" : "🔓 CHANNEL UNLOCKED",
+        lock ? "تم منع @everyone من إرسال الرسائل في هذه القناة. الرتب التي لديها سماح صريح قد تظل قادرة على الكتابة." : "تم رفع منع الإرسال عن @everyone في هذه القناة مع الحفاظ على بقية صلاحيات الرتب.",
+        lock ? 0xe74c3c : 0x27ae60)],
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تعديل صلاحيات القناة. يلزم Manage Channels للبوت، وأن تكون رتبة البوت قادرة على إدارة القناة.",
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runModerationAction(interaction: any, action: string, userId: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const actorId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+    if (!guildId || !isSnowflake(userId) || userId === actorId) throw new Error("Invalid moderation target");
+    const requiredPermission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : 4n;
+    if (!hasPermission(interaction, requiredPermission)) throw new Error("Missing moderation permission");
+    const guild = await discordApi("/guilds/" + guildId);
+    if (String(guild.owner_id) === userId) throw new Error("Cannot moderate server owner");
+    if (action === "timeout10") {
+      const until = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      await discordApi("/guilds/" + guildId + "/members/" + userId, "PATCH", { communication_disabled_until: until });
+    } else if (action === "kick") {
+      await discordApi("/guilds/" + guildId + "/members/" + userId, "DELETE");
+    } else if (action === "ban") {
+      await discordApi("/guilds/" + guildId + "/bans/" + userId, "PUT", { delete_message_seconds: 0 });
+    } else throw new Error("Unsupported moderation action");
+    const labels: Record<string, string> = { timeout10: "تم إعطاء العضو مهلة 10 دقائق.", kick: "تم طرد العضو من السيرفر.", ban: "تم حظر العضو من السيرفر." };
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("✅ MODERATION COMPLETE", labels[action], 0x27ae60)],
+      components: [row(button("↩️ لوحة إدارة الأعضاء", "xpb_admin_moderation"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تنفيذ الإجراء. تحقق من صلاحيات Moderate Members أو Kick Members أو Ban Members، ومن ترتيب رتب البوت، وأن العضو ليس مالك السيرفر.",
+      components: [row(button("↩️ إدارة الأعضاء", "xpb_admin_moderation"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runCreateSupportTicket(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const userId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+    if (!guildId || !userId) throw new Error("Ticket must be opened inside a server");
+    const [channels, roles, botUser] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+      discordApi("/users/@me"),
+    ]);
+    const existing = channels.find((channel: any) => channel.type === 0 && String(channel.topic ?? "") === "xproboost-ticket:" + userId);
+    if (existing) {
+      const url = "https://discord.com/channels/" + guildId + "/" + existing.id;
+      await editOriginalInteraction(interaction, {
+        content: "🎫 لديك تذكرة مفتوحة بالفعل: <#" + existing.id + ">",
+        components: [row(linkButton("فتح التذكرة", url))],
+        allowed_mentions: { parse: [] },
+      });
+      return;
+    }
+    const supportRole = roles.find((role: any) =>
+      (role.name === "Xpro Support" || role.name === "Xpro Staff") && String(role.permissions ?? "0") === "0"
+    );
+    const overwrites: Array<Record<string, unknown>> = [
+      { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+      { id: userId, type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      { id: String(botUser.id), type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+    ];
+    if (supportRole) overwrites.push({ id: String(supportRole.id), type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" });
+    const username = cleanText(interaction.member?.user?.username ?? "member", 24).toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "member";
+    const ticket = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+      name: "ticket-" + username,
+      type: 0,
+      topic: "xproboost-ticket:" + userId,
+      permission_overwrites: overwrites,
+    });
+    await discordApi("/channels/" + ticket.id + "/messages", "POST", {
+      embeds: [visualCard("🎫 SUPPORT TICKET", "أهلاً بك! اكتب تفاصيل المشكلة هنا، وسيقوم فريق الدعم بالرد عليك. لا تشارك كلمات المرور أو رموز التحقق.", 0x16a085)],
+      allowed_mentions: { parse: [] },
+    });
+    const url = "https://discord.com/channels/" + guildId + "/" + ticket.id;
+    await editOriginalInteraction(interaction, {
+      content: "✅ تم فتح تذكرة دعم خاصة بك.",
+      components: [row(linkButton("فتح تذكرة الدعم", url))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ لم أتمكن من فتح التذكرة. تأكد من صلاحيات Manage Channels وView Channels وSend Messages للبوت.",
+      components: [],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+function interactionMessage(payload: Record<string, unknown>) {
+  return json({ type: 4, data: { ...payload, flags: EPHEMERAL } });
+}
+function updateMessage(payload: Record<string, unknown>) {
+  return json({ type: 7, data: payload });
+}
+function componentResponse(interaction: any, payload: Record<string, unknown>) {
+  const messageFlags = Number(interaction.message?.flags ?? 0);
+  return (messageFlags & EPHEMERAL) !== 0 ? updateMessage(payload) : interactionMessage(payload);
 }
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > 64 * 1024) return json({ error: "Payload too large" }, 413);
   const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) return json({ error: "Payload too large" }, 413);
   if (!(await verifyDiscordRequest(request, rawBody))) return json({ error: "Invalid request signature" }, 401);
 
   let interaction: any;
@@ -72,25 +883,159 @@ Deno.serve(async (request: Request) => {
   } catch {
     return json({ error: "Invalid JSON" }, 400);
   }
-
-  // Discord PING handshake.
   if (interaction.type === 1) return json({ type: 1 });
 
-  if (interaction.type !== 2 || !interaction.data?.name) {
-    return json({ type: 4, data: { content: "نوع التفاعل غير مدعوم.", flags: 64 } });
-  }
-
   try {
+    if (interaction.type === 3) {
+      const customId = String(interaction.data?.custom_id ?? "");
+      const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
+      if (customId === "xpb_home") return componentResponse(interaction, mainMenu());
+      if (customId === "xpb_help") return componentResponse(interaction, helpMenu());
+      if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage());
+      if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue));
+      if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue));
+      if (customId === "xpb_ticket") {
+        if (!interaction.guild_id) return interactionMessage({ content: "افتح تذكرة الدعم من داخل سيرفر Xpro BOOST." });
+        EdgeRuntime.waitUntil(runCreateSupportTicket(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "لوحة الإدارة متاحة للمشرفين فقط." });
+        return componentResponse(interaction, adminMenu());
+      }
+      if (customId === "xpb_admin_overview") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بعرض لوحة الإدارة." });
+        EdgeRuntime.waitUntil(runAdminOverview(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_setup") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإعداد السيرفر." });
+        return componentResponse(interaction, setupPreview());
+      }
+      if (customId === "xpb_admin_channels") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة القنوات." });
+        return componentResponse(interaction, channelToolsMenu());
+      }
+      if (customId === "xpb_admin_roles") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة الرتب." });
+        return componentResponse(interaction, roleToolsMenu());
+      }
+      if (customId === "xpb_admin_moderation") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "لوحة إدارة الأعضاء متاحة لمديري السيرفر فقط." });
+        return componentResponse(interaction, moderationMenu());
+      }
+      if (customId === "xpb_mod_user" && selectedValue) {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإدارة الأعضاء." });
+        if (!/^\d{17,20}$/.test(selectedValue)) return interactionMessage({ content: "اختيار العضو غير صالح." });
+        return componentResponse(interaction, moderationActionsMenu(selectedValue));
+      }
+      if (customId === "xpb_mod_cancel") return componentResponse(interaction, moderationMenu());
+      if (customId.startsWith("xpb_mod_timeout10:") || customId.startsWith("xpb_mod_kick:") || customId.startsWith("xpb_mod_ban:")) {
+        const [prefix, userId] = customId.split(":");
+        const action = prefix.replace("xpb_mod_", "");
+        const permission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : 4n;
+        if (!hasPermission(interaction, permission)) return interactionMessage({ content: "ليس لديك صلاحية تنفيذ هذا الإجراء." });
+        if (!/^\d{17,20}$/.test(userId ?? "")) return interactionMessage({ content: "معرّف العضو غير صالح." });
+        return componentResponse(interaction, moderationConfirmMenu(action, userId));
+      }
+      if (customId.startsWith("xpb_mod_execute:")) {
+        const [, action, userId] = customId.split(":");
+        const permission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : action === "ban" ? 4n : 0n;
+        if (!permission || !hasPermission(interaction, permission)) return interactionMessage({ content: "ليس لديك صلاحية تنفيذ هذا الإجراء." });
+        if (!/^\d{17,20}$/.test(userId ?? "")) return interactionMessage({ content: "معرّف العضو غير صالح." });
+        EdgeRuntime.waitUntil(runModerationAction(interaction, action, userId));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_channel_create" || customId === "xpb_admin_staff_channel") {
+        if (!hasPermission(interaction, 16n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Channels." });
+        if (customId === "xpb_admin_staff_channel" && !hasPermission(interaction, 268435456n)) return interactionMessage({ content: "إنشاء قناة طاقم يتطلب Manage Roles أيضاً." });
+        EdgeRuntime.waitUntil(customId === "xpb_admin_staff_channel" ? runCreatePrivateStaffChannel(interaction) : runCreatePublicChannel(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_role_create") {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        EdgeRuntime.waitUntil(runCreateCommunityRole(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_assign_community") {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        const roles = await discordApi("/guilds/" + String(interaction.guild_id) + "/roles");
+        const communityRole = roles.find((role: any) => role.name === "Xpro Community" && String(role.permissions ?? "0") === "0");
+        if (!communityRole) return interactionMessage({ content: "أنشئ رتبة Xpro Community أولاً من قائمة إدارة الرتب." });
+        return componentResponse(interaction, {
+          embeds: [visualCard("👤 ASSIGN COMMUNITY ROLE", "اختر العضو الذي تريد تعيين رتبة Xpro Community له.", 0x9b59b6)],
+          components: [row(userSelectMenu("xpb_role_assign_user:" + String(communityRole.id), "اختر العضو")), row(button("↩️ إدارة الرتب", "xpb_admin_roles"))],
+          allowed_mentions: { parse: [] },
+        });
+      }
+      if (customId.startsWith("xpb_role_assign_user:") && selectedValue) {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        const roleId = customId.split(":")[1] ?? "";
+        if (!isSnowflake(roleId) || !isSnowflake(selectedValue)) return interactionMessage({ content: "اختيار الرتبة أو العضو غير صالح." });
+        return componentResponse(interaction, {
+          embeds: [visualCard("⚖️ CONFIRM ROLE CHANGE", "اختر تعيين الرتبة أو إزالتها. سيتم الحفاظ على بقية رتب العضو.", 0x9b59b6)],
+          components: [
+            row(button("➕ تعيين الرتبة", "xpb_role_action:assign:" + roleId + ":" + selectedValue, 3), button("➖ إزالة الرتبة", "xpb_role_action:remove:" + roleId + ":" + selectedValue, 4)),
+            row(button("إلغاء", "xpb_admin_roles")),
+          ],
+          allowed_mentions: { parse: [] },
+        });
+      }
+      if (customId.startsWith("xpb_role_action:")) {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        const [, action, roleId, userId] = customId.split(":");
+        if ((action !== "assign" && action !== "remove") || !isSnowflake(roleId ?? "") || !isSnowflake(userId ?? "")) return interactionMessage({ content: "طلب تعديل الرتبة غير صالح." });
+        EdgeRuntime.waitUntil(runRoleMembershipAction(interaction, action, roleId, userId));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_publish") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بنشر لوحة البوت." });
+        EdgeRuntime.waitUntil(runPublishMenu(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_lock" || customId === "xpb_admin_unlock") {
+        if (!hasPermission(interaction, 16n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Channels لقفل القناة أو فتحها." });
+        EdgeRuntime.waitUntil(runChannelPermissionAction(interaction, customId === "xpb_admin_lock"));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_setup_cancel") return updateMessage({ content: "تم إلغاء إعداد السيرفر. لم يتم إجراء أي تغييرات.", components: [], allowed_mentions: { parse: [] } });
+      if (customId === "xpb_setup_confirm") {
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {
+          return interactionMessage({ content: "يجب أن تنفذ هذا الإجراء من داخل السيرفر وبصلاحية Manage Server أو Administrator." });
+        }
+        EdgeRuntime.waitUntil(runServerSetup(interaction));
+        return updateMessage({
+          content: "⏳ بدأ إعداد السيرفر. انتظر رسالة التأكيد عند الانتهاء.",
+          components: [],
+          allowed_mentions: { parse: [] },
+        });
+      }
+      return componentResponse(interaction, { content: "الاختيار غير معروف أو انتهت صلاحيته. افتح القائمة من /menu.", allowed_mentions: { parse: [] } });
+    }
+
+    if (interaction.type !== 2 || !interaction.data?.name) return interactionMessage({ content: "نوع التفاعل غير مدعوم." });
     switch (interaction.data.name) {
-      case "help":
-        return json({ type: 4, data: { content: "أوامر Xpro BOOST:\n/help — عرض المساعدة\n/catalog — عرض الألعاب والخدمات المتاحة", flags: 64 } });
-      case "catalog":
-        return json({ type: 4, data: { content: await getCatalogSummary(), flags: 64, allowed_mentions: { parse: [] } } });
-      default:
-        return json({ type: 4, data: { content: "الأمر غير معروف. استخدم /help.", flags: 64 } });
+      case "menu": return interactionMessage(mainMenu());
+      case "help": return interactionMessage(helpMenu());
+      case "catalog": return interactionMessage(await getCatalogMessage());
+      case "setup":
+        if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
+        return interactionMessage(setupPreview());
+      case "publish":
+        if (!interaction.guild_id) return interactionMessage({ content: "أمر /publish يعمل داخل سيرفر Discord فقط." });
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
+        EdgeRuntime.waitUntil(runPublishMenu(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      default: return interactionMessage({ content: "الأمر غير معروف. استخدم /menu لفتح القائمة." });
     }
   } catch (error) {
-    console.error("Discord interaction failed:", error);
-    return json({ type: 4, data: { content: "حصل خطأ مؤقت أثناء تنفيذ الأمر. حاول مرة أخرى لاحقًا.", flags: 64 } });
+    console.error("Discord interaction failed:", error instanceof Error ? error.name : "unknown error");
+    if (interaction.type === 3) return componentResponse(interaction, {
+      content: "⚠️ تعذر تحميل هذا القسم حالياً. حاول مرة أخرى بعد قليل.",
+      components: [row(button("🔄 إعادة المحاولة", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+    return interactionMessage({ content: "حصل خطأ مؤقت أثناء تنفيذ الطلب. حاول مرة أخرى لاحقاً." });
   }
 });

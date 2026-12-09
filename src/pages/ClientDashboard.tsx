@@ -99,12 +99,14 @@ const ClientDashboard = () => {
     const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
     const storagePath = `${orderId}/${crypto.randomUUID()}.${extension}`;
     setUploadingOrderId(orderId);
+    let uploaded = false;
 
     try {
       const { error: uploadError } = await supabase.storage
         .from("payment-proofs")
         .upload(storagePath, file, { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
+      uploaded = true;
 
       const { error: submitError } = await supabase.rpc("submit_order_payment_proof", {
         _order_id: orderId,
@@ -115,6 +117,9 @@ const ClientDashboard = () => {
       toast({ title: "تم إرسال إثبات الدفع", description: "طلبك ما زال مخفيًا عن المعززين حتى تراجع الإدارة الدفع." });
       await fetchOrders();
     } catch (error: unknown) {
+      if (uploaded) {
+        await supabase.storage.from("payment-proofs").remove([storagePath]).catch(() => undefined);
+      }
       toast({
         title: "تعذر إرسال إثبات الدفع",
         description: error instanceof Error ? error.message : "حدث خطأ غير متوقع. تواصل مع الدعم.",

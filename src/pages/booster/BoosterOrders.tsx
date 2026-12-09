@@ -54,42 +54,33 @@ const BoosterOrders = () => {
 
   const updateOrderStatus = async (order: any, newStatus: string) => {
     if (newStatus !== "in_progress" || order.status !== "new") {
-      toast({ title: "الإجراء غير متاح", description: "إكمال الطلب وإضافة مستحقات المعزز متوقفان حتى تجهيز العملية المالية الذرية.", variant: "destructive" });
+      toast({ title: "الإجراء غير متاح", description: "بدء العمل فقط متاح للطلب المعيّن لك. الإكمال المالي ينتظر التسوية الذرية.", variant: "destructive" });
       return;
     }
     setUpdating(order.id);
     try {
-      const { error } = await supabase
-        .from("orders")
-        .update({ status: newStatus })
-        .eq("id", order.id);
-
+      const { error } = await supabase.rpc("start_assigned_order", { _order_id: order.id });
       if (error) throw error;
 
-      // Notify client via telegram
       const telegramId = order.bot_users?.telegram_id;
       if (telegramId) {
-        const msgs: Record<string, string> = {
-          in_progress: "⚡ <b>بدأ المعزز العمل على طلبك!</b>\n\n📦 " + (order.packages?.name || "باقة") + "\n🎮 " + (order.packages?.games?.name || "") + "\n\nسيتم إعلامك عند الإكمال.",
-          completed: "✅ <b>تم إكمال طلبك بنجاح!</b>\n\n📦 " + (order.packages?.name || "باقة") + "\n🎮 " + (order.packages?.games?.name || "") + "\n\nشكراً لاستخدام XproBOOST! 🎉",
-        };
-        if (msgs[newStatus]) {
-          await supabase.functions.invoke("telegram-bot", {
-            body: { action: "notify", telegram_id: telegramId, message: msgs[newStatus] },
-          });
-        }
+        await supabase.functions.invoke("telegram-bot", {
+          body: {
+            action: "notify",
+            telegram_id: telegramId,
+            message: `⚡ <b>بدأ المعزز العمل على طلبك!</b>\\n\\n📦 ${order.packages?.name || "باقة"}\\n🎮 ${order.packages?.games?.name || ""}\\n\\nسيتم إعلامك عند التسليم.`,
+          },
+        });
       }
 
-      toast({ title: "تم التحديث", description: newStatus === "in_progress" ? "تم بدء العمل على الطلب" : "تم إكمال الطلب بنجاح" });
-      fetchOrders();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "تم بدء العمل", description: "تم تسجيل بدء التنفيذ وإشعار العميل." });
+      void fetchOrders();
+    } catch (error: unknown) {
+      toast({ title: "تعذر بدء العمل", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setUpdating(null);
     }
   };
-
-  const filtered = tab === "all" ? orders : orders.filter(o => o.status === tab);
 
   return (
     <BoosterLayout>

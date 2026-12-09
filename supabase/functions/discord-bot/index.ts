@@ -102,6 +102,27 @@ async function syncDiscordCommands(): Promise<void> {
   const response = await fetch(endpoint, { method: "PUT", headers, body: JSON.stringify(commands) });
   if (!response.ok) throw new Error("Discord command registration failed (" + response.status + ")");
   console.info("Discord commands synchronized; existing global commands preserved.");
+
+  // Register /audit at guild scope as well, so it appears immediately in Xpro BOOST
+  // instead of depending on Discord's global-command propagation/cache delay.
+  const guildId = "1483786269208346644";
+  const guildEndpoint = DISCORD_API + "/applications/" + applicationId + "/guilds/" + guildId + "/commands";
+  const guildCurrentResponse = await fetch(guildEndpoint, { headers });
+  if (!guildCurrentResponse.ok) throw new Error("Discord guild command list failed (" + guildCurrentResponse.status + ")");
+  const guildCurrent = await guildCurrentResponse.json() as Record<string, unknown>[];
+  const guildCommands = guildCurrent.map(toCommandDefinition);
+  const auditCommand: DiscordCommand = {
+    type: 1,
+    name: "audit",
+    description: "مراجعة القنوات والفئات والرتب دون حذف",
+    default_member_permissions: "32",
+  };
+  if (!guildCommands.some((item) => item.name === "audit" && (item.type ?? 1) === 1)) {
+    guildCommands.push(auditCommand);
+    const guildResponse = await fetch(guildEndpoint, { method: "PUT", headers, body: JSON.stringify(guildCommands) });
+    if (!guildResponse.ok) throw new Error("Discord guild audit command registration failed (" + guildResponse.status + ")");
+    console.info("Discord /audit registered for the Xpro BOOST server.");
+  }
 }
 void syncDiscordCommands().catch(() => console.error("Discord command synchronization failed."));
 

@@ -2519,25 +2519,29 @@ async function adminShowStats(chatId: number, msgId: number) {
 }
 
 // ─── Help ──────────────────────────────────────────────
-function showHelp(chatId: number, msgId: number) {
-  return editMsg(chatId, msgId,
-    `🛟 <b>مركز المساعدة — XproBOOST</b>\n\n` +
+function helpMessageText() {
+  return `🛟 <b>مركز المساعدة — XproBOOST</b>\n\n` +
     `اختر القسم المناسب للوصول إلى إرشادات مختصرة:\n\n` +
     `📦 الطلبات والخدمات — تصفح الخدمات ومتابعة الطلبات.\n` +
     `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\n` +
     `🛡️ الأمان — حماية حسابك وبياناتك.\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
-    `🌐 الموقع: xproboost.lovable.app`,
-    { inline_keyboard: [
-      [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
-      [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
-      [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
-      [inlineBtn("🎫 الدعم الفني", "menu_chat")],
-      [inlineBtn("🏠 الرئيسية", "menu_main")]
-    ]}
-  );
+    `🌐 الموقع: xproboost.lovable.app`;
 }
 
+function helpKeyboard() {
+  return { inline_keyboard: [
+    [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
+    [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
+    [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
+    [inlineBtn("🎫 الدعم الفني", "menu_chat")],
+    [inlineBtn("🏠 الرئيسية", "menu_main")]
+  ]};
+}
+
+function showHelp(chatId: number, msgId: number) {
+  return editMsg(chatId, msgId, helpMessageText(), helpKeyboard());
+}
 function showHelpTopic(chatId: number, msgId: number, topic: string) {
   const topics: Record<string, { title: string; body: string }> = {
     orders: { title: "📦 الطلبات والخدمات", body: "• تصفح الألعاب والخدمات من قائمة الخدمات والأسعار.\n• راجع تفاصيل الخدمة قبل المتابعة.\n• تابع حالة الطلب من «طلباتي».\n• لا ترسل كلمة المرور أو رموز التحقق داخل المحادثة." },
@@ -3247,16 +3251,7 @@ Deno.serve(async (req) => {
         await send(message.chat.id, "⛔ لا يمكن فتح المساعدة لهذا الحساب.");
         return new Response("OK", { headers: corsHeaders });
       }
-      await send(message.chat.id,
-        "🛟 <b>مركز المساعدة — XproBOOST</b>\n\nاختر القسم المناسب:",
-        { inline_keyboard: [
-          [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
-          [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
-          [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
-          [inlineBtn("🎫 الدعم الفني", "menu_chat")],
-          [inlineBtn("🏠 الرئيسية", "menu_main")],
-        ] }
-      );
+      await send(message.chat.id, helpMessageText(), helpKeyboard());
       return new Response("OK", { headers: corsHeaders });
     }
 

@@ -2271,9 +2271,8 @@ async function adminShowStats(chatId: number, msgId: number) {
 }
 
 // ─── Help ──────────────────────────────────────────────
-function showHelp(chatId: number, msgId: number) {
-  return editMsg(chatId, msgId,
-    `ℹ️ <b>المساعدة — XproBOOST</b>\n\n` +
+function helpMessageText() {
+  return `ℹ️ <b>المساعدة — XproBOOST</b>\n\n` +
     `🎮 <b>الخدمات</b> — استعرض الألعاب والأسعار\n` +
     `📦 <b>طلب جديد</b> — اختر لعبة وباقة واطلب\n` +
     `📋 <b>طلباتي</b> — تتبع حالة طلباتك\n` +
@@ -2285,9 +2284,11 @@ function showHelp(chatId: number, msgId: number) {
     `⚖️ <b>النزاعات</b> — فتح ومتابعة النزاعات\n` +
     `⚙️ <b>الإعدادات</b> — ربط الحساب والتحويل\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
-    `🌐 الموقع: xproboost.lovable.app`,
-    backBtn("menu_main")
-  );
+    `🌐 الموقع: xproboost.lovable.app`;
+}
+
+function showHelp(chatId: number, msgId: number) {
+  return editMsg(chatId, msgId, helpMessageText(), backBtn("menu_main"));
 }
 
 // ─── Submit Rating ─────────────────────────────────────
@@ -2946,6 +2947,17 @@ Deno.serve(async (req) => {
       const user = await ensureUser(message.from);
       if (user && !user.is_blocked) {
         await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
+      }
+      return new Response("OK", { headers: corsHeaders });
+    }
+
+    // /help — send the same help content used by the interactive menu button.
+    if (message?.text && /^\/help(?:@\\w+)?(?:\\s|$)/i.test(message.text)) {
+      const user = await ensureUser(message.from);
+      if (!user || user.is_blocked) {
+        await send(message.chat.id, "⛔ لا يمكن الوصول إلى المساعدة بهذا الحساب.");
+      } else {
+        await send(message.chat.id, helpMessageText(), backBtn("menu_main"));
       }
       return new Response("OK", { headers: corsHeaders });
     }

@@ -240,7 +240,7 @@ Deno.test("Discord setup cannot call the removed legacy resource renamer", () =>
     throw new Error("Existing Discord role and channel renaming helper must remain removed");
   }
   const setupStart = source.indexOf("async function provisionServer");
-  const setupEnd = source.indexOf("\\nasync function runServerSetup", setupStart);
+  const setupEnd = source.indexOf("\nasync function runServerSetup", setupStart);
   if (setupStart < 0 || setupEnd < 0) throw new Error("Server provisioning flow not found");
   const setup = source.slice(setupStart, setupEnd);
   if (setup.includes('discordApi("/channels/" +') && setup.includes('"PATCH", { name:')) {

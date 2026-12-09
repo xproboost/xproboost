@@ -1255,6 +1255,7 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
   });
 
   if (!isBooster) btns.push([inlineBtn("📦 طلب جديد", "menu_new_order")]);
+  btns.push([inlineBtn("🔄 تحديث قائمة الطلبات", "menu_my_orders")]);
   btns.push([inlineBtn("🏠 الرئيسية", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });

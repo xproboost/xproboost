@@ -310,6 +310,17 @@ function everyoneCannotView(channel: any, guildId: string): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   return overwrites.some((item: any) => String(item.id) === guildId && hasPermissionBit(item.deny, VIEW_CHANNEL));
 }
+function everyoneCanUsePublicCategory(channel: any, guildId: string, everyonePermissions: unknown): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  const everyone = overwrites.find((item: any) => String(item.id) === guildId && Number(item.type) === 0);
+  if (everyone) {
+    return hasPermissionBit(everyone.allow, VIEW_CHANNEL) &&
+      hasPermissionBit(everyone.allow, SEND_MESSAGES) &&
+      !hasPermissionBit(everyone.deny, VIEW_CHANNEL) &&
+      !hasPermissionBit(everyone.deny, SEND_MESSAGES);
+  }
+  return hasPermissionBit(everyonePermissions, VIEW_CHANNEL) && hasPermissionBit(everyonePermissions, SEND_MESSAGES);
+}
 function roleCanView(channel: any, roleId: string): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   return overwrites.some((item: any) => String(item.id) === roleId && hasPermissionBit(item.allow, VIEW_CHANNEL));
@@ -359,9 +370,11 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   (staff.created ? created : existing).push("رتبة " + staff.name);
   (support.created ? created : existing).push("رتبة " + support.name);
 
+  const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
   let publicCategory = channels.find((channel: any) =>
     channel.type === 4 && (channel.name === "Xpro BOOST" || channel.name === "Xpro BOOST Community") &&
-    !everyoneCannotView(channel, guildId)
+    !everyoneCannotView(channel, guildId) &&
+    everyoneCanUsePublicCategory(channel, guildId, everyoneRole?.permissions)
   );
   if (!publicCategory) {
     let name = channels.some((channel: any) => channel.name === "Xpro BOOST" && channel.type === 4)
@@ -371,7 +384,10 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
       suffix += 1;
       name = "Xpro BOOST Community " + suffix;
     }
-    publicCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", { name, type: 4 });
+    publicCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+      name, type: 4,
+      permission_overwrites: [{ id: guildId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" }],
+    });
     channels.push(publicCategory);
     created.push("فئة " + name);
   } else existing.push("فئة " + publicCategory.name);
@@ -398,15 +414,19 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   } else existing.push("فئة " + staffCategory.name + " الخاصة");
 
   const publicChannels = [
-    { name: "announcements", topic: "إعلانات وتحديثات Xpro BOOST الرسمية." },
-    { name: "rules", topic: "قواعد مجتمع Xpro BOOST." },
-    { name: "catalog", topic: "تصفح الألعاب والخدمات باستخدام /catalog." },
+    { name: "announcements", topic: "إعلانات وتحديثات Xpro BOOST الرسمية.", readOnly: true },
+    { name: "rules", topic: "قواعد مجتمع Xpro BOOST.", readOnly: true },
+    { name: "catalog", topic: "تصفح الألعاب والخدمات من لوحة الأزرار." },
     { name: "general", topic: "الدردشة العامة لمجتمع Xpro BOOST." },
     { name: "support", topic: "الدعم والاستفسارات العامة." },
   ];
   for (const spec of publicChannels) {
     const result = await ensureChannel(guildId, channels, {
       name: spec.name, type: 0, parent_id: String(publicCategory.id), topic: spec.topic,
+      ...(spec.readOnly ? { permission_overwrites: [
+        { id: guildId, type: 0, allow: VIEW_CHANNEL + "", deny: SEND_MESSAGES },
+        { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ] } : {}),
     });
     (result.created ? created : existing).push("#" + result.name);
   }

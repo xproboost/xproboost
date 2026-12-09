@@ -317,3 +317,53 @@ Deno.test("Discord support tickets grant access to both existing staff roles", (
     throw new Error("Known support roles must not be excluded because of unrelated server permissions");
   }
 });
+
+
+Deno.test("Discord dynamic component custom IDs stay within the 100-character platform limit", () => {
+  const snowflake = "18446744073709551615";
+  const uuid = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+  const dynamicIds = [
+    "xpb_catalog_page:" + "999999",
+    "xpb_catalog_refresh:" + "999999",
+    "xpb_game_services_page:" + uuid + ":" + "999999",
+    "xpb_game_services_refresh:" + uuid + ":" + "999999",
+    "xpb_mod_timeout10:" + snowflake,
+    "xpb_mod_kick:" + snowflake,
+    "xpb_mod_ban:" + snowflake,
+    "xpb_mod_execute:" + "timeout10" + ":" + snowflake,
+    "xpb_role_assign_user:" + snowflake,
+    "xpb_role_action:" + "assign" + ":" + snowflake + ":" + snowflake,
+  ];
+  const tooLong = dynamicIds.filter((id) => id.length > 100);
+  if (tooLong.length) throw new Error("Discord component custom_id exceeds 100 characters: " + tooLong.join(", "));
+  for (const prefix of [
+    'customId.startsWith("xpb_catalog_page:")',
+    'customId.startsWith("xpb_catalog_refresh:")',
+    'customId.startsWith("xpb_game_services_page:")',
+    'customId.startsWith("xpb_game_services_refresh:")',
+    'customId.startsWith("xpb_mod_timeout10:")',
+    'customId.startsWith("xpb_mod_kick:")',
+    'customId.startsWith("xpb_mod_ban:")',
+    'customId.startsWith("xpb_mod_execute:")',
+    'customId.startsWith("xpb_role_assign_user:")',
+    'customId.startsWith("xpb_role_action:")',
+  ]) {
+    if (!source.includes(prefix)) throw new Error("Missing dynamic component handler: " + prefix);
+  }
+});
+
+Deno.test("Discord ticket duplicate guard is explicit about its non-atomic limitation", () => {
+  const start = source.indexOf("async function runCreateSupportTicket");
+  const end = source.indexOf("\\nasync function getTicketAccess", start);
+  if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("const ownedOpenTickets = channels.filter")) {
+    throw new Error("Ticket creation must inspect existing owner-tagged channels");
+  }
+  if (!handler.includes("if (ownedOpenTickets.length > 1)")) {
+    throw new Error("Ambiguous existing tickets must stop another ticket from being created");
+  }
+  if (handler.includes("new Map(") || handler.includes("inFlightTicket") || handler.includes("ticketCreationLock")) {
+    throw new Error("Process-local locks are not an acceptable cross-instance ticket idempotency mechanism");
+  }
+});

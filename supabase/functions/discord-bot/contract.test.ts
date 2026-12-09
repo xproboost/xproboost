@@ -95,7 +95,7 @@ Deno.test("Discord admin overview errors retain safe retry and admin navigation"
 Deno.test("moderation cancel action is protected by server management permission", () => {
   const marker = 'if (customId === "xpb_mod_cancel")';
   const start = source.indexOf(marker);
-  const end = source.indexOf("\n      if (customId.startsWith(\"xpb_mod_timeout10:\"))", start);
+  const end = source.indexOf("\n      if (customId.startsWith(\"xpb_mod_timeout10:\")", start);
   if (start < 0 || end < 0) throw new Error("Moderation cancel route not found");
   const route = source.slice(start, end);
   if (!route.includes("hasServerManagementPermission(interaction)")) {

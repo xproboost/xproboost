@@ -5,10 +5,11 @@ import heroBg from "@/assets/sections/hero-bg.jpg";
 
 interface HeroSectionProps {
   gameNames: string[];
+  activeServiceCount: number | null;
   onScrollToOrder: () => void;
 }
 
-const HeroSection = ({ gameNames, onScrollToOrder }: HeroSectionProps) => {
+const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSectionProps) => {
   const featuredGames = gameNames.slice(0, 6);
   const scrollToGames = () =>
     document.getElementById("games-showcase")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -97,6 +98,23 @@ const HeroSection = ({ gameNames, onScrollToOrder }: HeroSectionProps) => {
             <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> خطوات طلب مبسطة</span>
             <span className="inline-flex items-center gap-2"><Headphones className="h-4 w-4 text-primary" /> قنوات مساعدة متاحة</span>
           </motion.div>
+
+          <motion.dl
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.34, duration: 0.5 }}
+            className="mx-auto mt-8 grid max-w-xl grid-cols-2 gap-3 lg:mx-0"
+            aria-label="إحصاءات الكتالوج النشط"
+          >
+            <div className="rounded-2xl border border-border/70 bg-card/65 px-4 py-3 text-center backdrop-blur-sm sm:text-right">
+              <dt className="text-xs font-semibold text-muted-foreground">ألعاب مفعّلة</dt>
+              <dd className="mt-1 font-display text-2xl font-black text-foreground tabular-nums">{gameNames.length}</dd>
+            </div>
+            <div className="rounded-2xl border border-border/70 bg-card/65 px-4 py-3 text-center backdrop-blur-sm sm:text-right">
+              <dt className="text-xs font-semibold text-muted-foreground">خدمات مفعّلة</dt>
+              <dd className="mt-1 font-display text-2xl font-black text-foreground tabular-nums">{activeServiceCount ?? "—"}</dd>
+            </div>
+          </motion.dl>
         </div>
 
         <motion.div

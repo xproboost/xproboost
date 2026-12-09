@@ -36,3 +36,18 @@ Deno.test("Telegram interactive help topics are displayed and routed", () => {
     throw new Error("Help topic callbacks have no handler");
   }
 });
+
+Deno.test("Telegram order details enforce ownership and booster eligibility", () => {
+  for (const marker of [
+    'async function isEligibleBoosterForGame',
+    'order.bot_user_id === botUserId',
+    'order.assigned_booster_id === botUserId',
+    'await isEligibleBoosterForGame(botUserId, packageGame?.game_id)',
+    'await isEligibleBoosterForGame(botUserId, gameId)',
+    'supabase.from("booster_games")',
+    'supabase.from("kyc_verifications")',
+    'لا تملك صلاحية عرض تفاصيل هذا الطلب',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing Telegram order access contract: " + marker);
+  }
+});

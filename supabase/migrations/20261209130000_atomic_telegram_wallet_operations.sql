@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS public.wallet_transactions (
 );
 
 ALTER TABLE public.wallet_transactions ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.wallet_transactions FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.wallet_transactions FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT ON TABLE public.wallet_transactions TO service_role;
 
 CREATE OR REPLACE FUNCTION public.telegram_create_wallet_order(

@@ -3,6 +3,7 @@ import {
   findLogicalDiscordResources,
   groupLogicalDiscordResources,
   normalizeDiscordResourceName,
+  normalizeDiscordRoleName,
 } from "./resource-identity.ts";
 
 Deno.test("English and bilingual Arabic channel names share one identity", () => {
@@ -56,4 +57,13 @@ Deno.test("command deduplication preserves distinct names and command types", ()
   ];
   const result = dedupeDiscordCommandDefinitions(commands);
   if (result.length !== 3 || result[0].description !== "old") throw new Error("Unexpected command deduplication result");
+});
+
+Deno.test("legacy duplicate category and role suffixes map to their canonical resources", () => {
+  if (normalizeDiscordResourceName("Xpro BOOST Community 2") !== normalizeDiscordResourceName("Xpro BOOST")) {
+    throw new Error("Legacy numbered community categories should match");
+  }
+  if (normalizeDiscordRoleName("Xpro Staff Team 2") !== normalizeDiscordRoleName("Xpro Staff | الإدارة")) {
+    throw new Error("Legacy Team-suffixed staff roles should match");
+  }
 });

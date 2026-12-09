@@ -1091,7 +1091,7 @@ async function runServerAudit(interaction: any) {
       channels.filter((channel: any) => Number(channel.type) === 4)
         .map((channel: any) => [String(channel.id), String(channel.name)])
     );
-    const channelTypes = [...new Set(channels.map((channel: any) => Number(channel.type)))];
+    const channelTypes: number[] = [...new Set<number>(channels.map((channel: any) => Number(channel.type)))];
     const duplicates = channelTypes.flatMap((type) => groupLogicalDiscordResources(channels, type))
       .sort((a, b) => b.length - a.length).slice(0, 10);
     const categories = channels.filter((channel: any) => Number(channel.type) === 4);

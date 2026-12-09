@@ -2290,7 +2290,10 @@ Deno.serve(async (request: Request) => {
         if (!/^\d{17,20}$/.test(selectedValue)) return interactionMessage({ content: "اختيار العضو غير صالح." });
         return componentResponse(interaction, moderationActionsMenu(selectedValue));
       }
-      if (customId === "xpb_mod_cancel") return componentResponse(interaction, moderationMenu());
+      if (customId === "xpb_mod_cancel") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بالوصول إلى أدوات إدارة الأعضاء." });
+        return componentResponse(interaction, moderationMenu());
+      }
       if (customId.startsWith("xpb_mod_timeout10:") || customId.startsWith("xpb_mod_kick:") || customId.startsWith("xpb_mod_ban:")) {
         const [prefix, userId] = customId.split(":");
         const action = prefix.replace("xpb_mod_", "");

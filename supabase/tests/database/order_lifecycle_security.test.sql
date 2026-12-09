@@ -159,9 +159,9 @@ SELECT lives_ok(
   'assigned booster can start the order'
 );
 SELECT is(
-  (SELECT status FROM public.orders WHERE id = '42400000-0000-4000-8000-000000000003'),
+  (SELECT status FROM public.get_booster_assigned_orders() WHERE id = '42400000-0000-4000-8000-000000000003'),
   'in_progress',
-  'start action transitions the order to in_progress'
+  'start action transitions the assigned order to in_progress'
 );
 SELECT lives_ok(
   $$SELECT public.update_order_note('42400000-0000-4000-8000-000000000003', 'Work started and checkpoint recorded')$$,

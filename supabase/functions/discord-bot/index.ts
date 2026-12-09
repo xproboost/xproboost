@@ -1957,15 +1957,21 @@ async function runCreateSupportTicket(interaction: any) {
       });
       return;
     }
-    const supportRole = roles.find((role: any) =>
-      (role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة") && String(role.permissions ?? "0") === "0"
+    const supportRoles = roles.filter((role: any) =>
+      (role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة") &&
+      String(role.permissions ?? "0") === "0"
     );
     const overwrites: Array<Record<string, unknown>> = [
       { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
       { id: userId, type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
       { id: String(botUser.id), type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ...supportRoles.map((role: any) => ({
+        id: String(role.id),
+        type: 0,
+        allow: STAFF_CHANNEL_PERMISSIONS,
+        deny: "0",
+      })),
     ];
-    if (supportRole) overwrites.push({ id: String(supportRole.id), type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" });
     const username = cleanText(interaction.member?.user?.username ?? "member", 24).toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "member";
     const ticket = await discordApi("/guilds/" + guildId + "/channels", "POST", {
       name: "ticket-" + username,

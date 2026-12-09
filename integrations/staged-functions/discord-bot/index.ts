@@ -1520,11 +1520,15 @@ async function runCreateSupportTicket(interaction: any) {
         });
       }
       if (!hasPriorityControl) {
-        await discordApi("/channels/" + existing.id + "/messages", "POST", {
-          embeds: [visualCard("🛠️ STAFF CONTROLS", "أدوات فريق الدعم فقط: تمييز التذكرة ذات الأولوية. لا يتم تغيير حالة الطلب أو الدفع من هنا.", 0x5865f2)],
-          components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2))],
-          allowed_mentions: { parse: [] },
-        });
+        try {
+          await discordApi("/channels/" + existing.id + "/messages", "POST", {
+            embeds: [visualCard("🛠️ STAFF CONTROLS", "أدوات فريق الدعم فقط: تمييز التذكرة ذات الأولوية. لا يتم تغيير حالة الطلب أو الدفع من هنا.", 0x5865f2)],
+            components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2))],
+            allowed_mentions: { parse: [] },
+          });
+        } catch {
+          // Ticket access and the existing close control remain available if this optional staff panel cannot be posted.
+        }
       }
       const url = "https://discord.com/channels/" + guildId + "/" + existing.id;
       await editOriginalInteraction(interaction, {
@@ -1555,11 +1559,15 @@ async function runCreateSupportTicket(interaction: any) {
       components: [row(button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
       allowed_mentions: { parse: [] },
     });
-    await discordApi("/channels/" + ticket.id + "/messages", "POST", {
-      embeds: [visualCard("🛠️ STAFF CONTROLS", "أدوات فريق الدعم فقط: تمييز التذكرة ذات الأولوية. لا يتم تغيير حالة الطلب أو الدفع من هنا.", 0x5865f2)],
-      components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2))],
-      allowed_mentions: { parse: [] },
-    });
+    try {
+      await discordApi("/channels/" + ticket.id + "/messages", "POST", {
+        embeds: [visualCard("🛠️ STAFF CONTROLS", "أدوات فريق الدعم فقط: تمييز التذكرة ذات الأولوية. لا يتم تغيير حالة الطلب أو الدفع من هنا.", 0x5865f2)],
+        components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2))],
+        allowed_mentions: { parse: [] },
+      });
+    } catch {
+      // The member's ticket is already created; staff can still use the channel's existing controls.
+    }
     const url = "https://discord.com/channels/" + guildId + "/" + ticket.id;
     await editOriginalInteraction(interaction, {
       content: "✅ تم فتح تذكرة دعم خاصة بك.",
@@ -1641,11 +1649,15 @@ async function runReopenSupportTicket(interaction: any) {
       topic: "xproboost-ticket:" + access.ownerId,
       permission_overwrites: overwrites,
     });
-    await discordApi("/channels/" + access.channelId + "/messages", "POST", {
-      embeds: [visualCard("🔓 TICKET REOPENED", "أعاد فريق الدعم فتح هذه التذكرة. يمكن لصاحبها متابعة المحادثة هنا.", 0x27ae60)],
-      components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2), button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
-      allowed_mentions: { parse: [] },
-    });
+    try {
+      await discordApi("/channels/" + access.channelId + "/messages", "POST", {
+        embeds: [visualCard("🔓 TICKET REOPENED", "أعاد فريق الدعم فتح هذه التذكرة. يمكن لصاحبها متابعة المحادثة هنا.", 0x27ae60)],
+        components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2), button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
+        allowed_mentions: { parse: [] },
+      });
+    } catch {
+      // Reopening and the owner's send permission have already succeeded.
+    }
     await editOriginalInteraction(interaction, {
       content: "✅ تم إعادة فتح التذكرة بنجاح مع الاحتفاظ بسجل المحادثة.",
       components: [row(button("⭐ تبديل الأولوية", "xpb_ticket_priority", 2))],
@@ -1684,11 +1696,15 @@ async function runCloseSupportTicket(interaction: any) {
       topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now(),
       permission_overwrites: overwrites,
     });
-    await discordApi("/channels/" + access.channelId + "/messages", "POST", {
-      embeds: [visualCard("🔒 TICKET CLOSED", "أُغلقت التذكرة مع الاحتفاظ بسجلها. يمكن لفريق الدعم إعادة فتحها عند الحاجة.", 0x95a5a6)],
-      components: [row(button("🔓 إعادة فتح التذكرة (للدعم)", "xpb_ticket_reopen", 3))],
-      allowed_mentions: { parse: [] },
-    });
+    try {
+      await discordApi("/channels/" + access.channelId + "/messages", "POST", {
+        embeds: [visualCard("🔒 TICKET CLOSED", "أُغلقت التذكرة مع الاحتفاظ بسجلها. يمكن لفريق الدعم إعادة فتحها عند الحاجة.", 0x95a5a6)],
+        components: [row(button("🔓 إعادة فتح التذكرة (للدعم)", "xpb_ticket_reopen", 3))],
+        allowed_mentions: { parse: [] },
+      });
+    } catch {
+      // Closing is complete; the support team can still reopen through a fresh interaction in the channel.
+    }
     await editOriginalInteraction(interaction, {
       embeds: [visualCard("🔒 TICKET CLOSED", "تم إغلاق التذكرة ومنع إرسال رسائل جديدة من صاحبها. سجل المحادثة لم يُحذف، ويظل متاحاً لفريق الدعم.", 0x27ae60)],
       components: [row(button("🏠 القائمة الرئيسية", "xpb_home"))],

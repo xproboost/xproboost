@@ -14,10 +14,10 @@ import xproLogo from "@/assets/xpro-logo.png";
 
 type UserType = "client" | "booster" | "marketer";
 
-const roleConfig: Record<UserType, { label: string; icon: any; color: string; appRole: string }> = {
-  client: { label: "عميل", icon: User, color: "border-blue-500/50 bg-blue-500/10 text-blue-400", appRole: "client" },
-  booster: { label: "معزز", icon: Gamepad2, color: "border-gaming-green/50 bg-gaming-green/10 text-gaming-green", appRole: "booster" },
-  marketer: { label: "مسوّق", icon: Megaphone, color: "border-purple-500/50 bg-purple-500/10 text-purple-400", appRole: "marketer" },
+const roleConfig: Record<UserType, { label: string; icon: any; color: string }> = {
+  client: { label: "عميل", icon: User, color: "border-blue-500/50 bg-blue-500/10 text-blue-400" },
+  booster: { label: "معزز", icon: Gamepad2, color: "border-gaming-green/50 bg-gaming-green/10 text-gaming-green" },
+  marketer: { label: "مسوّق", icon: Megaphone, color: "border-purple-500/50 bg-purple-500/10 text-purple-400" },
 };
 
 const Login = () => {
@@ -74,7 +74,7 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { data: signUpData, error } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signUp({
         email,
         password,
         options: {

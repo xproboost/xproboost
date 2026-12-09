@@ -1079,17 +1079,17 @@ async function placeSmartOrder(
       .eq("is_active", true)
       .maybeSingle();
     if (pm) {
-      paymentText = `\\n\\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name_ar || pm.name)}</b>`;
+      paymentText = `\n\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name_ar || pm.name)}</b>`;
       const details = pm.details && typeof pm.details === "object" && !Array.isArray(pm.details)
         ? pm.details as Record<string, unknown>
         : {};
       for (const [key, value] of Object.entries(details)) {
         if (typeof value === "string" || typeof value === "number") {
-          paymentText += `\\n📌 ${escapeTelegramHtml(key)}: <code>${escapeTelegramHtml(value)}</code>`;
+          paymentText += `\n📌 ${escapeTelegramHtml(key)}: <code>${escapeTelegramHtml(value)}</code>`;
         }
       }
       const instructions = pm.instructions_ar || pm.instructions;
-      if (instructions) paymentText += `\\n📝 ${escapeTelegramHtml(instructions)}`;
+      if (instructions) paymentText += `\n📝 ${escapeTelegramHtml(instructions)}`;
     }
   }
 

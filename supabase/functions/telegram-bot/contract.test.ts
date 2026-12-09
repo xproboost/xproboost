@@ -120,7 +120,7 @@ Deno.test("Telegram order page callback is routed before the legacy orders menu"
 
 Deno.test("Telegram booster order history uses bounded count-aware pagination across assigned and eligible open orders", () => {
   for (const marker of [
-    'const requested = Math.min(99, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)))',
+    'const requested = Math.min(100, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)))',
     '.select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })',
     '.select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages!inner(name, game_id, games:game_id(name))", { count: "exact" })',
     '.range(0, end)',
@@ -129,5 +129,14 @@ Deno.test("Telegram booster order history uses bounded count-aware pagination ac
     'my_orders_page_${pagination.page + 1}',
   ]) {
     if (!source.includes(marker)) throw new Error("Missing booster order pagination contract: " + marker);
+  }
+});
+
+Deno.test("Telegram order history pagination caps navigation to a safe bounded page window", () => {
+  if (!source.includes('if (pagination.page + 1 < pagination.totalPages && pagination.page < 100)')) {
+    throw new Error("Order history next-page navigation must respect the page safety cap");
+  }
+  if (!source.includes('page >= 0 && page <= 100')) {
+    throw new Error("Order history callback must reject out-of-range page indexes");
   }
 });

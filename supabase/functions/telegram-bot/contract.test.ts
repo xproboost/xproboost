@@ -276,3 +276,21 @@ Deno.test("Telegram admin withdrawal pagination is bounded, stable, and reports 
     if (!handler.includes(marker)) throw new Error("Admin withdrawal pagination contract missing: " + marker);
   }
 });
+
+Deno.test("Telegram order notes can be changed only by the assigned booster while the order is open", () => {
+  const start = source.indexOf('if (state.step === "order_note")');
+  const end = source.indexOf("\n  // Smart order:", start);
+  if (start < 0 || end < 0) throw new Error("Order note message handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.eq("assigned_booster_id", botUser.id)',
+    '.in("status", ["new", "in_progress"])',
+    '.select("id").maybeSingle()',
+    'if (noteError || !noteUpdated)',
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Order note authorization contract missing: " + marker);
+  }
+  if (handler.includes('.eq("bot_user_id", botUser.id)')) {
+    throw new Error("Order note updates must not confuse the customer owner with the assigned booster");
+  }
+});

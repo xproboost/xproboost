@@ -1,0 +1,43 @@
+name: Telegram and Discord Edge Function Checks
+
+on:
+  push:
+    branches:
+      - security/telegram-mainline-hardening
+    paths:
+      - "supabase/functions/telegram-bot/**"
+      - "supabase/functions/discord-bot/**"
+      - ".github/workflows/edge-functions-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/telegram-bot/**"
+      - "supabase/functions/discord-bot/**"
+      - ".github/workflows/edge-functions-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-functions-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Telegram bot
+        run: deno check supabase/functions/telegram-bot/index.ts
+
+      - name: Type-check Discord bot
+        run: deno check supabase/functions/discord-bot/index.ts

@@ -2639,11 +2639,13 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   // Order note flow (existing order)
   if (state.step === "order_note") {
     const note = text.trim().slice(0, 500);
-    const { data: noteUpdated, error: noteError } = await supabase.from("orders").update({ notes: note })
-      .eq("id", state.orderId).eq("assigned_booster_id", botUser.id)
-      .in("status", ["new", "in_progress"]).select("id").maybeSingle();
+    const { error: noteError } = await supabase.rpc("update_order_note", {
+      _order_id: state.orderId,
+      _note: note,
+      _actor_bot_user_id: botUser.id,
+    });
     await clearPersistedState(chatId);
-    if (noteError || !noteUpdated) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ يجب أن تكون المعزز المعيّن والطلب ما زال مفتوحًا.");
+    if (noteError) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ يجب أن تكون المعزز المعيّن والطلب ما زال مفتوحًا.");
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
     return;
   }
@@ -2839,19 +2841,15 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
         return;
       }
 
-      // Store the private object path, never a public URL. Admins create short-lived signed URLs.
-      // Conditional owner + status filter prevents writing a proof to another user's or processed order.
-      const { data: updatedOrder, error: updateError } = await supabase.from("orders").update({
-        payment_proof_url: storagePath,
-        status: "new",
-      })
-        .eq("id", orderId)
-        .eq("bot_user_id", botUser.id)
-        .eq("status", "pending_payment")
-        .select("id")
-        .maybeSingle();
+      // Store the private object path through the owner-checked RPC.
+      // Uploading proof never changes status; admin confirmation is a separate transition.
+      const { error: updateError } = await supabase.rpc("submit_order_payment_proof", {
+        _order_id: orderId,
+        _storage_path: storagePath,
+        _actor_bot_user_id: botUser.id,
+      });
 
-      if (updateError || !updatedOrder) {
+      if (updateError) {
         await supabase.storage.from("payment-proofs").remove([storagePath]);
         await send(chatId, "⚠️ لم يتم ربط الإيصال بالطلب؛ ربما تمت معالجته بالفعل. أعد فتح طلباتك.");
         return;
@@ -2862,10 +2860,10 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       await supabase.from("bot_user_states").delete().eq("chat_id", chatId);
 
       await send(chatId,
-        `✅ <b>تم إرسال إثبات الدفع بنجاح!</b>\n\n` +
+        `✅ <b>تم إرسال إثبات الدفع للمراجعة!</b>\n\n` +
         `📋 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\n\n` +
-        `⏳ يقوم الأدمن الآن بالتحقق من الدفع.\n` +
-        `سيتم إشعارك فور التأكيد وتعيين معزز لطلبك.`,
+        `⏳ الطلب ما زال مخفيًا عن المعززين حتى تأكيد الإدارة للدفع.\n` +
+        `سيتم إشعارك فور المراجعة.`,
         { inline_keyboard: [
           [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
         ]}

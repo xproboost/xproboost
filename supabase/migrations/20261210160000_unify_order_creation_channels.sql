@@ -292,6 +292,12 @@ BEGIN
   JOIN public.referral_codes AS rc
     ON rc.bot_user_id = r.referrer_bot_user_id
    AND rc.is_active = true
+  JOIN public.bot_users AS referrer
+    ON referrer.id = r.referrer_bot_user_id
+   AND referrer.linked_auth_user_id IS NOT NULL
+  JOIN public.user_roles AS marketer_role
+    ON marketer_role.user_id = referrer.linked_auth_user_id
+   AND marketer_role.role = 'marketer'::public.app_role
   WHERE r.referred_bot_user_id = _bot_user_id
   ORDER BY r.created_at DESC
   LIMIT 1;

@@ -419,6 +419,28 @@ Deno.test("Discord ticket ownership parser distinguishes open, priority, and clo
   if (isOwnedOpenTicket(otherOwnerTopic)) throw new Error("A different member's ticket must not match this owner");
 });
 
+Deno.test("closing and reopening a priority ticket preserves its priority marker", () => {
+  const ownerId = "18446744073709551615";
+  const timestamp = "1796846400000";
+  const closedPriorityTopic = "xproboost-ticket-closed:" + ownerId + ":" + timestamp + ":priority";
+  const closedNormalTopic = "xproboost-ticket-closed:" + ownerId + ":" + timestamp;
+  const parser = /^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/;
+  const priorityMatch = parser.exec(closedPriorityTopic);
+  const normalMatch = parser.exec(closedNormalTopic);
+  if (priorityMatch?.[1] !== "-closed" || priorityMatch?.[4] !== "priority") {
+    throw new Error("Closed priority tickets must retain their priority marker");
+  }
+  if (normalMatch?.[1] !== "-closed" || normalMatch?.[4] !== undefined) {
+    throw new Error("Closed normal tickets must not gain a priority marker");
+  }
+  if (!source.includes('topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now() + (access.isPriority ? ":priority" : "")')) {
+    throw new Error("Close handler must persist priority state");
+  }
+  if (!source.includes('topic: "xproboost-ticket:" + access.ownerId + ":0" + (access.isPriority ? ":priority" : "")')) {
+    throw new Error("Reopen handler must restore priority state");
+  }
+});
+
 Deno.test("reopening a priority ticket preserves its priority marker", () => {
   const ownerId = "18446744073709551615";
   const buildReopenedTopic = (isPriority: boolean) =>

@@ -92,8 +92,8 @@ Discord does not support a fully custom 3D interface inside bot messages. The bo
 
 ## First test
 
-1. In the server, run `/menu` once.
-2. Click **إدارة السيرفر** → **نشر لوحة البوت** to publish the reusable panel in the current channel.
+1. If `/menu` is not visible yet, run the already-registered `/help` or `/catalog` once. That first interaction starts the new function and synchronizes the new commands; then refresh the command picker and select `/menu`.
+2. From the main menu, click **إدارة السيرفر** → **نشر لوحة البوت** to publish the reusable panel in the current channel.
 3. Open the panel and test the catalog, help, and support-ticket buttons.
 4. As a server manager, open **إدارة السيرفر** to test overview, setup preview, channel tools, role tools, and member moderation.
 5. If a server action returns a permissions error, update the bot role permissions listed above. Do not grant Administrator as a workaround.

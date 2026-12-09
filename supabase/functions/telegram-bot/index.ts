@@ -2571,6 +2571,18 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   const state = userStates[chatId];
   if (!state) return;
 
+  // Admin text flows share chat state; re-check the sender's role so a
+  // non-admin in a group chat cannot trigger an admin prompt's pending action.
+  if (
+    (state.step === "admin_send_msg" || state.step === "admin_broadcast") &&
+    (!botUser?.id || !await isAdmin(botUser.id))
+  ) {
+    delete userStates[chatId];
+    await clearPersistedState(chatId);
+    await send(chatId, "🚫 هذا الإجراء مخصص للإدارة فقط.");
+    return;
+  }
+
   // Chat with admin
   if (state.step === "chat_admin_msg") {
     await sendChatToAdmin(chatId, text);
@@ -3226,6 +3238,18 @@ Deno.serve(async (req) => {
 
       if (!cbUser || cbUser.is_blocked) {
         await answerCb(callback.id, "⛔ حسابك محظور");
+        return new Response("OK", { headers: corsHeaders });
+      }
+
+      // Enforce admin authorization centrally for every admin callback.
+      // Individual admin handlers must not rely on the menu being hidden.
+      const isAdminCallback =
+        data === "admin_panel" ||
+        data.startsWith("adm_") ||
+        data === "status_refresh" ||
+        data === "status_reset_webhook";
+      if (isAdminCallback && !await isAdmin(cbUser.id)) {
+        await answerCb(callback.id, "🚫 للإدمن فقط");
         return new Response("OK", { headers: corsHeaders });
       }
 

@@ -1434,6 +1434,38 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      confirm_order_payment: {
+        Args: { _actor_bot_user_id?: string | null; _order_id: string }
+        Returns: Json
+      }
+      admin_assign_order_booster: {
+        Args: { _actor_bot_user_id?: string | null; _booster_id: string; _order_id: string }
+        Returns: Json
+      }
+      start_assigned_order: {
+        Args: { _actor_bot_user_id?: string | null; _order_id: string }
+        Returns: Json
+      }
+      mark_order_delivered: {
+        Args: { _actor_bot_user_id?: string | null; _order_id: string }
+        Returns: Json
+      }
+      confirm_order_receipt: {
+        Args: { _actor_bot_user_id?: string | null; _order_id: string }
+        Returns: Json
+      }
+      cancel_unpaid_order: {
+        Args: { _actor_bot_user_id?: string | null; _order_id: string; _reason?: string | null }
+        Returns: Json
+      }
+      submit_order_payment_proof: {
+        Args: { _actor_bot_user_id?: string | null; _order_id: string; _storage_path: string }
+        Returns: Json
+      }
+      update_order_note: {
+        Args: { _actor_bot_user_id?: string | null; _note: string; _order_id: string }
+        Returns: Json
+      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -2952,7 +2952,7 @@ Deno.serve(async (req) => {
     }
 
     // /help — send the same help content used by the interactive menu button.
-    if (message?.text && /^\/help(?:@\\w+)?(?:\\s|$)/i.test(message.text)) {
+    if (message?.text && /^\/help(?:@\w+)?(?:\s|$)/i.test(message.text)) {
       const user = await ensureUser(message.from);
       if (!user || user.is_blocked) {
         await send(message.chat.id, "⛔ لا يمكن الوصول إلى المساعدة بهذا الحساب.");

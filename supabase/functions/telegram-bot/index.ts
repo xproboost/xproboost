@@ -1565,7 +1565,7 @@ async function confirmBuyAccount(chatId: number, msgId: number, accountId: strin
   if (!acc) return editMsg(chatId, msgId, "❌ الحساب غير متاح.", backBtn("menu_marketplace"));
 
   await editMsg(chatId, msgId,
-    `⚠️ <b>تأكيد الشراء</b>\n\n🏪 ${acc.title}\n🎮 ${acc.games?.name}\n💲 $${acc.price}\n\nسيتم حجز المبلغ في نظام الضمان.\nهل تؤكد؟`,
+    `⚠️ <b>تأكيد الشراء</b>\n\n🏪 ${acc.title}\n🎮 ${relationOne(acc.games)?.name}\n💲 $${acc.price}\n\nسيتم حجز المبلغ في نظام الضمان.\nهل تؤكد؟`,
     { inline_keyboard: [
       [inlineBtn("✅ تأكيد الشراء", `mkt_buy_final_${accountId}`), inlineBtn("❌ إلغاء", `mkt_view_${accountId}`)],
     ]}
@@ -1749,17 +1749,9 @@ async function placeAuctionBid(chatId: number, msgId: number, auctionId: string,
   );
 }
 
-async function confirmAuctionBid(chatId: number, msgId: number, auctionId: string, amount: number, botUserId: string) {
-  // Bidding is paused until a single database transaction can record the bid and advance the auction atomically.
+async function confirmAuctionBid(chatId: number, msgId: number, _auctionId: string, _amount: number, _botUserId: string) {
   return editMsg(chatId, msgId, "⚠️ المزايدة متوقفة مؤقتًا لحين تفعيل المعالجة الذرية للمزايدات. لم يتم تسجيل أي مزايدة.", backBtn("menu_auctions"));
-  const { error } = await supabase.from("auction_bids").insert({ auction_id: auctionId, booster_bot_user_id: botUserId, bid_amount: amount });
-  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_auctions"));
 
-  await supabase.from("auctions").update({ current_bid: amount, winning_booster_id: botUserId }).eq("id", auctionId);
-  await editMsg(chatId, msgId,
-    `✅ <b>تم تقديم مزايدتك!</b>\n💰 المبلغ: $${amount}`,
-    { inline_keyboard: [[inlineBtn("🏆 المزادات", "menu_auctions"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
-  );
 }
 
 // ─── Disputes ──────────────────────────────────────────
@@ -2474,24 +2466,6 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   if (state.step === "auc_custom_amount") {
     await clearPersistedState(chatId);
     return send(chatId, "⚠️ المزايدة متوقفة مؤقتًا لحين تفعيل المعالجة الذرية. لم يتم تسجيل أي مزايدة.", backBtn("menu_auctions"));
-    const amount = parseFloat(text.trim());
-    if (isNaN(amount) || amount <= 0) {
-      await send(chatId, "❌ يرجى إرسال رقم صحيح:");
-      return;
-    }
-    const { auctionId, botUserId: buid } = state;
-    await clearPersistedState(chatId);
-
-    const { data: auction } = await supabase.from("auctions").select("current_bid, min_bid, status").eq("id", auctionId).single();
-    if (!auction || auction.status !== "active") return send(chatId, "❌ المزاد غير متاح.");
-    const minBid = (auction.current_bid || auction.min_bid) + 1;
-    if (amount < minBid) return send(chatId, `❌ الحد الأدنى $${minBid}.`);
-
-    const { error } = await supabase.from("auction_bids").insert({ auction_id: auctionId, booster_bot_user_id: buid, bid_amount: amount });
-    if (error) return send(chatId, `❌ خطأ: ${error.message}`);
-    await supabase.from("auctions").update({ current_bid: amount, winning_booster_id: buid }).eq("id", auctionId);
-    await send(chatId, `✅ تم تقديم مزايدتك بمبلغ $${amount}!`, { inline_keyboard: [[inlineBtn("🏆 المزادات", "menu_auctions"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
-    return;
   }
 
   // Custom withdraw amount

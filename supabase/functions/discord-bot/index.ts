@@ -16,6 +16,13 @@ function fromHex(value: string): Uint8Array | null {
   return bytes;
 }
 
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 async function verifyDiscordRequest(request: Request, rawBody: string): Promise<boolean> {
   const publicKey = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
   const signature = request.headers.get("x-signature-ed25519") ?? "";
@@ -27,9 +34,9 @@ async function verifyDiscordRequest(request: Request, rawBody: string): Promise<
   if (!keyBytes || keyBytes.length !== 32 || !signatureBytes || signatureBytes.length !== 64 || !timestamp) return false;
 
   try {
-    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, ["verify"]);
+    const key = await crypto.subtle.importKey("raw", toArrayBuffer(keyBytes), { name: "Ed25519" }, false, ["verify"]);
     const message = new TextEncoder().encode(timestamp + rawBody);
-    return await crypto.subtle.verify({ name: "Ed25519" }, key, signatureBytes, message);
+    return await crypto.subtle.verify({ name: "Ed25519" }, key, toArrayBuffer(signatureBytes), toArrayBuffer(message));
   } catch (error) {
     console.error("Discord signature verification failed:", error);
     return false;

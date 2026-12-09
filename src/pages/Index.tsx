@@ -4,10 +4,8 @@ import { registerGameMedia } from "@/lib/gameImages";
 import Navbar from "@/components/landing/Navbar";
 import AnnouncementBar from "@/components/landing/AnnouncementBar";
 import HeroSection from "@/components/landing/HeroSection";
-import GameMarquee from "@/components/landing/GameMarquee";
 import GamesShowcase from "@/components/landing/GamesShowcase";
 import ScrollProgress from "@/components/landing/ScrollProgress";
-import ScrollToTop from "@/components/landing/ScrollToTop";
 import FloatingCTA from "@/components/landing/FloatingCTA";
 import SectionDivider from "@/components/landing/SectionDivider";
 
@@ -101,9 +99,6 @@ const Index = () => {
         {/* 1. Hero */}
         <HeroSection gameNames={gameNames} activeServiceCount={activeServiceCount} onScrollToOrder={scrollToOrder} />
 
-        {/* 2. Games marquee — only verified active catalog items */}
-        <GameMarquee gameNames={gameNames} />
-
         <SectionDivider variant="gradient" />
 
         {/* 3. What we offer */}
@@ -186,7 +181,6 @@ const Index = () => {
       </main>
 
       <FloatingCTA />
-      <ScrollToTop />
     </div>
   );
 };

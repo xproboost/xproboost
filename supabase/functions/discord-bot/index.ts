@@ -20,6 +20,8 @@ async function verifyDiscordRequest(request: Request, rawBody: string): Promise<
   const publicKey = Deno.env.get("DISCORD_PUBLIC_KEY") ?? "";
   const signature = request.headers.get("x-signature-ed25519") ?? "";
   const timestamp = request.headers.get("x-signature-timestamp") ?? "";
+  const timestampSeconds = Number(timestamp);
+  if (!/^\\d{1,12}$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) return false;
   const keyBytes = fromHex(publicKey);
   const signatureBytes = fromHex(signature);
   if (!keyBytes || keyBytes.length !== 32 || !signatureBytes || signatureBytes.length !== 64 || !timestamp) return false;
@@ -62,8 +64,14 @@ async function getCatalogSummary() {
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return json({ error: "Content-Type must be application/json" }, 415);
+  }
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > 64 * 1024) return json({ error: "Payload too large" }, 413);
 
   const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) return json({ error: "Payload too large" }, 413);
   if (!(await verifyDiscordRequest(request, rawBody))) return json({ error: "Invalid request signature" }, 401);
 
   let interaction: any;

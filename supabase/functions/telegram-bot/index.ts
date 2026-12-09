@@ -3356,7 +3356,6 @@ Deno.serve(async (req) => {
         return new Response("OK", { headers: corsHeaders });
       }
 
-      await answerCb(callback.id);
       await loadState(chatId);
       const activeState = userStates[chatId];
       if (activeState?.botUserId && activeState.botUserId !== cbUser.id) {
@@ -3369,12 +3368,14 @@ Deno.serve(async (req) => {
         await answerCb(callback.id, "🚫 للإدمن فقط");
         return new Response("OK", { headers: corsHeaders });
       }
+      // Acknowledge each valid callback exactly once, after authorization and session checks.
+      await answerCb(callback.id);
 
       // ── /status actions (admin) ──
       if (data === "status_refresh" || data === "status_reset_webhook") {
         const admin = await isAdmin(cbUser.id);
         if (!admin) {
-          await answerCb(callback.id, "🚫 للإدمن فقط");
+          await send(chatId, "🚫 لم تعد تملك صلاحية الإدارة لتنفيذ هذا الإجراء.");
           return new Response("OK", { headers: corsHeaders });
         }
 
@@ -3573,7 +3574,7 @@ Deno.serve(async (req) => {
         if (state) {
           const { data: myGames } = await supabase.from("booster_games").select("game_id, games:game_id(name)").eq("bot_user_id", state.botUserId);
           if (!myGames?.length) {
-            await answerCb(callback.id, "⚠️ يجب اختيار لعبة واحدة على الأقل!");
+            await send(chatId, "⚠️ يجب اختيار لعبة واحدة على الأقل!");
             return new Response("OK", { headers: corsHeaders });
           }
           

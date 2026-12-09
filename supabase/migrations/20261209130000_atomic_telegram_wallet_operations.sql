@@ -658,3 +658,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.telegram_process_withdrawal(uuid, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.telegram_process_withdrawal(uuid, boolean) TO service_role;
+
+-- CI-only validation: keep this migration tested against a disposable local Supabase database.

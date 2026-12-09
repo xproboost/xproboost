@@ -2073,7 +2073,7 @@ async function runReopenSupportTicket(interaction: any) {
     const currentName = String(access.channel.name ?? "ticket").replace(/^closed-/, "");
     await discordApi("/channels/" + access.channelId, "PATCH", {
       name: currentName,
-      topic: "xproboost-ticket:" + access.ownerId,
+      topic: "xproboost-ticket:" + access.ownerId + ":0" + (access.isPriority ? ":priority" : ""),
       permission_overwrites: overwrites,
     });
     try {

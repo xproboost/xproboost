@@ -193,7 +193,7 @@ const Orders = () => {
           body: {
             action: "notify",
             telegram_id: clientTelegramId,
-            message: `✅ <b>تم تأكيد الدفع!</b>\\n\\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\\n📦 الباقة: ${orderData.packages?.name || "-"}\\n\\nتم نشر الطلب بعد مراجعة الإدارة، وسيتم تعيين معزز مؤهل.`,
+            message: `✅ <b>تم تأكيد الدفع!</b>\n\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\nتم نشر الطلب بعد مراجعة الإدارة، وسيتم تعيين معزز مؤهل.`,
           },
         });
       }
@@ -235,7 +235,7 @@ const Orders = () => {
           body: {
             action: "notify",
             telegram_id: orderData.bot_users.telegram_id,
-            message: `🎯 <b>تم تعيين معزز لطلبك!</b>\\n\\n👤 المعزز: @${boosterName}\\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\\n📦 الباقة: ${orderData.packages?.name || "-"}\\n\\nسيبدأ التنفيذ بعد تأكيد المعزز بدء العمل.`,
+            message: `🎯 <b>تم تعيين معزز لطلبك!</b>\n\n👤 المعزز: @${boosterName}\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\nسيبدأ التنفيذ بعد تأكيد المعزز بدء العمل.`,
           },
         }));
       }
@@ -244,7 +244,7 @@ const Orders = () => {
           body: {
             action: "notify",
             telegram_id: boosterData.telegram_id,
-            message: `⚡ <b>تم تعيين طلب جديد لك!</b>\\n\\n🎮 اللعبة: ${orderData?.packages?.games?.name || "-"}\\n📦 الباقة: ${orderData?.packages?.name || "-"}\\n💰 مستحقك المتوقع: ${orderData?.booster_profit || 0}\\n\\nافتح طلباتي واضغط "بدء العمل" بعد مراجعة التفاصيل.`,
+            message: `⚡ <b>تم تعيين طلب جديد لك!</b>\n\n🎮 اللعبة: ${orderData?.packages?.games?.name || "-"}\n📦 الباقة: ${orderData?.packages?.name || "-"}\n💰 مستحقك المتوقع: ${orderData?.booster_profit || 0}\n\nافتح طلباتي واضغط "بدء العمل" بعد مراجعة التفاصيل.`,
           },
         }));
       }
@@ -290,7 +290,7 @@ const Orders = () => {
           body: {
             action: "notify",
             telegram_id: clientTgId,
-            message: `❌ <b>تم إلغاء طلبك بعد مراجعة الإدارة</b>\\n\\n📦 ${cancelOrder.packages?.name || "طلب"}\\n🎮 ${cancelOrder.packages?.games?.name || "-"}\\n📝 السبب: ${cancelReason.trim()}\\n\\nتم التحقق من عدم وجود إثبات دفع لهذا الطلب.`,
+            message: `❌ <b>تم إلغاء طلبك بعد مراجعة الإدارة</b>\n\n📦 ${cancelOrder.packages?.name || "طلب"}\n🎮 ${cancelOrder.packages?.games?.name || "-"}\n📝 السبب: ${cancelReason.trim()}\n\nتم التحقق من عدم وجود إثبات دفع لهذا الطلب.`,
           },
         });
       }

@@ -1,7 +1,7 @@
 -- One-time Telegram account linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(11);
+SELECT plan(12);
 
 DO $$
 BEGIN
@@ -22,6 +22,10 @@ BEGIN
 END;
 $$;
 
+SELECT ok(
+  to_regclass('public.telegram_link_challenges_one_active_per_user') IS NOT NULL,
+  'database enforces at most one active challenge per account'
+);
 SELECT ok(
   (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.telegram_link_challenges'::regclass),
   'link challenge table has RLS enabled'

@@ -98,11 +98,13 @@ async function syncDiscordCommands(): Promise<void> {
       changed = true;
     }
   }
-  if (!changed) return;
-  const response = await fetch(endpoint, { method: "PUT", headers, body: JSON.stringify(commands) });
-  if (!response.ok) throw new Error("Discord command registration failed (" + response.status + ")");
-  console.info("Discord commands synchronized; existing global commands preserved.");
+  if (changed) {
+    const response = await fetch(endpoint, { method: "PUT", headers, body: JSON.stringify(commands) });
+    if (!response.ok) throw new Error("Discord command registration failed (" + response.status + ")");
+    console.info("Discord commands synchronized; existing global commands preserved.");
+  }
 
+  // Always check guild commands, even when the global command list is already complete.
   // Register /audit at guild scope as well, so it appears immediately in Xpro BOOST
   // instead of depending on Discord's global-command propagation/cache delay.
   const guildId = "1483786269208346644";
@@ -1186,11 +1188,11 @@ function adminMenu() {
       { name: "🔐 التحكم", value: "قفل وفتح الكتابة في القناة الحالية.", inline: true },
     ])],
     components: [
-      row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
+      row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")),
+      row(button("🧰 إعداد السيرفر", "xpb_admin_setup"), button("📌 نشر لوحة البوت", "xpb_admin_publish", 1)),
       row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
       row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
-      row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("📌 نشر لوحة البوت", "xpb_admin_publish", 1)),
-      row(button("🏠 الرئيسية", "xpb_home")),
+      row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("🏠 الرئيسية", "xpb_home")),
     ],
     allowed_mentions: { parse: [] },
   };
@@ -1500,7 +1502,8 @@ async function runCreateSupportTicket(interaction: any) {
       permission_overwrites: overwrites,
     });
     await discordApi("/channels/" + ticket.id + "/messages", "POST", {
-      embeds: [visualCard("🎫 SUPPORT TICKET", "أهلاً بك! اكتب تفاصيل المشكلة هنا، وسيقوم فريق الدعم بالرد عليك. لا تشارك كلمات المرور أو رموز التحقق.", 0x16a085)],
+      embeds: [visualCard("🎫 SUPPORT TICKET", "أهلاً بك! اكتب تفاصيل المشكلة هنا، وسيقوم فريق الدعم بالرد عليك. لا تشارك كلمات المرور أو رموز التحقق.\n\nعند انتهاء طلبك، استخدم زر إغلاق التذكرة. سيظل سجل المحادثة محفوظاً.", 0x16a085)],
+      components: [row(button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
       allowed_mentions: { parse: [] },
     });
     const url = "https://discord.com/channels/" + guildId + "/" + ticket.id;
@@ -1513,6 +1516,63 @@ async function runCreateSupportTicket(interaction: any) {
     await editOriginalInteraction(interaction, {
       content: "⚠️ لم أتمكن من فتح التذكرة. تأكد من صلاحيات Manage Channels وView Channels وSend Messages وRead Message History للبوت.",
       components: [],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+async function getTicketAccess(interaction: any) {
+  const guildId = String(interaction.guild_id ?? "");
+  const channelId = String(interaction.channel_id ?? "");
+  const userId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+  if (!isSnowflake(guildId) || !isSnowflake(channelId) || !isSnowflake(userId)) throw new Error("Ticket context is invalid");
+  const [channel, roles] = await Promise.all([
+    discordApi("/channels/" + channelId),
+    discordApi("/guilds/" + guildId + "/roles"),
+  ]);
+  const topic = String(channel.topic ?? "");
+  const match = topic.match(/^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?$/);
+  if (!match) throw new Error("This channel is not an Xpro BOOST support ticket");
+  const ownerId = match[2];
+  const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
+  const isSupport = hasPermission(interaction, 16n) || hasPermission(interaction, 8192n) ||
+    roles.some((role: any) => memberRoleIds.includes(String(role.id)) &&
+      (role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة"));
+  return { guildId, channelId, userId, channel, ownerId, isSupport, isOwner: userId === ownerId, isClosed: match[1] === "-closed" };
+}
+async function runCloseSupportTicket(interaction: any) {
+  try {
+    const access = await getTicketAccess(interaction);
+    if (!access.isOwner && !access.isSupport) throw new Error("Not authorized to close this ticket");
+    if (access.isClosed) {
+      await editOriginalInteraction(interaction, { content: "ℹ️ هذه التذكرة مغلقة بالفعل، وسجل المحادثة ما زال محفوظاً.", components: [], allowed_mentions: { parse: [] } });
+      return;
+    }
+    const overwrites: Array<Record<string, unknown>> = Array.isArray(access.channel.permission_overwrites)
+      ? access.channel.permission_overwrites.map((item: any) => ({ ...item }))
+      : [];
+    const ownerOverwrite = overwrites.find((item: any) => String(item.id) === access.ownerId && Number(item.type) === 1);
+    const allow = (BigInt(String(ownerOverwrite?.allow ?? "0")) & ~2048n) | 66560n;
+    const deny = (BigInt(String(ownerOverwrite?.deny ?? "0")) | 2048n) & ~(1024n | 65536n);
+    const nextOverwrite = { id: access.ownerId, type: 1, allow: allow.toString(), deny: deny.toString() };
+    const existingIndex = overwrites.findIndex((item: any) => String(item.id) === access.ownerId && Number(item.type) === 1);
+    if (existingIndex >= 0) overwrites[existingIndex] = nextOverwrite;
+    else overwrites.push(nextOverwrite);
+    const currentName = String(access.channel.name ?? "ticket").replace(/^closed-/, "");
+    await discordApi("/channels/" + access.channelId, "PATCH", {
+      name: ("closed-" + currentName).slice(0, 100),
+      topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now(),
+      permission_overwrites: overwrites,
+    });
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("🔒 TICKET CLOSED", "تم إغلاق التذكرة ومنع إرسال رسائل جديدة من صاحبها. سجل المحادثة لم يُحذف، ويظل متاحاً لفريق الدعم.", 0x27ae60)],
+      components: [row(button("🏠 القائمة الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر إغلاق التذكرة. تأكد أنك صاحب التذكرة أو من فريق الدعم، وأن البوت يملك Manage Channels.",
+      components: [row(button("↩️ رجوع", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });
   }
@@ -1569,6 +1629,39 @@ Deno.serve(async (request: Request) => {
       if (customId === "xpb_admin_overview") {
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بعرض لوحة الإدارة." });
         EdgeRuntime.waitUntil(runAdminOverview(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_audit") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بفحص السيرفر." });
+        EdgeRuntime.waitUntil(runServerAudit(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_ticket_close") {
+        try {
+          const access = await getTicketAccess(interaction);
+          if (!access.isOwner && !access.isSupport) return interactionMessage({ content: "إغلاق التذكرة متاح لصاحبها أو فريق الدعم فقط." });
+          if (access.isClosed) return interactionMessage({ content: "هذه التذكرة مغلقة بالفعل." });
+          return interactionMessage({
+            embeds: [visualCard("⚠️ تأكيد إغلاق التذكرة", "سيتم منع إرسال رسائل جديدة من صاحب التذكرة، مع الاحتفاظ بسجل المحادثة. هل تريد المتابعة؟", 0xc0392b)],
+            components: [row(button("نعم، أغلق التذكرة", "xpb_ticket_close_confirm", 4), button("إلغاء", "xpb_ticket_close_cancel"))],
+            allowed_mentions: { parse: [] },
+          });
+        } catch {
+          return interactionMessage({ content: "هذا الزر يعمل داخل تذكرة دعم Xpro BOOST فقط." });
+        }
+      }
+      if (customId === "xpb_ticket_close_cancel") {
+        return componentResponse(interaction, { content: "تم إلغاء إغلاق التذكرة. لم يتم تغيير أي شيء.", components: [row(button("🏠 الرئيسية", "xpb_home"))], allowed_mentions: { parse: [] } });
+      }
+      if (customId === "xpb_ticket_close_confirm") {
+        try {
+          const access = await getTicketAccess(interaction);
+          if (!access.isOwner && !access.isSupport) return interactionMessage({ content: "غير مصرح لك بإغلاق هذه التذكرة." });
+          if (access.isClosed) return interactionMessage({ content: "هذه التذكرة مغلقة بالفعل." });
+        } catch {
+          return interactionMessage({ content: "تعذر التحقق من التذكرة. لم يتم إجراء أي تغيير." });
+        }
+        EdgeRuntime.waitUntil(runCloseSupportTicket(interaction));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       }
       if (customId === "xpb_admin_setup") {

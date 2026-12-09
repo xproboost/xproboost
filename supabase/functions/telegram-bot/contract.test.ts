@@ -333,8 +333,8 @@ Deno.test("Telegram callback queries are acknowledged once after authorization a
     throw new Error("Valid callbacks must be acknowledged only after session and authorization checks");
   }
   const acknowledgements = handler.match(/answerCb\(callback\.id/g) ?? [];
-  if (acknowledgements.length !== 5) {
-    throw new Error("Callback query must have only four rejection branches plus one success acknowledgement");
+  if (acknowledgements.length !== 6) {
+    throw new Error("Callback query must have only five rejection branches plus one success acknowledgement");
   }
   if (handler.includes('await answerCb(callback.id, "⚠️ يجب اختيار لعبة واحدة على الأقل!")')) {
     throw new Error("Post-ack validation must send a chat message, not answer the callback twice");

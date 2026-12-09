@@ -69,3 +69,27 @@ Deno.test("Telegram order details enforce ownership and booster eligibility", ()
     if (!source.includes(marker)) throw new Error("Missing Telegram order access contract: " + marker);
   }
 });
+
+Deno.test("Telegram order service selector uses bounded pagination and stable ordering", () => {
+  for (const marker of [
+    'async function showOrderServices(chatId: number, msgId: number, gameId: string, requestedPage = 0)',
+    '.select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate", { count: "exact" })',
+    '.order("sort_order").order("id")',
+    '`.range(page * pageSize, (page + 1) * pageSize - 1)`',
+    'os_page_${gameId}_${page - 1}',
+    'إجمالي الخدمات:',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing paginated order-service selector contract: " + marker);
+  }
+});
+
+Deno.test("Telegram order-service page callbacks route before service selection callbacks", () => {
+  const pageRoute = source.indexOf('data.startsWith("os_page_")');
+  const serviceRoute = source.indexOf('data.startsWith("os_")', pageRoute + 1);
+  if (pageRoute < 0 || serviceRoute < 0 || pageRoute >= serviceRoute) {
+    throw new Error("Order-service pagination callback must be handled before os_ service selection");
+  }
+  if (!source.includes('await showOrderServices(chatId, msgId, gameId, page)')) {
+    throw new Error("Order-service page callback does not invoke the paginated selector");
+  }
+});

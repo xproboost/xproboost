@@ -315,7 +315,9 @@ function roleCanView(channel: any, roleId: string): boolean {
   return overwrites.some((item: any) => String(item.id) === roleId && hasPermissionBit(item.allow, VIEW_CHANNEL));
 }
 function staffCategoryIsSafe(channel: any, guildId: string, staffRoleId: string): boolean {
-  return everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId);
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  const onlyExpectedRoles = overwrites.every((item: any) => String(item.id) === guildId || String(item.id) === staffRoleId);
+  return onlyExpectedRoles && everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId);
 }
 async function ensureChannel(guildId: string, channels: any[], spec: {
   name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[]; privateForRoleId?: string;
@@ -326,7 +328,9 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   );
   if (existing) {
     const inheritsPrivateCategory = !Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0;
-    const explicitlyPrivate = everyoneCannotView(existing, guildId) && Boolean(spec.privateForRoleId) && roleCanView(existing, String(spec.privateForRoleId));
+    const privateOverwrites = Array.isArray(existing.permission_overwrites) ? existing.permission_overwrites : [];
+    const onlyExpectedRoles = privateOverwrites.every((item: any) => String(item.id) === guildId || String(item.id) === String(spec.privateForRoleId));
+    const explicitlyPrivate = onlyExpectedRoles && everyoneCannotView(existing, guildId) && Boolean(spec.privateForRoleId) && roleCanView(existing, String(spec.privateForRoleId));
     if (!spec.privateForRoleId || inheritsPrivateCategory || explicitlyPrivate) return { created: false, name: String(existing.name) };
   }
   const { privateForRoleId: _privateForRoleId, ...payload } = spec;
@@ -661,11 +665,11 @@ async function runChannelPermissionAction(interaction: any, lock: boolean) {
     const bit = BigInt(SEND_MESSAGES);
     if (lock && (deny & bit) !== bit) {
       await discordApi("/channels/" + channelId + "/permissions/" + guildId, "PUT", {
-        type: 0, allow: String(allow & ~bit), deny: String(deny | bit),
+        type: 0, allow: String(allow), deny: String(deny | bit),
       });
     } else if (!lock && (deny & bit) === bit) {
       await discordApi("/channels/" + channelId + "/permissions/" + guildId, "PUT", {
-        type: 0, allow: String(allow & ~bit), deny: String(deny & ~bit),
+        type: 0, allow: String(allow), deny: String(deny & ~bit),
       });
     }
     await editOriginalInteraction(interaction, {
@@ -734,7 +738,9 @@ async function runCreateSupportTicket(interaction: any) {
       });
       return;
     }
-    const supportRole = roles.find((role: any) => role.name === "Xpro Support" || role.name === "Xpro Staff");
+    const supportRole = roles.find((role: any) =>
+      (role.name === "Xpro Support" || role.name === "Xpro Staff") && String(role.permissions ?? "0") === "0"
+    );
     const overwrites: Array<Record<string, unknown>> = [
       { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
       { id: userId, type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },

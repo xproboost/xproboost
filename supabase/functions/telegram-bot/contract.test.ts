@@ -427,3 +427,31 @@ Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and
     throw new Error("Legacy order status callbacks must remain supported");
   }
 });
+
+
+Deno.test("Telegram dynamic rating and auction callbacks stay within 64 bytes", () => {
+  const uuid = "00000000-0000-4000-8000-000000000000";
+  const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+  const callbacks = [
+    `rate_skip_${uuid}_5`,
+    `auc_bid_${uuid}`,
+    `auc_place_${uuid}_${maxSafeInteger}`,
+    `auc_cf_${uuid}`,
+  ];
+  for (const callback of callbacks) {
+    if (new TextEncoder().encode(callback).length > 64) {
+      throw new Error("Dynamic Telegram callback exceeds 64 bytes: " + callback);
+    }
+  }
+  if (!source.includes('pendingAuctionBid: { auctionId, amount, messageId: msgId }')) {
+    throw new Error("Auction confirmation must persist its amount outside callback_data");
+  }
+  if (!source.includes('data.startsWith("auc_cf_")') ||
+      !source.includes('pending?.messageId !== msgId') ||
+      !source.includes('Number.isSafeInteger(amount)')) {
+    throw new Error("Compact auction callback must validate its pending state and amount");
+  }
+  if (source.includes('`auc_confirm_${auctionId}_${amount}`')) {
+    throw new Error("New auction confirmation buttons must not embed the amount in callback_data");
+  }
+});

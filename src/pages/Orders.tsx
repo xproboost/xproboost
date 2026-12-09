@@ -40,11 +40,35 @@ const Orders = () => {
   const [filter, setFilter] = useState("all");
   const [cancelOrder, setCancelOrder] = useState<any>(null);
   const [cancelReason, setCancelReason] = useState("");
-  const [refundToWallet, setRefundToWallet] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
+  const [proofPreviewLoading, setProofPreviewLoading] = useState<string | null>(null);
+
+  const openPaymentProof = async (order: any) => {
+    if (!order?.payment_proof_url || proofPreviewLoading) return;
+    setProofPreviewLoading(order.id);
+    try {
+      const storedValue = String(order.payment_proof_url);
+      // Support legacy public URLs by extracting their object path; new records store paths directly.
+      const publicUrlMatch = storedValue.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/payment-proofs\/(.+)$/);
+      const objectPath = publicUrlMatch ? decodeURIComponent(publicUrlMatch[1]) : storedValue;
+      if (/^https?:\/\//i.test(objectPath)) {
+        throw new Error("تعذر قراءة مسار الإيصال المخزن. يلزم مراجعة السجل القديم.");
+      }
+      const { data, error } = await supabase.storage
+        .from("payment-proofs")
+        .createSignedUrl(objectPath, 300);
+      if (error || !data?.signedUrl) throw error || new Error("تعذر إنشاء رابط عرض آمن.");
+      setProofPreviewUrl(data.signedUrl);
+    } catch (error: any) {
+      toast({ title: "تعذر عرض الإيصال", description: error?.message || "حدث خطأ غير متوقع.", variant: "destructive" });
+    } finally {
+      setProofPreviewLoading(null);
+    }
+  };
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -205,12 +229,8 @@ const Orders = () => {
     void fetchOrders();
   };
 
-  const handleCancelAndRefund = async () => {
+  const handleCancelOrder = async () => {
     if (!cancelOrder) return;
-    if (refundToWallet) {
-      toast({ title: "ميزة الاسترداد معلّقة للحماية", description: "لا يوجد حتى الآن سجل معاملات ودالة استرداد ذرّية تضمن عدم تكرار إضافة الرصيد. ألغِ خيار الإرجاع أو انتظر تجهيز نظام المحفظة الآمن.", variant: "destructive" });
-      return;
-    }
     setCancelling(true);
     try {
       // 1. Update order status to cancelled
@@ -219,32 +239,10 @@ const Orders = () => {
         .eq("id", cancelOrder.id);
       if (updateErr) throw updateErr;
 
-      // 2. Refund to wallet if enabled
-      if (refundToWallet && cancelOrder.final_price > 0) {
-        const { data: wallet } = await supabase.from("wallets")
-          .select("id, balance, total_earned")
-          .eq("bot_user_id", cancelOrder.bot_user_id)
-          .single();
-
-        if (wallet) {
-          await supabase.from("wallets").update({
-            balance: wallet.balance + cancelOrder.final_price,
-            total_earned: wallet.total_earned + cancelOrder.final_price,
-          }).eq("id", wallet.id);
-        } else {
-          // Create wallet with refunded amount
-          await supabase.from("wallets").insert({
-            bot_user_id: cancelOrder.bot_user_id,
-            balance: cancelOrder.final_price,
-            total_earned: cancelOrder.final_price,
-          });
-        }
-      }
-
       // 3. Notify client via telegram
       const clientTgId = cancelOrder.bot_users?.telegram_id;
       if (clientTgId) {
-        const refundText = refundToWallet ? `\n💰 تم إرجاع <b>${cancelOrder.final_price}$</b> إلى محفظتك.` : "";
+        const refundText = "";
         const reasonText = cancelReason ? `\n📝 السبب: ${cancelReason}` : "";
         await supabase.functions.invoke("telegram-bot", {
           body: {
@@ -269,7 +267,7 @@ const Orders = () => {
 
       toast({
         title: "تم الإلغاء",
-        description: refundToWallet ? `تم إلغاء الطلب وإرجاع ${cancelOrder.final_price}$ للمحفظة` : "تم إلغاء الطلب",
+        description: "تم إلغاء الطلب بدون تعديل رصيد المحفظة.",
       });
       setCancelOrder(null);
       setCancelReason("");
@@ -347,17 +345,20 @@ const Orders = () => {
                       </TableCell>
                       <TableCell>
                         {order.payment_proof_url ? (
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button size="sm" variant="ghost" className="h-7 text-xs gap-1">
-                                <Image className="h-3.5 w-3.5 text-primary" />
-                                عرض
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-lg">
-                              <img src={order.payment_proof_url} alt="إثبات الدفع" className="w-full rounded-lg" />
-                            </DialogContent>
-                          </Dialog>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs gap-1"
+                            disabled={proofPreviewLoading === order.id}
+                            onClick={() => void openPaymentProof(order)}
+                          >
+                            {proofPreviewLoading === order.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Image className="h-3.5 w-3.5 text-primary" />
+                            )}
+                            عرض
+                          </Button>
                         ) : <span className="text-xs text-muted-foreground">—</span>}
                       </TableCell>
                       <TableCell>
@@ -427,8 +428,8 @@ const Orders = () => {
                               size="sm"
                               variant="ghost"
                               className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-                              onClick={() => { setCancelOrder(order); setCancelReason(""); setRefundToWallet(true); }}
-                              title="إلغاء وإرجاع المال"
+                              onClick={() => { setCancelOrder(order); setCancelReason(""); }}
+                              title="إلغاء الطلب بدون استرداد"
                             >
                               <Undo2 className="h-4 w-4" />
                             </Button>
@@ -444,13 +445,22 @@ const Orders = () => {
         </Card>
       </div>
 
+      {/* Private payment proof preview: signed URL expires after five minutes. */}
+      <Dialog open={!!proofPreviewUrl} onOpenChange={(open) => { if (!open) setProofPreviewUrl(null); }}>
+        <DialogContent className="max-w-lg">
+          {proofPreviewUrl ? (
+            <img src={proofPreviewUrl} alt="إثبات الدفع" className="w-full rounded-lg" />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       {/* Cancel & Refund Dialog */}
       <Dialog open={!!cancelOrder} onOpenChange={(open) => { if (!open) setCancelOrder(null); }}>
         <DialogContent dir="rtl" className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="h-5 w-5" />
-              إلغاء الطلب وإرجاع المال
+              إلغاء الطلب بدون استرداد
             </DialogTitle>
             <DialogDescription>
               {cancelOrder && (
@@ -495,11 +505,11 @@ const Orders = () => {
               </div>
 
               <div className="flex items-center gap-3 rounded-lg border border-border/50 p-3">
-                <Switch checked={refundToWallet} onCheckedChange={setRefundToWallet} />
+                <Switch checked={false} disabled />
                 <div>
-                  <Label className="font-medium">إرجاع المال للمحفظة</Label>
+                  <Label className="font-medium text-muted-foreground">الاسترداد للمحفظة غير متاح مؤقتًا</Label>
                   <p className="text-xs text-muted-foreground">
-                    سيتم إضافة <strong>{format(cancelOrder.final_price)}</strong> لمحفظة العميل
+                    لن يتم تعديل رصيد المحفظة. سيتم تسجيل إلغاء الطلب فقط.
                   </p>
                 </div>
               </div>
@@ -510,9 +520,9 @@ const Orders = () => {
             <Button variant="outline" onClick={() => setCancelOrder(null)} disabled={cancelling}>
               تراجع
             </Button>
-            <Button variant="destructive" onClick={handleCancelAndRefund} disabled={cancelling}>
+            <Button variant="destructive" onClick={handleCancelOrder} disabled={cancelling}>
               {cancelling ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Trash2 className="h-4 w-4 ml-2" />}
-              إلغاء وإرجاع المال
+              إلغاء الطلب فقط
             </Button>
           </DialogFooter>
         </DialogContent>

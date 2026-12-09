@@ -496,6 +496,7 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
   const existing: string[] = [];
   const roleByName = new Map<string, { id: string; name: string }>();
   const roleSpecs = [
+    { name: "Xpro • Member", color: 0x95a5a6 },
     { name: "Xpro • Customer", color: 0x3498db },
     { name: "Xpro • Booster", color: 0x9b59b6 },
     { name: "Xpro • Seller", color: 0xe67e22 },
@@ -626,11 +627,11 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       type: 0, title: "XPRO • ما نوع حسابك؟ / What brings you here?",
       single_select: true, required: true, in_onboarding: true,
       options: [
-        { title: "🎮 معزز / Booster", description: "أقدم خدمات تعزيز الألعاب.", role_ids: [roleByName.get("Xpro • Booster")!.id], channel_ids: [] },
-        { title: "🛒 تاجر / Seller", description: "أبيع خدمات أو منتجات داخل المنصة.", role_ids: [roleByName.get("Xpro • Seller")!.id], channel_ids: [] },
-        { title: "👤 عميل / Customer", description: "أبحث عن الألعاب والخدمات والشراء.", role_ids: [roleByName.get("Xpro • Customer")!.id], channel_ids: [] },
-        { title: "📢 مسوق / Marketer", description: "أرغب في التسويق والإحالات.", role_ids: [roleByName.get("Xpro • Marketer")!.id], channel_ids: [] },
-        { title: "🤝 شريك / Partner", description: "أرغب في التعاون والشراكة.", role_ids: [roleByName.get("Xpro • Partner")!.id], channel_ids: [] },
+        { title: "🎮 معزز / Booster", description: "أقدم خدمات تعزيز الألعاب.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Booster")!.id], channel_ids: [] },
+        { title: "🛒 تاجر / Seller", description: "أبيع خدمات أو منتجات داخل المنصة.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Seller")!.id], channel_ids: [] },
+        { title: "👤 عميل / Customer", description: "أبحث عن الألعاب والخدمات والشراء.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Customer")!.id], channel_ids: [] },
+        { title: "📢 مسوق / Marketer", description: "أرغب في التسويق والإحالات.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Marketer")!.id], channel_ids: [] },
+        { title: "🤝 شريك / Partner", description: "أرغب في التعاون والشراكة.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Partner")!.id], channel_ids: [] },
       ],
     },
     {

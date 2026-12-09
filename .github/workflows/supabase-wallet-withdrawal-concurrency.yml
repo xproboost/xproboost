@@ -45,7 +45,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
-            -v ON_ERROR_STOP=1 -f supabase/tests/concurrency/wallet_withdrawal_setup.sql
+            -v ON_ERROR_STOP=1 -f supabase/benchmarks/concurrency/wallet_withdrawal_setup.sql
 
       - name: Run two simultaneous withdrawal requests
         env:
@@ -53,7 +53,7 @@ jobs:
         run: |
           pgbench -n -h 127.0.0.1 -p 55432 -U postgres -d postgres \
             -c 2 -j 2 -t 1 \
-            -f supabase/tests/concurrency/wallet_withdrawal_race.sql
+            -f supabase/benchmarks/concurrency/wallet_withdrawal_race.sql
 
       - name: Assert exactly one reservation and one rejection
         env:

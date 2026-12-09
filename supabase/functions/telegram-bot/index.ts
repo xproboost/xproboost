@@ -446,38 +446,62 @@ async function showReferralEarnings(chatId: number, msgId: number, botUserId: st
 
 // ─── Services ──────────────────────────────────────────
 async function showGames(chatId: number, msgId: number, action: string, requestedPage = 0) {
-  const { data: games, error } = await supabase
-    .from("games").select("id, name").eq("is_active", true).order("name");
-  if (error) throw error;
-  if (!games?.length) return editMsg(chatId, msgId, "❌ لا توجد ألعاب متاحة حالياً.", backBtn("menu_main"));
-
   const pageSize = 8;
-  const totalPages = Math.ceil(games.length / pageSize);
-  const page = Math.max(0, Math.min(Number.isFinite(requestedPage) ? requestedPage : 0, totalPages - 1));
-  const pageGames = games.slice(page * pageSize, (page + 1) * pageSize);
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  const { data: initialGames, count, error } = await supabase
+    .from("games").select("id, name", { count: "exact" }).eq("is_active", true)
+    .order("name").range(requested * pageSize, (requested + 1) * pageSize - 1);
+  if (error) throw error;
+  const total = count ?? 0;
+  if (!total) return editMsg(chatId, msgId, "❌ لا توجد ألعاب متاحة حالياً.", backBtn("menu_main"));
+
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.min(requested, totalPages - 1);
+  let pageGames = initialGames ?? [];
+  if (page !== requested) {
+    const { data, error: pageError } = await supabase
+      .from("games").select("id, name").eq("is_active", true).order("name")
+      .range(page * pageSize, (page + 1) * pageSize - 1);
+    if (pageError) throw pageError;
+    pageGames = data ?? [];
+  }
+
   const keyboard = pageGames.map(g => [inlineBtn(`🎮 ${g.name}`, `${action}_${g.id}`)]);
   const navigation = [];
   if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `svc_games_page_${action}_${page - 1}`));
   if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `svc_games_page_${action}_${page + 1}`));
   if (navigation.length) keyboard.push(navigation);
   keyboard.push([inlineBtn("🔙 القائمة الرئيسية", "menu_main")]);
-  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>\nالصفحة ${page + 1} من ${totalPages}`, { inline_keyboard: keyboard });
+  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>\nالصفحة ${page + 1} من ${totalPages} • إجمالي الألعاب: ${total}`, { inline_keyboard: keyboard });
 }
 
 async function showServices(chatId: number, msgId: number, gameId: string, requestedPage = 0) {
-  const { data: services, error } = await supabase
-    .from("services").select("id, name, base_price, pricing_type, unit_label, description")
-    .eq("game_id", gameId).eq("is_active", true).order("sort_order");
-  const { data: game, error: gameError } = await supabase.from("games").select("name").eq("id", gameId).eq("is_active", true).maybeSingle();
-  if (error || gameError) throw error || gameError;
-  if (!game) return editMsg(chatId, msgId, "❌ اللعبة غير متاحة حالياً.", backBtn("menu_services"));
-  if (!services?.length) return editMsg(chatId, msgId, `❌ لا توجد خدمات متاحة لـ ${game.name}.`, backBtn("menu_services"));
-
   const pageSize = 5;
-  const totalPages = Math.ceil(services.length / pageSize);
-  const page = Math.max(0, Math.min(Number.isFinite(requestedPage) ? requestedPage : 0, totalPages - 1));
-  const pageServices = services.slice(page * pageSize, (page + 1) * pageSize);
-  let text = `<b>🎮 خدمات ${game.name}:</b>\nالصفحة ${page + 1} من ${totalPages}\n\n`;
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  const { data: game, error: gameError } = await supabase.from("games").select("name")
+    .eq("id", gameId).eq("is_active", true).maybeSingle();
+  if (gameError) throw gameError;
+  if (!game) return editMsg(chatId, msgId, "❌ اللعبة غير متاحة حالياً.", backBtn("menu_services"));
+
+  const loadServices = (page: number) => supabase.from("services")
+    .select("id, name, base_price, pricing_type, unit_label, description", { count: "exact" })
+    .eq("game_id", gameId).eq("is_active", true).order("sort_order").order("id")
+    .range(page * pageSize, (page + 1) * pageSize - 1);
+  const initial = await loadServices(requested);
+  if (initial.error) throw initial.error;
+  const total = initial.count ?? 0;
+  if (!total) return editMsg(chatId, msgId, `❌ لا توجد خدمات متاحة لـ ${game.name}.`, backBtn("menu_services"));
+
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.min(requested, totalPages - 1);
+  let pageServices = initial.data ?? [];
+  if (page !== requested) {
+    const result = await loadServices(page);
+    if (result.error) throw result.error;
+    pageServices = result.data ?? [];
+  }
+
+  let text = `<b>🎮 خدمات ${game.name}:</b>\nالصفحة ${page + 1} من ${totalPages} • إجمالي الخدمات: ${total}\n\n`;
   pageServices.forEach((s, i) => {
     text += `${page * pageSize + i + 1}. <b>${s.name}</b>\n   💲 السعر: ${s.base_price}`;
     if (s.unit_label) text += ` / ${s.unit_label}`;

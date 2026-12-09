@@ -172,7 +172,7 @@ function helpMenu() {
 }
 function setupPreview() {
   return {
-    embeds: [visualCard("🛠️ SERVER SETUP • PREVIEW", "سيتم إنشاء العناصر الناقصة فقط:\n\n• فئة عامة وقنوات المجتمع.\n• فئة خاصة للطاقم وقنواتها.\n• رتب Staff وSupport بدون صلاحيات إدارية.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي عنصر موجود. يلزم Manage Channels وManage Roles وView Channels وSend Messages للبوت.", 0xe67e22)],
+    embeds: [visualCard("🛠️ SERVER SETUP • PREVIEW", "سيتم إنشاء العناصر الناقصة فقط:\n\n• فئة عامة وقنوات المجتمع.\n• فئة خاصة للطاقم وقنواتها.\n• رتب Staff وSupport بدون صلاحيات إدارية.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي عنصر موجود. يلزم Manage Channels وManage Roles وView Channels وSend Messages وRead Message History للبوت.", 0xe67e22)],
     components: [row(button("✅ تأكيد إعداد السيرفر", "xpb_setup_confirm", 3), button("إلغاء", "xpb_setup_cancel", 4))],
     allowed_mentions: { parse: [] },
   };
@@ -656,7 +656,7 @@ async function runCreatePrivateStaffChannel(interaction: any) {
       allowed_mentions: { parse: [] },
     });
   } catch {
-    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة الخاصة. راجع Manage Channels وManage Roles وترتيب رتبة البوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة الخاصة. راجع Manage Channels وManage Roles وView Channels وSend Messages وRead Message History وترتيب رتبة البوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
   }
 }
 async function runRoleMembershipAction(interaction: any, action: "assign" | "remove", roleId: string, userId: string) {
@@ -850,7 +850,7 @@ async function runCreateSupportTicket(interaction: any) {
     });
   } catch {
     await editOriginalInteraction(interaction, {
-      content: "⚠️ لم أتمكن من فتح التذكرة. تأكد من صلاحيات Manage Channels وView Channels وSend Messages للبوت.",
+      content: "⚠️ لم أتمكن من فتح التذكرة. تأكد من صلاحيات Manage Channels وView Channels وSend Messages وRead Message History للبوت.",
       components: [],
       allowed_mentions: { parse: [] },
     });

@@ -1236,8 +1236,7 @@ function adminMenu() {
     ])],
     components: [
       row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")),
-      row(button("🩺 تشخيص البوت", "xpb_admin_health", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
-      row(button("📌 نشر لوحة البوت", "xpb_admin_publish", 1)),
+      row(button("🩺 تشخيص البوت", "xpb_admin_health", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup"), button("📌 نشر اللوحة", "xpb_admin_publish", 1)),
       row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
       row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
       row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("🏠 الرئيسية", "xpb_home")),

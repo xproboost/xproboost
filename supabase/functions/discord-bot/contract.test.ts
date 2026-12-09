@@ -169,3 +169,16 @@ Deno.test("Discord ticket priority controls require support staff and an open ti
   if (!handler.includes("if (!access.isSupport)")) throw new Error("Priority must be staff-only");
   if (!handler.includes("if (access.isClosed)")) throw new Error("Closed tickets must not be reprioritized");
 });
+
+Deno.test("Discord channel lock and unlock actions reject channels from another guild", () => {
+  const start = source.indexOf("async function runChannelPermissionAction");
+  const end = source.indexOf("\\nasync function runModerationAction", start);
+  if (start < 0 || end < 0) throw new Error("Channel permission action handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes('String(channel.guild_id ?? "") !== guildId')) {
+    throw new Error("Channel permission changes must be bound to the interaction server");
+  }
+  if (!handler.includes('String(interaction.guild_id ?? "")')) {
+    throw new Error("Expected guild must come from the signed interaction context");
+  }
+});

@@ -28,7 +28,7 @@ async function verifyDiscordRequest(request: Request, rawBody: string): Promise<
   const signature = request.headers.get("x-signature-ed25519") ?? "";
   const timestamp = request.headers.get("x-signature-timestamp") ?? "";
   const timestampSeconds = Number(timestamp);
-  if (!/^\\d{1,12}$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) return false;
+  if (!/^\d{1,12}$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) return false;
   const keyBytes = fromHex(publicKey);
   const signatureBytes = fromHex(signature);
   if (!keyBytes || keyBytes.length !== 32 || !signatureBytes || signatureBytes.length !== 64 || !timestamp) return false;
@@ -42,6 +42,91 @@ async function verifyDiscordRequest(request: Request, rawBody: string): Promise<
     return false;
   }
 }
+
+type DiscordCommand = {
+  type?: number;
+  name: string;
+  description?: string;
+  name_localizations?: Record<string, string> | null;
+  description_localizations?: Record<string, string> | null;
+  options?: unknown[];
+  default_member_permissions?: string | null;
+  dm_permission?: boolean;
+  contexts?: number[];
+  integration_types?: number[];
+  nsfw?: boolean;
+};
+
+function toCommandDefinition(command: Record<string, unknown>): DiscordCommand {
+  const allowed = [
+    "type", "name", "description", "name_localizations",
+    "description_localizations", "options", "default_member_permissions",
+    "dm_permission", "contexts", "integration_types", "nsfw",
+  ];
+  const definition: Record<string, unknown> = {};
+  for (const key of allowed) {
+    if (key in command) definition[key] = command[key];
+  }
+  return definition as DiscordCommand;
+}
+
+// Register missing global slash commands without deleting commands already configured
+// in the Discord application. Runs asynchronously so Discord's PING handshake stays fast.
+async function syncDiscordCommands(): Promise<void> {
+  const applicationId = Deno.env.get("DISCORD_APPLICATION_ID") ?? "";
+  const botToken = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+  if (!applicationId || !botToken) {
+    console.warn("Discord command registration skipped: DISCORD_APPLICATION_ID or DISCORD_BOT_TOKEN is missing.");
+    return;
+  }
+
+  const endpoint = `https://discord.com/api/v10/applications/${applicationId}/commands`;
+  const headers = {
+    "Authorization": `Bot ${botToken}`,
+    "Content-Type": "application/json",
+  };
+
+  const currentResponse = await fetch(endpoint, { headers });
+  if (!currentResponse.ok) {
+    const detail = (await currentResponse.text()).slice(0, 500);
+    throw new Error(`Discord command list request failed (${currentResponse.status}): ${detail}`);
+  }
+
+  const current = await currentResponse.json() as Record<string, unknown>[];
+  const commands = current.map(toCommandDefinition);
+  const required: DiscordCommand[] = [
+    { type: 1, name: "help", description: "عرض المساعدة" },
+    { type: 1, name: "catalog", description: "عرض الألعاب والخدمات المتاحة" },
+  ];
+
+  let changed = false;
+  for (const command of required) {
+    if (!commands.some((existing) => existing.name === command.name && (existing.type ?? 1) === 1)) {
+      commands.push(command);
+      changed = true;
+    }
+  }
+
+  if (!changed) {
+    console.info("Discord slash commands already registered; existing commands preserved.");
+    return;
+  }
+
+  const updateResponse = await fetch(endpoint, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(commands),
+  });
+  if (!updateResponse.ok) {
+    const detail = (await updateResponse.text()).slice(0, 500);
+    throw new Error(`Discord command registration failed (${updateResponse.status}): ${detail}`);
+  }
+  console.info("Discord slash commands registered; existing global commands preserved.");
+}
+
+void syncDiscordCommands().catch((error) => {
+  console.error("Discord slash command registration error:", error);
+});
 
 async function getCatalogSummary() {
   const url = Deno.env.get("SUPABASE_URL");

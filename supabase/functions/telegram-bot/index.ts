@@ -974,206 +974,94 @@ async function showPaymentMethodSelection(chatId: number, msgId: number, gameId:
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string, paymentMethodId: string | null = null) {
+async function placeSmartOrder(
+  chatId: number,
+  msgId: number,
+  gameId: string,
+  serviceId: string,
+  botUserId: string,
+  paymentMethodId: string | null = null
+) {
   if (paymentMethodId === "wallet") {
-    return editMsg(chatId, msgId, "⚠️ الدفع من المحفظة متوقف مؤقتًا لحماية رصيدك. اختر وسيلة دفع أخرى.", backBtn(`oc_${serviceId}`));
-  }
-  const state = userStates[chatId];
-  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
-  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
-  if (!service) return editMsg(chatId, msgId, "❌ خطأ", backBtn("menu_main"));
-
-  const qty = state?.quantity || 1;
-  const selectedModIds = state?.selectedModifiers || [];
-  const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
-  const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
-  const discount = await getDiscountForQuantity(qty);
-  let price = calcPrice(service, qty, activeMods, discount.discount_percentage);
-
-  // Apply coupon
-  let couponDiscount = 0;
-  const couponCode = state?.couponCode || null;
-  if (couponCode) {
-    const cv = await validateCoupon(couponCode, price.final);
-    if (cv.valid && cv.discountAmount) {
-      couponDiscount = cv.discountAmount;
-      const afterCoupon = Math.max(price.final - couponDiscount, 5);
-      const commRate = +service.commission_rate / 100;
-      const commission = afterCoupon * commRate;
-      price = { ...price, final: afterCoupon, commission, boosterProfit: afterCoupon - commission };
-      // Increment used_count
-      await supabase.from("discount_coupons").update({ used_count: cv.coupon.used_count + 1 }).eq("id", cv.coupon.id);
-    }
+    return editMsg(chatId, msgId, "⚠️ الدفع من المحفظة متوقف مؤقتًا حتى اكتمال مسار الحجز والتسوية المالي.", backBtn("menu_main"));
   }
 
-  // Wallet debits are disabled until a database RPC can atomically debit and create the order.
-  const paidFromWallet = false;
-
-  // Ensure package exists
-  const pkgName = `${service.name} × ${fmtNum(qty)}`;
-  let pkgId: string;
-
-  const { data: existingPkg } = await supabase.from("packages")
-    .select("id").eq("game_id", gameId).eq("name", pkgName).single();
-
-  if (existingPkg) {
-    pkgId = existingPkg.id;
-    await supabase.from("packages").update({ price: price.final }).eq("id", pkgId);
-  } else {
-    const { data: newPkg } = await supabase.from("packages")
-      .insert({ game_id: gameId, name: pkgName, price: price.final, description: service.name })
-      .select("id").single();
-    pkgId = newPkg!.id;
+  const state = await loadState(chatId);
+  if (!state || state.serviceId !== serviceId) {
+    return editMsg(chatId, msgId, "⚠️ انتهت جلسة الطلب. ابدأ طلبًا جديدًا من القائمة.", backBtn("menu_main"));
   }
 
-  // Check referral
-  const { data: referral } = await supabase.from("referrals")
-    .select("referrer_bot_user_id").eq("referred_bot_user_id", botUserId).single();
+  const requestId = typeof state.orderRequestId === "string" && state.orderRequestId
+    ? state.orderRequestId
+    : crypto.randomUUID();
+  userStates[chatId] = { ...state, orderRequestId: requestId };
+  await saveState(chatId);
 
-  const orderData: any = {
-    bot_user_id: botUserId,
-    package_id: pkgId,
-    service_id: serviceId,
-    status: paidFromWallet ? "new" : "pending_payment", // Auto-approve wallet payments
-    quantity: qty,
-    selected_modifiers: selectedModIds,
-    base_amount: price.base,
-    final_price: price.final,
-    commission_rate: price.commRate,
-    commission_amount: price.commission,
-    booster_profit: price.boosterProfit,
-    estimated_hours: price.estHours,
-    notes: state?.notes || null,
-    coupon_code: couponCode,
-    coupon_discount: couponDiscount,
-    payment_method_id: paidFromWallet ? null : (paymentMethodId || null),
-  };
-  if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
-
-  const { data: order, error } = await supabase.from("orders").insert(orderData).select("id").single();
-  if (error) return editMsg(chatId, msgId, `❌ حدث خطأ: ${error.message}`, backBtn("menu_main"));
-
-  // Track referral earnings
-  if (referral) {
-    const { data: refCode } = await supabase.from("referral_codes")
-      .select("commission_rate").eq("bot_user_id", referral.referrer_bot_user_id).single();
-    const rate = refCode?.commission_rate || 5;
-    const refEarning = price.final * (rate / 100);
-    await supabase.from("referral_earnings").insert({
-      referrer_bot_user_id: referral.referrer_bot_user_id,
-      order_id: order!.id,
-      amount: refEarning,
-      commission_rate: rate,
-      source_type: "order",
-    });
-  }
-
-  await clearPersistedState(chatId);
-
-  const gameName = game?.name || "";
-  const egpPrice = Math.round(price.final * EGP_RATE);
-
-  // Different message for wallet payments
-  if (paidFromWallet) {
-    let walletText = `✅ <b>تم إنشاء الطلب والدفع بنجاح!</b>\n\n`;
-    walletText += `━━━━━━━━━━━━━━━━━━\n`;
-    walletText += `🎮 ${gameName} → ${service.name}\n`;
-    walletText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
-    if (activeMods.length) walletText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
-    walletText += `💰 ${fmtPrice(price.final)}\n`;
-    walletText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
-    walletText += `━━━━━━━━━━━━━━━━━━\n\n`;
-    walletText += `💰 <b>تم خصم المبلغ من محفظتك</b>\n\n`;
-    walletText += `✅ جاري تعيين معزز محترف لطلبك\n`;
-    walletText += `⚡ سنخبرك فور البدء بالعمل!`;
-
-    await editMsg(chatId, msgId, walletText, {
-      inline_keyboard: [
-        [inlineBtn("💰 محفظتي", "menu_client_wallet")],
-        [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
-      ],
-    });
-
-    // Notify admin
-const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
-    const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
-    
-    await sendToAdmins(
-      `💰 <b>طلب جديد مدفوع من المحفظة!</b>\n\n` +
-      `👤 العميل: ${clientName}\n` +
-      `🎮 ${gameName} → ${service.name}\n` +
-      `📦 ${fmtNum(qty)} ${service.unit_label}\n` +
-      `💰 ${fmtPrice(price.final)}\n` +
-      `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\n` +
-      `✅ تم الدفع من المحفظة\n` +
-      `🎯 يحتاج لتعيين معزز`,
-      { inline_keyboard: [[inlineBtn("📦 إدارة الطلبات", "adm_orders")]] }
-    );
-    return;
-  }
-
-  // Get selected payment method details
-  let pmInfo = "";
-  if (paymentMethodId) {
-    const { data: pm } = await supabase.from("payment_methods").select("*").eq("id", paymentMethodId).single();
-    if (pm) {
-      pmInfo += `💳 <b>طريقة الدفع: ${pm.icon} ${pm.name_ar}</b>\n`;
-      const details = pm.details as Record<string, string>;
-      if (details && Object.keys(details).length > 0) {
-        Object.entries(details).forEach(([k, v]) => {
-          pmInfo += `   📌 ${k}: <code>${v}</code>\n`;
-        });
+  const rawModifiers: unknown[] = Array.isArray(state.modifiers) ? state.modifiers : [];
+  const selectedModifiers = rawModifiers
+    .map((modifier: unknown) => {
+      if (typeof modifier === "string") return modifier;
+      if (modifier && typeof modifier === "object" && "id" in modifier && typeof modifier.id === "string") {
+        return modifier.id;
       }
-      if (pm.instructions_ar) pmInfo += `\n📝 ${pm.instructions_ar}\n`;
-      pmInfo += `\n💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n`;
-    }
-  }
-  if (!pmInfo) {
-    pmInfo += `💳 <b>تفاصيل الدفع:</b>\n`;
-    pmInfo += `💲 المبلغ المطلوب: <b>${egpPrice} ج.م</b>\n`;
-  }
+      return null;
+    })
+    .filter((id): id is string => typeof id === "string");
 
-  // Show payment instructions to client
-  let confirmText = `✅ <b>تم إنشاء الطلب بنجاح!</b>\n\n`;
-  confirmText += `━━━━━━━━━━━━━━━━━━\n`;
-  confirmText += `🎮 ${gameName} → ${service.name}\n`;
-  confirmText += `📦 ${fmtNum(qty)} ${service.unit_label}\n`;
-  if (activeMods.length) confirmText += `⚡ ${activeMods.map((m: any) => m.name_ar || m.name).join("، ")}\n`;
-  confirmText += `💰 ${fmtPrice(price.final)}\n`;
-  confirmText += `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n`;
-  confirmText += `━━━━━━━━━━━━━━━━━━\n\n`;
-  confirmText += pmInfo + `\n`;
-  confirmText += `⚠️ <b>بعد الدفع:</b>\n`;
-  confirmText += `1️⃣ اضغط "📸 إرسال إثبات الدفع" أدناه\n`;
-  confirmText += `2️⃣ أرسل صورة إيصال التحويل\n`;
-  confirmText += `3️⃣ سيقوم الأدمن بالتحقق وتعيين معزز\n`;
-
-  await editMsg(chatId, msgId, confirmText, {
-    inline_keyboard: [
-      [inlineBtn("📸 إرسال إثبات الدفع", `pp_upload_${order!.id}`)],
-      [inlineBtn("💳 تأكيد بدون إثبات", `payment_confirm_${order!.id}`)],
-      [inlineBtn("💬 تواصل مع الدعم", "menu_chat")],
-      [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
-    ],
+  const { data: orderResult, error: createError } = await supabase.rpc("create_order_from_bot", {
+    _bot_user_id: botUserId,
+    _service_id: serviceId,
+    _quantity: Number(state.quantity || 1),
+    _selected_modifiers: selectedModifiers,
+    _coupon_code: typeof state.couponCode === "string" ? state.couponCode : null,
+    _payment_method_id: paymentMethodId,
+    _notes: typeof state.notes === "string" ? state.notes : null,
+    _request_id: requestId,
   });
 
-  // Notify admin about new order
-const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
-  const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
-  
-  await sendToAdmins(
-    `🔔 <b>طلب جديد بانتظار الدفع!</b>\n\n` +
-    `👤 العميل: ${clientName}\n` +
-    `🎮 ${gameName} → ${service.name}\n` +
-    `📦 ${fmtNum(qty)} ${service.unit_label}\n` +
-    `💰 ${fmtPrice(price.final)}\n` +
-    `📋 رقم الطلب: <code>${order!.id.slice(0, 8)}</code>\n\n` +
-    `⏳ ينتظر تأكيد الدفع من العميل.`,
-    { inline_keyboard: [[inlineBtn("📦 إدارة الطلبات", "adm_orders")]] }
+  if (createError || !orderResult || typeof orderResult.order_id !== "string") {
+    const message = createError?.message || "تعذر إنشاء الطلب.";
+    if (message.includes("site_account_link_required")) {
+      return editMsg(chatId, msgId,
+        "🔗 لطلب الخدمات من Telegram يجب ربط حساب الموقع أولًا. افتح صفحة الربط، سجّل الدخول، ثم ارجع إلى البوت.",
+        { inline_keyboard: [
+          [{ text: "🔐 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }],
+          [inlineBtn("🏠 الرئيسية", "menu_main")],
+        ]}
+      );
+    }
+    console.error("[create_order_from_bot] Order creation failed:", message.slice(0, 160));
+    return editMsg(chatId, msgId, "❌ تعذر إنشاء الطلب الآن. لم يتم إنشاء طلب مكرر؛ حاول مرة أخرى من طلباتي أو تواصل مع الدعم.", backBtn("menu_main"));
+  }
+
+  const orderId = orderResult.order_id;
+  const finalPrice = Number(orderResult.final_price || 0);
+  await clearPersistedState(chatId);
+
+  let paymentText = "";
+  if (paymentMethodId) {
+    const { data: pm } = await supabase.from("payment_methods")
+      .select("name, account_number, account_name, instructions")
+      .eq("id", paymentMethodId)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (pm) {
+      paymentText = `\\n\\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name)}</b>`;
+      if (pm.account_number) paymentText += `\\n🔢 رقم الحساب: <code>${escapeTelegramHtml(pm.account_number)}</code>`;
+      if (pm.account_name) paymentText += `\\n👤 اسم الحساب: ${escapeTelegramHtml(pm.account_name)}`;
+      if (pm.instructions) paymentText += `\\n📝 ${escapeTelegramHtml(pm.instructions)}`;
+    }
+  }
+
+  await send(chatId,
+    `✅ <b>تم إنشاء طلبك بنجاح!</b>\\n\\n🆔 رقم الطلب: <code>${orderId.slice(0, 8)}</code>\\n🎮 اللعبة: ${escapeTelegramHtml(state.gameName || gameId)}\\n🛠 الخدمة: ${escapeTelegramHtml(state.serviceName || serviceId)}\\n📦 الكمية: ${Number(state.quantity || 1)}\\n💰 المبلغ النهائي: <b>${fmtPrice(finalPrice)}</b>${paymentText}\\n\\n⏳ الحالة: في انتظار الدفع وإثباته. لن يظهر الطلب للمعززين حتى تؤكد الإدارة استلام المبلغ.`,
+    { inline_keyboard: [
+      [inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)],
+      [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
+    ]}
   );
 }
 
-// ─── Payment Confirmation Flow ─────────────────────────
 async function confirmPayment(chatId: number, msgId: number, orderId: string, botUserId: string) {
   const { data: order } = await supabase.from("orders")
     .select("bot_user_id, status, final_price")

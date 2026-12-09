@@ -1365,7 +1365,7 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
     .select("id")
     .maybeSingle();
 
-  if (error) return editMsg(chatId, msgId, \`❌ خطأ: \${error.message}\`, backBtn("menu_my_orders"));
+  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_my_orders"));
   if (!updatedOrder) {
     return editMsg(chatId, msgId, "❌ لا يمكن تسليم الطلب: يجب أن يكون معيّناً لك وقيد التنفيذ.", backBtn("menu_my_orders"));
   }
@@ -1376,17 +1376,17 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        \`📬 <b>تم تسليم طلبك!</b>\n\n📦 \${order.packages?.name}\n\nيرجى التأكد من الاستلام أو فتح نزاع خلال 24 ساعة.\`,
+        `📬 <b>تم تسليم طلبك!</b>\n\n📦 ${order.packages?.name}\n\nيرجى التأكد من الاستلام أو فتح نزاع خلال 24 ساعة.`,
         { inline_keyboard: [
-          [inlineBtn("✅ تأكيد الاستلام", \`order_complete_\${orderId}\`)],
-          [inlineBtn("⚖️ فتح نزاع", \`dispute_order_\${orderId}\`)],
+          [inlineBtn("✅ تأكيد الاستلام", `order_complete_${orderId}`)],
+          [inlineBtn("⚖️ فتح نزاع", `dispute_order_${orderId}`)],
         ]}
       );
     }
   }
 
   await editMsg(chatId, msgId,
-    \`✅ <b>تم تسليم الطلب!</b>\n\nسيتم إضافة أرباحك بعد تأكيد العميل.\`,
+    `✅ <b>تم تسليم الطلب!</b>\n\nسيتم إضافة أرباحك بعد تأكيد العميل.`,
     { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
   );
 }
@@ -1422,7 +1422,7 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
     if (booster?.telegram_id && !settlement?.already_processed) {
       const amount = Number(settlement?.amount || 0);
       await send(booster.telegram_id,
-        \`💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>$\${amount.toFixed(2)}</b> لمحفظتك.\n⭐ +100 XP\`,
+        `💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>$${amount.toFixed(2)}</b> لمحفظتك.\n⭐ +100 XP`,
         { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
       );
     }
@@ -1430,17 +1430,17 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
 
   await editMsg(chatId, msgId,
     settlement?.already_processed
-      ? \`✅ <b>تم تأكيد استلام هذا الطلب مسبقاً.</b>\n\nشكراً لاستخدامك XproBOOST.\`
-      : \`✅ <b>تم تأكيد الاستلام وتسجيل مستحقات المعزز بنجاح!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>\`,
+      ? `✅ <b>تم تأكيد استلام هذا الطلب مسبقاً.</b>\n\nشكراً لاستخدامك XproBOOST.`
+      : `✅ <b>تم تأكيد الاستلام وتسجيل مستحقات المعزز بنجاح!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
     settlement?.already_processed
       ? { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
       : { inline_keyboard: [
           [
-            inlineBtn("⭐ 1", \`rate_\${orderId}_1\`),
-            inlineBtn("⭐ 2", \`rate_\${orderId}_2\`),
-            inlineBtn("⭐ 3", \`rate_\${orderId}_3\`),
-            inlineBtn("⭐ 4", \`rate_\${orderId}_4\`),
-            inlineBtn("⭐ 5", \`rate_\${orderId}_5\`),
+            inlineBtn("⭐ 1", `rate_${orderId}_1`),
+            inlineBtn("⭐ 2", `rate_${orderId}_2`),
+            inlineBtn("⭐ 3", `rate_${orderId}_3`),
+            inlineBtn("⭐ 4", `rate_${orderId}_4`),
+            inlineBtn("⭐ 5", `rate_${orderId}_5`),
           ],
           [inlineBtn("⏭️ تخطي", "menu_main")],
         ]}

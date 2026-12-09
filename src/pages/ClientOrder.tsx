@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,7 @@ const ClientOrder = () => {
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [modifiers, setModifiers] = useState<any[]>([]);
+  const [discountTiers, setDiscountTiers] = useState<Database["public"]["Tables"]["discount_tiers"]["Row"][]>([]);
   const [loading, setLoading] = useState(true);
   const [ordering, setOrdering] = useState(false);
   const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
@@ -96,6 +98,17 @@ const ClientOrder = () => {
     });
   }, []);
 
+  // Load quantity discount tiers once; the database uses the same ordering for checkout.
+  useEffect(() => {
+    supabase.from("discount_tiers")
+      .select("*")
+      .eq("is_active", true)
+      .order("min_quantity", { ascending: false })
+      .order("sort_order", { ascending: false })
+      .order("created_at", { ascending: false })
+      .then(({ data }) => setDiscountTiers(data || []));
+  }, []);
+
   // Coupon validation
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -104,7 +117,7 @@ const ClientOrder = () => {
     setCouponData(null);
     const { data, error } = await supabase.rpc("validate_coupon", {
       _code: couponCode.toUpperCase().trim(),
-      _base_amount: calculatedPrice.subtotalBeforeCoupon,
+      _base_amount: calculatedPrice.subtotalAfterQuantityDiscount,
     });
 
     const coupon = parseCoupon(data);
@@ -124,6 +137,24 @@ const ClientOrder = () => {
     setCouponError("");
   };
 
+  const updateQuantity = (nextQuantity: number) => {
+    setQuantity(nextQuantity);
+    if (couponData) {
+      setCouponData(null);
+      setCouponError("تغيّرت الكمية؛ أعد تطبيق الكوبون على السعر الجديد.");
+    }
+  };
+
+  const updateModifier = (modifierId: string, checked: boolean) => {
+    setSelectedModifiers((previous) =>
+      checked ? [...previous, modifierId] : previous.filter((id) => id !== modifierId)
+    );
+    if (couponData) {
+      setCouponData(null);
+      setCouponError("تغيّرت الإضافات؛ أعد تطبيق الكوبون على السعر الجديد.");
+    }
+  };
+
   // Group services by type
   const groupedServices = useMemo(() => {
     const groups: Record<string, any[]> = {};
@@ -135,43 +166,49 @@ const ClientOrder = () => {
     return groups;
   }, [services]);
 
-  // Calculate price
+  // Calculate the same price breakdown as the canonical database order function.
   const calculatedPrice = useMemo(() => {
-    if (!selectedService) return { base: 0, modifierTotal: 0, couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0, subtotalBeforeCoupon: 0 };
-    
-    let base = selectedService.base_price;
-    
-    if (selectedService.pricing_type === "perUnit") {
-      base = selectedService.base_price * quantity;
-    } else if (selectedService.pricing_type === "range") {
-      base = selectedService.base_price * quantity;
+    const empty = {
+      base: 0, modifierTotal: 0, quantityDiscountPercentage: 0,
+      quantityDiscountAmount: 0, subtotalAfterQuantityDiscount: 0,
+      couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0,
+    };
+    if (!selectedService) return empty;
+
+    const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+    let rawBase = Number(selectedService.base_price) || 0;
+    if (selectedService.pricing_type === "perUnit" || selectedService.pricing_type === "range") {
+      rawBase *= quantity;
     }
+    const base = roundMoney(rawBase * (Number(selectedService.difficulty_multiplier) || 1));
 
-    // Apply difficulty
-    base *= selectedService.difficulty_multiplier || 1;
+    const modifierPercent = selectedModifiers.reduce((total, modifierId) => {
+      const modifier = modifiers.find((item) => item.id === modifierId);
+      return total + (Number(modifier?.percentage_increase) || 0);
+    }, 0);
+    const modifierTotal = roundMoney(base * (modifierPercent / 100));
+    const subtotalBeforeQuantityDiscount = roundMoney(base + modifierTotal);
 
-    // Apply modifiers
-    let modifierPercent = 0;
-    selectedModifiers.forEach(modId => {
-      const mod = modifiers.find(m => m.id === modId);
-      if (mod) modifierPercent += mod.percentage_increase;
-    });
-    const modifierTotal = base * (modifierPercent / 100);
-    const subtotalBeforeCoupon = base + modifierTotal;
+    const tier = discountTiers.find((item) =>
+      quantity >= item.min_quantity && (item.max_quantity === null || quantity <= item.max_quantity)
+    );
+    const quantityDiscountPercentage = Number(tier?.discount_percentage) || 0;
+    const quantityDiscountAmount = roundMoney(subtotalBeforeQuantityDiscount * (quantityDiscountPercentage / 100));
+    const subtotalAfterQuantityDiscount = Math.max(roundMoney(subtotalBeforeQuantityDiscount - quantityDiscountAmount), 0);
 
-    // Apply coupon
-    let couponDiscount = 0;
-    if (couponData) {
-      couponDiscount = Math.min(Number(couponData.discount_amount) || 0, subtotalBeforeCoupon);
-    }
+    const couponDiscount = roundMoney(Math.min(
+      Number(couponData?.discount_amount) || 0,
+      Math.max(subtotalAfterQuantityDiscount - 5, 0)
+    ));
+    const final = Math.max(roundMoney(subtotalAfterQuantityDiscount - couponDiscount), 5);
+    const commission = roundMoney(final * ((Number(selectedService.commission_rate) || 15) / 100));
+    const boosterProfit = roundMoney(final - commission);
 
-    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 0);
-    const commission = final * ((selectedService.commission_rate || 15) / 100);
-    const boosterProfit = final - commission;
-
-    const r = (n: number) => Math.round(n * 100) / 100;
-    return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
-  }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
+    return {
+      base, modifierTotal, quantityDiscountPercentage, quantityDiscountAmount,
+      subtotalAfterQuantityDiscount, couponDiscount, final, commission, boosterProfit,
+    };
+  }, [selectedService, quantity, selectedModifiers, modifiers, discountTiers, couponData]);
 
   const handleOrder = async () => {
     if (!user || !selectedService || !selectedGame) return;
@@ -338,7 +375,7 @@ const ClientOrder = () => {
                               key={svc.id}
                               onClick={() => {
                                 setSelectedService(svc);
-                                setQuantity(getServiceMinQuantity(svc));
+                                setQuantity(getServiceMinQuantity(svc));\n                                setCouponData(null);\n                                setCouponCode(\"\");\n                                setCouponError(\"\");
                               }}
                               className={cn(
                                 "w-full flex items-center justify-between rounded-lg border p-4 transition-all duration-200 text-right",
@@ -403,7 +440,7 @@ const ClientOrder = () => {
                     <div className="flex items-center gap-4">
                       <Button
                         variant="outline" size="icon"
-                        onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity - 1))}
+                        onClick={() => updateQuantity(clampServiceQuantity(selectedService, quantity - 1))}
                         disabled={quantity <= getServiceMinQuantity(selectedService)}
                         className="h-10 w-10 shrink-0"
                       >-</Button>
@@ -412,12 +449,12 @@ const ClientOrder = () => {
                         min={getServiceMinQuantity(selectedService)}
                         max={getServiceMaxQuantity(selectedService)}
                         value={quantity}
-                        onChange={(e) => setQuantity(clampServiceQuantity(selectedService, Number(e.target.value)))}
+                        onChange={(e) => updateQuantity(clampServiceQuantity(selectedService, Number(e.target.value)))}
                         className="text-center font-display text-2xl font-bold h-12"
                       />
                       <Button
                         variant="outline" size="icon"
-                        onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity + 1))}
+                        onClick={() => updateQuantity(clampServiceQuantity(selectedService, quantity + 1))}
                         className="h-10 w-10 shrink-0"
                       >+</Button>
                     </div>
@@ -435,7 +472,7 @@ const ClientOrder = () => {
                       <div className="space-y-2">
                         <Slider
                           value={[quantity]}
-                          onValueChange={([v]) => setQuantity(v)}
+                          onValueChange={([v]) => updateQuantity(v)}
                           min={getServiceMinQuantity(selectedService)}
                           max={getServiceMaxQuantity(selectedService)}
                           step={1}
@@ -474,11 +511,7 @@ const ClientOrder = () => {
                         <div className="flex items-center gap-3">
                           <Checkbox
                             checked={selectedModifiers.includes(mod.id)}
-                            onCheckedChange={(checked) => {
-                              setSelectedModifiers(prev =>
-                                checked ? [...prev, mod.id] : prev.filter(id => id !== mod.id)
-                              );
-                            }}
+                            onCheckedChange={(checked) => updateModifier(mod.id, checked === true)}
                           />
                           <div>
                             <p className="font-medium text-sm">{mod.name_ar || mod.name}</p>
@@ -565,9 +598,12 @@ const ClientOrder = () => {
                     </div>
                     <p className="font-display text-2xl font-bold text-primary">${calculatedPrice.final}</p>
                   </div>
-                  {(calculatedPrice.modifierTotal > 0 || calculatedPrice.couponDiscount > 0) && (
+                  {(calculatedPrice.modifierTotal > 0 || calculatedPrice.quantityDiscountAmount > 0 || calculatedPrice.couponDiscount > 0) && (
                     <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                      <p>(الأساسي: ${calculatedPrice.base}{calculatedPrice.modifierTotal > 0 ? ` + الإضافات: $${calculatedPrice.modifierTotal}` : ""})</p>
+                      <p>(الأساسي: ${calculatedPrice.base}{calculatedPrice.modifierTotal > 0 ? ` + الإضافات: ${calculatedPrice.modifierTotal}` : ""})</p>
+                      {calculatedPrice.quantityDiscountAmount > 0 && (
+                        <p className="text-gaming-green">🏷️ خصم الكمية (${calculatedPrice.quantityDiscountPercentage}%): -${calculatedPrice.quantityDiscountAmount}</p>
+                      )}
                       {calculatedPrice.couponDiscount > 0 && (
                         <p className="text-primary">🎟️ خصم الكوبون: -${calculatedPrice.couponDiscount}</p>
                       )}
@@ -637,6 +673,12 @@ const ClientOrder = () => {
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-muted-foreground">الإضافات</span>
                         <span className="font-display font-bold text-yellow-400">+${calculatedPrice.modifierTotal}</span>
+                      </div>
+                    )}
+                    {calculatedPrice.quantityDiscountAmount > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">خصم الكمية ({calculatedPrice.quantityDiscountPercentage}%)</span>
+                        <span className="font-display font-bold text-gaming-green">-${calculatedPrice.quantityDiscountAmount}</span>
                       </div>
                     )}
                     {calculatedPrice.couponDiscount > 0 && (

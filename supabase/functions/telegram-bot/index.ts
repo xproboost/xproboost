@@ -1432,19 +1432,16 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
 
   const btns: any[][] = [];
   if (order.status === "pending_payment" && isClientOwner) {
-    btns.push([inlineBtn("💳 تأكيد الدفع", `payment_confirm_${orderId}`)]);
+    btns.push([inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)]);
   }
   if (canClaim) {
-    btns.push([inlineBtn("🤝 قبول الطلب", `order_accept_${orderId}`)]);
+    text += "\\nℹ️ الطلب بانتظار تعيين الإدارة. القبول المباشر متوقف حتى تشغيل سوق العروض واختيار العميل.";
   }
   if (isAssignedBooster) {
     if (order.status === "in_progress") btns.push([inlineBtn("✅ تسليم الطلب", `order_deliver_${orderId}`)]);
     if (order.status === "new" || order.status === "in_progress") btns.push([inlineBtn("📝 إضافة ملاحظة", `order_note_${orderId}`)]);
   }
   if (isClientOwner) {
-    if (order.status === "new" || order.status === "pending_payment") {
-      btns.push([inlineBtn("❌ إلغاء الطلب", `order_cancel_${orderId}`)]);
-    }
     if (order.status === "delivered") {
       btns.push([inlineBtn("✅ تأكيد الاستلام", `order_complete_${orderId}`)]);
       btns.push([inlineBtn("⚖️ فتح نزاع", `dispute_order_${orderId}`)]);

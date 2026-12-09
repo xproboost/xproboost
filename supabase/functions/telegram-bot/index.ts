@@ -1219,27 +1219,42 @@ async function showPackages(chatId: number, msgId: number, gameId: string) {
 // ─── My Orders (filtered by user type) ─────────────────
 async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string, requestedPage = 0) {
   if (userType === "booster") {
-    const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", botUserId);
+    const pageSize = 5;
+    const requested = Math.min(99, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)));
+    const end = (requested + 1) * pageSize - 1;
+    const { data: myGames, error: gamesError } = await supabase.from("booster_games")
+      .select("game_id").eq("bot_user_id", botUserId);
+    if (gamesError) throw gamesError;
     const gameIds = (myGames || []).map(g => g.game_id);
 
-    const { data: assignedOrders } = await supabase.from("orders")
-      .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages(name, game_id, games:game_id(name))")
+    const assignedQuery = supabase.from("orders")
+      .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })
       .eq("assigned_booster_id", botUserId)
-      .order("created_at", { ascending: false }).limit(10);
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(0, end);
+    const availableQuery = gameIds.length > 0
+      ? supabase.from("orders")
+          .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages!inner(name, game_id, games:game_id(name))", { count: "exact" })
+          .is("assigned_booster_id", null).eq("status", "new").in("packages.game_id", gameIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(0, end)
+      : Promise.resolve({ data: [], count: 0, error: null });
+    const [assignedResult, availableResult] = await Promise.all([assignedQuery, availableQuery]);
+    if (assignedResult.error) throw assignedResult.error;
+    if (availableResult.error) throw availableResult.error;
 
-    let availableOrders: any[] = [];
-    if (gameIds.length > 0) {
-      const { data } = await supabase.from("orders")
-        .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages!inner(name, game_id, games:game_id(name))")
-        .is("assigned_booster_id", null)
-        .eq("status", "new")
-        .in("packages.game_id", gameIds)
-        .order("created_at", { ascending: false }).limit(10);
-      availableOrders = data || [];
-    }
-
-    const allOrders = [...(assignedOrders || []), ...availableOrders];
-    return formatOrders(chatId, msgId, allOrders, true, botUserId);
+    const allOrders = [...(assignedResult.data || []), ...(availableResult.data || [])]
+      .sort((a, b) => {
+        const byDate = String(b.created_at || "").localeCompare(String(a.created_at || ""));
+        return byDate || String(b.id).localeCompare(String(a.id));
+      });
+    const total = (assignedResult.count || 0) + (availableResult.count || 0);
+    if (!total) return formatOrders(chatId, msgId, [], true, botUserId);
+    const totalPages = Math.ceil(total / pageSize);
+    const page = Math.min(requested, totalPages - 1);
+    const start = page * pageSize;
+    const pageOrders = allOrders.slice(start, start + pageSize);
+    return formatOrders(chatId, msgId, pageOrders, true, botUserId, { page, totalPages, total });
   }
 
   // Client: bounded, count-aware pages; includes pending_payment orders.

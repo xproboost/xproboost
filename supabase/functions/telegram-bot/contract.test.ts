@@ -93,3 +93,27 @@ Deno.test("Telegram order-service page callbacks route before service selection 
     throw new Error("Order-service page callback does not invoke the paginated selector");
   }
 });
+
+Deno.test("Telegram client order history uses bounded pagination with stable ordering", () => {
+  for (const marker of [
+    'async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string, requestedPage = 0)',
+    '.select("id, status, final_price, created_at, booster_profit, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })',
+    '.order("created_at", { ascending: false }).order("id", { ascending: false })',
+    '.range(page * pageSize, (page + 1) * pageSize - 1)',
+    'my_orders_page_${pagination.page - 1}',
+    'إجمالي الطلبات:',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing client order pagination contract: " + marker);
+  }
+});
+
+Deno.test("Telegram order page callback is routed before the legacy orders menu", () => {
+  const pageRoute = source.indexOf('data.startsWith("my_orders_page_")');
+  const menuRoute = source.indexOf('data === "menu_my_orders"', pageRoute + 1);
+  if (pageRoute < 0 || menuRoute < 0 || pageRoute >= menuRoute) {
+    throw new Error("Order history pagination callback must precede legacy menu route");
+  }
+  if (!source.includes('await showMyOrders(chatId, msgId, cbUser.id, cbUser.user_type || "client", page)')) {
+    throw new Error("Order history page callback does not invoke requested page");
+  }
+});

@@ -1658,7 +1658,7 @@ async function runModerationAction(interaction: any, action: string, userId: str
     });
   }
 }
-async async function runCreateSupportTicket(interaction: any) {
+async function runCreateSupportTicket(interaction: any) {
   try {
     const guildId = String(interaction.guild_id ?? "");
     const userId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
@@ -1782,7 +1782,7 @@ async function getTicketAccess(interaction: any) {
       (role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة"));
   return { guildId, channelId, userId, channel, ownerId, isSupport, isOwner: userId === ownerId, isClosed: match[1] === "-closed", isPriority: match[4] === "priority" };
 }
-async async function runToggleTicketPriority(interaction: any) {
+async function runToggleTicketPriority(interaction: any) {
   try {
     const access = await getTicketAccess(interaction);
     if (!access.isSupport) throw new Error("Support staff only");
@@ -1805,7 +1805,7 @@ async async function runToggleTicketPriority(interaction: any) {
   }
 }
 
-async async function runReopenSupportTicket(interaction: any) {
+async function runReopenSupportTicket(interaction: any) {
   try {
     const access = await getTicketAccess(interaction);
     if (!access.isSupport) throw new Error("Support staff only");

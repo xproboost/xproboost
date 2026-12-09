@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS public.telegram_link_challenges (
 CREATE INDEX IF NOT EXISTS telegram_link_challenges_user_created
   ON public.telegram_link_challenges(user_id, created_at DESC);
 
+CREATE UNIQUE INDEX IF NOT EXISTS telegram_link_challenges_one_active_per_user
+  ON public.telegram_link_challenges(user_id)
+  WHERE consumed_at IS NULL;
+
 CREATE INDEX IF NOT EXISTS telegram_link_challenges_expiry
   ON public.telegram_link_challenges(expires_at)
   WHERE consumed_at IS NULL;

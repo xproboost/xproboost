@@ -1176,54 +1176,20 @@ const { data: clientBu } = await supabase.from("bot_users").select("first_name, 
 // ─── Payment Confirmation Flow ─────────────────────────
 async function confirmPayment(chatId: number, msgId: number, orderId: string, botUserId: string) {
   const { data: order } = await supabase.from("orders")
-    .select("bot_user_id, status, final_price, packages(name, games:game_id(name))")
+    .select("bot_user_id, status, final_price")
     .eq("id", orderId)
     .eq("bot_user_id", botUserId)
     .maybeSingle();
 
   if (!order || order.bot_user_id !== botUserId || order.status !== "pending_payment") {
-    return editMsg(chatId, msgId, "❌ لا يمكن تأكيد هذا الطلب أو أنه لم يعد في انتظار الدفع.", backBtn("menu_my_orders"));
+    return editMsg(chatId, msgId, "❌ لا يمكن إرسال إثبات لهذا الطلب أو أنه لم يعد في انتظار الدفع.", backBtn("menu_my_orders"));
   }
 
-  // This records the customer's claim only; an administrator must verify the transfer.
-  const { data: updatedOrder, error: updateError } = await supabase.from("orders")
-    .update({ status: "new" })
-    .eq("id", orderId)
-    .eq("bot_user_id", botUserId)
-    .eq("status", "pending_payment")
-    .select("id")
-    .maybeSingle();
-
-  if (updateError || !updatedOrder) {
-    return editMsg(chatId, msgId, "⚠️ تعذر تسجيل إفادتك. حدّث طلباتك وحاول مرة أخرى.", backBtn("menu_my_orders"));
-  }
-
-  await editMsg(chatId, msgId,
-    `✅ <b>تم تسجيل إفادتك بإتمام الدفع</b>\n\n` +
-    `📦 ${relationOne(order.packages)?.name || "طلب"}\n` +
-    `💰 ${fmtPrice(+order.final_price)}\n\n` +
-    `⏳ يقوم الأدمن الآن بالتحقق من الدفع.\n` +
-    `سيتم إشعارك فور التأكيد وتعيين معزز لطلبك.`,
+  return editMsg(chatId, msgId,
+    `💳 <b>إثبات الدفع مطلوب</b>\\n\\nالمبلغ: ${fmtPrice(+order.final_price)}\\n\\nإرسال إفادة الدفع وحدها لا ينشر الطلب. ارفع صورة الإيصال، وسيظل الطلب مخفيًا عن المعززين حتى مراجعة الإدارة.`,
     { inline_keyboard: [
+      [inlineBtn("📸 رفع إثبات الدفع", `payment_proof_start_${orderId}`)],
       [inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")],
-    ]}
-  );
-
-  // Notify admin
-const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
-  const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
-
-  await sendToAdmins(
-    `💳 <b>عميل أفاد بإتمام الدفع — بانتظار تحقق الإدارة</b>\n\n` +
-    `👤 ${clientName}\n` +
-    `📦 ${relationOne(order.packages)?.name || "طلب"}\n` +
-    `🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n` +
-    `💰 ${fmtPrice(+order.final_price)}\n` +
-    `📋 <code>${orderId.slice(0, 8)}</code>\n\n` +
-    `⚡ يرجى التحقق من الدفع وتعيين معزز.`,
-    { inline_keyboard: [
-      [inlineBtn("⚙️ عرض الطلب", `adm_order_${orderId}`)],
-      [inlineBtn("📦 كل الطلبات", "adm_orders")],
     ]}
   );
 }
@@ -1490,73 +1456,27 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
 }
 
 // ─── Order Actions (Booster) ───────────────────────────
-async function acceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("status, assigned_booster_id, packages(name, game_id, games:game_id(name))")
-    .eq("id", orderId).maybeSingle();
-  const gameId = relationOne(order?.packages)?.game_id;
-  if (!order || order.status !== "new" || order.assigned_booster_id ||
-      !await isEligibleBoosterForGame(botUserId, gameId)) {
-    return editMsg(chatId, msgId, "❌ الطلب غير متاح لك أو أن حساب المعزز غير موثق أو اللعبة ليست ضمن ألعابك.", backBtn("menu_my_orders"));
-  }
-
-  await editMsg(chatId, msgId,
-    `⚠️ <b>تأكيد قبول الطلب</b>\n\n📦 ${relationOne(order.packages)?.name}\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name}\n\nهل أنت متأكد؟`,
-    { inline_keyboard: [
-      [inlineBtn("✅ نعم، قبول", `order_accept_confirm_${orderId}`), inlineBtn("❌ لا", "menu_my_orders")],
-    ]}
+async function acceptOrder(chatId: number, msgId: number, _orderId: string, _botUserId: string) {
+  return editMsg(chatId, msgId,
+    "ℹ️ القبول المباشر للطلبات متوقف. لا يتم حجز أي طلب إلا بعد مراجعة الدفع وتعيينه من الإدارة. سوق تقديم العروض واختيار العميل هو المسار المعتمد للتطوير.",
+    backBtn("menu_my_orders")
   );
 }
 
-async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("status, assigned_booster_id, packages(game_id)")
-    .eq("id", orderId).maybeSingle();
-  const gameId = relationOne(order?.packages)?.game_id;
-  if (!order || order.status !== "new" || order.assigned_booster_id ||
-      !await isEligibleBoosterForGame(botUserId, gameId)) {
-    return editMsg(chatId, msgId, "❌ لم يعد الطلب متاحاً لك أو لم تعد مستوفياً لشروط قبوله.", backBtn("menu_my_orders"));
-  }
-  const { data: accepted, error } = await supabase.from("orders").update({
-    assigned_booster_id: botUserId,
-    status: "in_progress",
-  }).eq("id", orderId).eq("status", "new").is("assigned_booster_id", null).select("id").maybeSingle();
-
-  if (error || !accepted) return editMsg(chatId, msgId, "⚠️ الطلب لم يعد متاحًا للقبول أو تعذر تحديثه. حدّث القائمة.", backBtn("menu_my_orders"));
-
-  // Notify client
-  const { data: acceptedOrder } = await supabase.from("orders")
-    .select("bot_user_id, packages(name)").eq("id", orderId).single();
-  if (acceptedOrder) {
-    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", acceptedOrder.bot_user_id).single();
-    if (client?.telegram_id) {
-      await send(client.telegram_id,
-        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(acceptedOrder.packages)?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
-        { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
-      );
-    }
-  }
-
-  await editMsg(chatId, msgId,
-    `✅ <b>تم قبول الطلب!</b>\n\nيمكنك الآن البدء بالعمل عليه.\nتذكر تسليمه عند الانتهاء.`,
-    { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
-  );
-}
-
-async function deliverOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  await editMsg(chatId, msgId,
-    `📬 <b>تأكيد التسليم</b>\n\nهل أنت متأكد أنك أنجزت هذا الطلب وتريد تسليمه للعميل؟`,
-    { inline_keyboard: [
-      [inlineBtn("✅ نعم، تسليم", `order_deliver_confirm_${orderId}`), inlineBtn("❌ لا", `order_detail_${orderId}`)],
-    ]}
+async function confirmAcceptOrder(chatId: number, msgId: number, _orderId: string, _botUserId: string) {
+  return editMsg(chatId, msgId,
+    "⚠️ تم إيقاف زر القبول القديم. لم يتم حجز الطلب أو تغيير حالته. ارجع إلى طلباتي لمتابعة الطلبات المعيّنة لك.",
+    backBtn("menu_my_orders")
   );
 }
 
 async function confirmDeliverOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: delivered, error } = await supabase.from("orders").update({ status: "delivered" })
-    .eq("id", orderId).eq("assigned_booster_id", botUserId).eq("status", "in_progress").select("id").maybeSingle();
+  const { error } = await supabase.rpc("mark_order_delivered", {
+    _order_id: orderId,
+    _actor_bot_user_id: botUserId,
+  });
 
-  if (error || !delivered) return editMsg(chatId, msgId, "⚠️ لا يمكنك تسليم هذا الطلب أو أنه لم يعد قيد التنفيذ.", backBtn("menu_my_orders"));
+  if (error) return editMsg(chatId, msgId, "⚠️ لا يمكنك تسليم هذا الطلب أو أنه لم يعد قيد التنفيذ.", backBtn("menu_my_orders"));
 
   const { data: order } = await supabase.from("orders")
     .select("bot_user_id, packages(name)").eq("id", orderId).single();
@@ -1592,9 +1512,11 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
     return editMsg(chatId, msgId, "⚠️ تأكيد إكمال هذا الطلب متوقف مؤقتًا لحماية مستحقات المعزز. سيعود بعد تفعيل تسجيل الأرباح الذري.", backBtn("menu_my_orders"));
   }
 
-  const { data: completed, error: completeError } = await supabase.from("orders").update({ status: "completed" })
-    .eq("id", orderId).eq("bot_user_id", botUserId).eq("status", "delivered").select("id").maybeSingle();
-  if (completeError || !completed) return editMsg(chatId, msgId, "⚠️ تعذر تأكيد الاستلام؛ حدّث الطلب وحاول مرة أخرى.", backBtn("menu_my_orders"));
+  const { error: completeError } = await supabase.rpc("confirm_order_receipt", {
+    _order_id: orderId,
+    _actor_bot_user_id: botUserId,
+  });
+  if (completeError) return editMsg(chatId, msgId, "⚠️ تعذر تأكيد الاستلام؛ قد تكون التسوية المالية غير مكتملة. حدّث الطلب أو تواصل مع الدعم.", backBtn("menu_my_orders"));
 
   // Prompt client to rate
   await editMsg(chatId, msgId,
@@ -1612,24 +1534,17 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
   );
 }
 
-async function cancelOrder(chatId: number, msgId: number, orderId: string) {
-  await editMsg(chatId, msgId,
-    `⚠️ <b>تأكيد الإلغاء</b>\n\nهل أنت متأكد من إلغاء هذا الطلب؟`,
-    { inline_keyboard: [
-      [inlineBtn("✅ نعم، إلغاء", `order_cancel_confirm_${orderId}`), inlineBtn("❌ لا", `order_detail_${orderId}`)],
-    ]}
+async function cancelOrder(chatId: number, msgId: number, _orderId: string) {
+  return editMsg(chatId, msgId,
+    "⚠️ لا يمكن إلغاء الطلب مباشرة من حساب العميل. تواصل مع الدعم لمراجعة حالة الدفع؛ الطلبات المدفوعة تحتاج مسار استرداد مالي مستقل.",
+    backBtn("menu_my_orders")
   );
 }
 
-async function confirmCancelOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: cancelled, error } = await supabase.from("orders").update({ status: "cancelled" })
-    .eq("id", orderId).eq("bot_user_id", botUserId).in("status", ["new", "pending_payment"]).select("id").maybeSingle();
-
-  if (error || !cancelled) return editMsg(chatId, msgId, "⚠️ لا يمكن إلغاء هذا الطلب أو أنه لم يعد تابعًا لحسابك.", backBtn("menu_my_orders"));
-
-  await editMsg(chatId, msgId,
-    `✅ <b>تم إلغاء الطلب.</b>`,
-    { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
+async function confirmCancelOrder(chatId: number, msgId: number, _orderId: string, _botUserId: string) {
+  return editMsg(chatId, msgId,
+    "⚠️ تم إيقاف زر الإلغاء القديم لحماية المدفوعات. لم يتم تغيير حالة الطلب أو رصيد المحفظة. تواصل مع الدعم لمراجعة الطلب.",
+    backBtn("menu_my_orders")
   );
 }
 

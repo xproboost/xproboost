@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,16 @@ import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, Dialog
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+type BotUserSummary = Pick<Database["public"]["Tables"]["bot_users"]["Row"], "id" | "telegram_id" | "username" | "first_name">;
+type OrderView = OrderRow & {
+  bot_users: BotUserSummary | null;
+  assigned_booster: BotUserSummary | null;
+  packages: { name: string; price: number; games: { name: string } | null } | null;
+  payment_methods: { name_ar: string; icon: string | null } | null;
+};
+type BoosterOption = Pick<Database["public"]["Tables"]["bot_users"]["Row"], "id" | "username" | "first_name">;
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-orange-500/20 text-orange-400",
@@ -33,11 +44,11 @@ const statusLabels: Record<string, string> = {
 
 const Orders = () => {
   const { format } = useCurrency();
-  const [orders, setOrders] = useState<any[]>([]);
-  const [boosters, setBoosters] = useState<any[]>([]);
+  const [orders, setOrders] = useState<OrderView[]>([]);
+  const [boosters, setBoosters] = useState<BoosterOption[]>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
-  const [cancelOrder, setCancelOrder] = useState<any>(null);
+  const [cancelOrder, setCancelOrder] = useState<OrderView | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -46,7 +57,7 @@ const Orders = () => {
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
   const [proofPreviewLoading, setProofPreviewLoading] = useState<string | null>(null);
 
-  const openPaymentProof = async (order: any) => {
+  const openPaymentProof = async (order: Pick<OrderRow, "id" | "payment_proof_url">) => {
     if (!order?.payment_proof_url || proofPreviewLoading) return;
     setProofPreviewLoading(order.id);
     try {
@@ -62,8 +73,8 @@ const Orders = () => {
         .createSignedUrl(objectPath, 300);
       if (error || !data?.signedUrl) throw error || new Error("تعذر إنشاء رابط عرض آمن.");
       setProofPreviewUrl(data.signedUrl);
-    } catch (error: any) {
-      toast({ title: "تعذر عرض الإيصال", description: error?.message || "حدث خطأ غير متوقع.", variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "تعذر عرض الإيصال", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setProofPreviewLoading(null);
     }
@@ -83,13 +94,33 @@ const Orders = () => {
       setLoadError(error.message);
       toast({ title: "تعذر تحميل الطلبات", description: error.message, variant: "destructive" });
     } else {
-      setOrders(data || []);
+      setOrders((data || []) as OrderView[]);
     }
     setLoading(false);
   }, [filter]);
 
   const fetchBoosters = useCallback(async () => {
-    const { data, error } = await supabase.from("bot_users").select("id, username, first_name").eq("is_blocked", false).order("first_name");
+    const { data: verifiedRows, error: verificationError } = await supabase
+      .from("kyc_verifications")
+      .select("bot_user_id")
+      .eq("status", "approved");
+    if (verificationError) {
+      toast({ title: "تعذر تحميل المعززين الموثقين", description: verificationError.message, variant: "destructive" });
+      return;
+    }
+    const verifiedIds = (verifiedRows || []).map((row) => row.bot_user_id);
+    if (!verifiedIds.length) {
+      setBoosters([]);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("bot_users")
+      .select("id, username, first_name")
+      .eq("user_type", "booster")
+      .eq("is_blocked", false)
+      .in("id", verifiedIds)
+      .order("first_name");
     if (error) toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
     else setBoosters(data || []);
   }, []);
@@ -101,7 +132,7 @@ const Orders = () => {
       return;
     }
     const map: Record<string, number> = {};
-    (data || []).forEach((r: any) => { map[r.order_id] = r.rating; });
+    (data || []).forEach((rating) => { map[rating.order_id] = rating.rating; });
     setRatings(map);
   }, []);
 

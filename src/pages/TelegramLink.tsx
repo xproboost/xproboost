@@ -18,7 +18,7 @@ export default function TelegramLink() {
     try {
       const { data, error } = await supabase.rpc("create_telegram_link_challenge");
       if (error) throw error;
-      if (typeof data !== "string" || !/^[0-9a-f]{64}$/.test(data)) {
+      if (typeof data !== "string" || !/^[0-9a-f]{56}$/.test(data)) {
         throw new Error("تعذر إنشاء رمز ربط صالح.");
       }
       setToken(data);

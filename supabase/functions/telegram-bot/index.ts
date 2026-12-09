@@ -3008,7 +3008,7 @@ Deno.serve(async (req) => {
         return new Response("OK", { headers: corsHeaders });
       }
       await send(message.chat.id,
-        "🛟 <b>مركز المساعدة — XproBOOST</b>\\n\\nاختر القسم المناسب:",
+        "🛟 <b>مركز المساعدة — XproBOOST</b>\n\nاختر القسم المناسب:",
         { inline_keyboard: [
           [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
           [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],

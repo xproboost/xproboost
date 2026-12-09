@@ -1,0 +1,501 @@
+const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+
+Deno.test("every literal button custom ID has a matching interaction handler", () => {
+  const buttonIds = new Set(
+    [...source.matchAll(/button\([^,\n]*,\s*["'](xpb_[A-Za-z0-9_:-]+)["']/g)].map((match) => match[1]),
+  );
+  const exactHandlers = new Set(
+    [...source.matchAll(/customId\s*===?\s*["'](xpb_[A-Za-z0-9_:-]+)["']/g)].map((match) => match[1]),
+  );
+  const prefixHandlers = [
+    ...source.matchAll(/customId\.startsWith\(["'](xpb_[A-Za-z0-9_:-]+)["']\)/g),
+  ].map((match) => match[1]);
+  const unhandled = [...buttonIds].filter((id) =>
+    !exactHandlers.has(id) && !prefixHandlers.some((prefix) => id.startsWith(prefix))
+  );
+  if (unhandled.length) throw new Error("Buttons without handlers: " + unhandled.join(", "));
+});
+
+Deno.test("legacy production slash commands remain registered and routed", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  if (requiredStart < 0 || requiredEnd < 0) throw new Error("Required command registry not found");
+  const required = new Set(
+    [...source.slice(requiredStart, requiredEnd).matchAll(/name:\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
+  );
+  const legacyCommands = ["audit", "catalog", "help", "menu", "preferences", "publish", "setup", "workspace"];
+  const missing = legacyCommands.filter((name) => !required.has(name));
+  if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
+  const switchStart = source.indexOf("switch (interaction.data.name)");
+  const routes = new Set(
+    [...source.slice(switchStart).matchAll(/case\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
+  );
+  const unrouted = [...required].filter((name) => !routes.has(name));
+  if (unrouted.length) throw new Error("Registered commands without routes: " + unrouted.join(", "));
+});
+
+Deno.test("legacy /ticket alias remains routed and existing Discord commands are preserved", () => {
+  if (!source.includes('case "support":\n      case "ticket":')) {
+    throw new Error("Legacy /ticket alias must continue to use the support ticket flow");
+  }
+  const syncStart = source.indexOf("async function syncDiscordCommands");
+  const syncEnd = source.indexOf("\nfunction ", syncStart);
+  const syncBlock = source.slice(syncStart, syncEnd < 0 ? undefined : syncEnd);
+  if (!syncBlock.includes("dedupeDiscordCommandDefinitions(current.map(toCommandDefinition))")) {
+    throw new Error("Discord command sync must begin with existing commands, not replace them with a reduced list");
+  }
+  if (!syncBlock.includes("commands.push(command)")) {
+    throw new Error("New required commands should be added without dropping legacy commands");
+  }
+});
+
+Deno.test("new help topics, health, and support actions are actually routed", () => {
+  for (const id of ["xpb_help_orders", "xpb_help_account", "xpb_help_safety", "xpb_admin_health"]) {
+    if (!source.includes(id)) throw new Error("Missing button: " + id);
+  }
+  for (const name of ["support", "health", "organize"]) {
+    if (!source.includes('name: "' + name + '"') || !source.includes('case "' + name + '"')) {
+      throw new Error("Missing command registration or route: " + name);
+    }
+  }
+});
+
+Deno.test("Discord catalog and service selectors have safe paginated navigation", () => {
+  for (const marker of [
+    'async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0)',
+    'async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar", requestedPage = 0)',
+    'range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1)',
+    'customId.startsWith("xpb_catalog_page:")',
+    'customId.startsWith("xpb_game_services_page:")',
+    'customId.startsWith("xpb_catalog_refresh:")',
+    'customId.startsWith("xpb_game_services_refresh:")',
+    '"xpb_catalog_refresh:" + page',
+    '"xpb_game_services_refresh:" + gameId + ":" + page',
+    'return getCatalogMessage(locale, page)',
+    'return getGameMessage(gameId, locale, page)',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing Discord pagination contract: " + marker);
+  }
+});
+
+Deno.test("Discord admin overview reports channel types and ticket metrics with quick-action navigation", () => {
+  const start = source.indexOf("async function runAdminOverview");
+  const end = source.indexOf("\nasync function runChannelPermissionAction", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'if (!isSnowflake(guildId))',
+    'const textChannels = countType(0)',
+    'const voiceChannels = countType(2) + countType(13)',
+    'const categories = countType(4)',
+    'const announcementChannels = countType(5)',
+    'const forumChannels = countType(15)',
+    '⭐ تذاكر الأولوية',
+    '"xpb_admin_health"',
+    '"xpb_admin_moderation"',
+    '"xpb_admin_overview"',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Missing admin overview control or metric: " + marker);
+  }
+});
+
+Deno.test("Discord admin overview errors retain safe retry and admin navigation", () => {
+  const start = source.indexOf("async function runAdminOverview");
+  const end = source.indexOf("\nasync function runChannelPermissionAction", start);
+  const block = source.slice(start, end);
+  if (!block.includes('components: [row(button("🔄 إعادة المحاولة", "xpb_admin_overview", 1), button("↩️ لوحة الإدارة", "xpb_admin"))]')) {
+    throw new Error("Admin overview failure path must retain retry and admin navigation");
+  }
+});
+
+Deno.test("moderation cancel action is protected by server management permission", () => {
+  const marker = 'if (customId === "xpb_mod_cancel")';
+  const start = source.indexOf(marker);
+  const end = source.indexOf("\n      if (customId.startsWith(\"xpb_mod_timeout10:\")", start);
+  if (start < 0 || end < 0) throw new Error("Moderation cancel route not found");
+  const route = source.slice(start, end);
+  if (!route.includes("hasServerManagementPermission(interaction)")) {
+    throw new Error("Moderation cancel route must enforce admin authorization");
+  }
+  if (!route.includes("غير مصرح لك بالوصول إلى أدوات إدارة الأعضاء")) {
+    throw new Error("Moderation cancel route must reject unauthorized users");
+  }
+});
+
+Deno.test("setup cancellation is protected by server management permission", () => {
+  const marker = 'if (customId === "xpb_setup_cancel")';
+  const start = source.indexOf(marker);
+  const end = source.indexOf('if (customId === "xpb_setup_confirm")', start);
+  if (start < 0 || end < 0) throw new Error("Setup cancellation route not found");
+  const route = source.slice(start, end);
+  if (!route.includes("hasServerManagementPermission(interaction)")) {
+    throw new Error("Setup cancellation must require server management permission");
+  }
+  if (!route.includes("!interaction.guild_id")) {
+    throw new Error("Setup cancellation must require a guild context");
+  }
+});
+
+Deno.test("Discord ticket access is bound to the interaction guild", () => {
+  const start = source.indexOf("async function getTicketAccess");
+  const end = source.indexOf("\nasync function runToggleTicketPriority", start);
+  if (start < 0 || end < 0) throw new Error("Ticket access function not found");
+  const block = source.slice(start, end);
+  if (!block.includes('String(channel.guild_id ?? "") !== guildId')) {
+    throw new Error("Ticket actions must reject channels from another server");
+  }
+  if (!block.includes('String(interaction.guild_id ?? "")')) {
+    throw new Error("Ticket access must derive the expected server from the interaction");
+  }
+});
+
+Deno.test("Discord support ticket creation reuses one open ticket and stops on ambiguous duplicates", () => {
+  const start = source.indexOf("async function runCreateSupportTicket");
+  const end = source.indexOf("\nasync function getTicketAccess", start);
+  if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "const ownedOpenTickets = channels.filter",
+    "if (ownedOpenTickets.length > 1)",
+    "const existing = ownedOpenTickets[0]",
+    "if (existing)",
+    '"xproboost-ticket:"',
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Ticket duplicate protection missing: " + marker);
+  }
+  if (!handler.includes("return;")) throw new Error("Ambiguous duplicate tickets must stop creation");
+});
+
+Deno.test("Discord ticket close and reopen preserve unrelated permission overwrites", () => {
+  const closeStart = source.indexOf("async function runCloseSupportTicket");
+  const reopenStart = source.indexOf("async function runReopenSupportTicket");
+  const afterClose = source.indexOf("\nfunction interactionMessage", closeStart);
+  if (closeStart < 0 || reopenStart < 0 || afterClose < 0) {
+    throw new Error("Ticket close/reopen handlers not found");
+  }
+  const closeHandler = source.slice(closeStart, afterClose);
+  const reopenHandler = source.slice(reopenStart, closeStart);
+  for (const [name, handler] of [["close", closeHandler], ["reopen", reopenHandler]] as const) {
+    if (!handler.includes("access.channel.permission_overwrites.map((item: any) => ({ ...item }))")) {
+      throw new Error(name + " must preserve existing channel permission overwrites");
+    }
+    if (!handler.includes("findIndex((item: any) => String(item.id) === access.ownerId && Number(item.type) === 1)")) {
+      throw new Error(name + " must update only the ticket owner's member overwrite");
+    }
+  }
+  if (!closeHandler.includes("!access.isOwner && !access.isSupport")) {
+    throw new Error("Only the ticket owner or support staff may close a ticket");
+  }
+  if (!reopenHandler.includes("if (!access.isSupport)")) {
+    throw new Error("Only support staff may reopen a ticket");
+  }
+});
+
+Deno.test("Discord ticket priority controls require support staff and an open ticket", () => {
+  const start = source.indexOf("async function runToggleTicketPriority");
+  const end = source.indexOf("\nasync function runReopenSupportTicket", start);
+  if (start < 0 || end < 0) throw new Error("Ticket priority handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("if (!access.isSupport)")) throw new Error("Priority must be staff-only");
+  if (!handler.includes("if (access.isClosed)")) throw new Error("Closed tickets must not be reprioritized");
+});
+
+Deno.test("Discord channel lock and unlock actions reject channels from another guild", () => {
+  const start = source.indexOf("async function runChannelPermissionAction");
+  const end = source.indexOf("\nasync function runModerationAction", start);
+  if (start < 0 || end < 0) throw new Error("Channel permission action handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes('String(channel.guild_id ?? "") !== guildId')) {
+    throw new Error("Channel permission changes must be bound to the interaction server");
+  }
+  if (!handler.includes('String(interaction.guild_id ?? "")')) {
+    throw new Error("Expected guild must come from the signed interaction context");
+  }
+});
+
+Deno.test("server setup reuses existing resources without renaming them", () => {
+  const roleStart = source.indexOf("async function ensureRole");
+  const categoryStart = source.indexOf("async function ensureCategory");
+  const channelStart = source.indexOf("async function ensureChannel");
+  const setupStart = source.indexOf("async function provisionServer");
+  const onboardingStart = source.indexOf("type OnboardingOption");
+  if ([roleStart, categoryStart, channelStart, setupStart, onboardingStart].some((value) => value < 0)) {
+    throw new Error("Server setup resource handlers not found");
+  }
+  const role = source.slice(roleStart, categoryStart);
+  const category = source.slice(categoryStart, source.indexOf("function hasPermissionBit", categoryStart));
+  const channel = source.slice(channelStart, source.indexOf("async function provisionServer", channelStart));
+  const setup = source.slice(setupStart, onboardingStart);
+  for (const [name, block] of [["role", role], ["category", category], ["channel", channel]] as const) {
+    if (/discordApi\([^\n]*,\s*"PATCH"[^\n]*\{\s*name:/.test(block)) {
+      throw new Error("Existing " + name + " names must never be changed by setup");
+    }
+  }
+  if (setup.includes("normalizeLegacyServerNames(")) {
+    throw new Error("Provisioning must not invoke legacy resource renaming");
+  }
+});
+
+Deno.test("Discord setup cannot call the removed legacy resource renamer", () => {
+  if (source.includes("normalizeLegacyServerNames")) {
+    throw new Error("Existing Discord role and channel renaming helper must remain removed");
+  }
+  const setupStart = source.indexOf("async function provisionServer");
+  const setupEnd = source.indexOf("\nasync function runServerSetup", setupStart);
+  if (setupStart < 0 || setupEnd < 0) throw new Error("Server provisioning flow not found");
+  const setup = source.slice(setupStart, setupEnd);
+  if (setup.includes('discordApi("/channels/" +') && setup.includes('"PATCH", { name:')) {
+    throw new Error("Server setup must not rename existing channels");
+  }
+  if (setup.includes('"/roles/" +') && setup.includes('"PATCH", { name:')) {
+    throw new Error("Server setup must not rename existing roles");
+  }
+});
+
+Deno.test("server setup status messages accurately describe non-destructive behavior", () => {
+  const start = source.indexOf("async function runServerSetup");
+  const end = source.indexOf("\nfunction interactionMessage", start);
+  if (start < 0 || end < 0) throw new Error("Server setup handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها")) {
+    throw new Error("Successful setup must not claim existing resources were renamed");
+  }
+  if (!handler.includes("لم تُعدّل أسماء أو صلاحيات العناصر الموجودة")) {
+    throw new Error("Setup failure message must accurately describe preserved existing resources");
+  }
+  if (handler.includes("توحيد أسماء العناصر") || handler.includes("قد تكون أسماء بعض العناصر")) {
+    throw new Error("Setup status must not imply that existing resource names may be changed");
+  }
+});
+
+Deno.test("Discord API helper retries only explicit short rate limits", () => {
+  const start = source.indexOf("async function discordApi(");
+  const end = source.indexOf("\nasync function ensureRole", start);
+  if (start < 0 || end < 0) throw new Error("Discord API helper not found");
+  const helper = source.slice(start, end);
+  for (const marker of [
+    "const maxRateLimitRetries = 2",
+    "response.status === 429",
+    "payload?.retry_after",
+    'response.headers.get("retry-after")',
+    "delayMs <= 5000",
+    "await new Promise((resolve) => setTimeout(resolve, delayMs))",
+    "attempt < maxRateLimitRetries",
+    "never replay ambiguous network errors or 5xx writes",
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Discord API resilience contract missing: " + marker);
+  }
+  if (helper.includes("response.status >= 500 && attempt")) {
+    throw new Error("Discord 5xx responses must not be blindly retried");
+  }
+});
+
+Deno.test("Discord health diagnostics recognize every supported admin command", () => {
+  const start = source.indexOf("async function runBotHealthCheck");
+  const end = source.indexOf("\nasync function runAdminOverview", start);
+  if (start < 0 || end < 0) throw new Error("Bot health handler not found");
+  const handler = source.slice(start, end);
+  const handledStart = handler.indexOf("const handled = new Set(");
+  const expectedStart = handler.indexOf("const expected = [");
+  if (handledStart < 0 || expectedStart < 0) throw new Error("Health command diagnostics registry not found");
+  const handled = handler.slice(handledStart, handler.indexOf(");", handledStart));
+  const expected = handler.slice(expectedStart, handler.indexOf("];", expectedStart));
+  if (!handled.includes('"organize"')) throw new Error("/organize must not be reported as unhandled");
+  if (!expected.includes('"organize"')) throw new Error("/organize must be included in required command checks");
+  if (!source.includes('case "organize"')) throw new Error("/organize command route is missing");
+});
+
+Deno.test("Discord bot health uses inherited everyone and administrator permissions", () => {
+  const start = source.indexOf("async function runBotHealthCheck");
+  const end = source.indexOf("\nasync function runAdminOverview", start);
+  if (start < 0 || end < 0) throw new Error("Bot health handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    'String(role.id) === guildId',
+    "const effectiveRoles =",
+    "const rawPermissionBits = effectiveRoles.reduce(",
+    "const hasAdministrator = (rawPermissionBits & 8n) !== 0n",
+    'String(guild.owner_id ?? "") === String(botUser.id)',
+    "(1n << 53n) - 1n",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Effective Discord permission calculation missing: " + marker);
+  }
+  if (!handler.includes("const topRole = botRoles.sort(")) {
+    throw new Error("Role hierarchy must continue to use assignable bot roles, not @everyone");
+  }
+});
+
+
+
+Deno.test("staged Discord bot exposes the support slash command and keeps its manifest aligned", async () => {
+  const stagedSource = await Deno.readTextFile(
+    new URL("../../../integrations/staged-functions/discord-bot/index.ts", import.meta.url),
+  );
+  const manifestText = await Deno.readTextFile(
+    new URL("../../../integrations/staged-functions/discord-bot/commands.json", import.meta.url),
+  );
+  const manifest = JSON.parse(manifestText) as Array<{ name?: string }>;
+  const requiredStart = stagedSource.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = stagedSource.indexOf("];", requiredStart);
+  if (requiredStart < 0 || requiredEnd < 0) throw new Error("Staged Discord command registry not found");
+  const required = stagedSource.slice(requiredStart, requiredEnd);
+  if (!required.includes('name: "support"')) throw new Error("Staged /support command is not registered");
+  if (!stagedSource.includes('case "support":')) throw new Error("Staged /support command has no interaction route");
+  if (!manifest.some((command) => command.name === "support")) {
+    throw new Error("Staged Discord command manifest is missing /support");
+  }
+});
+
+
+Deno.test("Discord support tickets grant access to both existing staff roles", () => {
+  const start = source.indexOf("async function runCreateSupportTicket");
+  const end = source.indexOf("\nasync function getTicketAccess", start);
+  if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("const supportRoles = roles.filter")) {
+    throw new Error("Ticket creation must collect every matching support role");
+  }
+  for (const roleName of ["Xpro Support | الدعم", "Xpro Staff | الإدارة"]) {
+    if (!handler.includes(roleName)) throw new Error("Missing ticket access role: " + roleName);
+  }
+  if (!handler.includes("...supportRoles.map((role: any) => ({")) {
+    throw new Error("Every matching staff role must receive a channel overwrite");
+  }
+  if (handler.includes("String(role.permissions ??")) {
+    throw new Error("Known support roles must not be excluded because of unrelated server permissions");
+  }
+});
+
+
+Deno.test("Discord dynamic component custom IDs stay within the 100-character platform limit", () => {
+  const snowflake = "18446744073709551615";
+  const uuid = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+  const dynamicIds = [
+    "xpb_catalog_page:" + "999999",
+    "xpb_catalog_refresh:" + "999999",
+    "xpb_game_services_page:" + uuid + ":" + "999999",
+    "xpb_game_services_refresh:" + uuid + ":" + "999999",
+    "xpb_mod_timeout10:" + snowflake,
+    "xpb_mod_kick:" + snowflake,
+    "xpb_mod_ban:" + snowflake,
+    "xpb_mod_execute:" + "timeout10" + ":" + snowflake,
+    "xpb_role_assign_user:" + snowflake,
+    "xpb_role_action:" + "assign" + ":" + snowflake + ":" + snowflake,
+  ];
+  const tooLong = dynamicIds.filter((id) => id.length > 100);
+  if (tooLong.length) throw new Error("Discord component custom_id exceeds 100 characters: " + tooLong.join(", "));
+  for (const prefix of [
+    'customId.startsWith("xpb_catalog_page:")',
+    'customId.startsWith("xpb_catalog_refresh:")',
+    'customId.startsWith("xpb_game_services_page:")',
+    'customId.startsWith("xpb_game_services_refresh:")',
+    'customId.startsWith("xpb_mod_timeout10:")',
+    'customId.startsWith("xpb_mod_kick:")',
+    'customId.startsWith("xpb_mod_ban:")',
+    'customId.startsWith("xpb_mod_execute:")',
+    'customId.startsWith("xpb_role_assign_user:")',
+    'customId.startsWith("xpb_role_action:")',
+  ]) {
+    if (!source.includes(prefix)) throw new Error("Missing dynamic component handler: " + prefix);
+  }
+});
+
+Deno.test("Discord ticket duplicate guard is explicit about its non-atomic limitation", () => {
+  const start = source.indexOf("async function runCreateSupportTicket");
+  const end = source.indexOf("\nasync function getTicketAccess", start);
+  if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("const ownedOpenTickets = channels.filter")) {
+    throw new Error("Ticket creation must inspect existing owner-tagged channels");
+  }
+  if (!handler.includes("if (ownedOpenTickets.length > 1)")) {
+    throw new Error("Ambiguous existing tickets must stop another ticket from being created");
+  }
+  if (handler.includes("new Map(") || handler.includes("inFlightTicket") || handler.includes("ticketCreationLock")) {
+    throw new Error("Process-local locks are not an acceptable cross-instance ticket idempotency mechanism");
+  }
+});
+
+
+Deno.test("Discord ticket ownership parser distinguishes open, priority, and closed tickets", () => {
+  const ownerId = "18446744073709551615";
+  const isOwnedOpenTicket = (topic: string) =>
+    /^xproboost-ticket:([0-9]{17,20})(?::[0-9]+)?(?::priority)?$/.exec(topic)?.[1] === ownerId;
+  const validOpenTopics = [
+    "xproboost-ticket:" + ownerId,
+    "xproboost-ticket:" + ownerId + ":0",
+    "xproboost-ticket:" + ownerId + ":0:priority",
+  ];
+  for (const topic of validOpenTopics) {
+    if (!isOwnedOpenTicket(topic)) throw new Error("Expected an open ticket to be recognized: " + topic);
+  }
+  const closedTopic = "xproboost-ticket-closed:" + ownerId + ":1730000000000";
+  if (isOwnedOpenTicket(closedTopic)) throw new Error("Closed tickets must not block opening a new support ticket");
+  if (isOwnedOpenTicket("xproboost-ticket:12345")) throw new Error("Malformed owner IDs must not match a ticket");
+  const otherOwnerTopic = "xproboost-ticket:123456789012345678";
+  if (isOwnedOpenTicket(otherOwnerTopic)) throw new Error("A different member's ticket must not match this owner");
+});
+
+Deno.test("closing and reopening a priority ticket preserves its priority marker", () => {
+  const ownerId = "18446744073709551615";
+  const timestamp = "1796846400000";
+  const closedPriorityTopic = "xproboost-ticket-closed:" + ownerId + ":" + timestamp + ":priority";
+  const closedNormalTopic = "xproboost-ticket-closed:" + ownerId + ":" + timestamp;
+  const parser = /^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/;
+  const priorityMatch = parser.exec(closedPriorityTopic);
+  const normalMatch = parser.exec(closedNormalTopic);
+  if (priorityMatch?.[1] !== "-closed" || priorityMatch?.[4] !== "priority") {
+    throw new Error("Closed priority tickets must retain their priority marker");
+  }
+  if (normalMatch?.[1] !== "-closed" || normalMatch?.[4] !== undefined) {
+    throw new Error("Closed normal tickets must not gain a priority marker");
+  }
+  if (!source.includes('topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now() + (access.isPriority ? ":priority" : "")')) {
+    throw new Error("Close handler must persist priority state");
+  }
+  if (!source.includes('topic: "xproboost-ticket:" + access.ownerId + ":0" + (access.isPriority ? ":priority" : "")')) {
+    throw new Error("Reopen handler must restore priority state");
+  }
+});
+
+Deno.test("reopening a priority ticket preserves its priority marker", () => {
+  const ownerId = "18446744073709551615";
+  const buildReopenedTopic = (isPriority: boolean) =>
+    "xproboost-ticket:" + ownerId + ":0" + (isPriority ? ":priority" : "");
+  const priorityTopic = buildReopenedTopic(true);
+  const normalTopic = buildReopenedTopic(false);
+  const priorityMatch = /^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/.exec(priorityTopic);
+  const normalMatch = /^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/.exec(normalTopic);
+  if (priorityMatch?.[4] !== "priority") throw new Error("Reopening must preserve the priority marker");
+  if (normalMatch?.[4] !== undefined) throw new Error("Normal tickets must not gain a priority marker");
+  if (!source.includes('topic: "xproboost-ticket:" + access.ownerId + ":0" + (access.isPriority ? ":priority" : "")')) {
+    throw new Error("Reopen handler must persist the existing priority state");
+  }
+});
+
+Deno.test("Discord generated moderation and role component IDs fit the 100-character limit", () => {
+  const snowflake = "18446744073709551615";
+  const ids = [
+    "xpb_mod_timeout10:" + snowflake,
+    "xpb_mod_kick:" + snowflake,
+    "xpb_mod_ban:" + snowflake,
+    "xpb_mod_execute:timeout10:" + snowflake,
+    "xpb_mod_execute:kick:" + snowflake,
+    "xpb_mod_execute:ban:" + snowflake,
+    "xpb_role_assign_user:" + snowflake,
+    "xpb_role_action:assign:" + snowflake + ":" + snowflake,
+    "xpb_role_action:remove:" + snowflake + ":" + snowflake,
+  ];
+  const tooLong = ids.filter((id) => id.length > 100);
+  if (tooLong.length) throw new Error("Generated Discord custom_id exceeds 100 characters: " + tooLong.join(", "));
+  for (const marker of [
+    '"xpb_mod_timeout10:" + userId',
+    '"xpb_mod_kick:" + userId',
+    '"xpb_mod_ban:" + userId',
+    '"xpb_mod_execute:" + action + ":" + userId',
+    '"xpb_role_assign_user:" + String(communityRole.id)',
+    '"xpb_role_action:assign:" + roleId + ":" + selectedValue',
+    '"xpb_role_action:remove:" + roleId + ":" + selectedValue',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing generated component ID path: " + marker);
+  }
+});

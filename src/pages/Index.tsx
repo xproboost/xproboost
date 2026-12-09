@@ -20,6 +20,7 @@ const PricingComparison = lazy(() => import("@/components/landing/PricingCompari
 const FeaturesSection = lazy(() => import("@/components/landing/FeaturesSection"));
 const TrustBadges = lazy(() => import("@/components/landing/TrustBadges"));
 const FAQSection = lazy(() => import("@/components/landing/FAQSection"));
+const DiscordCommunity = lazy(() => import("@/components/landing/DiscordCommunity"));
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
 
@@ -168,6 +169,11 @@ const Index = () => {
         </Suspense>
 
         <SectionDivider variant="dots" />
+
+        {/* Discord community */}
+        <Suspense fallback={<SectionFallback />}>
+          <DiscordCommunity />
+        </Suspense>
 
         {/* 17. Final CTA */}
         <Suspense fallback={<SectionFallback />}>

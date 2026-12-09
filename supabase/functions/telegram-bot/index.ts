@@ -42,16 +42,49 @@ async function clearPersistedState(chatId: number): Promise<void> {
 
 // ─── Helpers ───────────────────────────────────────────
 async function tg(method: string, body: Record<string, any>) {
-  const res = await fetch(`${API}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const result = await res.json();
-  if (!result.ok) {
-    console.error(`TG API error [${method}]:`, JSON.stringify(result));
+  // Retry only Telegram's explicit 429 rejection. Never retry ambiguous network/5xx
+  // outcomes for sendMessage, which could create duplicate messages.
+  const maxRateLimitRetries = 2;
+  for (let attempt = 0; attempt <= maxRateLimitRetries; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(`${API}/${method}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12000),
+      });
+    } catch (error) {
+      console.error(`TG API transport failure [${method}]:`, error instanceof Error ? error.name : "unknown");
+      return { ok: false, description: "Telegram API transport failure" };
+    }
+
+    let result: Record<string, any>;
+    try {
+      result = await res.json();
+    } catch {
+      console.error(`TG API returned invalid JSON [${method}]: HTTP ${res.status}`);
+      return { ok: false, description: "Telegram API returned invalid JSON" };
+    }
+
+    if (res.status === 429 && attempt < maxRateLimitRetries) {
+      const retryAfter = Number(result?.parameters?.retry_after);
+      const delaySeconds = Number.isFinite(retryAfter) ? Math.max(1, retryAfter) : 1;
+      // Do not sleep through long Telegram cooldowns inside a webhook invocation.
+      if (delaySeconds > 5) return result;
+      await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
+      continue;
+    }
+
+    if (!res.ok || !result.ok) {
+      console.error(`TG API error [${method}]: HTTP ${res.status}`, {
+        error_code: result?.error_code ?? null,
+        description: String(result?.description ?? "Telegram request failed").slice(0, 180),
+      });
+    }
+    return result;
   }
-  return result;
+  return { ok: false, description: "Telegram API rate limit retry exhausted" };
 }
 
 function send(chatId: number, text: string, keyboard?: any) {
@@ -73,6 +106,10 @@ function answerCb(cbId: string, text?: string) {
 
 function relationOne(value: any): any {
   return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
+
+function escapeTelegramHtml(value: unknown): string {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function inlineBtn(text: string, data: string) {
@@ -445,44 +482,78 @@ async function showReferralEarnings(chatId: number, msgId: number, botUserId: st
 }
 
 // ─── Services ──────────────────────────────────────────
-async function showGames(chatId: number, msgId: number, action: string) {
-  const { data: games } = await supabase
-    .from("games").select("id, name").eq("is_active", true).order("name");
+async function showGames(chatId: number, msgId: number, action: string, requestedPage = 0) {
+  const pageSize = 8;
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  const { data: initialGames, count, error } = await supabase
+    .from("games").select("id, name", { count: "exact" }).eq("is_active", true)
+    .order("name").range(requested * pageSize, (requested + 1) * pageSize - 1);
+  if (error) throw error;
+  const total = count ?? 0;
+  if (!total) return editMsg(chatId, msgId, "❌ لا توجد ألعاب متاحة حالياً.", backBtn("menu_main"));
 
-  if (!games?.length) return editMsg(chatId, msgId, "❌ لا توجد ألعاب متاحة حالياً.", backBtn("menu_main"));
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.min(requested, totalPages - 1);
+  let pageGames = initialGames ?? [];
+  if (page !== requested) {
+    const { data, error: pageError } = await supabase
+      .from("games").select("id, name").eq("is_active", true).order("name")
+      .range(page * pageSize, (page + 1) * pageSize - 1);
+    if (pageError) throw pageError;
+    pageGames = data ?? [];
+  }
 
-  const kb = {
-    inline_keyboard: [
-      ...games.map(g => [inlineBtn(`🎮 ${g.name}`, `${action}_${g.id}`)]),
-      [inlineBtn("🔙 القائمة الرئيسية", "menu_main")],
-    ],
-  };
-  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>`, kb);
+  const keyboard = pageGames.map(g => [inlineBtn(`🎮 ${g.name}`, `${action}_${g.id}`)]);
+  const navigation = [];
+  if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `svc_games_page_${action}_${page - 1}`));
+  if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `svc_games_page_${action}_${page + 1}`));
+  if (navigation.length) keyboard.push(navigation);
+  keyboard.push([inlineBtn("🔙 القائمة الرئيسية", "menu_main")]);
+  await editMsg(chatId, msgId, `<b>اختر اللعبة:</b>\nالصفحة ${page + 1} من ${totalPages} • إجمالي الألعاب: ${total}`, { inline_keyboard: keyboard });
 }
 
-async function showServices(chatId: number, msgId: number, gameId: string) {
-  const { data: services } = await supabase
-    .from("services").select("id, name, base_price, pricing_type, unit_label, description")
-    .eq("game_id", gameId).eq("is_active", true).order("sort_order");
-  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
+async function showServices(chatId: number, msgId: number, gameId: string, requestedPage = 0) {
+  const pageSize = 5;
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  const { data: game, error: gameError } = await supabase.from("games").select("name")
+    .eq("id", gameId).eq("is_active", true).maybeSingle();
+  if (gameError) throw gameError;
+  if (!game) return editMsg(chatId, msgId, "❌ اللعبة غير متاحة حالياً.", backBtn("menu_services"));
 
-  if (!services?.length) return editMsg(chatId, msgId, `❌ لا توجد خدمات متاحة لـ ${game?.name || "هذه اللعبة"}.`, backBtn("menu_services"));
+  const loadServices = (page: number) => supabase.from("services")
+    .select("id, name, base_price, pricing_type, unit_label, description", { count: "exact" })
+    .eq("game_id", gameId).eq("is_active", true).order("sort_order").order("id")
+    .range(page * pageSize, (page + 1) * pageSize - 1);
+  const initial = await loadServices(requested);
+  if (initial.error) throw initial.error;
+  const total = initial.count ?? 0;
+  if (!total) return editMsg(chatId, msgId, `❌ لا توجد خدمات متاحة لـ ${game.name}.`, backBtn("menu_services"));
 
-  let text = `<b>🎮 خدمات ${game?.name}:</b>\n\n`;
-  services.forEach((s, i) => {
-    text += `${i + 1}. <b>${s.name}</b>\n   💲 السعر: $${s.base_price}`;
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.min(requested, totalPages - 1);
+  let pageServices = initial.data ?? [];
+  if (page !== requested) {
+    const result = await loadServices(page);
+    if (result.error) throw result.error;
+    pageServices = result.data ?? [];
+  }
+
+  let text = `<b>🎮 خدمات ${game.name}:</b>\nالصفحة ${page + 1} من ${totalPages} • إجمالي الخدمات: ${total}\n\n`;
+  pageServices.forEach((s, i) => {
+    text += `${page * pageSize + i + 1}. <b>${s.name}</b>\n   💲 السعر: ${s.base_price}`;
     if (s.unit_label) text += ` / ${s.unit_label}`;
     text += `\n`;
-    if (s.description) text += `   📝 ${s.description}\n`;
+    if (s.description) text += `   📝 ${String(s.description).slice(0, 180)}\n`;
     text += `\n`;
   });
 
-  await editMsg(chatId, msgId, text, {
-    inline_keyboard: [
-      [inlineBtn("📦 طلب من هذه اللعبة", `game_order_${gameId}`)],
-      [inlineBtn("🔙 الألعاب", "menu_services"), inlineBtn("🏠 الرئيسية", "menu_main")],
-    ],
-  });
+  const keyboard = [[inlineBtn("📦 طلب من هذه اللعبة", `game_order_${gameId}`)]];
+  const navigation = [];
+  if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `svc_page_${gameId}_${page - 1}`));
+  if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `svc_page_${gameId}_${page + 1}`));
+  if (navigation.length) keyboard.push(navigation);
+  keyboard.push([inlineBtn("🔙 الألعاب", "menu_services"), inlineBtn("🏠 الرئيسية", "menu_main")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: keyboard });
 }
 
 // ─── Smart Quantity Config ──────────────────────────────
@@ -567,53 +638,66 @@ async function validateCoupon(code: string, orderAmount: number): Promise<{ vali
   return { valid: true, coupon: data, discountAmount };
 }
 
-async function showOrderServices(chatId: number, msgId: number, gameId: string) {
-  console.log(`[showOrderServices] START gameId=${gameId} chatId=${chatId} msgId=${msgId}`);
+async function showOrderServices(chatId: number, msgId: number, gameId: string, requestedPage = 0) {
+  const pageSize = 5;
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  console.log(`[showOrderServices] START gameId=${gameId} page=${requested} chatId=${chatId} msgId=${msgId}`);
   try {
-    const { data: services, error: svcErr } = await supabase.from("services")
-      .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate")
-      .eq("game_id", gameId).eq("is_active", true).order("sort_order");
-    const { data: game, error: gameErr } = await supabase.from("games").select("name").eq("id", gameId).single();
+    const { data: game, error: gameErr } = await supabase.from("games")
+      .select("name").eq("id", gameId).eq("is_active", true).maybeSingle();
+    if (gameErr) throw gameErr;
+    if (!game) return editMsg(chatId, msgId, "❌ اللعبة غير متاحة حالياً.", backBtn("menu_new_order"));
 
-    console.log(`[showOrderServices] services=${services?.length || 0} svcErr=${JSON.stringify(svcErr)} gameErr=${JSON.stringify(gameErr)} game=${game?.name}`);
+    const loadServices = (page: number) => supabase.from("services")
+      .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate", { count: "exact" })
+      .eq("game_id", gameId).eq("is_active", true).order("sort_order").order("id")
+      .range(page * pageSize, (page + 1) * pageSize - 1);
+    const initial = await loadServices(requested);
+    if (initial.error) throw initial.error;
+    const total = initial.count ?? 0;
+    if (!total) return editMsg(chatId, msgId,
+      `❌ لا توجد خدمات متاحة لـ <b>${game.name || "هذه اللعبة"}</b> حالياً.`,
+      backBtn("menu_new_order"));
 
-    if (!services?.length) {
-      return editMsg(chatId, msgId,
-        `❌ لا توجد خدمات متاحة لـ <b>${game?.name || "هذه اللعبة"}</b> حالياً.`,
-        backBtn("menu_new_order"));
+    const totalPages = Math.ceil(total / pageSize);
+    const page = Math.min(requested, totalPages - 1);
+    let services = initial.data ?? [];
+    if (page !== requested) {
+      const result = await loadServices(page);
+      if (result.error) throw result.error;
+      services = result.data ?? [];
     }
 
-    // Store gameId and services map in state for later use
-    userStates[chatId] = { ...userStates[chatId], orderGameId: gameId, orderGameName: game?.name || "" };
+    userStates[chatId] = { ...userStates[chatId], orderGameId: gameId, orderGameName: game.name || "" };
     await saveState(chatId);
 
     const typeIcons: Record<string, string> = {
       rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
       trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
     };
-
-    let text = `🎮 <b>${game?.name} — اختر الخدمة</b>\n\n`;
+    let text = `🎮 <b>${game.name} — اختر الخدمة</b>\nالصفحة ${page + 1} من ${totalPages} • إجمالي الخدمات: ${total}\n\n`;
     text += `━━━━━━━━━━━━━━━━━━\n`;
-    services.forEach((s) => {
+    services.forEach((s, i) => {
       const icon = typeIcons[s.service_type] || "⚡";
       const qc = getQuantityConfig(s);
-      text += `${icon} <b>${s.name}</b>\n`;
-      text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"}`;
-      text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
-      if (s.description) text += `   📝 <i>${s.description}</i>\n`;
+      text += `${page * pageSize + i + 1}. ${icon} <b>${s.name}</b>\n`;
+      text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"} • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
+      if (s.description) text += `   📝 <i>${String(s.description).slice(0, 160)}</i>\n`;
       text += `\n`;
     });
 
-    // Use short callback: os_{serviceId} (max 3+36=39 bytes, under 64 limit)
     const btns = services.map(s => {
       const icon = typeIcons[s.service_type] || "⚡";
-      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `os_${s.id}`)];
+      return [inlineBtn(`${icon} ${String(s.name).slice(0, 35)} — ${fmtPrice(+s.base_price, 0)}`, `os_${s.id}`)];
     });
+    const navigation = [];
+    if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `os_page_${gameId}_${page - 1}`));
+    if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `os_page_${gameId}_${page + 1}`));
+    if (navigation.length) btns.push(navigation);
     btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
-    console.log(`[showOrderServices] text length=${text.length}, btns=${btns.length}`);
     const result = await editMsg(chatId, msgId, text, { inline_keyboard: btns });
-    console.log(`[showOrderServices] editMsg result ok=${result?.ok} desc=${result?.description}`);
+    console.log(`[showOrderServices] page=${page + 1}/${totalPages} services=${services.length} ok=${result?.ok}`);
   } catch (err) {
     console.error(`[showOrderServices] EXCEPTION:`, err);
     await send(chatId, "❌ حدث خطأ أثناء تحميل الخدمات. حاول مرة أخرى.");
@@ -1146,15 +1230,19 @@ async function sendChatToAdmin(chatId: number, text: string) {
   delete userStates[chatId];
   await clearPersistedState(chatId);
 
-  const { data: bu } = await supabase.from("bot_users").select("first_name, username, telegram_id").eq("id", botUserId).single();
-  const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "عميل";
+  const { data: bu, error: userError } = await supabase.from("bot_users")
+    .select("first_name, username, telegram_id").eq("id", botUserId).maybeSingle();
+  if (userError || !bu || String(bu.telegram_id ?? "") !== String(chatId)) {
+    return send(chatId, "❌ تعذر التحقق من حسابك. ابدأ المحادثة من جديد عبر /start.");
+  }
+  const userName = escapeTelegramHtml(bu.username ? `@${bu.username}` : bu.first_name || "عميل");
 
   const ADMIN_TG_ID = 6995704837;
   await send(ADMIN_TG_ID,
     `💬 <b>رسالة من عميل</b>\n\n` +
     `👤 ${userName}\n` +
     `🆔 <code>${bu?.telegram_id}</code>\n\n` +
-    `📩 الرسالة:\n${text.trim()}`,
+    `📩 الرسالة:\n${escapeTelegramHtml(text.trim().slice(0, 2000))}`,
     { inline_keyboard: [[inlineBtn(`📩 الرد`, `adm_user_msg_${botUserId}`)]] }
   );
 
@@ -1170,41 +1258,70 @@ async function showPackages(chatId: number, msgId: number, gameId: string) {
 }
 
 // ─── My Orders (filtered by user type) ─────────────────
-async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string) {
+async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string, requestedPage = 0) {
   if (userType === "booster") {
-    const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", botUserId);
+    const pageSize = 5;
+    const requested = Math.min(100, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)));
+    const end = (requested + 1) * pageSize - 1;
+    const { data: myGames, error: gamesError } = await supabase.from("booster_games")
+      .select("game_id").eq("bot_user_id", botUserId);
+    if (gamesError) throw gamesError;
     const gameIds = (myGames || []).map(g => g.game_id);
 
-    const { data: assignedOrders } = await supabase.from("orders")
-      .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages(name, game_id, games:game_id(name))")
+    const assignedQuery = supabase.from("orders")
+      .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })
       .eq("assigned_booster_id", botUserId)
-      .order("created_at", { ascending: false }).limit(10);
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(0, end);
+    const availableQuery = gameIds.length > 0
+      ? supabase.from("orders")
+          .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages!inner(name, game_id, games:game_id(name))", { count: "exact" })
+          .is("assigned_booster_id", null).eq("status", "new").in("packages.game_id", gameIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(0, end)
+      : Promise.resolve({ data: [], count: 0, error: null });
+    const [assignedResult, availableResult] = await Promise.all([assignedQuery, availableQuery]);
+    if (assignedResult.error) throw assignedResult.error;
+    if (availableResult.error) throw availableResult.error;
 
-    let availableOrders: any[] = [];
-    if (gameIds.length > 0) {
-      const { data } = await supabase.from("orders")
-        .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages!inner(name, game_id, games:game_id(name))")
-        .is("assigned_booster_id", null)
-        .eq("status", "new")
-        .in("packages.game_id", gameIds)
-        .order("created_at", { ascending: false }).limit(10);
-      availableOrders = data || [];
-    }
-
-    const allOrders = [...(assignedOrders || []), ...availableOrders];
-    return formatOrders(chatId, msgId, allOrders, true, botUserId);
+    const allOrders = [...(assignedResult.data || []), ...(availableResult.data || [])]
+      .sort((a, b) => {
+        const byDate = String(b.created_at || "").localeCompare(String(a.created_at || ""));
+        return byDate || String(b.id).localeCompare(String(a.id));
+      });
+    const total = (assignedResult.count || 0) + (availableResult.count || 0);
+    if (!total) return formatOrders(chatId, msgId, [], true, botUserId);
+    const totalPages = Math.ceil(total / pageSize);
+    const page = Math.min(requested, totalPages - 1);
+    const start = page * pageSize;
+    const pageOrders = allOrders.slice(start, start + pageSize);
+    return formatOrders(chatId, msgId, pageOrders, true, botUserId, { page, totalPages, total });
   }
 
-  // Client: show all their orders including pending_payment
-  const { data: orders } = await supabase.from("orders")
-    .select("id, status, final_price, created_at, booster_profit, assigned_booster_id, packages(name, game_id, games:game_id(name))")
+  // Client: bounded, count-aware pages; includes pending_payment orders.
+  const pageSize = 5;
+  const requested = Math.min(100, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)));
+  const loadPage = (page: number) => supabase.from("orders")
+    .select("id, status, final_price, created_at, booster_profit, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })
     .eq("bot_user_id", botUserId)
-    .order("created_at", { ascending: false }).limit(10);
-
-  return formatOrders(chatId, msgId, orders || [], false, botUserId);
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(page * pageSize, (page + 1) * pageSize - 1);
+  const initial = await loadPage(requested);
+  if (initial.error) throw initial.error;
+  const total = initial.count ?? 0;
+  if (!total) return formatOrders(chatId, msgId, [], false, botUserId);
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.min(requested, totalPages - 1);
+  let orders = initial.data ?? [];
+  if (page !== requested) {
+    const result = await loadPage(page);
+    if (result.error) throw result.error;
+    orders = result.data ?? [];
+  }
+  return formatOrders(chatId, msgId, orders, false, botUserId, { page, totalPages, total });
 }
 
-async function formatOrders(chatId: number, msgId: number, orders: any[], isBooster: boolean, botUserId: string) {
+async function formatOrders(chatId: number, msgId: number, orders: any[], isBooster: boolean, botUserId: string, pagination?: { page: number; totalPages: number; total: number }) {
   if (!orders.length) return editMsg(chatId, msgId, "📋 لا توجد طلبات.", {
     inline_keyboard: [
       ...(!isBooster ? [[inlineBtn("📦 طلب جديد", "menu_new_order")]] : []),
@@ -1215,7 +1332,9 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
   const statusEmoji: Record<string, string> = { pending_payment: "💳", new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌", delivered: "📬" };
   const statusLabel: Record<string, string> = { pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي", delivered: "تم التسليم" };
 
-  let text = `<b>📋 ${isBooster ? "الطلبات المتاحة والمعيّنة" : "طلباتي"}:</b>\n\n`;
+  let text = `<b>📋 ${isBooster ? "الطلبات المتاحة والمعيّنة" : "طلباتي"}:</b>`;
+  if (pagination) text += `\nالصفحة ${pagination.page + 1} من ${pagination.totalPages} • إجمالي الطلبات: ${pagination.total}`;
+  text += `\n\n`;
   const btns: any[][] = [];
 
   orders.forEach((o, i) => {
@@ -1244,62 +1363,91 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
     btns.push([inlineBtn(`👁️ تفاصيل #${o.id.slice(0, 6)}`, `order_detail_${o.id}`)]);
   });
 
+  if (pagination && pagination.totalPages > 1) {
+    const navigation = [];
+    if (pagination.page > 0) navigation.push(inlineBtn("⬅️ السابق", `my_orders_page_${pagination.page - 1}`));
+    if (pagination.page + 1 < pagination.totalPages && pagination.page < 100) navigation.push(inlineBtn("التالي ➡️", `my_orders_page_${pagination.page + 1}`));
+    if (navigation.length) btns.push(navigation);
+  }
   if (!isBooster) btns.push([inlineBtn("📦 طلب جديد", "menu_new_order")]);
+  btns.push([inlineBtn("🔄 تحديث قائمة الطلبات", "menu_my_orders")]);
   btns.push([inlineBtn("🏠 الرئيسية", "menu_main")]);
 
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 // ─── Order Details ─────────────────────────────────────
-async function showOrderDetail(chatId: number, msgId: number, orderId: string, botUserId: string, userType: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("*, packages(name, price, description, games:game_id(name)), assigned_booster:assigned_booster_id(first_name, username)")
-    .eq("id", orderId).single();
+async function isEligibleBoosterForGame(botUserId: string, gameId: string | null | undefined): Promise<boolean> {
+  if (!gameId) return false;
+  const [{ data: booster }, { data: kyc }, { data: gameLink }] = await Promise.all([
+    supabase.from("bot_users").select("id, is_blocked, user_type").eq("id", botUserId).maybeSingle(),
+    supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).maybeSingle(),
+    supabase.from("booster_games").select("game_id").eq("bot_user_id", botUserId).eq("game_id", gameId).maybeSingle(),
+  ]);
+  return !!booster && !booster.is_blocked && booster.user_type === "booster" && kyc?.status === "approved" && !!gameLink;
+}
 
-  if (!order) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("menu_my_orders"));
+async function showOrderDetail(chatId: number, msgId: number, orderId: string, botUserId: string, userType: string) {
+  const { data: order, error } = await supabase.from("orders")
+    .select("*, packages(name, price, description, game_id, games:game_id(name)), assigned_booster:assigned_booster_id(first_name, username)")
+    .eq("id", orderId).maybeSingle();
+
+  if (error || !order) return editMsg(chatId, msgId, "❌ الطلب غير موجود أو لم يعد متاحاً.", backBtn("menu_my_orders"));
+
+  const isClientOwner = order.bot_user_id === botUserId;
+  const isAssignedBooster = order.assigned_booster_id === botUserId;
+  const packageGame = relationOne(order.packages);
+  const canClaim = userType === "booster" && !order.assigned_booster_id && order.status === "new" &&
+    await isEligibleBoosterForGame(botUserId, packageGame?.game_id);
+  if (!isClientOwner && !isAssignedBooster && !canClaim) {
+    return editMsg(chatId, msgId, "🔒 لا تملك صلاحية عرض تفاصيل هذا الطلب.", backBtn("menu_my_orders"));
+  }
 
   const statusLabel: Record<string, string> = { pending_payment: "💳 بانتظار الدفع", new: "🆕 جديد", in_progress: "⏳ قيد التنفيذ", completed: "✅ مكتمل", cancelled: "❌ ملغي", delivered: "📬 تم التسليم" };
+  const isBoosterView = userType === "booster" && (isAssignedBooster || canClaim);
 
   let text = `<b>📋 تفاصيل الطلب</b>\n\n`;
-  text += `📋 الرقم: <code>${order.id.slice(0, 8)}</code>\n`;
-  text += `🎮 اللعبة: ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n`;
-  text += `📦 الباقة: ${relationOne(order.packages)?.name || "-"}\n`;
+  text += `📋 الرقم: <code>${String(order.id).slice(0, 8)}</code>\n`;
+  text += `🎮 اللعبة: ${relationOne(packageGame?.games)?.name || "-"}\n`;
+  text += `📦 الباقة: ${packageGame?.name || "-"}\n`;
   text += `💲 السعر: ${fmtPrice(+order.final_price)}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
-  if (order.assigned_booster) {
+  const progressSteps = [
+    { status: "pending_payment", label: "الدفع" },
+    { status: "new", label: "تجهيز الطلب" },
+    { status: "in_progress", label: "التنفيذ" },
+    { status: "delivered", label: "التسليم" },
+    { status: "completed", label: "الاستلام" },
+  ];
+  if (order.status === "cancelled") {
+    text += "\n❌ <b>مسار الطلب:</b> تم إلغاء الطلب.\n";
+  } else {
+    const activeStep = Math.max(0, progressSteps.findIndex((step) => step.status === order.status));
+    text += "\n📍 <b>تقدم الطلب:</b>\n" + progressSteps.map((step, index) =>
+      (index <= activeStep ? "🟢 " : "⚪ ") + step.label
+    ).join("  ›  ") + "\n";
+  }
+  if (order.updated_at) text += `🕒 آخر تحديث: ${new Date(order.updated_at).toLocaleString("ar")}\n`;
+  if (order.assigned_booster && (isClientOwner || isAssignedBooster)) {
     text += `🎮 المعزز: ${order.assigned_booster.first_name || order.assigned_booster.username || "-"}\n`;
   }
-  if (order.notes) text += `📝 ملاحظات: ${order.notes}\n`;
+  if (order.notes && (isClientOwner || isAssignedBooster)) text += `📝 ملاحظات: ${order.notes}\n`;
   text += `📅 التاريخ: ${new Date(order.created_at).toLocaleDateString("ar")}\n`;
 
-  if (userType === "booster") {
-    text += `\n💰 ربحك: <b>${fmtPrice(+order.booster_profit)}</b>\n`;
-  }
+  if (isBoosterView) text += `\n💰 ربحك المتوقع: <b>${fmtPrice(+order.booster_profit)}</b>\n`;
 
   const btns: any[][] = [];
-
-  // Client: pay if pending
-  if (order.status === "pending_payment" && order.bot_user_id === botUserId) {
+  if (order.status === "pending_payment" && isClientOwner) {
     btns.push([inlineBtn("💳 تأكيد الدفع", `payment_confirm_${orderId}`)]);
   }
-
-  // Booster actions
-  if (userType === "booster") {
-    if (!order.assigned_booster_id && order.status === "new") {
-      btns.push([inlineBtn("🤝 قبول الطلب", `order_accept_${orderId}`)]);
-    }
-    if (order.assigned_booster_id === botUserId) {
-      if (order.status === "in_progress") {
-        btns.push([inlineBtn("✅ تسليم الطلب", `order_deliver_${orderId}`)]);
-      }
-      if (order.status === "new" || order.status === "in_progress") {
-        btns.push([inlineBtn("📝 إضافة ملاحظة", `order_note_${orderId}`)]);
-      }
-    }
+  if (canClaim) {
+    btns.push([inlineBtn("🤝 قبول الطلب", `order_accept_${orderId}`)]);
   }
-
-  // Client actions
-  if (userType === "client" || order.bot_user_id === botUserId) {
+  if (isAssignedBooster) {
+    if (order.status === "in_progress") btns.push([inlineBtn("✅ تسليم الطلب", `order_deliver_${orderId}`)]);
+    if (order.status === "new" || order.status === "in_progress") btns.push([inlineBtn("📝 إضافة ملاحظة", `order_note_${orderId}`)]);
+  }
+  if (isClientOwner) {
     if (order.status === "new" || order.status === "pending_payment") {
       btns.push([inlineBtn("❌ إلغاء الطلب", `order_cancel_${orderId}`)]);
     }
@@ -1308,16 +1456,20 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
       btns.push([inlineBtn("⚖️ فتح نزاع", `dispute_order_${orderId}`)]);
     }
   }
-
+  btns.push([inlineBtn("🔄 تحديث الحالة", `order_detail_${orderId}`)]);
   btns.push([inlineBtn("🔙 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 // ─── Order Actions (Booster) ───────────────────────────
 async function acceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders").select("status, assigned_booster_id, packages(name, games:game_id(name))").eq("id", orderId).single();
-  if (!order || order.status !== "new" || order.assigned_booster_id) {
-    return editMsg(chatId, msgId, "❌ الطلب غير متاح للقبول.", backBtn("menu_my_orders"));
+  const { data: order } = await supabase.from("orders")
+    .select("status, assigned_booster_id, packages(name, game_id, games:game_id(name))")
+    .eq("id", orderId).maybeSingle();
+  const gameId = relationOne(order?.packages)?.game_id;
+  if (!order || order.status !== "new" || order.assigned_booster_id ||
+      !await isEligibleBoosterForGame(botUserId, gameId)) {
+    return editMsg(chatId, msgId, "❌ الطلب غير متاح لك أو أن حساب المعزز غير موثق أو اللعبة ليست ضمن ألعابك.", backBtn("menu_my_orders"));
   }
 
   await editMsg(chatId, msgId,
@@ -1329,10 +1481,13 @@ async function acceptOrder(chatId: number, msgId: number, orderId: string, botUs
 }
 
 async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: booster } = await supabase.from("bot_users").select("id, is_blocked, user_type").eq("id", botUserId).maybeSingle();
-  const { data: kyc } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).maybeSingle();
-  if (!booster || booster.is_blocked || booster.user_type !== "booster" || kyc?.status !== "approved") {
-    return editMsg(chatId, msgId, "❌ يجب أن يكون حساب المعزز نشطًا وموثقًا لقبول الطلب.", backBtn("menu_my_orders"));
+  const { data: order } = await supabase.from("orders")
+    .select("status, assigned_booster_id, packages(game_id)")
+    .eq("id", orderId).maybeSingle();
+  const gameId = relationOne(order?.packages)?.game_id;
+  if (!order || order.status !== "new" || order.assigned_booster_id ||
+      !await isEligibleBoosterForGame(botUserId, gameId)) {
+    return editMsg(chatId, msgId, "❌ لم يعد الطلب متاحاً لك أو لم تعد مستوفياً لشروط قبوله.", backBtn("menu_my_orders"));
   }
   const { data: accepted, error } = await supabase.from("orders").update({
     assigned_booster_id: botUserId,
@@ -1342,13 +1497,13 @@ async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string
   if (error || !accepted) return editMsg(chatId, msgId, "⚠️ الطلب لم يعد متاحًا للقبول أو تعذر تحديثه. حدّث القائمة.", backBtn("menu_my_orders"));
 
   // Notify client
-  const { data: order } = await supabase.from("orders")
+  const { data: acceptedOrder } = await supabase.from("orders")
     .select("bot_user_id, packages(name)").eq("id", orderId).single();
-  if (order) {
-    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
+  if (acceptedOrder) {
+    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", acceptedOrder.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(order.packages)?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
+        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(acceptedOrder.packages)?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
         { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
       );
     }
@@ -1671,6 +1826,9 @@ async function showAuctionBid(chatId: number, msgId: number, auctionId: string) 
   if (!auction || auction.status !== "active") return editMsg(chatId, msgId, "❌ المزاد غير متاح.", backBtn("menu_auctions"));
 
   const minNext = (auction.current_bid || auction.min_bid) + 1;
+  if (!Number.isSafeInteger(minNext) || minNext <= 0 || minNext + 10 > Number.MAX_SAFE_INTEGER) {
+    return editMsg(chatId, msgId, "⚠️ قيمة المزايدة الحالية غير صالحة أو أكبر من الحد الآمن. تواصل مع الدعم.", backBtn("menu_auctions"));
+  }
   await editMsg(chatId, msgId,
     `🏆 <b>مزايدة</b>\n\n📦 ${relationOne(relationOne(auction.orders)?.packages)?.name || "طلب"}\n🎮 ${relationOne(relationOne(relationOne(auction.orders)?.packages)?.games)?.name || ""}\n💰 الحالية: $${auction.current_bid || 0}\n📌 الحد الأدنى: $${minNext}`,
     { inline_keyboard: [
@@ -1684,16 +1842,24 @@ async function showAuctionBid(chatId: number, msgId: number, auctionId: string) 
 }
 
 async function placeAuctionBid(chatId: number, msgId: number, auctionId: string, amount: number, botUserId: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(auctionId) || !Number.isSafeInteger(amount) || amount <= 0) {
+    return editMsg(chatId, msgId, "❌ بيانات المزايدة غير صالحة.", backBtn("menu_auctions"));
+  }
   const { data: auction } = await supabase.from("auctions").select("current_bid, min_bid, status").eq("id", auctionId).single();
   if (!auction || auction.status !== "active") return editMsg(chatId, msgId, "❌ المزاد غير متاح.", backBtn("menu_auctions"));
 
   const minBid = (auction.current_bid || auction.min_bid) + 1;
   if (amount < minBid) return editMsg(chatId, msgId, `❌ المبلغ أقل من الحد الأدنى ($${minBid}).`, backBtn("menu_auctions"));
 
+  userStates[chatId] = {
+    ...(userStates[chatId] || {}),
+    pendingAuctionBid: { auctionId, amount, messageId: msgId },
+  };
+  await saveState(chatId);
   await editMsg(chatId, msgId,
     `⚠️ <b>تأكيد المزايدة</b>\n\n💰 المبلغ: <b>$${amount}</b>\n\nهل تؤكد؟`,
     { inline_keyboard: [
-      [inlineBtn("✅ تأكيد", `auc_confirm_${auctionId}_${amount}`), inlineBtn("❌ إلغاء", `auc_bid_${auctionId}`)],
+      [inlineBtn("✅ تأكيد", `auc_cf_${auctionId}`), inlineBtn("❌ إلغاء", `auc_bid_${auctionId}`)],
     ]}
   );
 }
@@ -1875,26 +2041,61 @@ async function showAdminPanel(chatId: number, msgId: number, botUserId: string) 
 }
 
 // ─── Admin: Orders ─────────────────────────────────────
-async function adminShowOrders(chatId: number, msgId: number, filter = "all", page = 1) {
+async function adminShowOrders(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 5;
+  const allowedFilters = new Set(["all", "pending_payment", "new", "in_progress", "completed"]);
+  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
+
   let query = supabase.from("orders")
-    .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))")
-    .order("created_at", { ascending: false });
+    .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id", { ascending: false });
 
-  if (filter !== "all") query = query.eq("status", filter);
+  if (safeFilter !== "all") query = query.eq("status", safeFilter);
 
-  const { data: orders } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const initial = await query.range((requested - 1) * PAGE_SIZE, requested * PAGE_SIZE - 1);
+  if (initial.error) {
+    console.error("Admin order list query failed:", initial.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل الطلبات حالياً. حاول التحديث بعد قليل.", {
+      inline_keyboard: [[inlineBtn("🔄 إعادة المحاولة", `adm_orders_p_${safeFilter}_${requested}`)], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
 
-  if (!orders?.length) return editMsg(chatId, msgId, "📦 لا توجد طلبات.", backBtn("admin_panel"));
+  const total = initial.count ?? 0;
+  if (!total) return editMsg(chatId, msgId, "📦 لا توجد طلبات بهذا التصنيف.", {
+    inline_keyboard: [
+      [inlineBtn("📦 الكل", "adm_orders"), inlineBtn("🔄 تحديث", `adm_orders_p_${safeFilter}_1`)],
+      [inlineBtn("🔙 لوحة التحكم", "admin_panel")],
+    ],
+  });
+
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const page = Math.min(requested, totalPages);
+  let orders = initial.data || [];
+  if (page !== requested) {
+    let reloadQuery = supabase.from("orders")
+      .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id", { ascending: false });
+    if (safeFilter !== "all") reloadQuery = reloadQuery.eq("status", safeFilter);
+    const result = await reloadQuery.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    if (result.error) {
+      console.error("Admin order page reload failed:", result.error.message);
+      return editMsg(chatId, msgId, "⚠️ تعذر تحميل الصفحة المطلوبة. حاول التحديث.", backBtn("admin_panel"));
+    }
+    orders = result.data || [];
+  }
+
+  if (!orders.length) return editMsg(chatId, msgId, "📦 لا توجد طلبات في هذه الصفحة.", backBtn("admin_panel"));
 
   const statusEmoji: Record<string, string> = { pending_payment: "💳", new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌", delivered: "📬" };
   const statusLabel: Record<string, string> = { pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي", delivered: "تم التسليم" };
 
-  let text = `📦 <b>إدارة الطلبات</b> ${filter !== "all" ? `(${statusLabel[filter] || filter})` : ""}\n\n`;
+  let text = `📦 <b>إدارة الطلبات</b> ${safeFilter !== "all" ? `(${statusLabel[safeFilter] || safeFilter})` : ""}\n`;
+  text += `الصفحة <b>${page}</b> من <b>${totalPages}</b> • إجمالي النتائج: <b>${total}</b>\n\n`;
   const btns: any[][] = [];
 
   orders.forEach((o, i) => {
-    text += `${i + 1}. ${statusEmoji[o.status] || "📦"} <b>${relationOne(o.packages)?.name || "باقة"}</b>\n`;
+    text += `${(page - 1) * PAGE_SIZE + i + 1}. ${statusEmoji[o.status] || "📦"} <b>${relationOne(o.packages)?.name || "باقة"}</b>\n`;
     text += `   🎮 ${relationOne(relationOne(o.packages)?.games)?.name || "-"} | 💲 $${o.final_price} | ${statusLabel[o.status] || o.status}\n`;
     text += `   📅 ${new Date(o.created_at).toLocaleDateString("ar")}\n\n`;
     btns.push([inlineBtn(`⚙️ #${o.id.slice(0, 6)} — ${relationOne(o.packages)?.name?.slice(0, 15) || ""}`, `adm_order_${o.id}`)]);
@@ -1909,9 +2110,10 @@ async function adminShowOrders(chatId: number, msgId: number, filter = "all", pa
   ]);
 
   const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_orders_p_${filter}_${page - 1}`));
-  if (orders.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_orders_p_${filter}_${page + 1}`));
+  if (page > 1) navRow.push(inlineBtn("⬅️ السابق", `adm_orders_p_${safeFilter}_${page - 1}`));
+  if (page < totalPages && page < 100) navRow.push(inlineBtn("التالي ➡️", `adm_orders_p_${safeFilter}_${page + 1}`));
   if (navRow.length) btns.push(navRow);
+  btns.push([inlineBtn("🔄 تحديث", `adm_orders_p_${safeFilter}_${page}`)]);
 
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
@@ -1949,7 +2151,10 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
     if (order.status !== "delivered") statusOptions.push({ label: "📬 تسليم", value: "delivered" });
     statusOptions.push({ label: "✅ مكتمل", value: "completed" });
     statusOptions.push({ label: "❌ إلغاء", value: "cancelled" });
-    btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_order_status_${orderId}_${s.value}`)));
+    const statusCodes: Record<string, string> = {
+      new: "n", in_progress: "p", delivered: "d", completed: "c", cancelled: "x",
+    };
+    btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_os_${orderId}_${statusCodes[s.value]}`)));
   }
 
   if (!order.assigned_booster_id && (order.status === "new" || order.status === "in_progress")) {
@@ -2028,7 +2233,14 @@ async function adminAssignBooster(chatId: number, msgId: number, orderId: string
 
   if (!boosters?.length) return editMsg(chatId, msgId, "❌ لا يوجد معززون متاحون.", backBtn(`adm_order_${orderId}`));
 
-  const btns = boosters.map(b => [inlineBtn(`🎮 ${b.first_name || b.username || b.id.slice(0, 6)}`, `adm_assign_${orderId}_${b.id}`)]);
+  // Keep the full order ID in the admin's persisted state; Telegram callback_data
+  // can carry only 64 bytes, so the button contains the booster ID only.
+  userStates[chatId] = {
+    ...(userStates[chatId] || {}),
+    adminAssignOrderId: orderId,
+    adminAssignMessageId: msgId,
+  };
+  const btns = boosters.map(b => [inlineBtn(`🎮 ${b.first_name || b.username || b.id.slice(0, 6)}`, `adm_as_${b.id}`)]);
   btns.push([inlineBtn("🔙 الطلب", `adm_order_${orderId}`)]);
 
   await editMsg(chatId, msgId, `🎮 <b>اختر معزز للتعيين:</b>`, { inline_keyboard: btns });
@@ -2163,7 +2375,7 @@ async function adminSendMsg(chatId: number, text: string) {
   const { data: target } = await supabase.from("bot_users").select("telegram_id, first_name").eq("id", targetUserId).single();
   if (!target?.telegram_id) return send(chatId, "❌ لم يتم العثور على المستخدم.");
 
-  await send(target.telegram_id, `📩 <b>رسالة من الإدارة:</b>\n\n${text.trim()}`);
+  await send(target.telegram_id, `📩 <b>رسالة من الإدارة:</b>\n\n${escapeTelegramHtml(text.trim().slice(0, 2000))}`);
   await send(chatId, `✅ تم إرسال الرسالة إلى ${target.first_name || "المستخدم"}.`,
     { inline_keyboard: [[inlineBtn("👥 المستخدمون", "adm_users"), inlineBtn("🛡️ التحكم", "admin_panel")]] }
   );
@@ -2182,63 +2394,99 @@ async function adminSendBroadcast(chatId: number, text: string) {
   delete userStates[chatId];
   await clearPersistedState(chatId);
 
-  const { data: users } = await supabase.from("bot_users").select("telegram_id").eq("is_blocked", false);
+  const broadcastText = text.trim().slice(0, 2000);
+  if (!broadcastText) return send(chatId, "❌ لا يمكن إرسال إعلان فارغ.");
+
+  const { data: users, error: usersError } = await supabase.from("bot_users")
+    .select("telegram_id").eq("is_blocked", false);
+  if (usersError) throw usersError;
   if (!users?.length) return send(chatId, "❌ لا يوجد مستخدمون.");
 
-  await supabase.from("broadcasts").insert({
-    message: text.trim(),
+  const { data: broadcast, error: broadcastInsertError } = await supabase.from("broadcasts").insert({
+    message: broadcastText,
     total_count: users.length,
     sent_count: 0,
     status: "sending",
-  });
+  }).select("id").single();
+  if (broadcastInsertError || !broadcast?.id) {
+    throw broadcastInsertError || new Error("Broadcast record could not be created");
+  }
 
   let sent = 0;
   for (const u of users) {
     try {
-      await send(u.telegram_id, `📢 <b>إعلان:</b>\n\n${text.trim()}`);
-      sent++;
-    } catch (_) { /* skip */ }
+      const result = await send(
+        u.telegram_id,
+        `📢 <b>إعلان:</b>\\n\\n${escapeTelegramHtml(broadcastText)}`
+      );
+      if (result?.ok === true) sent++;
+    } catch (_) { /* failed delivery is not counted as sent */ }
   }
 
-  await supabase.from("broadcasts").update({ sent_count: sent, status: "sent" })
-    .eq("message", text.trim()).eq("status", "sending");
+  const { error: broadcastUpdateError } = await supabase.from("broadcasts").update({
+    sent_count: sent,
+    status: sent === users.length ? "sent" : "partial",
+  }).eq("id", broadcast.id).eq("status", "sending");
+  if (broadcastUpdateError) throw broadcastUpdateError;
 
   await send(chatId,
-    `✅ <b>تم إرسال الرسالة الجماعية!</b>\n\n📨 وصلت لـ ${sent}/${users.length} مستخدم.`,
+    `📢 <b>اكتمل تنفيذ الإرسال الجماعي</b>\\n\\n✅ نجح: ${sent}\\n⚠️ لم يصل: ${users.length - sent}\\n👥 الإجمالي: ${users.length}`,
     { inline_keyboard: [[inlineBtn("🛡️ لوحة التحكم", "admin_panel")]] }
   );
 }
 
 // ─── Admin: Withdrawals ────────────────────────────────
-async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
+async function adminShowWithdrawals(chatId: number, msgId: number, requestedPage = 1) {
   const PAGE_SIZE = 5;
-  const { data: requests } = await supabase.from("withdraw_requests")
-    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)")
+  const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
+  const loadPage = async (page: number) => await supabase.from("withdraw_requests")
+    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })
     .eq("status", "pending")
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: true }).order("id", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
-  if (!requests?.length) return editMsg(chatId, msgId, "💳 لا توجد طلبات سحب معلقة.", backBtn("admin_panel"));
+  const initial = await loadPage(requested);
+  if (initial.error) {
+    console.error("Admin withdrawal list query failed:", initial.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل طلبات السحب حالياً. حاول التحديث بعد قليل.", {
+      inline_keyboard: [[inlineBtn("🔄 إعادة المحاولة", `adm_wd_p_${requested}`)], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
+
+  const total = initial.count ?? 0;
+  if (!total) return editMsg(chatId, msgId, "💳 لا توجد طلبات سحب معلقة.", {
+    inline_keyboard: [[inlineBtn("🔄 تحديث", "adm_withdrawals")], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+  });
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(requested, totalPages);
+  let requests = initial.data || [];
+  if (page !== requested) {
+    const corrected = await loadPage(page);
+    if (corrected.error) {
+      console.error("Admin withdrawal page correction failed:", corrected.error.message);
+      return editMsg(chatId, msgId, "⚠️ تعذر تحميل الصفحة المطلوبة. حاول التحديث.", backBtn("admin_panel"));
+    }
+    requests = corrected.data || [];
+  }
+  if (!requests.length) return editMsg(chatId, msgId, "💳 لا توجد طلبات في هذه الصفحة.", backBtn("admin_panel"));
 
   const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT" };
-
-  let text = `💳 <b>طلبات السحب المعلقة:</b>\n\n`;
+  let text = `💳 <b>طلبات السحب المعلقة</b>\nالصفحة <b>${page}</b> من <b>${totalPages}</b> • الإجمالي: <b>${total}</b>\n\n`;
+  text += "⚠️ إجراءات الموافقة والرفض متوقفة مؤقتًا حتى تتم معالجة الرصيد والطلب داخل معاملة واحدة.\n\n";
   const btns: any[][] = [];
-  text += `⚠️ إجراءات الموافقة والرفض متوقفة مؤقتًا حتى تتم معالجة الرصيد والطلب داخل معاملة واحدة.\n\n`;
-
   requests.forEach((r, i) => {
     const user = (r as any).bot_users;
-    text += `${i + 1}. <b>$${r.amount}</b> — ${methodLabels[r.payment_method || ""] || r.payment_method || "-"}\n`;
+    text += `${(page - 1) * PAGE_SIZE + i + 1}. <b>$${r.amount}</b> — ${methodLabels[r.payment_method || ""] || r.payment_method || "-"}\n`;
     text += `   👤 ${user?.first_name || user?.username || "-"}\n`;
     text += `   📅 ${new Date(r.created_at).toLocaleDateString("ar")}\n\n`;
-    // No approval/rejection buttons until wallet and request transitions are atomic.
   });
 
   const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_wd_p_${page - 1}`));
-  if (requests.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_wd_p_${page + 1}`));
+  if (page > 1) navRow.push(inlineBtn("⬅️ السابق", `adm_wd_p_${page - 1}`));
+  if (page < totalPages && page < 100) navRow.push(inlineBtn("التالي ➡️", `adm_wd_p_${page + 1}`));
   if (navRow.length) btns.push(navRow);
-
+  btns.push([inlineBtn("🔄 تحديث", `adm_wd_p_${page}`)]);
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
@@ -2271,23 +2519,43 @@ async function adminShowStats(chatId: number, msgId: number) {
 }
 
 // ─── Help ──────────────────────────────────────────────
-function showHelp(chatId: number, msgId: number) {
-  return editMsg(chatId, msgId,
-    `ℹ️ <b>المساعدة — XproBOOST</b>\n\n` +
-    `🎮 <b>الخدمات</b> — استعرض الألعاب والأسعار\n` +
-    `📦 <b>طلب جديد</b> — اختر لعبة وباقة واطلب\n` +
-    `📋 <b>طلباتي</b> — تتبع حالة طلباتك\n` +
-    `💰 <b>محفظتي</b> — إدارة الأرباح والسحب\n` +
-    `🏪 <b>سوق الحسابات</b> — بيع وشراء\n` +
-    `🏆 <b>المزادات</b> — مزايدة على طلبات VIP\n` +
-    `📢 <b>التسويق</b> — اكسب عمولة من الإحالات\n` +
-    `🎮 <b>ألعابي</b> (للمعززين) — اختر ألعابك\n` +
-    `⚖️ <b>النزاعات</b> — فتح ومتابعة النزاعات\n` +
-    `⚙️ <b>الإعدادات</b> — ربط الحساب والتحويل\n\n` +
+function helpMessageText() {
+  return `🛟 <b>مركز المساعدة — XproBOOST</b>\n\n` +
+    `اختر القسم المناسب للوصول إلى إرشادات مختصرة:\n\n` +
+    `📦 الطلبات والخدمات — تصفح الخدمات ومتابعة الطلبات.\n` +
+    `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\n` +
+    `🛡️ الأمان — حماية حسابك وبياناتك.\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
-    `🌐 الموقع: xproboost.lovable.app`,
-    backBtn("menu_main")
-  );
+    `🌐 الموقع: xproboost.lovable.app`;
+}
+
+function helpKeyboard() {
+  return { inline_keyboard: [
+    [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
+    [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
+    [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
+    [inlineBtn("🎫 الدعم الفني", "menu_chat")],
+    [inlineBtn("🏠 الرئيسية", "menu_main")]
+  ]};
+}
+
+function showHelp(chatId: number, msgId: number) {
+  return editMsg(chatId, msgId, helpMessageText(), helpKeyboard());
+}
+function showHelpTopic(chatId: number, msgId: number, topic: string) {
+  const topics: Record<string, { title: string; body: string }> = {
+    orders: { title: "📦 الطلبات والخدمات", body: "• تصفح الألعاب والخدمات من قائمة الخدمات والأسعار.\n• راجع تفاصيل الخدمة قبل المتابعة.\n• تابع حالة الطلب من «طلباتي».\n• لا ترسل كلمة المرور أو رموز التحقق داخل المحادثة." },
+    account: { title: "👤 الحساب والإعدادات", body: "• استخدم الإعدادات لمراجعة نوع حسابك وربط حساب الموقع.\n• استخدم حسابك الشخصي فقط.\n• لا تشارك رموز تسجيل الدخول أو بيانات الاسترداد." },
+    safety: { title: "🛡️ أمان الحساب", body: "• لا تشارك كلمة المرور أو رموز التحقق أو رموز الاسترداد.\n• لا تثق في روابط مجهولة تدّعي أنها دعم رسمي.\n• عند الشك، تواصل مع الدعم من داخل البوت." }
+  };
+  const item = topics[topic];
+  if (!item) return showHelp(chatId, msgId);
+  return editMsg(chatId, msgId, `<b>${item.title}</b>\n\n${item.body}`, {
+    inline_keyboard: [
+      [inlineBtn("↩️ مركز المساعدة", "menu_help")],
+      [inlineBtn("🎫 التواصل مع الدعم", "menu_chat"), inlineBtn("🏠 الرئيسية", "menu_main")]
+    ]
+  });
 }
 
 // ─── Submit Rating ─────────────────────────────────────
@@ -2427,10 +2695,12 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
   // Order note flow (existing order)
   if (state.step === "order_note") {
-    const { data: noteUpdated } = await supabase.from("orders").update({ notes: text.trim().slice(0, 500) })
-      .eq("id", state.orderId).eq("bot_user_id", botUser.id).select("id").maybeSingle();
+    const note = text.trim().slice(0, 500);
+    const { data: noteUpdated, error: noteError } = await supabase.from("orders").update({ notes: note })
+      .eq("id", state.orderId).eq("assigned_booster_id", botUser.id)
+      .in("status", ["new", "in_progress"]).select("id").maybeSingle();
     await clearPersistedState(chatId);
-    if (!noteUpdated) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ الطلب غير تابع لحسابك أو لم يعد متاحًا.");
+    if (noteError || !noteUpdated) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ يجب أن تكون المعزز المعيّن والطلب ما زال مفتوحًا.");
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
     return;
   }
@@ -2759,6 +3029,30 @@ async function ensureWebhook() {
   }
 }
 
+// Register a small, truthful command menu once per isolate. Existing handlers remain authoritative.
+let telegramCommandsChecked = false;
+async function ensureTelegramCommands() {
+  if (telegramCommandsChecked) return;
+  telegramCommandsChecked = true;
+  try {
+    const result = await tg("setMyCommands", {
+      commands: [
+        { command: "start", description: "بدء البوت أو فتح حسابك" },
+        { command: "menu", description: "فتح القائمة الرئيسية" },
+        { command: "help", description: "مركز المساعدة والدعم" },
+        { command: "status", description: "تشخيص البوت — للإدارة فقط" },
+      ],
+    });
+    if (!result?.ok) {
+      telegramCommandsChecked = false;
+      console.warn("[ensureTelegramCommands] Telegram command menu could not be synchronized.");
+    }
+  } catch (error) {
+    telegramCommandsChecked = false;
+    console.warn("[ensureTelegramCommands] command menu sync failed:", error);
+  }
+}
+
 // ─── Main Handler ──────────────────────────────────────
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -2840,6 +3134,7 @@ Deno.serve(async (req) => {
       }
       // Only a webhook request authenticated by Telegram may trigger webhook maintenance.
       void ensureWebhook();
+      void ensureTelegramCommands();
     }
 
     if (body.action === "set_webhook") {
@@ -2950,6 +3245,16 @@ Deno.serve(async (req) => {
       return new Response("OK", { headers: corsHeaders });
     }
 
+    if (/^\/help(?:@\w+)?(?:\s|$)/i.test(String(message?.text ?? ""))) {
+      const user = await ensureUser(message.from);
+      if (!user || user.is_blocked) {
+        await send(message.chat.id, "⛔ لا يمكن فتح المساعدة لهذا الحساب.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+      await send(message.chat.id, helpMessageText(), helpKeyboard());
+      return new Response("OK", { headers: corsHeaders });
+    }
+
     // /status — admin diagnostics: webhook state + recent updates + last errors
     if (message?.text === "/status") {
       const user = await ensureUser(message.from);
@@ -3051,6 +3356,12 @@ Deno.serve(async (req) => {
 
     // Handle callback queries
     if (callback) {
+      // This bot uses private-chat keyboards, not Telegram inline-mode callbacks.
+      // Reject callbacks without a chat message safely instead of throwing a 500.
+      if (!callback.id || !callback.message?.chat?.id) {
+        if (callback.id) await answerCb(callback.id, "افتح البوت من المحادثة الخاصة لاستخدام هذه الأزرار.");
+        return new Response("OK", { headers: corsHeaders });
+      }
       const chatId = callback.message.chat.id;
       const msgId = callback.message.message_id;
       const data = callback.data;
@@ -3067,7 +3378,6 @@ Deno.serve(async (req) => {
         return new Response("OK", { headers: corsHeaders });
       }
 
-      await answerCb(callback.id);
       await loadState(chatId);
       const activeState = userStates[chatId];
       if (activeState?.botUserId && activeState.botUserId !== cbUser.id) {
@@ -3080,12 +3390,14 @@ Deno.serve(async (req) => {
         await answerCb(callback.id, "🚫 للإدمن فقط");
         return new Response("OK", { headers: corsHeaders });
       }
+      // Acknowledge each valid callback exactly once, after authorization and session checks.
+      await answerCb(callback.id);
 
       // ── /status actions (admin) ──
       if (data === "status_refresh" || data === "status_reset_webhook") {
         const admin = await isAdmin(cbUser.id);
         if (!admin) {
-          await answerCb(callback.id, "🚫 للإدمن فقط");
+          await send(chatId, "🚫 لم تعد تملك صلاحية الإدارة لتنفيذ هذا الإجراء.");
           return new Response("OK", { headers: corsHeaders });
         }
 
@@ -3284,7 +3596,7 @@ Deno.serve(async (req) => {
         if (state) {
           const { data: myGames } = await supabase.from("booster_games").select("game_id, games:game_id(name)").eq("bot_user_id", state.botUserId);
           if (!myGames?.length) {
-            await answerCb(callback.id, "⚠️ يجب اختيار لعبة واحدة على الأقل!");
+            await send(chatId, "⚠️ يجب اختيار لعبة واحدة على الأقل!");
             return new Response("OK", { headers: corsHeaders });
           }
           
@@ -3365,11 +3677,31 @@ Deno.serve(async (req) => {
         );
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
+      else if (data.startsWith("svc_games_page_")) {
+        const match = data.match(/^svc_games_page_(svc_game|game_order)_(\d+)$/);
+        if (match) await showGames(chatId, msgId, match[1], Number(match[2]));
+      }
+      else if (data.startsWith("svc_page_")) {
+        const value = data.slice("svc_page_".length);
+        const separator = value.lastIndexOf("_");
+        const gameId = value.slice(0, separator);
+        const page = Number(value.slice(separator + 1));
+        if (separator > 0 && Number.isInteger(page) && page >= 0 && page <= 100) await showServices(chatId, msgId, gameId, page);
+      }
       else if (data.startsWith("svc_game_")) { await showServices(chatId, msgId, data.replace("svc_game_", "")); }
       else if (data === "menu_new_order") { await showGames(chatId, msgId, "game_order"); }
       else if (data.startsWith("game_order_")) { console.log(`[CB] game_order_ detected, data=${data}`); await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
       // ── Smart order flow (short callbacks to stay under 64-byte Telegram limit) ──
       // os_{serviceId} = select service & show quantity
+      else if (data.startsWith("os_page_")) {
+        const value = data.slice("os_page_".length);
+        const separator = value.lastIndexOf("_");
+        const gameId = value.slice(0, separator);
+        const page = Number(value.slice(separator + 1));
+        if (separator > 0 && Number.isInteger(page) && page >= 0 && page <= 100) {
+          await showOrderServices(chatId, msgId, gameId, page);
+        }
+      }
       else if (data.startsWith("os_")) {
         const serviceId = data.replace("os_", "");
         const state = userStates[chatId];
@@ -3506,8 +3838,21 @@ Deno.serve(async (req) => {
       }
       // ── Client chat ──
       else if (data === "menu_chat") { await showClientChat(chatId, msgId, cbUser.id); }
-      else if (data.startsWith("chat_admin_")) { await chatWithAdmin(chatId, msgId, cbUser.id); }
+      else if (data.startsWith("chat_admin_")) {
+        const requestedUserId = data.slice("chat_admin_".length);
+        if (requestedUserId !== cbUser.id) {
+          await editMsg(chatId, msgId, "⚠️ هذا الزر لا يخص حسابك. افتح الدعم من قائمتك الرئيسية.");
+        } else {
+          await chatWithAdmin(chatId, msgId, cbUser.id);
+        }
+      }
 
+      else if (data.startsWith("my_orders_page_")) {
+        const page = Number(data.slice("my_orders_page_".length));
+        if (Number.isInteger(page) && page >= 0 && page <= 100) {
+          await showMyOrders(chatId, msgId, cbUser.id, cbUser.user_type || "client", page);
+        }
+      }
       else if (data === "menu_my_orders") { await showMyOrders(chatId, msgId, cbUser.id, cbUser.user_type || "client"); }
 
       // ── Order details ──
@@ -3571,6 +3916,18 @@ Deno.serve(async (req) => {
       // ── Auctions ──
       else if (data === "menu_auctions") { await showAuctions(chatId, msgId); }
       else if (data.startsWith("auc_bid_")) { await showAuctionBid(chatId, msgId, data.replace("auc_bid_", "")); }
+      else if (data.startsWith("auc_cf_")) {
+        const auctionId = data.slice("auc_cf_".length);
+        const pending = userStates[chatId]?.pendingAuctionBid;
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(auctionId) ||
+            pending?.auctionId !== auctionId || pending?.messageId !== msgId || !Number.isSafeInteger(pending?.amount)) {
+          await editMsg(chatId, msgId, "⚠️ انتهت صلاحية زر تأكيد المزايدة. افتح المزاد من جديد.", backBtn("menu_auctions"));
+        } else {
+          delete userStates[chatId].pendingAuctionBid;
+          await saveState(chatId);
+          await confirmAuctionBid(chatId, msgId, auctionId, pending.amount, cbUser.id);
+        }
+      }
       else if (data.startsWith("auc_confirm_")) {
         const parts = data.replace("auc_confirm_", "").split("_");
         await confirmAuctionBid(chatId, msgId, parts[0], parseInt(parts[1]), cbUser.id);
@@ -3592,7 +3949,8 @@ Deno.serve(async (req) => {
       else if (data.startsWith("dispute_order_")) { await startDisputeForOrder(chatId, msgId, data.replace("dispute_order_", ""), cbUser.id); }
 
       // ── Help ──
-      else if (data === "menu_help") { showHelp(chatId, msgId); }
+      else if (data.startsWith("help_topic_")) { await showHelpTopic(chatId, msgId, data.replace("help_topic_", "")); }
+      else if (data === "menu_help") { await showHelp(chatId, msgId); }
 
       // ── Booster Games ──
       else if (data === "menu_my_games") { await showMyGames(chatId, msgId, cbUser.id); }
@@ -3675,9 +4033,25 @@ Deno.serve(async (req) => {
       else if (data === "adm_orders") { await adminShowOrders(chatId, msgId); }
       else if (data.startsWith("adm_orders_f_")) { await adminShowOrders(chatId, msgId, data.replace("adm_orders_f_", "")); }
       else if (data.startsWith("adm_orders_p_")) {
-        const parts = data.replace("adm_orders_p_", "").split("_");
-        await adminShowOrders(chatId, msgId, parts[0], parseInt(parts[1]));
+        const payload = data.slice("adm_orders_p_".length);
+        const separator = payload.lastIndexOf("_");
+        const filter = separator >= 0 ? payload.slice(0, separator) : "all";
+        const page = separator >= 0 ? Number(payload.slice(separator + 1)) : 1;
+        if (Number.isInteger(page) && page >= 1 && page <= 100) {
+          await adminShowOrders(chatId, msgId, filter, page);
+        } else {
+          await adminShowOrders(chatId, msgId, filter, 1);
+        }
       }
+      else if (data.startsWith("adm_os_")) {
+        const match = data.match(/^adm_os_([0-9a-f-]{36})_([npdcx])$/i);
+        const statusByCode: Record<string, string> = {
+          n: "new", p: "in_progress", d: "delivered", c: "completed", x: "cancelled",
+        };
+        if (match) await adminChangeOrderStatus(chatId, msgId, match[1], statusByCode[match[2]]);
+        else await editMsg(chatId, msgId, "❌ زر حالة الطلب غير صالح.", backBtn("adm_orders"));
+      }
+      // Legacy status callbacks remain supported for already-sent Telegram messages.
       else if (data.startsWith("adm_order_status_")) {
         const parts = data.replace("adm_order_status_", "").split("_");
         const status = parts.pop()!;
@@ -3685,6 +4059,22 @@ Deno.serve(async (req) => {
         await adminChangeOrderStatus(chatId, msgId, orderId, status);
       }
       else if (data.startsWith("adm_order_assign_")) { await adminAssignBooster(chatId, msgId, data.replace("adm_order_assign_", "")); }
+      else if (data.startsWith("adm_as_")) {
+        const boosterId = data.slice("adm_as_".length);
+        const pending = userStates[chatId];
+        const orderId = String(pending?.adminAssignOrderId ?? "");
+        const pendingMessageId = Number(pending?.adminAssignMessageId);
+        if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
+            !/^[0-9a-f-]{36}$/i.test(boosterId) ||
+            pendingMessageId !== msgId) {
+          await editMsg(chatId, msgId, "⚠️ انتهت صلاحية زر التعيين. افتح الطلب واختر المعزز مرة أخرى.", backBtn("adm_orders"));
+        } else {
+          delete pending.adminAssignOrderId;
+          delete pending.adminAssignMessageId;
+          await adminConfirmAssign(chatId, msgId, orderId, boosterId);
+        }
+      }
+      // Legacy long callbacks remain supported for already-sent Telegram messages.
       else if (data.startsWith("adm_assign_")) {
         const rest = data.replace("adm_assign_", "");
         const orderId = rest.slice(0, 36);

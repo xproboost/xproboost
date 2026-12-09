@@ -84,6 +84,7 @@ async function syncDiscordCommands(): Promise<void> {
   const required: DiscordCommand[] = [
     { type: 1, name: "help", description: "عرض المساعدة والدعم" },
     { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
+    { type: 1, name: "support", description: "فتح تذكرة دعم خاصة" },
     { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
     { type: 1, name: "setup", description: "تهيئة سيرفر Xpro BOOST", default_member_permissions: "32" },
     { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
@@ -1018,6 +1019,10 @@ Deno.serve(async (request: Request) => {
       case "menu": return interactionMessage(mainMenu());
       case "help": return interactionMessage(helpMenu());
       case "catalog": return interactionMessage(await getCatalogMessage());
+      case "support":
+        if (!interaction.guild_id) return interactionMessage({ content: "افتح تذكرة الدعم من داخل سيرفر Xpro BOOST." });
+        EdgeRuntime.waitUntil(runCreateSupportTicket(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
       case "setup":
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });

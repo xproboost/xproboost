@@ -424,7 +424,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
     const result = await ensureChannel(guildId, channels, {
       name: spec.name, type: 0, parent_id: String(publicCategory.id), topic: spec.topic,
       ...(spec.readOnly ? { permission_overwrites: [
-        { id: guildId, type: 0, allow: VIEW_CHANNEL + "", deny: SEND_MESSAGES },
+        { id: guildId, type: 0, allow: "66560", deny: SEND_MESSAGES },
         { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
       ] } : {}),
     });

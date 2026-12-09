@@ -2387,7 +2387,10 @@ async function adminSendBroadcast(chatId: number, text: string) {
 }
 
 // ─── Admin: Withdrawals ────────────────────────────────
-async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
+async function adminShowWithdrawals(chatId: number, msgId: number, adminBotUserId: string, page = 1) {
+  if (!await isAdmin(adminBotUserId)) {
+    return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("menu_main"));
+  }
   const PAGE_SIZE = 5;
   const { data: requests } = await supabase.from("withdraw_requests")
     .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)")
@@ -2444,7 +2447,7 @@ async function adminHandleWithdrawal(chatId: number, msgId: number, requestId: s
     await send(user.telegram_id, msg);
   }
 
-  await adminShowWithdrawals(chatId, msgId);
+  await adminShowWithdrawals(chatId, msgId, adminBotUserId);
 }
 
 // ─── Admin: Stats ──────────────────────────────────────
@@ -3840,8 +3843,8 @@ Deno.serve(async (req) => {
       else if (data.startsWith("adm_user_msg_")) { await adminSendMsgPrompt(chatId, msgId, data.replace("adm_user_msg_", "")); }
       else if (data.startsWith("adm_user_")) { await adminUserDetail(chatId, msgId, data.replace("adm_user_", "")); }
       else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
-      else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
-      else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
+      else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId, cbUser.id); }
+      else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, cbUser.id, parseInt(data.replace("adm_wd_p_", ""))); }
       else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true, cbUser.id); }
       else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false, cbUser.id); }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }

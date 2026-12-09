@@ -2120,7 +2120,7 @@ async function runCloseSupportTicket(interaction: any) {
     const currentName = String(access.channel.name ?? "ticket").replace(/^closed-/, "");
     await discordApi("/channels/" + access.channelId, "PATCH", {
       name: ("closed-" + currentName).slice(0, 100),
-      topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now(),
+      topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now() + (access.isPriority ? ":priority" : ""),
       permission_overwrites: overwrites,
     });
     try {

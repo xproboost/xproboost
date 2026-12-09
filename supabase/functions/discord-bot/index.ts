@@ -736,18 +736,19 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
   const existing: string[] = [];
   const roleByName = new Map<string, { id: string; name: string }>();
   const roleSpecs = [
-    { name: "Xpro • Member | عضو", color: 0x95a5a6 },
-    { name: "Xpro • Customer | عميل", color: 0x3498db },
-    { name: "Xpro • Booster | معزز", color: 0x9b59b6 },
-    { name: "Xpro • Seller | تاجر", color: 0xe67e22 },
-    { name: "Xpro • Marketer | مسوق", color: 0x1abc9c },
-    { name: "Xpro • Partner | شريك", color: 0xf1c40f },
-    { name: "Xpro • Arabic | العربية", color: 0x2ecc71 },
-    { name: "Xpro • English | الإنجليزية", color: 0x2980b9 },
+    { key: "Member", name: "Xpro • Member | عضو", color: 0x95a5a6 },
+    { key: "Customer", name: "Xpro • Customer | عميل", color: 0x3498db },
+    { key: "Booster", name: "Xpro • Booster | معزز", color: 0x9b59b6 },
+    { key: "Seller", name: "Xpro • Seller | تاجر", color: 0xe67e22 },
+    { key: "Marketer", name: "Xpro • Marketer | مسوق", color: 0x1abc9c },
+    { key: "Partner", name: "Xpro • Partner | شريك", color: 0xf1c40f },
+    { key: "Arabic", name: "Xpro • Arabic | العربية", color: 0x2ecc71 },
+    { key: "English", name: "Xpro • English | الإنجليزية", color: 0x2980b9 },
   ];
   for (const spec of roleSpecs) {
     const role = await ensureRole(guildId, roles, spec.name, spec.color);
     roleByName.set(spec.name, role);
+    roleByName.set(spec.key, role);
     (role.created ? created : existing).push("رتبة " + role.name);
   }
 
@@ -776,7 +777,8 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
     { key: "Arabic", title: "🇪🇬 العربية / Arabic", description: "قنوات ومحتوى المجتمع العربي.", channel: "arabic-lounge-المجتمع-العربي" },
     { key: "English", title: "🇬🇧 English / الإنجليزية", description: "English community channels and updates.", channel: "english-lounge-المجتمع-الإنجليزي" },
   ]) {
-    const role = roleByName.get("Xpro • " + language.key)!;
+    const role = roleByName.get(language.key);
+    if (!role?.id) throw new Error("Missing onboarding role for language: " + language.key);
     const result = await ensureChannel(guildId, channels, {
       name: language.channel, type: 0, parent_id: String(languageCategory.id),
       privateForRoleId: role.id, additionalPrivateRoleIds: staffRoleId ? [staffRoleId] : [],
@@ -824,7 +826,8 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
   ];
   const accountWorkspaceChannelIds = new Map<string, string>();
   for (const spec of accountWorkspaceSpecs) {
-    const role = roleByName.get("Xpro • " + spec.role)!;
+    const role = roleByName.get(spec.role);
+    if (!role?.id) throw new Error("Missing onboarding role for workspace: " + spec.role);
     const result = await ensureChannel(guildId, channels, {
       name: spec.channel,
       type: 0,

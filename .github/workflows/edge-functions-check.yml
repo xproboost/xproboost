@@ -49,6 +49,8 @@ jobs:
 
       - name: Test Discord resource identity and command deduplication
         run: deno test supabase/functions/discord-bot/resource-identity.test.ts
+      - name: Test Discord command and button compatibility
+        run: deno test supabase/functions/discord-bot/contract.test.ts
 
       - name: Type-check staged Discord bot
         run: deno check integrations/staged-functions/discord-bot/index.ts

@@ -126,11 +126,31 @@ function hasServerManagementPermission(interaction: any): boolean {
   return (permissions & 8n) === 8n || (permissions & 32n) === 32n;
 }
 
+function visualCard(title: string, description: string, color = 0x6d5dfc, fields: Array<{ name: string; value: string; inline?: boolean }> = []) {
+  return {
+    title,
+    description,
+    color,
+    fields,
+    footer: { text: "XPRO BOOST • PREMIUM GAMING EXPERIENCE" },
+  };
+}
+function safeHttpsUrl(value: unknown): string | null {
+  try {
+    const parsed = new URL(String(value ?? ""));
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch { return null; }
+}
 function mainMenu() {
   return {
-    content: "🎮 **مرحباً بك في Xpro BOOST**\nمن هنا تقدر تتصفح الألعاب والخدمات وتوصل للمساعدة بسرعة. اختار القسم:",
+    embeds: [visualCard("✦ XPRO BOOST • COMMAND CENTER", "منصة الألعاب والخدمات في مكان واحد. اختار وجهتك من الأزرار بالأسفل واستمتع بتجربة سهلة وسريعة.", 0x6d5dfc, [
+      { name: "🎮 GAME HUB", value: "تصفح الألعاب والخدمات والأسعار.", inline: true },
+      { name: "🎫 SUPPORT", value: "افتح تذكرة دعم خاصة.", inline: true },
+      { name: "🛡️ SERVER", value: "لوحة الإدارة تظهر للمشرفين فقط عند فتحها.", inline: true },
+    ])],
     components: [
       row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
+      row(button("🎫 فتح تذكرة دعم", "xpb_ticket", 3), button("🛠️ إدارة السيرفر", "xpb_admin")),
       row(linkButton("🌐 فتح الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
@@ -138,17 +158,17 @@ function mainMenu() {
 }
 function helpMenu() {
   return {
-    content: "🛟 **مركز المساعدة — Xpro BOOST**\n\n• تصفح الألعاب والخدمات من الكتالوج التفاعلي.\n• الأسعار الأساسية معروضة بالدولار كما هي مسجلة في النظام.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول إلى حسابك.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nللمساعدة في طلب قائم، استخدم قنوات الدعم الرسمية بالموقع.",
+    embeds: [visualCard("🛟 SUPPORT CENTER", "كل شيء واضح من هنا:\n\n• تصفح الألعاب والخدمات من الكتالوج.\n• الأسعار الأساسية معروضة بالدولار كما هي مسجلة في النظام.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nتحتاج مساعدة من الفريق؟ افتح تذكرة خاصة من الزر بالأسفل.", 0x16a085)],
     components: [
-      row(button("🎮 عرض الكتالوج", "xpb_catalog", 1), button("🏠 القائمة الرئيسية", "xpb_home")),
-      row(linkButton("🌐 الموقع والدعم", SITE_URL)),
+      row(button("🎮 عرض الكتالوج", "xpb_catalog", 1), button("🎫 تذكرة دعم", "xpb_ticket", 3)),
+      row(button("🏠 القائمة الرئيسية", "xpb_home"), linkButton("🌐 الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
   };
 }
 function setupPreview() {
   return {
-    content: "🛠️ **إعداد سيرفر Xpro BOOST**\n\nسيتم إنشاء العناصر الناقصة فقط:\n• فئتان: Xpro BOOST و Staff Area.\n• قنوات عامة: announcements, rules, catalog, general, support.\n• قنوات خاصة بالطاقم: staff-chat و staff-updates.\n• رتبتان بدون صلاحيات إدارية: Xpro Staff و Xpro Support.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي قناة أو رتبة موجودة. ستُحمى فئة Staff Area من الظهور للأعضاء العاديين. يلزم أن يكون للبوت صلاحيات Manage Channels و Manage Roles و View Channels و Send Messages.\n\nاضغط تأكيد للبدء، أو إلغاء للرجوع.",
+    embeds: [visualCard("🛠️ SERVER SETUP • PREVIEW", "سيتم إنشاء العناصر الناقصة فقط:\n\n• فئة عامة وقنوات المجتمع.\n• فئة خاصة للطاقم وقنواتها.\n• رتب Staff وSupport بدون صلاحيات إدارية.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي عنصر موجود. يلزم Manage Channels وManage Roles وView Channels وSend Messages للبوت.", 0xe67e22)],
     components: [row(button("✅ تأكيد إعداد السيرفر", "xpb_setup_confirm", 3), button("إلغاء", "xpb_setup_cancel", 4))],
     allowed_mentions: { parse: [] },
   };

@@ -419,6 +419,21 @@ Deno.test("Discord ticket ownership parser distinguishes open, priority, and clo
   if (isOwnedOpenTicket(otherOwnerTopic)) throw new Error("A different member's ticket must not match this owner");
 });
 
+Deno.test("reopening a priority ticket preserves its priority marker", () => {
+  const ownerId = "18446744073709551615";
+  const buildReopenedTopic = (isPriority: boolean) =>
+    "xproboost-ticket:" + ownerId + ":0" + (isPriority ? ":priority" : "");
+  const priorityTopic = buildReopenedTopic(true);
+  const normalTopic = buildReopenedTopic(false);
+  const priorityMatch = /^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/.exec(priorityTopic);
+  const normalMatch = /^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/.exec(normalTopic);
+  if (priorityMatch?.[4] !== "priority") throw new Error("Reopening must preserve the priority marker");
+  if (normalMatch?.[4] !== undefined) throw new Error("Normal tickets must not gain a priority marker");
+  if (!source.includes('topic: "xproboost-ticket:" + access.ownerId + ":0" + (access.isPriority ? ":priority" : "")')) {
+    throw new Error("Reopen handler must persist the existing priority state");
+  }
+});
+
 Deno.test("Discord generated moderation and role component IDs fit the 100-character limit", () => {
   const snowflake = "18446744073709551615";
   const ids = [

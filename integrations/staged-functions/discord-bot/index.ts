@@ -487,7 +487,7 @@ function adminMenu() {
     ])],
     components: [
       row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
-      row(button("🔒 قفل القناة", "xpb_admin_lock", 4), button("🔓 فتح القناة", "xpb_admin_unlock", 3)),
+      row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
       row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
       row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("📌 نشر لوحة البوت", "xpb_admin_publish", 1)),
       row(button("🏠 الرئيسية", "xpb_home")),
@@ -546,7 +546,7 @@ function channelToolsMenu() {
     embeds: [visualCard("💬 CHANNEL CONTROL", "إدارة القنوات العامة والخاصة. لن يتم تعديل أو حذف أي قناة موجودة.", 0x34495e)],
     components: [
       row(button("➕ إنشاء قناة عامة", "xpb_admin_channel_create", 1), button("🔐 قناة خاصة للطاقم", "xpb_admin_staff_channel")),
-      row(button("🔒 قفل الحالية", "xpb_admin_lock", 4), button("🔓 فتح الحالية", "xpb_admin_unlock", 3)),
+      row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
       row(button("↩️ لوحة الإدارة", "xpb_admin")),
     ],
     allowed_mentions: { parse: [] },
@@ -713,7 +713,7 @@ async function runChannelPermissionAction(interaction: any, lock: boolean) {
     }
     await editOriginalInteraction(interaction, {
       embeds: [visualCard(lock ? "🔒 CHANNEL LOCKED" : "🔓 CHANNEL UNLOCKED",
-        lock ? "تم إيقاف إرسال الرسائل للأعضاء العاديين في هذه القناة." : "تم رفع منع إرسال الرسائل عن @everyone في هذه القناة.",
+        lock ? "تم منع @everyone من إرسال الرسائل في هذه القناة. الرتب التي لديها سماح صريح قد تظل قادرة على الكتابة." : "تم رفع منع الإرسال عن @everyone في هذه القناة مع الحفاظ على بقية صلاحيات الرتب.",
         lock ? 0xe74c3c : 0x27ae60)],
       components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },

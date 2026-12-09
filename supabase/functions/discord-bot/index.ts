@@ -638,20 +638,26 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       single_select: true, required: true, in_onboarding: true,
       options: languageOptions,
     },
-    {
+  ];
+  if (gameOptions.length) {
+    prompts.push({
       type: 0, title: "XPRO • ما الألعاب التي تهمك؟ / Choose your games",
       single_select: false, required: false, in_onboarding: true,
       options: gameOptions,
-    },
-  ];
+    });
+  }
   if (prompts.length > 4) {
     throw new Error("Discord onboarding supports a limited number of prompts. Remove or consolidate older custom onboarding questions before enabling the XPRO questions.");
   }
+  const preservedDefaultIds = Array.isArray(onboarding?.default_channel_ids)
+    ? onboarding.default_channel_ids.map(String)
+    : [];
+  const mergedDefaultIds = [...new Set([...preservedDefaultIds, ...validDefaultIds])];
   await discordApi("/guilds/" + guildId + "/onboarding", "PUT", {
     prompts,
-    default_channel_ids: validDefaultIds,
+    default_channel_ids: mergedDefaultIds,
     enabled: true,
-    mode: 0,
+    mode: Number.isInteger(onboarding?.mode) ? onboarding.mode : 0,
   });
   return { created, existing, enabled: true };
 }

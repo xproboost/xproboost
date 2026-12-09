@@ -2,13 +2,13 @@ const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
 
 Deno.test("every literal button custom ID has a matching interaction handler", () => {
   const buttonIds = new Set(
-    [...source.matchAll(/button\([^,\\n]*,\\s*["'](xpb_[A-Za-z0-9_:-]+)["']/g)].map((match) => match[1]),
+    [...source.matchAll(/button\([^,\n]*,\s*["'](xpb_[A-Za-z0-9_:-]+)["']/g)].map((match) => match[1]),
   );
   const exactHandlers = new Set(
-    [...source.matchAll(/customId\\s*===?\\s*["'](xpb_[A-Za-z0-9_:-]+)["']/g)].map((match) => match[1]),
+    [...source.matchAll(/customId\s*===?\s*["'](xpb_[A-Za-z0-9_:-]+)["']/g)].map((match) => match[1]),
   );
   const prefixHandlers = [
-    ...source.matchAll(/customId\\.startsWith\\(["'](xpb_[A-Za-z0-9_:-]+)["']\\)/g),
+    ...source.matchAll(/customId\.startsWith\(["'](xpb_[A-Za-z0-9_:-]+)["']\)/g),
   ].map((match) => match[1]);
   const unhandled = [...buttonIds].filter((id) =>
     !exactHandlers.has(id) && !prefixHandlers.some((prefix) => id.startsWith(prefix))
@@ -21,14 +21,14 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const requiredEnd = source.indexOf("];", requiredStart);
   if (requiredStart < 0 || requiredEnd < 0) throw new Error("Required command registry not found");
   const required = new Set(
-    [...source.slice(requiredStart, requiredEnd).matchAll(/name:\\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
+    [...source.slice(requiredStart, requiredEnd).matchAll(/name:\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
   );
   const legacyCommands = ["audit", "catalog", "help", "menu", "preferences", "publish", "setup", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
   if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
   const switchStart = source.indexOf("switch (interaction.data.name)");
   const routes = new Set(
-    [...source.slice(switchStart).matchAll(/case\\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
+    [...source.slice(switchStart).matchAll(/case\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
   );
   const unrouted = [...required].filter((name) => !routes.has(name));
   if (unrouted.length) throw new Error("Registered commands without routes: " + unrouted.join(", "));

@@ -3244,7 +3244,17 @@ Deno.serve(async (req) => {
           return new Response("OK", { headers: corsHeaders });
         }
 
-        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", linkedBotUser.user_type || "client", linkedBotUser.id);
+        const linkedUserType = linkedBotUser.user_type === "pending" ? "client" : (linkedBotUser.user_type || "client");
+        if (linkedBotUser.user_type === "pending") {
+          const { error: userTypeError } = await supabase.from("bot_users")
+            .update({ user_type: linkedUserType })
+            .eq("id", linkedBotUser.id);
+          if (userTypeError) {
+            console.error("Telegram link succeeded but default bot profile type could not be initialized.");
+          }
+        }
+
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", linkedUserType, linkedBotUser.id);
         return new Response("OK", { headers: corsHeaders });
       }
 

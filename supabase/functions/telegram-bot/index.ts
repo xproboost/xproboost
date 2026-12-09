@@ -3949,8 +3949,8 @@ Deno.serve(async (req) => {
       else if (data.startsWith("dispute_order_")) { await startDisputeForOrder(chatId, msgId, data.replace("dispute_order_", ""), cbUser.id); }
 
       // ── Help ──
-      else if (data.startsWith("help_topic_")) { showHelpTopic(chatId, msgId, data.replace("help_topic_", "")); }
-      else if (data === "menu_help") { showHelp(chatId, msgId); }
+      else if (data.startsWith("help_topic_")) { await showHelpTopic(chatId, msgId, data.replace("help_topic_", "")); }
+      else if (data === "menu_help") { await showHelp(chatId, msgId); }
 
       // ── Booster Games ──
       else if (data === "menu_my_games") { await showMyGames(chatId, msgId, cbUser.id); }

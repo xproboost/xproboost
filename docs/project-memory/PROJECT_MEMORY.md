@@ -27,7 +27,7 @@ Xpro BOOST is a gaming-services platform spanning the web application, one exist
 - GitHub: source code, branches, pull requests, reviews, CodeQL, and Actions.
 - Supabase: existing production backend; never use production as a test sandbox.
 - Linear project: [Xpro BOOST — Unified Platform](https://linear.app/x-pro-boost/project/xpro-boost-unified-platform-9e7bb3930c7e).
-- Existing Linear issues: [XPR-2](https://linear.app/x-pro-boost/issue/XPR-2), [XPR-3](https://linear.app/x-pro-boost/issue/XPR-3), [XPR-4](https://linear.app/x-pro-boost/issue/XPR-4), [XPR-5](https://linear.app/x-pro-boost/issue/XPR-5), [XPR-6](https://linear.app/x-pro-boost/issue/XPR-6), [XPR-7](https://linear.app/x-pro-boost/issue/XPR-7), [XPR-8](https://linear.app/x-pro-boost/issue/XPR-8).
+- Existing Linear issues: [XPR-2](https://linear.app/x-pro-boost/issue/XPR-2), [XPR-3](https://linear.app/x-pro-boost/issue/XPR-3), [XPR-4](https://linear.app/x-pro-boost/issue/XPR-4), [XPR-5](https://linear.app/x-pro-boost/issue/XPR-5), [XPR-6](https://linear.app/x-pro-boost/issue/XPR-6), [XPR-7](https://linear.app/x-pro-boost/issue/XPR-7), [XPR-8](https://linear.app/x-pro-boost/issue/XPR-8), and [XPR-9](https://linear.app/x-pro-boost/issue/XPR-9) for this assistant-memory setup.
 - Context7: connected documentation lookup for version-appropriate library/API references; it is not project memory.
 - Superpowers: installed engineering workflow skills; it is not a persistent project database.
 - PostHog: monitoring only after privacy masking/redaction is verified; never send KYC, game-account credentials, payment details, or secrets.

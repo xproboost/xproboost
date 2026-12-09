@@ -675,6 +675,52 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
     });
   }
 
+  const workspaceCategoryName = "Member Workspaces";
+  let workspaceCategory = channels.find((channel: any) =>
+    channel.type === 4 && channel.name === workspaceCategoryName && staffRoleId &&
+    everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId)
+  );
+  if (!workspaceCategory) {
+    workspaceCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+      name: workspaceCategoryName,
+      type: 4,
+      permission_overwrites: [
+        { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+        ...(staffRoleId ? [{ id: staffRoleId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" }] : []),
+      ],
+    });
+    channels.push(workspaceCategory);
+    created.push("فئة " + workspaceCategoryName);
+  } else existing.push("فئة " + workspaceCategoryName);
+
+  const accountWorkspaceSpecs = [
+    { role: "Booster", channel: "booster-workbench", topic: "مساحة المعززين: الألعاب والخدمات والإرشادات" },
+    { role: "Seller", channel: "seller-studio", topic: "مساحة التجار: العروض والمنتجات والإرشادات" },
+    { role: "Customer", channel: "customer-lounge", topic: "مساحة العملاء: الأسئلة والمساعدة واكتشاف الخدمات" },
+    { role: "Marketer", channel: "marketer-hub", topic: "مساحة المسوقين: الإحالات والحملات والإرشادات" },
+    { role: "Partner", channel: "partner-lounge", topic: "مساحة الشركاء: التعاون والتواصل" },
+  ];
+  const accountWorkspaceChannelIds = new Map<string, string>();
+  for (const spec of accountWorkspaceSpecs) {
+    const role = roleByName.get("Xpro • " + spec.role)!;
+    const result = await ensureChannel(guildId, channels, {
+      name: spec.channel,
+      type: 0,
+      parent_id: String(workspaceCategory.id),
+      privateForRoleId: role.id,
+      additionalPrivateRoleIds: staffRoleId ? [staffRoleId] : [],
+      topic: spec.topic,
+      permission_overwrites: [
+        { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+        { id: role.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+        ...(staffRoleId ? [{ id: staffRoleId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" }] : []),
+      ],
+    });
+    (result.created ? created : existing).push("#" + result.name);
+    const channel = channels.find((item: any) => item.type === 0 && item.name === result.name && String(item.parent_id ?? "") === String(workspaceCategory.id));
+    if (channel) accountWorkspaceChannelIds.set(spec.role, String(channel.id));
+  }
+
   const { data: games, error: gamesError } = await supabase.from("games")
     .select("id, name, description").eq("is_active", true).order("name").limit(25);
   if (gamesError) throw gamesError;
@@ -745,11 +791,11 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       type: 0, title: "XPRO • ما نوع حسابك؟ / What brings you here?",
       single_select: true, required: true, in_onboarding: true,
       options: [
-        { title: "🎮 معزز / Booster", description: "أقدم خدمات تعزيز الألعاب.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Booster")!.id], channel_ids: [] },
-        { title: "🛒 تاجر / Seller", description: "أبيع خدمات أو منتجات داخل المنصة.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Seller")!.id], channel_ids: [] },
-        { title: "👤 عميل / Customer", description: "أبحث عن الألعاب والخدمات والشراء.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Customer")!.id], channel_ids: [] },
-        { title: "📢 مسوق / Marketer", description: "أرغب في التسويق والإحالات.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Marketer")!.id], channel_ids: [] },
-        { title: "🤝 شريك / Partner", description: "أرغب في التعاون والشراكة.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Partner")!.id], channel_ids: [] },
+        { title: "🎮 معزز / Booster", description: "أقدم خدمات تعزيز الألعاب.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Booster")!.id], channel_ids: accountWorkspaceChannelIds.has("Booster") ? [accountWorkspaceChannelIds.get("Booster")!] : [] },
+        { title: "🛒 تاجر / Seller", description: "أبيع خدمات أو منتجات داخل المنصة.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Seller")!.id], channel_ids: accountWorkspaceChannelIds.has("Seller") ? [accountWorkspaceChannelIds.get("Seller")!] : [] },
+        { title: "👤 عميل / Customer", description: "أبحث عن الألعاب والخدمات والشراء.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Customer")!.id], channel_ids: accountWorkspaceChannelIds.has("Customer") ? [accountWorkspaceChannelIds.get("Customer")!] : [] },
+        { title: "📢 مسوق / Marketer", description: "أرغب في التسويق والإحالات.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Marketer")!.id], channel_ids: accountWorkspaceChannelIds.has("Marketer") ? [accountWorkspaceChannelIds.get("Marketer")!] : [] },
+        { title: "🤝 شريك / Partner", description: "أرغب في التعاون والشراكة.", role_ids: [roleByName.get("Xpro • Member")!.id, roleByName.get("Xpro • Partner")!.id], channel_ids: accountWorkspaceChannelIds.has("Partner") ? [accountWorkspaceChannelIds.get("Partner")!] : [] },
       ],
     },
     {

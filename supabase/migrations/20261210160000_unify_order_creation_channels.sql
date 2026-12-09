@@ -236,7 +236,9 @@ BEGIN
     END IF;
   END IF;
 
-  _final_price := GREATEST(pg_catalog.round(_subtotal - _coupon_discount, 2), 0);
+  -- Preserve the same minimum order value used by the Telegram and website price previews.
+  _coupon_discount := LEAST(_coupon_discount, GREATEST(_subtotal - 5, 0));
+  _final_price := GREATEST(pg_catalog.round(_subtotal - _coupon_discount, 2), 5);
   _commission_rate := COALESCE(_service.commission_rate, 15);
   IF _referrer_bot_user_id IS NOT NULL THEN
     IF _referral_rate < 0 OR _referral_rate > _commission_rate THEN

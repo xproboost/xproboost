@@ -367,3 +367,23 @@ Deno.test("Discord ticket duplicate guard is explicit about its non-atomic limit
     throw new Error("Process-local locks are not an acceptable cross-instance ticket idempotency mechanism");
   }
 });
+
+
+Deno.test("Discord ticket ownership parser distinguishes open, priority, and closed tickets", () => {
+  const ownerId = "18446744073709551615";
+  const isOwnedOpenTicket = (topic: string) =>
+    /^xproboost-ticket:([0-9]{17,20})(?::[0-9]+)?(?::priority)?$/.exec(topic)?.[1] === ownerId;
+  const validOpenTopics = [
+    "xproboost-ticket:" + ownerId,
+    "xproboost-ticket:" + ownerId + ":0",
+    "xproboost-ticket:" + ownerId + ":0:priority",
+  ];
+  for (const topic of validOpenTopics) {
+    if (!isOwnedOpenTicket(topic)) throw new Error("Expected an open ticket to be recognized: " + topic);
+  }
+  const closedTopic = "xproboost-ticket-closed:" + ownerId + ":1730000000000";
+  if (isOwnedOpenTicket(closedTopic)) throw new Error("Closed tickets must not block opening a new support ticket");
+  if (isOwnedOpenTicket("xproboost-ticket:12345")) throw new Error("Malformed owner IDs must not match a ticket");
+  const otherOwnerTopic = "xproboost-ticket:123456789012345678";
+  if (isOwnedOpenTicket(otherOwnerTopic)) throw new Error("A different member's ticket must not match this owner");
+});

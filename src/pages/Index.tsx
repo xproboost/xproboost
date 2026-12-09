@@ -38,11 +38,12 @@ const Index = () => {
   // Only render games returned by the active catalog; never imply unsupported games are available.
   const [gameNames, setGameNames] = useState<string[]>([]);
   const [servicePreviews, setServicePreviews] = useState<ServicePreview[]>([]);
+  const [activeServiceCount, setActiveServiceCount] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
     const loadCatalog = async () => {
-      const [gamesResult, servicesResult] = await Promise.all([
+      const [gamesResult, servicesResult, serviceCountResult] = await Promise.all([
         supabase
           .from("games")
           .select("id, name, image_url, banner_url")
@@ -54,9 +55,14 @@ const Index = () => {
           .eq("is_active", true)
           .order("sort_order")
           .limit(6),
+        supabase
+          .from("services")
+          .select("id", { count: "exact", head: true })
+          .eq("is_active", true),
       ]);
 
       if (!active) return;
+      setActiveServiceCount(serviceCountResult.error ? null : serviceCountResult.count ?? 0);
       const activeGameIds = new Set((gamesResult.data || []).map((game) => game.id));
       if (gamesResult.data) {
         registerGameMedia(gamesResult.data);
@@ -93,7 +99,7 @@ const Index = () => {
 
       <main>
         {/* 1. Hero */}
-        <HeroSection gameNames={gameNames} onScrollToOrder={scrollToOrder} />
+        <HeroSection gameNames={gameNames} activeServiceCount={activeServiceCount} onScrollToOrder={scrollToOrder} />
 
         {/* 2. Games marquee — only verified active catalog items */}
         <GameMarquee gameNames={gameNames} />

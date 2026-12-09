@@ -3226,9 +3226,11 @@ Deno.serve(async (req) => {
         });
 
         if (linkError || !linkedUserId) {
-          await send(message.chat.id,
-            "⚠️ رابط الربط غير صالح أو منتهي أو مستخدم من قبل. أنشئ رابطًا جديدًا من حسابك على الموقع.",
-            { inline_keyboard: [[{ text: "🔐 إنشاء رابط جديد", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+          const messageText = linkError?.message?.includes("telegram_profile_requires_reconciliation")
+            ? "⚠️ حساب Telegram يحتوي على بيانات سابقة مرتبطة به. لم يتم حذف أو نقل أي سجل؛ يلزم مراجعة الدعم قبل إتمام الربط."
+            : "⚠️ رابط الربط غير صالح أو منتهي أو مستخدم من قبل. أنشئ رابطًا جديدًا من حسابك على الموقع.";
+          await send(message.chat.id, messageText,
+            { inline_keyboard: [[{ text: "🔐 إنشاء رابط جديد", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("💬 الدعم", "menu_chat")]] }
           );
           return new Response("OK", { headers: corsHeaders });
         }

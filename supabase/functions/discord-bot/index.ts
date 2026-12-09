@@ -1028,8 +1028,8 @@ async function runServerAudit(interaction: any) {
       discordApi("/guilds/" + guildId + "/roles"),
     ]);
     const normalizeName = (name: string) => name
-      .replace(/-(?:public|private)(?:-\\d+)?$/i, "")
-      .replace(/-\\d+$/i, "")
+      .replace(/-(?:public|private)(?:-\d+)?$/i, "")
+      .replace(/-\d+$/i, "")
       .normalize("NFKC")
       .toLowerCase();
     const groups = new Map<string, any[]>();
@@ -1075,7 +1075,7 @@ async function runServerAudit(interaction: any) {
       "هذه مراجعة أولية للأسماء والفئات والصلاحيات فقط؛ لا يمكن الجزم بأن قناة أو رتبة غير مستخدمة من الاسم وحده. لم يتم حذف أو تعديل أي شيء."
     ];
     await editOriginalInteraction(interaction, {
-      content: lines.join("\\n").slice(0, 1950),
+      content: lines.join("\n").slice(0, 1950),
       components: [row(button("🛠️ لوحة الإدارة", "xpb_admin"), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });

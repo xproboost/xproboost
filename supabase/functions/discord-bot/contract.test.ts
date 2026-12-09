@@ -235,6 +235,22 @@ Deno.test("server setup reuses existing resources without renaming them", () => 
   }
 });
 
+Deno.test("server setup status messages accurately describe non-destructive behavior", () => {
+  const start = source.indexOf("async function runServerSetup");
+  const end = source.indexOf("\\nfunction interactionMessage", start);
+  if (start < 0 || end < 0) throw new Error("Server setup handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها")) {
+    throw new Error("Successful setup must not claim existing resources were renamed");
+  }
+  if (!handler.includes("لم تُعدّل أسماء أو صلاحيات العناصر الموجودة")) {
+    throw new Error("Setup failure message must accurately describe preserved existing resources");
+  }
+  if (handler.includes("توحيد أسماء العناصر") || handler.includes("قد تكون أسماء بعض العناصر")) {
+    throw new Error("Setup status must not imply that existing resource names may be changed");
+  }
+});
+
 Deno.test("Discord API helper retries only explicit short rate limits", () => {
   const start = source.indexOf("async function discordApi(");
   const end = source.indexOf("\nasync function ensureRole", start);

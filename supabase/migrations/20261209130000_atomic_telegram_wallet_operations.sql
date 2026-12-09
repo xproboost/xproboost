@@ -199,7 +199,7 @@ BEGIN
     END IF;
   END IF;
 
-  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'final_price', v_price, 'replayed', false);
+  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'final_price', pg_catalog.round((p_order_data->>'final_price')::numeric, 2), 'replayed', false);
 END;
 $$;
 

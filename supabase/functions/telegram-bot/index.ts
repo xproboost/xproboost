@@ -75,6 +75,10 @@ function relationOne(value: any): any {
   return Array.isArray(value) ? value[0] ?? null : value ?? null;
 }
 
+function escapeTelegramHtml(value: unknown): string {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function inlineBtn(text: string, data: string) {
   return { text, callback_data: data };
 }
@@ -1194,14 +1198,14 @@ async function sendChatToAdmin(chatId: number, text: string) {
   await clearPersistedState(chatId);
 
   const { data: bu } = await supabase.from("bot_users").select("first_name, username, telegram_id").eq("id", botUserId).single();
-  const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "عميل";
+  const userName = escapeTelegramHtml(bu?.username ? `@${bu.username}` : bu?.first_name || "عميل");
 
   const ADMIN_TG_ID = 6995704837;
   await send(ADMIN_TG_ID,
     `💬 <b>رسالة من عميل</b>\n\n` +
     `👤 ${userName}\n` +
     `🆔 <code>${bu?.telegram_id}</code>\n\n` +
-    `📩 الرسالة:\n${text.trim()}`,
+    `📩 الرسالة:\n${escapeTelegramHtml(text.trim().slice(0, 2000))}`,
     { inline_keyboard: [[inlineBtn(`📩 الرد`, `adm_user_msg_${botUserId}`)]] }
   );
 
@@ -2313,7 +2317,7 @@ async function adminSendMsg(chatId: number, text: string) {
   const { data: target } = await supabase.from("bot_users").select("telegram_id, first_name").eq("id", targetUserId).single();
   if (!target?.telegram_id) return send(chatId, "❌ لم يتم العثور على المستخدم.");
 
-  await send(target.telegram_id, `📩 <b>رسالة من الإدارة:</b>\n\n${text.trim()}`);
+  await send(target.telegram_id, `📩 <b>رسالة من الإدارة:</b>\n\n${escapeTelegramHtml(text.trim().slice(0, 2000))}`);
   await send(chatId, `✅ تم إرسال الرسالة إلى ${target.first_name || "المستخدم"}.`,
     { inline_keyboard: [[inlineBtn("👥 المستخدمون", "adm_users"), inlineBtn("🛡️ التحكم", "admin_panel")]] }
   );

@@ -1,78 +1,96 @@
 # XproBOOST staged bot integrations
 
-These bot backends are intentionally staged outside `supabase/functions`. Do not copy them into the shared Supabase Edge Functions directory or deploy them to the shared project until the owner explicitly approves the production update.
+The staged bot backend is kept outside `supabase/functions` until reviewed. This PR does not update the live Supabase functions. The production Telegram and Discord functions remain untouched.
 
 ## Telegram
 
-- Function name: `telegram-bot`
+- Function: `telegram-bot`
 - Source: `integrations/staged-functions/telegram-bot/index.ts`
-- Required secrets:
-  - `TELEGRAM_BOT_TOKEN`
-  - `TELEGRAM_WEBHOOK_SECRET`
-  - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose in browser code)
-- Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
-- The handler validates Telegram's `x-telegram-bot-api-secret-token` header and performs server-side role checks.
-- Withdrawals and admin withdrawal approval/rejection remain deliberately disabled until the wallet ledger, idempotency, and atomic balance operations are re-verified.
-- KYC collects identity-document images and a selfie. Do not enable public onboarding until retention, access controls, and privacy notices are reviewed.
+- Secrets: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, and server-side-only `SUPABASE_SERVICE_ROLE_KEY`.
+- Supabase supplies `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+- Withdrawals and admin withdrawal approval/rejection remain disabled until wallet-ledger and atomic-balance behavior is re-verified.
+- KYC image collection must not be enabled publicly until document retention, access controls, and privacy notices are reviewed.
 
 ## Discord
 
-- Function name: `discord-bot`
+- Function: `discord-bot`
 - Staged source: `integrations/staged-functions/discord-bot/index.ts`
-- Production source remains unchanged at `supabase/functions/discord-bot/index.ts`.
-- Required Supabase Edge Function secrets:
-  - `DISCORD_PUBLIC_KEY`: Application Public Key from Discord Developer Portal → General Information.
-  - `DISCORD_APPLICATION_ID`: Application ID.
-  - `DISCORD_BOT_TOKEN`: Bot token used for command registration and server REST operations after administrator confirmation.
-- Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The staged Discord handler does not use `SUPABASE_SERVICE_ROLE_KEY`.
+- Production source remains `supabase/functions/discord-bot/index.ts` until a separately approved deployment.
+- Required Edge Function secrets: `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, and `DISCORD_BOT_TOKEN`.
+- Supabase supplies `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The staged Discord handler does not use the service-role key.
+- The website URL is read from the canonical sitemap entry: `https://xproboost.vercel.app/`.
 
-### Implemented staged Discord features
+### Member experience — buttons first
 
-- `/menu`, `/help`, and `/catalog`.
-- Interactive game selector, service selector, service details, and navigation buttons.
-- Public menu panel publishing with `/publish`; the panel stays unchanged when users click it, and their navigation opens privately.
-- Admin-only `/setup` with a preview and explicit confirmation.
-- Safe, repeatable server provisioning for public channels, private staff channels, and non-administrative staff/support roles.
-- Global slash-command synchronization preserves existing application commands.
-- Ed25519 signature verification and a five-minute timestamp window remain enforced.
+- `/menu` is a one-time entry point to the interactive panel; after `/publish` the public panel is reusable through buttons.
+- Public panel buttons open private navigation responses so one member's selections do not overwrite the shared panel.
+- Game catalog → game selector → service selector → service details and pricing.
+- Rich Discord embed cards use a neon/premium color system, concise sections, icons, and optional game artwork from HTTPS `games.banner_url` / `games.image_url`.
+- Help center, website links, and private support-ticket creation are available from the panel.
+- Support tickets are private to the requesting member, the bot, and the configured support/staff role. A member can have only one open ticket at a time.
+- Ticket channels are not auto-deleted. Staff should close them manually after resolving the issue.
 
-### Server provisioning behavior
+### Admin dashboard — button driven
 
-`/setup` is restricted to members with Manage Server or Administrator permission and requires a separate confirmation click. It creates missing resources only:
+The admin dashboard is opened from the menu and checks Discord permissions on every action:
 
-- Public category: `Xpro BOOST` and channels `announcements`, `rules`, `catalog`, `general`, and `support`.
-- Private staff category: `Staff Area` and channels `staff-chat` and `staff-updates`.
-- Roles: `Xpro Staff` and `Xpro Support`, created with no administrative permissions.
+- Server overview: approximate member count, channel count, role count, and open support-ticket count.
+- Safe server setup preview and confirmation.
+- Channel tools: create a public community channel; create a private staff room; lock or unlock message sending in the current channel.
+- Role tools: create a non-administrative `Xpro Community` role. The role is not automatically assigned.
+- Publish the reusable public menu panel in the current channel.
+- Member moderation: choose a member from a Discord user selector, then select timeout (10 minutes), kick, or ban. Every moderation action requires a second confirmation click and a matching Discord permission.
 
-The workflow does not delete, rename, move, or change existing channels or roles. It reuses a staff category only if @everyone is denied channel visibility and the Xpro Staff role is allowed. Existing staff channels are reused only if they inherit the private category permissions or have matching explicit restrictions. Staff roles must be assigned manually by a server administrator; no member is automatically assigned a role.
+### Server setup behavior
 
-Bot permissions required for server setup and publishing:
+`/setup` or the admin dashboard setup button creates missing resources only:
 
-- Manage Channels
-- Manage Roles
+- Public category `Xpro BOOST` with `announcements`, `rules`, `catalog`, `general`, and `support`.
+- Private category `Staff Area` with `staff-chat` and `staff-updates`.
+- `Xpro Staff` and `Xpro Support` roles with zero administrative permissions.
+
+Existing resources are not deleted, renamed, moved, or edited. A staff category is reused only when its permission overwrites deny @everyone and explicitly allow the Xpro Staff role without extra role visibility grants. Staff roles must be assigned manually by a server administrator.
+
+### Required bot permissions
+
+Grant only the permissions needed for enabled functions:
+
 - View Channels
 - Send Messages
+- Manage Channels
+- Manage Roles
+- Moderate Members
+- Kick Members
+- Ban Members
 
-Do not grant Administrator to the bot. The application should be invited with both `applications.commands` and `bot` OAuth scopes. `/publish` also requires Manage Server permission from the invoking user and Send Messages in the current channel.
+Do not grant Administrator to the bot. Its role must be high enough in the role hierarchy to manage the channels and roles it creates and members it moderates. Invite scopes must include `bot` and `applications.commands`. The existing installation may need its permissions updated through Discord's app authorization flow if it lacks these permissions.
 
-### Current Discord limitations
+### Security boundaries
 
-The staged implementation is an HTTP interactions endpoint, not a persistent Discord Gateway client. It can handle slash commands and component interactions, and it can call Discord's REST API for confirmed setup/publishing actions. It does not listen to ordinary chat messages, detect member joins, auto-assign roles, run live moderation, or maintain a Gateway/WebSocket session. Those features need a separate persistent runtime and a separately approved hosting plan; do not assume a free host provides an always-on process.
+- Every interaction is validated with Discord Ed25519 signatures and a five-minute timestamp window.
+- Catalog reads use the Supabase public key and existing RLS policies for active games/services only.
+- No wallet, withdrawal, payment, KYC, private profile, or order data is read or modified.
+- The Discord bot does not create orders or process payments.
+- Channel/role creation is additive; existing resources are not destructively modified.
+- Moderation actions are permission-checked and require a separate confirmation.
+- Logs do not include bot tokens, interaction tokens, signatures, or message contents.
 
-Discord does not read private profiles, orders, wallet balances, withdrawals, payments, or KYC records. It does not create orders or mutate financial records. Users follow the website link and authenticate on the website for account and order operations.
+### Runtime limitations
 
-## Safe setup and deployment
+This is an HTTP Discord Interactions endpoint, not a persistent Discord Gateway/WebSocket client. It handles slash-command entry points, buttons, select menus, and REST operations. It does not listen to ordinary chat messages, member-join events, voice-state events, or run continuous live moderation/anti-spam. Welcome automation, event listeners, and real-time anti-spam require a persistent Gateway runtime and a host that supports an always-on process; do not assume an always-on free tier.
 
-1. Keep all tokens and secrets in Supabase Dashboard → Edge Functions → Secrets. Never commit secrets or paste their values into chat.
-2. Deploy each staged function to a dedicated non-production Supabase project first.
-3. For Discord, set the Interactions Endpoint URL to `https://<project-ref>.supabase.co/functions/v1/discord-bot` and keep JWT verification disabled; the handler validates Discord Ed25519 signatures itself.
-4. Invite the Discord application with `applications.commands` and `bot` scopes. Grant only the permissions listed above.
-5. Test commands, selectors, public menu publishing, server setup, private staff visibility, and retry/idempotency with a disposable test server.
-6. Verify RLS policies, table/column names, error handling, API rate limits, privacy controls, and idempotency before requesting production deployment.
-7. Obtain explicit owner approval before updating the shared Supabase project.
+Discord's native UI does not support a fully custom 3D interface. The implementation uses a 3D-inspired visual style through rich embeds, colors, icons, and button layouts. Actual 3D artwork can be added as banner assets later.
+
+## Deployment and first test
+
+1. Keep secrets in Supabase Dashboard → Edge Functions → Secrets. Never commit or paste their values.
+2. Ensure the Discord bot is installed in the target server with the permissions listed above.
+3. Deploy the reviewed staged function to the existing Supabase project only after explicit owner approval; keep `verify_jwt=false` because the handler validates Discord signatures itself.
+4. Confirm Discord Interactions Endpoint URL is `https://<project-ref>.supabase.co/functions/v1/discord-bot`.
+5. Open `/menu` once, then use the **إدارة السيرفر** button → **نشر لوحة البوت** to publish the permanent button panel in the chosen channel.
+6. Test the catalog, support ticket, admin overview, setup preview, channel controls, role creation, and moderation only with authorized test accounts.
+7. Verify bot permissions and role hierarchy. If Discord returns 403, update the bot's server permissions; do not grant Administrator as a shortcut.
 
 ## Shared project status
 
-As of 2026-12-09, the shared Supabase project already has active Telegram and Discord Edge Functions from earlier work. The enhanced Discord implementation in this folder is staged only and has not been deployed to the shared project. No staged Telegram changes are included in this Discord work.
-
-No secrets belong in Git, browser code, or chat messages.
+The shared Supabase project currently has active Telegram and Discord functions from earlier work. The enhanced Discord backend in this directory is staged and has not yet been deployed to the shared project. Telegram and all financial workflows are unchanged.

@@ -451,6 +451,10 @@ function interactionMessage(payload: Record<string, unknown>) {
 function updateMessage(payload: Record<string, unknown>) {
   return json({ type: 7, data: payload });
 }
+function componentResponse(interaction: any, payload: Record<string, unknown>) {
+  const messageFlags = Number(interaction.message?.flags ?? 0);
+  return (messageFlags & EPHEMERAL) !== 0 ? updateMessage(payload) : interactionMessage(payload);
+}
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -473,11 +477,11 @@ Deno.serve(async (request: Request) => {
     if (interaction.type === 3) {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
-      if (customId === "xpb_home") return updateMessage(mainMenu());
-      if (customId === "xpb_help") return updateMessage(helpMenu());
-      if (customId === "xpb_catalog") return updateMessage(await getCatalogMessage());
-      if (customId === "xpb_game_select" && selectedValue) return updateMessage(await getGameMessage(selectedValue));
-      if (customId === "xpb_service_select" && selectedValue) return updateMessage(await getServiceMessage(selectedValue));
+      if (customId === "xpb_home") return componentResponse(interaction, mainMenu());
+      if (customId === "xpb_help") return componentResponse(interaction, helpMenu());
+      if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage());
+      if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue));
+      if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue));
       if (customId === "xpb_setup_cancel") return updateMessage({ content: "تم إلغاء إعداد السيرفر. لم يتم إجراء أي تغييرات.", components: [], allowed_mentions: { parse: [] } });
       if (customId === "xpb_setup_confirm") {
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {
@@ -490,7 +494,7 @@ Deno.serve(async (request: Request) => {
           allowed_mentions: { parse: [] },
         });
       }
-      return interactionMessage({ content: "الاختيار غير معروف أو انتهت صلاحيته. افتح القائمة من /menu.", allowed_mentions: { parse: [] } });
+      return componentResponse(interaction, { content: "الاختيار غير معروف أو انتهت صلاحيته. افتح القائمة من /menu.", allowed_mentions: { parse: [] } });
     }
 
     if (interaction.type !== 2 || !interaction.data?.name) return interactionMessage({ content: "نوع التفاعل غير مدعوم." });
@@ -511,7 +515,7 @@ Deno.serve(async (request: Request) => {
     }
   } catch (error) {
     console.error("Discord interaction failed:", error instanceof Error ? error.name : "unknown error");
-    if (interaction.type === 3) return updateMessage({
+    if (interaction.type === 3) return componentResponse(interaction, {
       content: "⚠️ تعذر تحميل هذا القسم حالياً. حاول مرة أخرى بعد قليل.",
       components: [row(button("🔄 إعادة المحاولة", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },

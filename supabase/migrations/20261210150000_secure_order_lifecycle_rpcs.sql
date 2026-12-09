@@ -504,7 +504,7 @@ CREATE POLICY "Admins and employees view all orders"
     OR public.has_role(auth.uid(), 'employee'::public.app_role)
   );
 
-REVOKE INSERT, UPDATE, DELETE ON TABLE public.orders FROM anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.orders FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.orders TO authenticated;
 
 REVOKE ALL ON FUNCTION public.confirm_order_payment(uuid, uuid) FROM PUBLIC, anon;

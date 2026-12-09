@@ -489,6 +489,10 @@ BEGIN
 END;
 $$;
 
+-- Notifications are sent by the application after a successful RPC; do not make HTTP calls from row triggers.
+DROP TRIGGER IF EXISTS trg_notify_booster_assignment ON public.orders;
+DROP FUNCTION IF EXISTS public.notify_booster_on_assignment();
+
 -- Keep SELECT access through explicit read policies; all writes must use the RPCs above.
 DROP POLICY IF EXISTS "Admins manage orders" ON public.orders;
 DROP POLICY IF EXISTS "Boosters update assigned orders" ON public.orders;

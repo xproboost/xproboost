@@ -393,6 +393,20 @@ async function getServiceMessage(serviceId: string, locale: "ar" | "en" = "ar") 
     allowed_mentions: { parse: [] },
   };
 }
+class DiscordApiError extends Error {
+  status: number;
+  discordCode: string;
+  method: string;
+  path: string;
+  constructor(status: number, discordCode: string, message: string, method: string, path: string) {
+    super(message);
+    this.name = "DiscordApiError";
+    this.status = status;
+    this.discordCode = discordCode;
+    this.method = method;
+    this.path = path;
+  }
+}
 async function discordApi(path: string, method = "GET", body?: Record<string, unknown>): Promise<any> {
   const token = Deno.env.get("DISCORD_BOT_TOKEN");
   if (!token) throw new Error("Discord bot token is not configured");
@@ -402,7 +416,19 @@ async function discordApi(path: string, method = "GET", body?: Record<string, un
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error("Discord server setup request failed (" + response.status + ")");
+  if (!response.ok) {
+    const raw = await response.text().catch(() => "");
+    let discordCode = "";
+    let discordMessage = response.statusText || "Unknown Discord API error";
+    try {
+      const payload = JSON.parse(raw);
+      if (payload && typeof payload === "object") {
+        if (payload.code !== undefined) discordCode = String(payload.code).slice(0, 32);
+        if (typeof payload.message === "string") discordMessage = payload.message.slice(0, 240);
+      }
+    } catch { /* Keep the HTTP status text; never expose raw response bodies. */ }
+    throw new DiscordApiError(response.status, discordCode, discordMessage, method, path);
+  }
   if (response.status === 204) return null;
   return await response.json();
 }
@@ -772,14 +798,24 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
   }
 
   const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
-  const defaultNames = ["welcome", "introductions", "community-chat", "media", "off-topic", "catalog", "general"];
+  // Discord requires seven default channels, with at least five allowing @everyone to view and send.
+  // Read-only announcement/rules channels may count toward the seven; they do not need send permission.
+  const defaultNames = ["announcements", "rules", "welcome", "introductions", "community-chat", "media", "off-topic", "catalog", "general", "support"];
   const defaultChannels = defaultNames.map((name) => channels.find((channel: any) =>
-    channel.type === 0 && (channel.name === name || channel.name.startsWith(name + "-public")) &&
+    channel.type === 0 && (channel.name === name || channel.name.startsWith(name + "-"))
+  )).filter((channel: any, index: number, all: any[]) =>
+    Boolean(channel) && all.findIndex((candidate: any) => String(candidate?.id) === String(channel.id)) === index &&
+    everyoneCanViewChannel(channel, guildId, everyoneRole?.permissions)
+  );
+  const sendableDefaultCount = defaultChannels.filter((channel: any) =>
     everyoneCanUsePublicCategory(channel, guildId, everyoneRole?.permissions)
-  )).filter(Boolean);
+  ).length;
   const validDefaultIds = defaultChannels.map((channel: any) => String(channel.id));
-  if (validDefaultIds.length < 7) {
-    throw new Error("Community Onboarding requires seven default channels with @everyone view/send permissions. Re-run /setup after fixing public channel permissions.");
+  if (validDefaultIds.length < 7 || sendableDefaultCount < 5) {
+    const foundNames = defaultChannels.map((channel: any) => String(channel.name)).join(", ") || "none";
+    throw new Error("Community Onboarding defaults invalid: found " + validDefaultIds.length +
+      "/7 viewable channels and " + sendableDefaultCount + "/5 sendable channels for @everyone. Found: " + foundNames +
+      ". Check channel visibility and send permissions; no existing channels were changed.");
   }
 
   const retainedPrompts = Array.isArray(onboarding?.prompts)
@@ -840,8 +876,10 @@ async function editOriginalInteraction(interaction: any, payload: Record<string,
   if (!response.ok) console.warn("Discord original interaction update failed (" + response.status + ").");
 }
 async function runServerSetup(interaction: any) {
+  let phase = "إنشاء القنوات والرتب الأساسية";
   try {
     const result = await provisionServer(String(interaction.guild_id));
+    phase = "إعداد أسئلة الانضمام وقنوات الأعضاء";
     const onboarding = await provisionMemberOnboarding(String(interaction.guild_id));
     const createdItems = [...result.created, ...onboarding.created];
     const existingItems = [...result.existing, ...onboarding.existing];
@@ -858,9 +896,25 @@ async function runServerSetup(interaction: any) {
       components: [],
       allowed_mentions: { parse: [] },
     });
-  } catch {
+  } catch (error) {
+    const apiError = error instanceof DiscordApiError ? error : null;
+    const detail = apiError
+      ? "Discord HTTP " + apiError.status + (apiError.discordCode ? " / code " + apiError.discordCode : "") +
+        " — " + apiError.message + " (" + apiError.method + " " + apiError.path + ")"
+      : (error instanceof Error ? error.message.slice(0, 360) : "Unknown error");
+    console.error("Discord server setup failed", {
+      phase,
+      status: apiError?.status ?? null,
+      discordCode: apiError?.discordCode ?? null,
+      method: apiError?.method ?? null,
+      path: apiError?.path ?? null,
+      errorName: error instanceof Error ? error.name : "unknown",
+      message: detail,
+    });
     await editOriginalInteraction(interaction, {
-      content: "⚠️ تعذر إكمال إعداد السيرفر. راجع صلاحيات البوت: Manage Server وManage Channels وManage Roles، وتأكد من تفعيل Community وأن رتبة البوت أعلى من الرتب التي ينشئها. العناصر التي أُنشئت قبل الخطأ لم تُحذف؛ يمكنك إعادة المحاولة بأمان.",
+      content: "⚠️ **تعذر إكمال إعداد السيرفر**\n\n**المرحلة:** " + phase +
+        "\n**التفاصيل:** " + detail +
+        "\n\nالعناصر التي أُنشئت قبل الخطأ لم تُحذف. لم يتم حذف أو إعادة تسمية أي قناة أو رتبة. أرسل هذه الرسالة لي لتحديد الإصلاح الدقيق.",
       components: [row(button("🔄 إعادة المحاولة", "xpb_setup_confirm", 3), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });

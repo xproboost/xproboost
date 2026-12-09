@@ -8,13 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, ArrowRight, Gamepad2, User, Megaphone } from "lucide-react";
+import { Loader2, ArrowRight, Gamepad2, User, Megaphone, type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import xproLogo from "@/assets/xpro-logo.png";
 
 type UserType = "client" | "booster" | "marketer";
 
-const roleConfig: Record<UserType, { label: string; icon: any; color: string }> = {
+const roleConfig: Record<UserType, { label: string; icon: LucideIcon; color: string }> = {
   client: { label: "عميل", icon: User, color: "border-blue-500/50 bg-blue-500/10 text-blue-400" },
   booster: { label: "معزز", icon: Gamepad2, color: "border-gaming-green/50 bg-gaming-green/10 text-gaming-green" },
   marketer: { label: "مسوّق", icon: Megaphone, color: "border-purple-500/50 bg-purple-500/10 text-purple-400" },
@@ -63,8 +63,8 @@ const Login = () => {
 
       const primaryRole = resolvePrimaryRole((roleRows || []).map((row) => row.role));
       navigateByRole(primaryRole || "client");
-    } catch (error: any) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "خطأ", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -94,8 +94,8 @@ const Login = () => {
       // on signup. Privileged roles must be granted by the reviewed application flow.
       toast({ title: "تم إنشاء الحساب!", description: messages[selectedType] });
       navigateByRole("client");
-    } catch (error: any) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "خطأ", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setLoading(false);
     }

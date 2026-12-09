@@ -230,6 +230,43 @@ async function isAdmin(botUserId: string): Promise<boolean> {
   return !!role;
 }
 
+
+
+// Deliver operational alerts only to Telegram accounts linked to current
+// administrator roles in the central identity store. No static Telegram IDs.
+async function sendToAdmins(message: string, keyboard?: any): Promise<number> {
+  const { data: adminRoles, error: rolesError } = await supabase
+    .from("user_roles")
+    .select("user_id")
+    .eq("role", "admin");
+
+  if (rolesError || !adminRoles?.length) {
+    console.error("Admin notification skipped: no administrator roles could be loaded.");
+    return 0;
+  }
+
+  const adminUserIds = [...new Set(adminRoles.map((row: any) => row.user_id).filter(Boolean))];
+  if (!adminUserIds.length) return 0;
+
+  const { data: adminBotUsers, error: botUsersError } = await supabase
+    .from("bot_users")
+    .select("telegram_id")
+    .in("linked_auth_user_id", adminUserIds)
+    .eq("is_blocked", false)
+    .not("telegram_id", "is", null);
+
+  if (botUsersError || !adminBotUsers?.length) {
+    console.warn("Admin notification skipped: no active linked Telegram administrator accounts.");
+    return 0;
+  }
+
+  const telegramIds = [...new Set(adminBotUsers.map((row: any) => Number(row.telegram_id))
+    .filter((id: number) => Number.isSafeInteger(id) && id > 0))];
+
+  const results = await Promise.all(telegramIds.map((telegramId) => send(telegramId, message, keyboard)));
+  return results.filter((result: any) => result?.ok === true).length;
+}
+
 // ─── ROLE-SPECIFIC Main Menus ──────────────────────────
 function clientMenuKeyboard(showAdmin = false) {
   const base = [
@@ -1062,11 +1099,10 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     });
 
     // Notify admin
-    const ADMIN_TG_ID = 6995704837;
-    const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
     const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
     
-    await send(ADMIN_TG_ID,
+    await sendToAdmins(
       `💰 <b>طلب جديد مدفوع من المحفظة!</b>\n\n` +
       `👤 العميل: ${clientName}\n` +
       `🎮 ${gameName} → ${service.name}\n` +
@@ -1126,11 +1162,10 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   });
 
   // Notify admin about new order
-  const ADMIN_TG_ID = 6995704837;
-  const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
   const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
   
-  await send(ADMIN_TG_ID,
+  await sendToAdmins(
     `🔔 <b>طلب جديد بانتظار الدفع!</b>\n\n` +
     `👤 العميل: ${clientName}\n` +
     `🎮 ${gameName} → ${service.name}\n` +
@@ -1179,11 +1214,10 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   );
 
   // Notify admin
-  const ADMIN_TG_ID = 6995704837;
-  const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
   const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
 
-  await send(ADMIN_TG_ID,
+  await sendToAdmins(
     `💳 <b>عميل أفاد بإتمام الدفع — بانتظار تحقق الإدارة</b>\n\n` +
     `👤 ${clientName}\n` +
     `📦 ${relationOne(order.packages)?.name || "طلب"}\n` +
@@ -1236,9 +1270,7 @@ async function sendChatToAdmin(chatId: number, text: string) {
     return send(chatId, "❌ تعذر التحقق من حسابك. ابدأ المحادثة من جديد عبر /start.");
   }
   const userName = escapeTelegramHtml(bu.username ? `@${bu.username}` : bu.first_name || "عميل");
-
-  const ADMIN_TG_ID = 6995704837;
-  await send(ADMIN_TG_ID,
+await sendToAdmins(
     `💬 <b>رسالة من عميل</b>\n\n` +
     `👤 ${userName}\n` +
     `🆔 <code>${bu?.telegram_id}</code>\n\n` +
@@ -2956,8 +2988,7 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       );
 
       // Notify admin with proof
-      const ADMIN_TG_ID = 6995704837;
-      const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUser.id).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUser.id).single();
       const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
       const { data: ord } = await supabase.from("orders").select("final_price, packages(name, games:game_id(name))").eq("id", orderId).single();
 
@@ -2966,9 +2997,9 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
         .createSignedUrl(storagePath, 300);
       if (signedProofError || !signedProof?.signedUrl) {
         console.error("Could not create temporary payment proof URL:", signedProofError);
-        await send(ADMIN_TG_ID, `⚠️ وصل إثبات الدفع للطلب ${orderId.slice(0, 8)} لكن تعذر إنشاء رابط مؤقت. افتح الطلب من لوحة الإدارة.`);
+        await sendToAdmins( `⚠️ وصل إثبات الدفع للطلب ${orderId.slice(0, 8)} لكن تعذر إنشاء رابط مؤقت. افتح الطلب من لوحة الإدارة.`);
       } else {
-      await send(ADMIN_TG_ID,
+      await sendToAdmins(
         `💳 <b>إثبات دفع جديد!</b>\n\n` +
         `👤 ${clientName}\n` +
         `📦 ${relationOne(ord?.packages)?.name || "طلب"}\n` +
@@ -3624,11 +3655,10 @@ Deno.serve(async (req) => {
       }
       else if (data === "kyc_submit_final") {
         await clearPersistedState(chatId);
-        const ADMIN_TG_ID = 6995704837;
-        const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();
+const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();
         const userName = kyc?.bot_user?.username ? `@${kyc.bot_user.username}` : kyc?.bot_user?.first_name || "معزز جديد";
         
-        await send(ADMIN_TG_ID,
+        await sendToAdmins(
           `🔔 <b>طلب تحقق جديد (KYC)</b>\n\n` +
           `👤 المعزز: <b>${userName}</b>\n` +
           `🆔 Telegram: <code>${kyc?.bot_user?.telegram_id}</code>\n` +
@@ -4017,9 +4047,8 @@ Deno.serve(async (req) => {
       }
       else if (data === "settings_contact_admin_type") {
         const { data: bu } = await supabase.from("bot_users").select("username, first_name, user_type, telegram_id").eq("id", cbUser.id).single();
-        const ADMIN_TG_ID = 6995704837;
-        const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
-        await send(ADMIN_TG_ID,
+const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
+        await sendToAdmins(
           `📩 <b>طلب تغيير نوع حساب</b>\n\n👤 المستخدم: ${userName}\n🆔 Telegram: <code>${bu?.telegram_id}</code>\n📌 النوع الحالي: ${bu?.user_type}\n\nالمستخدم استنفد محاولاته ويطلب تغيير النوع.`
         );
         await editMsg(chatId, msgId,

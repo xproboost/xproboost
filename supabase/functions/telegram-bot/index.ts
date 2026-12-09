@@ -2391,7 +2391,7 @@ function helpMessageText() {
     `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\n` +
     `🛡️ الأمان — حماية حسابك وبياناتك.\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
-    `🌐 الموقع: xproboost.lovable.app`;
+    `🌐 الموقع: xproboost.vercel.app`;
 }
 
 function helpKeyboard() {

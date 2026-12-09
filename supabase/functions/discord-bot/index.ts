@@ -1957,9 +1957,10 @@ async function runCreateSupportTicket(interaction: any) {
       });
       return;
     }
+    // These exact staff roles are trusted ticket responders. Grant access through
+    // channel overwrites even when they already have unrelated server permissions.
     const supportRoles = roles.filter((role: any) =>
-      (role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة") &&
-      String(role.permissions ?? "0") === "0"
+      role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة"
     );
     const overwrites: Array<Record<string, unknown>> = [
       { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },

@@ -316,3 +316,28 @@ Deno.test("Telegram API helper retries explicit rate limits only and bounds requ
     throw new Error("Transport failures must not trigger blind retries that could duplicate messages");
   }
 });
+
+Deno.test("Telegram callback queries are acknowledged once after authorization and session validation", () => {
+  const handlerStart = source.indexOf("// Handle callback queries");
+  const handlerEnd = source.indexOf("\n    if (message?.text", handlerStart);
+  if (handlerStart < 0) throw new Error("Telegram callback handler not found");
+  const handler = source.slice(handlerStart, handlerEnd > handlerStart ? handlerEnd : undefined);
+  const load = handler.indexOf("await loadState(chatId)");
+  const ownerCheck = handler.indexOf("activeState?.botUserId && activeState.botUserId !== cbUser.id");
+  const adminCheck = handler.indexOf('activeState?.step === "admin_send_msg"');
+  const acknowledge = handler.indexOf("await answerCb(callback.id);");
+  if ([load, ownerCheck, adminCheck, acknowledge].some((value) => value < 0)) {
+    throw new Error("Callback authorization/session preflight is incomplete");
+  }
+  if (!(load < ownerCheck && ownerCheck < adminCheck && adminCheck < acknowledge)) {
+    throw new Error("Valid callbacks must be acknowledged only after session and authorization checks");
+  }
+  const acknowledgements = handler.match(/answerCb\\(callback\\.id/g) ?? [];
+  if (acknowledgements.length !== 4) {
+    throw new Error("Callback query must have only its rejection acknowledgements plus one success acknowledgement");
+  }
+  if (handler.includes('await answerCb(callback.id, "⚠️ يجب اختيار لعبة واحدة على الأقل!")')) {
+    throw new Error("Post-ack validation must send a chat message, not answer the callback twice");
+  }
+});
+

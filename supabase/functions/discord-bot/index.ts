@@ -146,32 +146,48 @@ function safeHttpsUrl(value: unknown): string | null {
     return parsed.protocol === "https:" ? parsed.toString() : null;
   } catch { return null; }
 }
-function mainMenu() {
+async function getMemberLocale(interaction: any): Promise<"ar" | "en"> {
+  const guildId = String(interaction.guild_id ?? "");
+  const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
+  if (!isSnowflake(guildId) || !memberRoleIds.length) return "ar";
+  const roles = await discordApi("/guilds/" + guildId + "/roles");
+  return roles.some((role: any) => role.name === "Xpro • English" && memberRoleIds.includes(String(role.id))) ? "en" : "ar";
+}
+
+function mainMenu(locale: "ar" | "en" = "ar") {
+  const en = locale === "en";
   return {
-    embeds: [visualCard("✦ XPRO BOOST • COMMAND CENTER", "منصة الألعاب والخدمات في مكان واحد. اختار وجهتك من الأزرار بالأسفل واستمتع بتجربة سهلة وسريعة.", 0x6d5dfc, [
-      { name: "🎮 GAME HUB", value: "تصفح الألعاب والخدمات والأسعار.", inline: true },
-      { name: "🎫 SUPPORT", value: "افتح تذكرة دعم خاصة.", inline: true },
-      { name: "🛡️ SERVER", value: "لوحة الإدارة تظهر للمشرفين فقط عند فتحها.", inline: true },
-    ])],
+    embeds: [visualCard("✦ XPRO BOOST • COMMAND CENTER",
+      en ? "Your gaming and services hub. Choose a destination below for a faster, simpler experience." : "منصة الألعاب والخدمات في مكان واحد. اختار وجهتك من الأزرار بالأسفل واستمتع بتجربة سهلة وسريعة.",
+      0x6d5dfc, [
+        { name: "🎮 GAME HUB", value: en ? "Browse games, services, and prices." : "تصفح الألعاب والخدمات والأسعار.", inline: true },
+        { name: "🎫 SUPPORT", value: en ? "Open a private support ticket." : "افتح تذكرة دعم خاصة.", inline: true },
+        { name: "🛡️ SERVER", value: en ? "Admin controls are available to moderators only." : "لوحة الإدارة تظهر للمشرفين فقط عند فتحها.", inline: true },
+      ])],
     components: [
-      row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
-      row(button("🎫 فتح تذكرة دعم", "xpb_ticket", 3), button("🛠️ إدارة السيرفر", "xpb_admin")),
-      row(button("⚙️ تخصيص تجربتي", "xpb_preferences")),
-      row(linkButton("🌐 فتح الموقع", SITE_URL)),
+      row(button(en ? "🎮 Catalog" : "🎮 الكتالوج", "xpb_catalog", 1), button(en ? "❓ Help" : "❓ المساعدة", "xpb_help")),
+      row(button(en ? "🎫 Support ticket" : "🎫 فتح تذكرة دعم", "xpb_ticket", 3), button(en ? "🛠️ Server admin" : "🛠️ إدارة السيرفر", "xpb_admin")),
+      row(button(en ? "⚙️ My preferences" : "⚙️ تخصيص تجربتي", "xpb_preferences")),
+      row(linkButton(en ? "🌐 Open website" : "🌐 فتح الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
   };
 }
-function helpMenu() {
+function helpMenu(locale: "ar" | "en" = "ar") {
+  const en = locale === "en";
+  const description = en
+    ? "Everything you need to get started:\n\n• Browse active games and services in the catalog.\n• Prices are shown in USD as stored in the platform.\n• To place or track an order, open the website and sign in.\n• Never share your password or verification codes.\n\nNeed help from our team? Open a private ticket below."
+    : "كل شيء واضح من هنا:\n\n• تصفح الألعاب والخدمات من الكتالوج.\n• الأسعار الأساسية معروضة بالدولار كما هي مسجلة في النظام.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nتحتاج مساعدة من الفريق؟ افتح تذكرة خاصة من الزر بالأسفل.";
   return {
-    embeds: [visualCard("🛟 SUPPORT CENTER", "كل شيء واضح من هنا:\n\n• تصفح الألعاب والخدمات من الكتالوج.\n• الأسعار الأساسية معروضة بالدولار كما هي مسجلة في النظام.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nتحتاج مساعدة من الفريق؟ افتح تذكرة خاصة من الزر بالأسفل.", 0x16a085)],
+    embeds: [visualCard("🛟 SUPPORT CENTER", description, 0x16a085)],
     components: [
-      row(button("🎮 عرض الكتالوج", "xpb_catalog", 1), button("🎫 تذكرة دعم", "xpb_ticket", 3)),
-      row(button("🏠 القائمة الرئيسية", "xpb_home"), linkButton("🌐 الموقع", SITE_URL)),
+      row(button(en ? "🎮 Browse catalog" : "🎮 عرض الكتالوج", "xpb_catalog", 1), button(en ? "🎫 Support ticket" : "🎫 تذكرة دعم", "xpb_ticket", 3)),
+      row(button(en ? "🏠 Main menu" : "🏠 القائمة الرئيسية", "xpb_home"), linkButton(en ? "🌐 Website" : "🌐 الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
   };
 }
+async function getPreferencesMessage
 async function getPreferencesMessage(interaction: any) {
   const guildId = String(interaction.guild_id ?? "");
   const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
@@ -224,7 +240,8 @@ async function getSupabase() {
   if (!url || !anonKey) throw new Error("Supabase public configuration is missing");
   return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-async function getCatalogMessage() {
+async function getCatalogMessage(locale: "ar" | "en" = "ar") {
+  const en = locale === "en";
   const supabase = await getSupabase();
   const { data: games, error } = await supabase.from("games").select("id, name, description")
     .eq("is_active", true).order("name").limit(25);
@@ -232,20 +249,22 @@ async function getCatalogMessage() {
   const options = (games ?? []).map((game: any) => ({
     label: cleanText(game.name, 100),
     value: String(game.id),
-    description: cleanText(game.description || "عرض الخدمات المتاحة لهذه اللعبة", 100),
+    description: cleanText(game.description || (en ? "Browse services for this game" : "عرض الخدمات المتاحة لهذه اللعبة"), 100),
   }));
   const components: ActionRow[] = [];
-  if (options.length) components.push(row(selectMenu("xpb_game_select", "اختر لعبة لعرض خدماتها", options)));
-  components.push(row(button("❓ المساعدة", "xpb_help"), button("🏠 الرئيسية", "xpb_home")));
+  if (options.length) components.push(row(selectMenu("xpb_game_select", en ? "Choose a game to browse services" : "اختر لعبة لعرض خدماتها", options)));
+  components.push(row(button(en ? "❓ Help" : "❓ المساعدة", "xpb_help"), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   return {
     embeds: [visualCard("🛍️ GAME CATALOG", options.length
-      ? "اختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل."
-      : "لا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً.", 0x8e44ad)],
+      ? (en ? "Choose a game to view active services, prices, and details." : "اختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل.")
+      : (en ? "There are no active games right now. Please check again later." : "لا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً."), 0x8e44ad)],
     components,
     allowed_mentions: { parse: [] },
   };
 }
-async function getGameMessage(gameId: string) {
+async function getGameMessage
+async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar") {
+  const en = locale === "en";
   const supabase = await getSupabase();
   const [{ data: game, error: gameError }, { data: services, error: servicesError }] = await Promise.all([
     supabase.from("games").select("id, name, description, image_url, banner_url").eq("id", gameId).eq("is_active", true).maybeSingle(),
@@ -255,66 +274,66 @@ async function getGameMessage(gameId: string) {
   if (gameError) throw gameError;
   if (servicesError) throw servicesError;
   if (!game) return {
-    content: "اللعبة غير متاحة حالياً أو تم إيقافها.",
-    components: [row(button("↩️ رجوع للكتالوج", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+    content: en ? "This game is currently unavailable or inactive." : "اللعبة غير متاحة حالياً أو تم إيقافها.",
+    components: [row(button(en ? "↩️ Back to catalog" : "↩️ رجوع للكتالوج", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"))],
     allowed_mentions: { parse: [] },
   };
   const options = (services ?? []).map((service: any) => ({
     label: cleanText(service.name, 100),
     value: String(service.id),
-    description: cleanText(usd(service.base_price) + " • " + (service.pricing_type === "fixed" ? "سعر ثابت" : service.unit_label || "حسب الكمية"), 100),
+    description: cleanText(usd(service.base_price) + " • " + (service.pricing_type === "fixed" ? (en ? "Fixed price" : "سعر ثابت") : service.unit_label || (en ? "By quantity" : "حسب الكمية")), 100),
   }));
   const components: ActionRow[] = [];
-  if (options.length) components.push(row(selectMenu("xpb_service_select", "اختر الخدمة لعرض التفاصيل", options)));
-  components.push(row(button("↩️ كل الألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")));
+  if (options.length) components.push(row(selectMenu("xpb_service_select", en ? "Choose a service to view details" : "اختر الخدمة لعرض التفاصيل", options)));
+  components.push(row(button(en ? "↩️ All games" : "↩️ كل الألعاب", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   const gameEmbed = visualCard("🎮 " + cleanText(game.name, 100),
     (game.description ? cleanText(game.description, 700) + "\n\n" : "") +
-    (options.length ? "الخدمات المتاحة: اختر خدمة من القائمة لعرض تفاصيلها." : "لا توجد خدمات نشطة لهذه اللعبة حالياً."),
+    (options.length
+      ? (en ? "Available services: choose one from the list to see details." : "الخدمات المتاحة: اختر خدمة من القائمة لعرض تفاصيلها.")
+      : (en ? "No active services are currently available for this game." : "لا توجد خدمات نشطة لهذه اللعبة حالياً.")),
     0x2980b9);
   const imageUrl = safeHttpsUrl(game.banner_url || game.image_url);
   if (imageUrl) gameEmbed.image = { url: imageUrl };
-  return {
-    embeds: [gameEmbed],
-    components,
-    allowed_mentions: { parse: [] },
-  };
+  return { embeds: [gameEmbed], components, allowed_mentions: { parse: [] } };
 }
-async function getServiceMessage(serviceId: string) {
+async function getServiceMessage
+async function getServiceMessage(serviceId: string, locale: "ar" | "en" = "ar") {
+  const en = locale === "en";
   const supabase = await getSupabase();
   const { data: service, error } = await supabase.from("services")
     .select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label, games(name)")
     .eq("id", serviceId).eq("is_active", true).maybeSingle();
   if (error) throw error;
   if (!service) return {
-    content: "الخدمة غير متاحة حالياً أو تم إيقافها.",
-    components: [row(button("↩️ رجوع للكتالوج", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+    content: en ? "This service is currently unavailable or inactive." : "الخدمة غير متاحة حالياً أو تم إيقافها.",
+    components: [row(button(en ? "↩️ Back to catalog" : "↩️ رجوع للكتالوج", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"))],
     allowed_mentions: { parse: [] },
   };
   const pricingType = service.pricing_type === "fixed"
-    ? "سعر ثابت"
+    ? (en ? "Fixed price" : "سعر ثابت")
     : service.pricing_type === "perUnit"
-      ? "السعر لكل " + cleanText(service.unit_label, 40)
-      : "سعر حسب النطاق";
+      ? (en ? "Price per " : "السعر لكل ") + cleanText(service.unit_label, 40)
+      : (en ? "Price range" : "سعر حسب النطاق");
   const rangeText = service.pricing_type === "range" && service.min_price != null && service.max_price != null
-    ? "\nالنطاق: " + usd(service.min_price) + " إلى " + usd(service.max_price)
+    ? (en ? "\nRange: " : "\nالنطاق: ") + usd(service.min_price) + (en ? " to " : " إلى ") + usd(service.max_price)
     : "";
   const relatedGame = Array.isArray(service.games) ? service.games[0] : service.games;
   const content = "📦 **" + cleanText(service.name, 100) + "**\n" +
-    (relatedGame?.name ? "اللعبة: " + cleanText(relatedGame.name, 80) + "\n" : "") +
+    (relatedGame?.name ? (en ? "Game: " : "اللعبة: ") + cleanText(relatedGame.name, 80) + "\n" : "") +
     (service.description ? cleanText(service.description, 700) + "\n" : "") +
-    "\n**السعر الأساسي:** " + usd(service.base_price) +
-    "\n**نظام التسعير:** " + pricingType + rangeText +
-    "\n\nلإتمام الطلب، افتح الموقع وسجّل الدخول إلى حسابك.";
+    (en ? "\n**Base price:** " : "\n**السعر الأساسي:** ") + usd(service.base_price) +
+    (en ? "\n**Pricing model:** " : "\n**نظام التسعير:** ") + pricingType + rangeText +
+    (en ? "\n\nTo place an order, open the website and sign in." : "\n\nلإتمام الطلب، افتح الموقع وسجّل الدخول إلى حسابك.");
   return {
     embeds: [visualCard("📦 " + cleanText(service.name, 100), content.slice(0, 1850), 0x16a085)],
     components: [
-      row(button("↩️ العودة للألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")),
-      row(linkButton("🛒 اطلب من الموقع", SITE_URL)),
+      row(button(en ? "↩️ Back to games" : "↩️ العودة للألعاب", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")),
+      row(linkButton(en ? "🛒 Order on website" : "🛒 اطلب من الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
   };
 }
-
+async function discordApi
 async function discordApi(path: string, method = "GET", body?: Record<string, unknown>): Promise<any> {
   const token = Deno.env.get("DISCORD_BOT_TOKEN");
   if (!token) throw new Error("Discord bot token is not configured");

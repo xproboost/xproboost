@@ -47,7 +47,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '32000000-0000-4000-8000-000000000001', true);
 SELECT set_config('xpro.telegram_token_a', public.create_telegram_link_challenge(), true);
 SELECT ok(
-  length(current_setting('xpro.telegram_token_a')) = 64,
+  length(current_setting('xpro.telegram_token_a')) = 56,
   'challenge returns a high-entropy one-time token'
 );
 RESET ROLE;

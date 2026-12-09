@@ -526,7 +526,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
 }
 type OnboardingOption = { title: string; description?: string; emoji_name?: string; role_ids: string[]; channel_ids: string[] };
 function gameChannelSlug(name: string, id: string): string {
-  const slug = name.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+  const slug = name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
   return "game-" + (slug || id.replace(/[^a-zA-Z0-9]/g, "").slice(-8) || "hub");
 }

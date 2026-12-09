@@ -341,3 +341,21 @@ Deno.test("Telegram callback queries are acknowledged once after authorization a
   }
 });
 
+Deno.test("Telegram callback handler safely rejects inline or malformed callbacks", () => {
+  const marker = "if (callback) {";
+  const start = source.indexOf(marker);
+  const end = source.indexOf("const cbUser = await ensureUser(callback.from);", start);
+  if (start < 0 || end < 0) throw new Error("Telegram callback entry point not found");
+  const preflight = source.slice(start, end);
+  for (const required of [
+    "!callback.id || !callback.message?.chat?.id",
+    "if (callback.id) await answerCb(callback.id",
+    'return new Response("OK", { headers: corsHeaders })',
+  ]) {
+    if (!preflight.includes(required)) throw new Error("Missing safe callback preflight: " + required);
+  }
+  if (preflight.indexOf("callback.message.chat.id") < preflight.indexOf("!callback.id ||")) {
+    throw new Error("Callback chat access must occur only after validating the callback message");
+  }
+});
+

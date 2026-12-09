@@ -44,3 +44,17 @@ Deno.test("new help topics, health, and support actions are actually routed", ()
     }
   }
 });
+
+Deno.test("Discord catalog and service selectors have safe paginated navigation", () => {
+  for (const marker of [
+    'async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0)',
+    'async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar", requestedPage = 0)',
+    'range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1)',
+    'customId.startsWith("xpb_catalog_page:")',
+    'customId.startsWith("xpb_game_services_page:")',
+    'return getCatalogMessage(locale, page)',
+    'return getGameMessage(gameId, locale, page)',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing Discord pagination contract: " + marker);
+  }
+});

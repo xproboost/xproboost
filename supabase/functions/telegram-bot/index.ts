@@ -1304,12 +1304,12 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
     { status: "completed", label: "الاستلام" },
   ];
   if (order.status === "cancelled") {
-    text += "\\n❌ <b>مسار الطلب:</b> تم إلغاء الطلب.\\n";
+    text += "\n❌ <b>مسار الطلب:</b> تم إلغاء الطلب.\n";
   } else {
     const activeStep = Math.max(0, progressSteps.findIndex((step) => step.status === order.status));
-    text += "\\n📍 <b>تقدم الطلب:</b>\\n" + progressSteps.map((step, index) =>
+    text += "\n📍 <b>تقدم الطلب:</b>\n" + progressSteps.map((step, index) =>
       (index <= activeStep ? "🟢 " : "⚪ ") + step.label
-    ).join("  ›  ") + "\\n";
+    ).join("  ›  ") + "\n";
   }
   if (order.updated_at) text += `🕒 آخر تحديث: ${new Date(order.updated_at).toLocaleString("ar")}\\n`;
   if (order.assigned_booster && (isClientOwner || isAssignedBooster)) {

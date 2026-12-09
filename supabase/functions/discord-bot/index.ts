@@ -123,15 +123,25 @@ async function syncDiscordCommands(): Promise<void> {
   const guildCurrent = await guildCurrentResponse.json() as Record<string, unknown>[];
   const guildCommands = dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition));
   let guildChanged = guildCommands.length !== guildCurrent.length;
-  const auditCommand: DiscordCommand = {
-    type: 1,
-    name: "audit",
-    description: "مراجعة القنوات والفئات والرتب دون حذف",
-    default_member_permissions: "32",
-  };
-  if (!guildCommands.some((item) => item.name === "audit" && (item.type ?? 1) === 1)) {
-    guildCommands.push(auditCommand);
-    guildChanged = true;
+  const guildRequired: DiscordCommand[] = [
+    {
+      type: 1,
+      name: "audit",
+      description: "مراجعة القنوات والفئات والرتب دون حذف",
+      default_member_permissions: "32",
+    },
+    {
+      type: 1,
+      name: "health",
+      description: "فحص اتصال البوت وصلاحياته وأوامره",
+      default_member_permissions: "32",
+    },
+  ];
+  for (const command of guildRequired) {
+    if (!guildCommands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
+      guildCommands.push(command);
+      guildChanged = true;
+    }
   }
   if (guildChanged) {
     const guildResponse = await fetch(guildEndpoint, { method: "PUT", headers, body: JSON.stringify(guildCommands) });

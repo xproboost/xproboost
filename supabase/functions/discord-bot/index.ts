@@ -564,7 +564,8 @@ async function normalizeLegacyServerNames(guildId: string, roles: any[], channel
     role.name = nextName;
   }
   const channelRenames: Record<string, string> = {
-    "announcements": "announcements-الإعلانات", "rules": "rules-القوانين",
+    "announcements": "announcements-الإعلانات", "announcements-public": "announcements-الإعلانات",
+    "rules": "rules-القوانين", "rules-public": "rules-القوانين",
     "catalog": "catalog-الكتالوج", "general": "general-العام", "support": "support-الدعم",
     "welcome": "welcome-الترحيب", "introductions": "introductions-التعارف",
     "community-chat": "community-chat-دردشة-المجتمع", "media": "media-الوسائط",

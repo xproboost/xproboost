@@ -12,3 +12,4 @@ verify_jwt = false
 
 [functions.ai-engine]
 verify_jwt = false
+# CI trigger: validate Supabase migrations against an isolated local database.

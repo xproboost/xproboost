@@ -3,6 +3,7 @@ name: Telegram and Discord Edge Function Checks
 on:
   push:
     branches:
+      - main
       - security/telegram-mainline-hardening
     paths:
       - "supabase/functions/telegram-bot/**"

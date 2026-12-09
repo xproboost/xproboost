@@ -52,6 +52,10 @@ Deno.test("Discord catalog and service selectors have safe paginated navigation"
     'range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1)',
     'customId.startsWith("xpb_catalog_page:")',
     'customId.startsWith("xpb_game_services_page:")',
+    'customId.startsWith("xpb_catalog_refresh:")',
+    'customId.startsWith("xpb_game_services_refresh:")',
+    '"xpb_catalog_refresh:" + page',
+    '"xpb_game_services_refresh:" + gameId + ":" + page',
     'return getCatalogMessage(locale, page)',
     'return getGameMessage(gameId, locale, page)',
   ]) {

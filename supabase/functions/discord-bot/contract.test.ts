@@ -283,3 +283,23 @@ Deno.test("staged Discord bot exposes the support slash command and keeps its ma
     throw new Error("Staged Discord command manifest is missing /support");
   }
 });
+
+
+Deno.test("Discord support tickets grant access to both existing staff roles", () => {
+  const start = source.indexOf("async function runCreateSupportTicket");
+  const end = source.indexOf("\\nasync function getTicketAccess", start);
+  if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes("const supportRoles = roles.filter")) {
+    throw new Error("Ticket creation must collect every matching support role");
+  }
+  for (const roleName of ["Xpro Support | الدعم", "Xpro Staff | الإدارة"]) {
+    if (!handler.includes(roleName)) throw new Error("Missing ticket access role: " + roleName);
+  }
+  if (!handler.includes("...supportRoles.map((role: any) => ({")) {
+    throw new Error("Every matching staff role must receive a channel overwrite");
+  }
+  if (!handler.includes("String(role.permissions ?? \"0\") === \"0\"")) {
+    throw new Error("Ticket access must not silently grant permissions to privileged roles");
+  }
+});

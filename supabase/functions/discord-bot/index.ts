@@ -271,22 +271,43 @@ async function ensureRole(guildId: string, roles: any[], baseName: string, color
   roles.push(created);
   return { id: String(created.id), name, created: true };
 }
+function hasPermissionBit(value: unknown, bit: string): boolean {
+  try { return (BigInt(String(value ?? "0")) & BigInt(bit)) !== 0n; } catch { return false; }
+}
 function everyoneCannotView(channel: any, guildId: string): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
-  return overwrites.some((item: any) => {
-    if (String(item.id) !== guildId) return false;
-    try { return (BigInt(String(item.deny ?? "0")) & BigInt(VIEW_CHANNEL)) !== 0n; } catch { return false; }
-  });
+  return overwrites.some((item: any) => String(item.id) === guildId && hasPermissionBit(item.deny, VIEW_CHANNEL));
+}
+function roleCanView(channel: any, roleId: string): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  return overwrites.some((item: any) => String(item.id) === roleId && hasPermissionBit(item.allow, VIEW_CHANNEL));
+}
+function staffCategoryIsSafe(channel: any, guildId: string, staffRoleId: string): boolean {
+  return everyoneCannotView(channel, guildId) && roleCanView(channel, staffRoleId);
 }
 async function ensureChannel(guildId: string, channels: any[], spec: {
-  name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[];
+  name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[]; privateForRoleId?: string;
 }): Promise<boolean> {
-  const existing = channels.some((channel) =>
+  const existing = channels.find((channel) =>
     channel.name === spec.name && channel.type === spec.type &&
     String(channel.parent_id ?? "") === String(spec.parent_id ?? "")
   );
-  if (existing) return false;
-  const created = await discordApi("/guilds/" + guildId + "/channels", "POST", spec as unknown as Record<string, unknown>);
+  if (existing) {
+    const inheritsPrivateCategory = !Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0;
+    const explicitlyPrivate = everyoneCannotView(existing, guildId) && Boolean(spec.privateForRoleId) && roleCanView(existing, String(spec.privateForRoleId));
+    if (!spec.privateForRoleId || inheritsPrivateCategory || explicitlyPrivate) return false;
+  }
+  const { privateForRoleId: _privateForRoleId, ...payload } = spec;
+  if (existing) {
+    let suffix = 1;
+    let safeName = spec.name + "-private";
+    while (channels.some((channel) => channel.name === safeName && channel.type === spec.type && String(channel.parent_id ?? "") === String(spec.parent_id ?? ""))) {
+      suffix += 1;
+      safeName = spec.name + "-private-" + suffix;
+    }
+    payload.name = safeName;
+  }
+  const created = await discordApi("/guilds/" + guildId + "/channels", "POST", payload as unknown as Record<string, unknown>);
   channels.push(created);
   return true;
 }
@@ -319,7 +340,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
     created.push("فئة " + name);
   } else existing.push("فئة " + publicCategory.name);
 
-  let staffCategory = channels.find((channel: any) => channel.name === "Staff Area" && channel.type === 4 && everyoneCannotView(channel, guildId));
+  let staffCategory = channels.find((channel: any) => channel.type === 4 && staffCategoryIsSafe(channel, guildId, staff.id));
   if (!staffCategory) {
     let name = channels.some((channel: any) => channel.name === "Staff Area" && channel.type === 4)
       ? "Staff Area - Private" : "Staff Area";
@@ -357,6 +378,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   for (const name of ["staff-chat", "staff-updates"]) {
     const wasCreated = await ensureChannel(guildId, channels, {
       name, type: 0, parent_id: String(staffCategory.id),
+      privateForRoleId: staff.id,
       permission_overwrites: [
         { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
         { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },

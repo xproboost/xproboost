@@ -2625,27 +2625,10 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
-  // Custom withdraw amount
+  // Custom withdrawal input is disabled until wallet-ledger safety is revalidated.
   if (state.step === "withdraw_custom_amount") {
-    const amount = parseFloat(text.trim());
-    if (isNaN(amount) || amount <= 0) {
-      await send(chatId, "❌ يرجى إرسال مبلغ صحيح:");
-      return;
-    }
     await clearPersistedState(chatId);
-    const { walletId, botUserId: buid } = state;
-    const { data: wallet } = await supabase.from("wallets").select("balance").eq("id", walletId).single();
-    if (!wallet || wallet.balance < amount) return send(chatId, "❌ رصيد غير كافٍ.");
-
-    await send(chatId,
-      `📤 <b>طريقة الدفع</b>\n\n💵 المبلغ: <b>$${amount}</b>\n\nاختر طريقة الاستلام:`,
-      { inline_keyboard: [
-        [inlineBtn("💳 فودافون كاش", `withdraw_method_${walletId}_${amount}_vodafone`)],
-        [inlineBtn("📱 انستاباي", `withdraw_method_${walletId}_${amount}_instapay`)],
-        [inlineBtn("🏦 تحويل بنكي", `withdraw_method_${walletId}_${amount}_bank`)],
-        [inlineBtn("₿ USDT (TRC20)", `withdraw_method_${walletId}_${amount}_usdt`)],
-      ]}
-    );
+    await send(chatId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز أي مبلغ.", backBtn("menu_wallet"));
     return;
   }
 
@@ -3675,19 +3658,8 @@ Deno.serve(async (req) => {
       // ── Wallet ──
       else if (data === "menu_wallet") { await showWallet(chatId, msgId, cbUser.id); }
       else if (data === "menu_client_wallet") { await showClientWallet(chatId, msgId, cbUser.id); }
-      else if (data.startsWith("wallet_withdraw_")) { await startWithdraw(chatId, msgId, data.replace("wallet_withdraw_", ""), cbUser.id); }
-      else if (data.startsWith("withdraw_amt_")) {
-        const parts = data.replace("withdraw_amt_", "").split("_");
-        await selectWithdrawAmount(chatId, msgId, parts[0], parseFloat(parts[1]), cbUser.id);
-      }
-      else if (data.startsWith("withdraw_method_")) {
-        const parts = data.replace("withdraw_method_", "").split("_");
-        await selectWithdrawMethod(chatId, msgId, parts[0], parseFloat(parts[1]), parts[2], cbUser.id);
-      }
-      else if (data.startsWith("withdraw_custom_")) {
-        userStates[chatId] = { step: "withdraw_custom_amount", walletId: data.replace("withdraw_custom_", ""), botUserId: cbUser.id };
-        await saveState(chatId);
-        await editMsg(chatId, msgId, `✏️ أرسل المبلغ المراد سحبه:`);
+      else if (data.startsWith("wallet_withdraw_") || data.startsWith("withdraw_amt_") || data.startsWith("withdraw_method_") || data.startsWith("withdraw_custom_")) {
+        await editMsg(chatId, msgId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز مبلغ.", backBtn("menu_wallet"));
       }
       else if (data.startsWith("wallet_history_")) { await showWithdrawHistory(chatId, msgId, data.replace("wallet_history_", "")); }
 
@@ -3835,8 +3807,9 @@ Deno.serve(async (req) => {
       else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
       else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
       else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
-      else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true); }
-      else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
+      else if (data.startsWith("adm_wd_approve_") || data.startsWith("adm_wd_reject_")) {
+        await editMsg(chatId, msgId, "⚠️ معالجة السحب متوقفة مؤقتًا. لم يتم تغيير حالة الطلب أو رصيد المحفظة.", backBtn("adm_withdrawals"));
+      }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
       if (userStates[chatId]) await saveState(chatId);

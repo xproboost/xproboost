@@ -641,10 +641,12 @@ function calcPrice(service: any, qty: number, mods: any[], discountPct = 0) {
 
 async function getDiscountForQuantity(qty: number): Promise<{ name: string; discount_percentage: number }> {
   const { data } = await supabase.from("discount_tiers")
-    .select("name, discount_percentage, min_quantity, max_quantity")
+    .select("name, discount_percentage, min_quantity, max_quantity, sort_order, created_at")
     .eq("is_active", true)
     .lte("min_quantity", qty)
     .order("min_quantity", { ascending: false })
+    .order("sort_order", { ascending: false })
+    .order("created_at", { ascending: false })
     .limit(10);
   if (!data?.length) return { name: "", discount_percentage: 0 };
   // Find the tier where qty is within range

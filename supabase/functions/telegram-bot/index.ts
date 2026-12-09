@@ -2068,11 +2068,20 @@ async function adminAssignBooster(chatId: number, msgId: number, orderId: string
     return editMsg(chatId, msgId, "❌ لا يوجد معزز موثق ومؤهل لهذه اللعبة حاليًا.", backBtn(`adm_order_${orderId}`));
   }
 
+  const { data: boosterRoles } = await supabase.from("user_roles")
+    .select("user_id")
+    .eq("role", "booster");
+  const eligibleUserIds = (boosterRoles || []).map((row) => row.user_id);
+  if (!eligibleUserIds.length) {
+    return editMsg(chatId, msgId, "❌ لا يوجد معزز حاصل على صلاحية Booster ومكتمل التوثيق لهذه اللعبة.", backBtn(`adm_order_${orderId}`));
+  }
+
   const { data: boosters } = await supabase.from("bot_users")
     .select("id, first_name, username")
     .eq("user_type", "booster")
     .eq("is_blocked", false)
     .in("id", verifiedIds)
+    .in("linked_auth_user_id", eligibleUserIds)
     .limit(10);
 
   if (!boosters?.length) {

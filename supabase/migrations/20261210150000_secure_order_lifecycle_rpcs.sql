@@ -411,7 +411,7 @@ BEGIN
 
   IF _storage_path IS NULL
      OR length(_storage_path) > 500
-     OR left(_storage_path, length(_order_id::text) + 1) <> _order_id::text || '/'
+     OR left(_storage_path, length(_order_id::text) + 1) <> (_order_id::text || '/')
      OR position('..' in _storage_path) > 0 THEN
     RAISE EXCEPTION 'invalid_payment_proof_path';
   END IF;

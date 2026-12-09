@@ -187,7 +187,6 @@ function helpMenu(locale: "ar" | "en" = "ar") {
     allowed_mentions: { parse: [] },
   };
 }
-async function getPreferencesMessage
 async function getPreferencesMessage(interaction: any) {
   const guildId = String(interaction.guild_id ?? "");
   const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
@@ -262,7 +261,6 @@ async function getCatalogMessage(locale: "ar" | "en" = "ar") {
     allowed_mentions: { parse: [] },
   };
 }
-async function getGameMessage
 async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar") {
   const en = locale === "en";
   const supabase = await getSupabase();
@@ -296,7 +294,6 @@ async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar") {
   if (imageUrl) gameEmbed.image = { url: imageUrl };
   return { embeds: [gameEmbed], components, allowed_mentions: { parse: [] } };
 }
-async function getServiceMessage
 async function getServiceMessage(serviceId: string, locale: "ar" | "en" = "ar") {
   const en = locale === "en";
   const supabase = await getSupabase();
@@ -1156,11 +1153,11 @@ Deno.serve(async (request: Request) => {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
       if (customId === "xpb_preferences") return componentResponse(interaction, await getPreferencesMessage(interaction));
-      if (customId === "xpb_home") return componentResponse(interaction, mainMenu());
-      if (customId === "xpb_help") return componentResponse(interaction, helpMenu());
-      if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage());
-      if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue));
-      if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue));
+      if (customId === "xpb_home") return componentResponse(interaction, mainMenu(await getMemberLocale(interaction)));
+      if (customId === "xpb_help") return componentResponse(interaction, helpMenu(await getMemberLocale(interaction)));
+      if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction)));
+      if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue, await getMemberLocale(interaction)));
+      if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue, await getMemberLocale(interaction)));
       if (customId === "xpb_ticket") {
         if (!interaction.guild_id) return interactionMessage({ content: "افتح تذكرة الدعم من داخل سيرفر Xpro BOOST." });
         EdgeRuntime.waitUntil(runCreateSupportTicket(interaction));
@@ -1282,10 +1279,10 @@ Deno.serve(async (request: Request) => {
 
     if (interaction.type !== 2 || !interaction.data?.name) return interactionMessage({ content: "نوع التفاعل غير مدعوم." });
     switch (interaction.data.name) {
-      case "menu": return interactionMessage(mainMenu());
+      case "menu": return interactionMessage(mainMenu(await getMemberLocale(interaction)));
       case "preferences": return interactionMessage(await getPreferencesMessage(interaction));
-      case "help": return interactionMessage(helpMenu());
-      case "catalog": return interactionMessage(await getCatalogMessage());
+      case "help": return interactionMessage(helpMenu(await getMemberLocale(interaction)));
+      case "catalog": return interactionMessage(await getCatalogMessage(await getMemberLocale(interaction)));
       case "setup":
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });

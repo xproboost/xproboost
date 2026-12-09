@@ -15,6 +15,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/xpro-bot-expansion-roadmap
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"

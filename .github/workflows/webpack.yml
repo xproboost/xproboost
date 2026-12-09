@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "main", "security/telegram-wallet-safety-on-atomic-wallet" ]
   pull_request:
-    branches: [ "main", "security/atomic-wallet-withdrawal-rpcs" ]
+    branches: [ "main", "security/atomic-wallet-withdrawal-rpcs", "feat/xpro-bot-expansion-roadmap" ]
 
 jobs:
   build:

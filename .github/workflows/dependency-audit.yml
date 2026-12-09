@@ -2,7 +2,7 @@ name: Dependency Security Audit
 
 on:
   pull_request:
-    branches: [main, security/atomic-wallet-withdrawal-rpcs]
+    branches: [main, security/atomic-wallet-withdrawal-rpcs, feat/xpro-bot-expansion-roadmap]
   push:
     branches: [main, security/telegram-wallet-safety-on-atomic-wallet]
   schedule:

@@ -206,7 +206,7 @@ Deno.test("Telegram support and admin messages escape untrusted HTML content", (
   if (!support.includes("escapeTelegramHtml(text.trim().slice(0, 2000))")) {
     throw new Error("Customer support text must be escaped and length-bounded");
   }
-  if (!support.includes("escapeTelegramHtml(bu?.username")) {
+  if (!support.includes("escapeTelegramHtml(bu.username")) {
     throw new Error("Customer identity shown to admin must be escaped");
   }
   const adminStart = source.indexOf("async function adminSendMsg(");
@@ -230,5 +230,31 @@ Deno.test("Telegram admin broadcasts escape HTML, cap message size, and count on
     'if (usersError) throw usersError',
   ]) {
     if (!handler.includes(marker)) throw new Error("Admin broadcast hardening missing: " + marker);
+  }
+});
+
+
+Deno.test("Telegram customer support messages verify the stored Telegram account identity", () => {
+  const start = source.indexOf("async function sendChatToAdmin");
+  const end = source.indexOf("\\n// ─── Legacy Package Order", start);
+  if (start < 0 || end < 0) throw new Error("Support message handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes('String(bu.telegram_id ?? "") !== String(chatId)')) {
+    throw new Error("Support messages must verify that the stored Telegram ID matches the sender chat");
+  }
+  if (!handler.includes('maybeSingle()')) throw new Error("Support sender lookup must fail closed for missing or duplicate identities");
+});
+
+Deno.test("Telegram broadcast completion updates only its own broadcast record", () => {
+  const start = source.indexOf("async function adminSendBroadcast");
+  const end = source.indexOf("\\n// ─── Admin: Withdrawals", start);
+  if (start < 0 || end < 0) throw new Error("Admin broadcast handler not found");
+  const handler = source.slice(start, end);
+  if (!handler.includes('.select("id").single()')) throw new Error("Broadcast creation must capture its unique row ID");
+  if (!handler.includes('.eq("id", broadcast.id).eq("status", "sending")')) {
+    throw new Error("Broadcast completion must update only the originating broadcast row");
+  }
+  if (!handler.includes("if (broadcastUpdateError) throw broadcastUpdateError")) {
+    throw new Error("Broadcast update failures must not be silently ignored");
   }
 });

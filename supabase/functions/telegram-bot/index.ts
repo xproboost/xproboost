@@ -955,6 +955,9 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
       backBtn("menu_main")
     );
   }
+  if (atomicResult.final_price !== undefined && atomicResult.final_price !== null) {
+    price = { ...price, final: Number(atomicResult.final_price) };
+  }
   const order = { id: atomicResult.order_id };
 
   // Keep a completion marker so replayed Telegram callbacks cannot create a

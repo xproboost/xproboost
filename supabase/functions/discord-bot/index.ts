@@ -330,7 +330,6 @@ async function getServiceMessage(serviceId: string, locale: "ar" | "en" = "ar") 
     allowed_mentions: { parse: [] },
   };
 }
-async function discordApi
 async function discordApi(path: string, method = "GET", body?: Record<string, unknown>): Promise<any> {
   const token = Deno.env.get("DISCORD_BOT_TOKEN");
   if (!token) throw new Error("Discord bot token is not configured");

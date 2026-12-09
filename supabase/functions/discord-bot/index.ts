@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const EPHEMERAL = 64;
+const SITE_URL = "https://xproboost.vercel.app";
 
 function fromHex(value: string): Uint8Array | null {
   if (!/^[0-9a-f]+$/i.test(value) || value.length % 2 !== 0) return null;
@@ -32,72 +33,94 @@ async function verifyDiscordRequest(request: Request, rawBody: string): Promise<
     const key = await crypto.subtle.importKey("raw", toArrayBuffer(keyBytes), { name: "Ed25519" }, false, ["verify"]);
     const message = new TextEncoder().encode(timestamp + rawBody);
     return await crypto.subtle.verify({ name: "Ed25519" }, key, toArrayBuffer(signatureBytes), toArrayBuffer(message));
-  } catch (error) {
-    console.error("Discord signature verification failed:", error);
+  } catch {
+    console.warn("Discord request signature verification failed.");
     return false;
   }
 }
 
 type DiscordCommand = {
-  type?: number; name: string; description?: string;
+  type?: number;
+  name: string;
+  description?: string;
   name_localizations?: Record<string, string> | null;
   description_localizations?: Record<string, string> | null;
-  options?: unknown[]; default_member_permissions?: string | null;
-  dm_permission?: boolean; contexts?: number[]; integration_types?: number[]; nsfw?: boolean;
+  options?: unknown[];
+  default_member_permissions?: string | null;
+  dm_permission?: boolean;
+  contexts?: number[];
+  integration_types?: number[];
+  nsfw?: boolean;
 };
 function toCommandDefinition(command: Record<string, unknown>): DiscordCommand {
-  const allowed = ["type", "name", "description", "name_localizations", "description_localizations", "options", "default_member_permissions", "dm_permission", "contexts", "integration_types", "nsfw"];
+  const allowed = [
+    "type", "name", "description", "name_localizations", "description_localizations",
+    "options", "default_member_permissions", "dm_permission", "contexts", "integration_types", "nsfw",
+  ];
   const definition: Record<string, unknown> = {};
   for (const key of allowed) if (key in command) definition[key] = command[key];
   return definition as DiscordCommand;
 }
 
-// Add our menu command without removing any commands already configured in the application.
+// Preserve all existing global commands when adding Xpro BOOST commands.
 async function syncDiscordCommands(): Promise<void> {
   const applicationId = Deno.env.get("DISCORD_APPLICATION_ID") ?? "";
   const botToken = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
   if (!applicationId || !botToken) {
-    console.warn("Discord command registration skipped: application ID or bot token is missing.");
+    console.warn("Discord command registration skipped: required application configuration is missing.");
     return;
   }
-  const endpoint = `https://discord.com/api/v10/applications/${applicationId}/commands`;
-  const headers = { Authorization: `Bot ${botToken}`, "Content-Type": "application/json" };
+  const endpoint = "https://discord.com/api/v10/applications/" + applicationId + "/commands";
+  const headers = { Authorization: "Bot " + botToken, "Content-Type": "application/json" };
   const currentResponse = await fetch(endpoint, { headers });
-  if (!currentResponse.ok) throw new Error(`Discord command list failed (${currentResponse.status})`);
+  if (!currentResponse.ok) throw new Error("Discord command list failed (" + currentResponse.status + ")");
   const current = await currentResponse.json() as Record<string, unknown>[];
   const commands = current.map(toCommandDefinition);
   const required: DiscordCommand[] = [
     { type: 1, name: "help", description: "عرض المساعدة والدعم" },
-    { type: 1, name: "catalog", description: "عرض الألعاب والخدمات والأسعار" },
+    { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
     { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
   ];
   let changed = false;
   for (const command of required) {
     if (!commands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
-      commands.push(command); changed = true;
+      commands.push(command);
+      changed = true;
     }
   }
   if (!changed) return;
   const response = await fetch(endpoint, { method: "PUT", headers, body: JSON.stringify(commands) });
-  if (!response.ok) throw new Error(`Discord command registration failed (${response.status}): ${(await response.text()).slice(0, 300)}`);
-  console.info("Discord interactive commands registered; existing commands preserved.");
+  if (!response.ok) throw new Error("Discord command registration failed (" + response.status + ")");
+  console.info("Discord interactive commands registered; existing global commands preserved.");
 }
-void syncDiscordCommands().catch((error) => console.error("Discord command sync failed:", error));
+void syncDiscordCommands().catch(() => console.error("Discord command synchronization failed."));
 
-type Button = { type: 2; style: number; label: string; custom_id?: string; url?: string; emoji?: { name: string } };
-type ActionRow = { type: 1; components: Button[] };
-const button = (label: string, custom_id: string, style = 2, emoji?: string): Button => ({
-  type: 2, style, label, custom_id, ...(emoji ? { emoji: { name: emoji } } : {}),
+type Button = { type: 2; style: number; label: string; custom_id?: string; url?: string };
+type SelectOption = { label: string; value: string; description?: string };
+type SelectMenu = { type: 3; custom_id: string; placeholder: string; min_values: number; max_values: number; options: SelectOption[] };
+type Component = Button | SelectMenu;
+type ActionRow = { type: 1; components: Component[] };
+
+const button = (label: string, customId: string, style = 2): Button => ({
+  type: 2, style, label, custom_id: customId,
 });
 const linkButton = (label: string, url: string): Button => ({ type: 2, style: 5, label, url });
-const row = (...components: Button[]): ActionRow => ({ type: 1, components });
-const SITE_URL = "https://xproboost.lovable.app";
+const selectMenu = (customId: string, placeholder: string, options: SelectOption[]): SelectMenu => ({
+  type: 3, custom_id: customId, placeholder, min_values: 1, max_values: 1, options: options.slice(0, 25),
+});
+const row = (...components: Component[]): ActionRow => ({ type: 1, components });
+const cleanText = (value: unknown, max = 90): string =>
+  String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, max) || "—";
+const usd = (value: unknown): string => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? "$" + amount.toFixed(2) + " USD" : "السعر عند الطلب";
+};
 
 function mainMenu() {
   return {
-    content: "🎮 **مرحباً بك في Xpro BOOST**\nمن هنا تقدر تتصفح الخدمات وتوصل للمساعدة بسرعة. اختار اللي تحتاجه:",
+    content: "🎮 **مرحباً بك في Xpro BOOST**\nمن هنا تقدر تتصفح الألعاب والخدمات وتوصل للمساعدة بسرعة. اختار القسم:",
     components: [
-      row(button("🎮 الكتالوج والأسعار", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
+      row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
       row(linkButton("🌐 فتح الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
@@ -105,7 +128,7 @@ function mainMenu() {
 }
 function helpMenu() {
   return {
-    content: "🛟 **مركز المساعدة — Xpro BOOST**\n\n• استخدم **الكتالوج والأسعار** لمراجعة الألعاب والخدمات النشطة.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول إلى حسابك.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nلو واجهتك مشكلة، تواصل من خلال قنوات الدعم الرسمية بالموقع.",
+    content: "🛟 **مركز المساعدة — Xpro BOOST**\n\n• تصفح الألعاب والخدمات من الكتالوج التفاعلي.\n• الأسعار الأساسية معروضة بالدولار كما هي مسجلة في النظام.\n• لإتمام الطلب أو متابعة طلب قائم، افتح الموقع وسجّل الدخول إلى حسابك.\n• لا ترسل كلمة المرور أو رموز التحقق لأي شخص.\n\nللمساعدة في طلب قائم، استخدم قنوات الدعم الرسمية بالموقع.",
     components: [
       row(button("🎮 عرض الكتالوج", "xpb_catalog", 1), button("🏠 القائمة الرئيسية", "xpb_home")),
       row(linkButton("🌐 الموقع والدعم", SITE_URL)),
@@ -113,39 +136,115 @@ function helpMenu() {
     allowed_mentions: { parse: [] },
   };
 }
-async function getCatalogMessage() {
+
+async function getSupabase() {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!url || !anonKey) throw new Error("Supabase public configuration is missing");
-  const supabase = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const [{ data: games, error: gamesError }, { data: services, error: servicesError }] = await Promise.all([
-    supabase.from("games").select("name").eq("is_active", true).order("name").limit(20),
-    supabase.from("services").select("name, base_price, pricing_type, games(name)").eq("is_active", true).order("sort_order").limit(20),
-  ]);
-  if (gamesError) throw gamesError;
-  if (servicesError) throw servicesError;
-  const gameLines = (games ?? []).map((item: any) => `• ${String(item.name).slice(0, 70)}`);
-  const serviceLines = (services ?? []).map((item: any) => {
-    const price = Number(item.base_price);
-    const priceText = Number.isFinite(price) ? `${price.toFixed(2)} USD` : "السعر عند الطلب";
-    return `• ${String(item.games?.name ?? "خدمة").slice(0, 45)} — ${String(item.name).slice(0, 65)}: **${priceText}**`;
-  });
-  let content = "🛍️ **كتالوج Xpro BOOST**\n\n**الألعاب النشطة**\n" +
-    (gameLines.length ? gameLines.join("\n") : "لا توجد ألعاب نشطة حالياً.") +
-    "\n\n**الخدمات والأسعار**\n" +
-    (serviceLines.length ? serviceLines.join("\n") : "لا توجد خدمات نشطة حالياً.");
-  if (content.length > 1850) content = content.slice(0, 1840) + "\n…\nللتفاصيل الكاملة افتح الموقع.";
+  return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function getCatalogMessage() {
+  const supabase = await getSupabase();
+  const { data: games, error } = await supabase
+    .from("games")
+    .select("id, name, description")
+    .eq("is_active", true)
+    .order("name")
+    .limit(25);
+  if (error) throw error;
+
+  const options = (games ?? []).map((game: any) => ({
+    label: cleanText(game.name, 100),
+    value: String(game.id),
+    description: cleanText(game.description || "عرض الخدمات المتاحة لهذه اللعبة", 100),
+  }));
+  const components: ActionRow[] = [];
+  if (options.length) components.push(row(selectMenu("xpb_game_select", "اختر لعبة لعرض خدماتها", options)));
+  components.push(row(button("❓ المساعدة", "xpb_help"), button("🏠 الرئيسية", "xpb_home")));
   return {
-    content,
+    content: options.length
+      ? "🛍️ **كتالوج Xpro BOOST**\nاختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل."
+      : "🛍️ **كتالوج Xpro BOOST**\nلا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً.",
+    components,
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function getGameMessage(gameId: string) {
+  const supabase = await getSupabase();
+  const [{ data: game, error: gameError }, { data: services, error: servicesError }] = await Promise.all([
+    supabase.from("games").select("id, name, description").eq("id", gameId).eq("is_active", true).maybeSingle(),
+    supabase.from("services")
+      .select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label")
+      .eq("game_id", gameId).eq("is_active", true).order("sort_order").limit(25),
+  ]);
+  if (gameError) throw gameError;
+  if (servicesError) throw servicesError;
+  if (!game) return {
+    content: "اللعبة غير متاحة حالياً أو تم إيقافها.",
+    components: [row(button("↩️ رجوع للكتالوج", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+    allowed_mentions: { parse: [] },
+  };
+
+  const options = (services ?? []).map((service: any) => ({
+    label: cleanText(service.name, 100),
+    value: String(service.id),
+    description: cleanText(usd(service.base_price) + " • " + (service.pricing_type === "fixed" ? "سعر ثابت" : service.unit_label || "حسب الكمية"), 100),
+  }));
+  const components: ActionRow[] = [];
+  if (options.length) components.push(row(selectMenu("xpb_service_select", "اختر الخدمة لعرض التفاصيل", options)));
+  components.push(row(button("↩️ كل الألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")));
+  return {
+    content: "🎮 **" + cleanText(game.name, 100) + "**\n" +
+      (game.description ? cleanText(game.description, 700) + "\n\n" : "\n") +
+      (options.length ? "**الخدمات المتاحة:** اختر خدمة من القائمة لعرض تفاصيلها." : "لا توجد خدمات نشطة لهذه اللعبة حالياً."),
+    components,
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function getServiceMessage(serviceId: string) {
+  const supabase = await getSupabase();
+  const { data: service, error } = await supabase
+    .from("services")
+    .select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label, games(name)")
+    .eq("id", serviceId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) throw error;
+  if (!service) return {
+    content: "الخدمة غير متاحة حالياً أو تم إيقافها.",
+    components: [row(button("↩️ رجوع للكتالوج", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],
+    allowed_mentions: { parse: [] },
+  };
+
+  const pricingType = service.pricing_type === "fixed"
+    ? "سعر ثابت"
+    : service.pricing_type === "perUnit"
+      ? "السعر لكل " + cleanText(service.unit_label, 40)
+      : "سعر حسب النطاق";
+  const rangeText = service.pricing_type === "range" && service.min_price != null && service.max_price != null
+    ? "\nالنطاق: " + usd(service.min_price) + " إلى " + usd(service.max_price)
+    : "";
+  const content = "📦 **" + cleanText(service.name, 100) + "**\n" +
+    (service.games?.name ? "اللعبة: " + cleanText(service.games.name, 80) + "\n" : "") +
+    (service.description ? cleanText(service.description, 700) + "\n" : "") +
+    "\n**السعر الأساسي:** " + usd(service.base_price) +
+    "\n**نظام التسعير:** " + pricingType + rangeText +
+    "\n\nلإتمام الطلب، افتح الموقع وسجّل الدخول إلى حسابك.";
+  return {
+    content: content.slice(0, 1850),
     components: [
-      row(button("🔄 تحديث الكتالوج", "xpb_catalog", 1), button("🏠 القائمة الرئيسية", "xpb_home")),
-      row(button("❓ المساعدة", "xpb_help"), linkButton("🛒 الطلب من الموقع", SITE_URL)),
+      row(button("↩️ العودة للألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")),
+      row(linkButton("🛒 اطلب من الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
   };
 }
-function interactionMessage(payload: Record<string, unknown>, ephemeral = true) {
-  return json({ type: 4, data: { ...payload, ...(ephemeral ? { flags: EPHEMERAL } : {}) } });
+
+function interactionMessage(payload: Record<string, unknown>) {
+  return json({ type: 4, data: { ...payload, flags: EPHEMERAL } });
 }
 function updateMessage(payload: Record<string, unknown>) {
   return json({ type: 7, data: payload });
@@ -153,24 +252,33 @@ function updateMessage(payload: Record<string, unknown>) {
 
 Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return json({ error: "Content-Type must be application/json" }, 415);
+  }
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (declaredLength > 64 * 1024) return json({ error: "Payload too large" }, 413);
   const rawBody = await request.text();
   if (new TextEncoder().encode(rawBody).byteLength > 64 * 1024) return json({ error: "Payload too large" }, 413);
   if (!(await verifyDiscordRequest(request, rawBody))) return json({ error: "Invalid request signature" }, 401);
-  let interaction: any;
-  try { interaction = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON" }, 400); }
 
-  if (interaction.type === 1) return json({ type: 1 }); // Discord endpoint verification
+  let interaction: any;
   try {
-    // Button interactions
+    interaction = JSON.parse(rawBody);
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+  if (interaction.type === 1) return json({ type: 1 });
+
+  try {
     if (interaction.type === 3) {
       const customId = String(interaction.data?.custom_id ?? "");
+      const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
       if (customId === "xpb_home") return updateMessage(mainMenu());
       if (customId === "xpb_help") return updateMessage(helpMenu());
       if (customId === "xpb_catalog") return updateMessage(await getCatalogMessage());
-      return interactionMessage({ content: "الزر غير معروف أو انتهت صلاحيته. افتح القائمة من /menu.", allowed_mentions: { parse: [] } });
+      if (customId === "xpb_game_select" && selectedValue) return updateMessage(await getGameMessage(selectedValue));
+      if (customId === "xpb_service_select" && selectedValue) return updateMessage(await getServiceMessage(selectedValue));
+      return interactionMessage({ content: "الاختيار غير معروف أو انتهت صلاحيته. افتح القائمة من /menu.", allowed_mentions: { parse: [] } });
     }
 
     if (interaction.type !== 2 || !interaction.data?.name) {
@@ -183,7 +291,7 @@ Deno.serve(async (request: Request) => {
       default: return interactionMessage({ content: "الأمر غير معروف. استخدم /menu لفتح القائمة." });
     }
   } catch (error) {
-    console.error("Discord interaction failed:", error);
+    console.error("Discord interaction failed:", error instanceof Error ? error.name : "unknown error");
     if (interaction.type === 3) return updateMessage({
       content: "⚠️ تعذر تحميل هذا القسم حالياً. حاول مرة أخرى بعد قليل.",
       components: [row(button("🔄 إعادة المحاولة", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home"))],

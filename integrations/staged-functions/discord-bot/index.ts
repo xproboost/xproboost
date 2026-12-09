@@ -465,6 +465,145 @@ async function runPublishMenu(interaction: any) {
   }
 }
 
+function adminMenu() {
+  return {
+    embeds: [visualCard("🛡️ XPRO BOOST • ADMIN CONTROL", "لوحة تحكم السيرفر. كل إجراء حساس متاح للمشرفين فقط، وتظل التغييرات الحالية محفوظة ما لم تختَر إجراءً جديداً.", 0x202a44, [
+      { name: "📊 المراقبة", value: "ملخص السيرفر والقنوات والرتب والتذاكر.", inline: true },
+      { name: "🧰 الإعداد", value: "إضافة الهيكل الأساسي دون حذف الموجود.", inline: true },
+      { name: "🔐 التحكم", value: "قفل وفتح الكتابة في القناة الحالية.", inline: true },
+    ])],
+    components: [
+      row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
+      row(button("🔒 قفل القناة", "xpb_admin_lock", 4), button("🔓 فتح القناة", "xpb_admin_unlock", 3)),
+      row(button("📌 نشر لوحة البوت", "xpb_admin_publish", 1), button("🏠 الرئيسية", "xpb_home")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function hasPermission(interaction: any, bit: bigint): boolean {
+  const raw = interaction.member?.permissions;
+  if (typeof raw !== "string" || !/^\\d+$/.test(raw)) return false;
+  try {
+    const permissions = BigInt(raw);
+    return (permissions & 8n) === 8n || (permissions & bit) === bit;
+  } catch { return false; }
+}
+async function runAdminOverview(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const [guild, channels, roles] = await Promise.all([
+      discordApi("/guilds/" + guildId + "?with_counts=true"),
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+    ]);
+    const tickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API.", 0x2980b9, [
+        { name: "👥 الأعضاء التقريبي", value: String(guild.approximate_member_count ?? "غير متاح"), inline: true },
+        { name: "💬 القنوات", value: String(channels.length), inline: true },
+        { name: "🎭 الرتب", value: String(Math.max(0, roles.length - 1)), inline: true },
+        { name: "🎫 التذاكر المفتوحة", value: String(tickets), inline: true },
+        { name: "🛡️ السيرفر", value: cleanText(guild.name, 100), inline: true },
+      ])],
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ لم أستطع قراءة إحصائيات السيرفر. تحقق من صلاحية View Channels للبوت.",
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runChannelPermissionAction(interaction: any, lock: boolean) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const channelId = String(interaction.channel_id ?? "");
+    if (!guildId || !channelId) throw new Error("Guild/channel context missing");
+    const channel = await discordApi("/channels/" + channelId);
+    const current = (Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [])
+      .find((overwrite: any) => String(overwrite.id) === guildId && Number(overwrite.type) === 0);
+    const allow = BigInt(String(current?.allow ?? "0"));
+    const deny = BigInt(String(current?.deny ?? "0"));
+    const bit = BigInt(SEND_MESSAGES);
+    if (lock && (deny & bit) !== bit) {
+      await discordApi("/channels/" + channelId + "/permissions/" + guildId, "PUT", {
+        type: 0, allow: String(allow & ~bit), deny: String(deny | bit),
+      });
+    } else if (!lock && (deny & bit) === bit) {
+      await discordApi("/channels/" + channelId + "/permissions/" + guildId, "PUT", {
+        type: 0, allow: String(allow & ~bit), deny: String(deny & ~bit),
+      });
+    }
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard(lock ? "🔒 CHANNEL LOCKED" : "🔓 CHANNEL UNLOCKED",
+        lock ? "تم إيقاف إرسال الرسائل للأعضاء العاديين في هذه القناة." : "تم رفع منع إرسال الرسائل عن @everyone في هذه القناة.",
+        lock ? 0xe74c3c : 0x27ae60)],
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تعديل صلاحيات القناة. يلزم Manage Channels للبوت، وأن تكون رتبة البوت قادرة على إدارة القناة.",
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runCreateSupportTicket(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const userId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+    if (!guildId || !userId) throw new Error("Ticket must be opened inside a server");
+    const [channels, roles, botUser] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+      discordApi("/users/@me"),
+    ]);
+    const existing = channels.find((channel: any) => channel.type === 0 && String(channel.topic ?? "") === "xproboost-ticket:" + userId);
+    if (existing) {
+      const url = "https://discord.com/channels/" + guildId + "/" + existing.id;
+      await editOriginalInteraction(interaction, {
+        content: "🎫 لديك تذكرة مفتوحة بالفعل: <#" + existing.id + ">",
+        components: [row(linkButton("فتح التذكرة", url))],
+        allowed_mentions: { parse: [] },
+      });
+      return;
+    }
+    const supportRole = roles.find((role: any) => role.name === "Xpro Support" || role.name === "Xpro Staff");
+    const overwrites: Array<Record<string, unknown>> = [
+      { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+      { id: userId, type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      { id: String(botUser.id), type: 1, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+    ];
+    if (supportRole) overwrites.push({ id: String(supportRole.id), type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" });
+    const username = cleanText(interaction.member?.user?.username ?? "member", 24).toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "member";
+    const ticket = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+      name: "ticket-" + username,
+      type: 0,
+      topic: "xproboost-ticket:" + userId,
+      permission_overwrites: overwrites,
+    });
+    await discordApi("/channels/" + ticket.id + "/messages", "POST", {
+      embeds: [visualCard("🎫 SUPPORT TICKET", "أهلاً بك! اكتب تفاصيل المشكلة هنا، وسيقوم فريق الدعم بالرد عليك. لا تشارك كلمات المرور أو رموز التحقق.", 0x16a085)],
+      allowed_mentions: { parse: [] },
+    });
+    const url = "https://discord.com/channels/" + guildId + "/" + ticket.id;
+    await editOriginalInteraction(interaction, {
+      content: "✅ تم فتح تذكرة دعم خاصة بك.",
+      components: [row(linkButton("فتح تذكرة الدعم", url))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ لم أتمكن من فتح التذكرة. تأكد من صلاحيات Manage Channels وView Channels وSend Messages للبوت.",
+      components: [],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
 function interactionMessage(payload: Record<string, unknown>) {
   return json({ type: 4, data: { ...payload, flags: EPHEMERAL } });
 }

@@ -228,3 +228,18 @@ Deno.test("Discord API helper retries only explicit short rate limits", () => {
   }
 });
 
+Deno.test("Discord health diagnostics recognize every supported admin command", () => {
+  const start = source.indexOf("async function runBotHealthCheck");
+  const end = source.indexOf("\nasync function runAdminOverview", start);
+  if (start < 0 || end < 0) throw new Error("Bot health handler not found");
+  const handler = source.slice(start, end);
+  const handledStart = handler.indexOf("const handled = new Set(");
+  const expectedStart = handler.indexOf("const expected = [");
+  if (handledStart < 0 || expectedStart < 0) throw new Error("Health command diagnostics registry not found");
+  const handled = handler.slice(handledStart, handler.indexOf(");", handledStart));
+  const expected = handler.slice(expectedStart, handler.indexOf("];", expectedStart));
+  if (!handled.includes('"organize"')) throw new Error("/organize must not be reported as unhandled");
+  if (!expected.includes('"organize"')) throw new Error("/organize must be included in required command checks");
+  if (!source.includes('case "organize"')) throw new Error("/organize command route is missing");
+});
+

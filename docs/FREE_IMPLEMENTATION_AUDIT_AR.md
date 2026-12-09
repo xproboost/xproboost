@@ -169,3 +169,17 @@
 - تم توسيع `telegram_wallet_atomicity.test.sql` إلى 27 فحصًا ساكنًا؛ أضيفت تغطية منع أدوار المتصفح من استدعاء بقية RPCs المالية، وصلاحيات دفتر الحركات، وفهرس منع تكرار عمولة الإحالة للطلب.
 - تم تشديد صلاحيات `wallet_transactions`: سحب جميع الصلاحيات المباشرة من `service_role` ثم منح `SELECT` و`INSERT` فقط، لمنع تعديل/حذف سجل الحركات بعد تسجيله.
 - تمت مراجعة مخطط قاعدة الإنتاج قراءة فقط: الأعمدة الأساسية المطلوبة موجودة، ولا توجد طلبات إحالة مكررة حسب `order_id` تمنع إنشاء الفهرس. لم تُنشأ أي جداول أو أعمدة على الإنتاج.
+
+## أتمتة الاختبارات المحلية — 2026-12-09
+
+تمت إضافة Workflow:
+`.github/workflows/supabase-local-tests.yml`
+
+سلوكه:
+- يعمل عند تحديث ملفات Supabase على فرع `test/bots-hardening`، أو عند فتح Pull Request إلى `feat/xpro-global-landing-bots`، ويمكن تشغيله يدويًا من GitHub Actions.
+- يشغّل Supabase محليًا داخل GitHub Actions runner، ثم ينفذ `supabase db reset` على قاعدة مؤقتة ويشغّل `supabase test db`.
+- يشغّل اختبارات `security_regression.test.sql` و`telegram_wallet_atomicity.test.sql` ضمن مجموعة pgTAP.
+- لا يستخدم Supabase project secrets أو بيانات الإنتاج، ولا ينفذ `supabase link` أو `db push`.
+- يوقف الحاويات المحلية في نهاية المهمة حتى عند الفشل.
+
+**حالة التشغيل وقت التوثيق:** الملف محفوظ في فرع الاختبار وتم التحقق من محتواه، لكن لم يظهر تشغيل GitHub Actions مرتبط بالـcommit حتى لحظة المراجعة؛ لذلك لا يوجد نجاح اختبار مثبت بعد. حالة Vercel التي ظهرت على الـcommit منفصلة عن هذا الـWorkflow، ورسالتها تشير إلى حدّ النشر/البناء وليس نتيجة اختبارات قاعدة البيانات.

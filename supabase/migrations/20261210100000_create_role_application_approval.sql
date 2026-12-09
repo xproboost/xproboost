@@ -78,6 +78,9 @@ CREATE POLICY "Applicants attach evidence to own pending application"
   ON public.role_application_evidence FOR INSERT TO authenticated
   WITH CHECK (
     user_id = (SELECT auth.uid())
+    AND object_path LIKE (SELECT auth.uid())::text || '/' || application_id::text || '/%'
+    AND content_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+    AND char_length(file_name) BETWEEN 1 AND 255
     AND EXISTS (
       SELECT 1 FROM public.role_applications a
       WHERE a.id = application_id

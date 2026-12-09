@@ -886,7 +886,7 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       }
       const channelName = gameChannelSlug(String(game.name ?? ""), gameId);
       const legacyChannelName = "game-" + String(game.name ?? "").toLowerCase().normalize("NFKD")
-        .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
+        .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
       const legacyChannel = channels.find((item: any) => item.type === 0 &&
         item.name === legacyChannelName && String(item.parent_id ?? "") === String(gameCategory.id));
       if (legacyChannel && !channels.some((item: any) => item.id !== legacyChannel.id &&

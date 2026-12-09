@@ -28,7 +28,7 @@ async function verifyDiscordRequest(request: Request, rawBody: string): Promise<
   const signature = request.headers.get("x-signature-ed25519") ?? "";
   const timestamp = request.headers.get("x-signature-timestamp") ?? "";
   const timestampSeconds = Number(timestamp);
-  if (!/^\\d{1,12}$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) return false;
+  if (!/^\d{1,12}$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) return false;
   const keyBytes = fromHex(publicKey);
   const signatureBytes = fromHex(signature);
   if (!keyBytes || keyBytes.length !== 32 || !signatureBytes || signatureBytes.length !== 64 || !timestamp) return false;

@@ -199,6 +199,24 @@ function mainMenu(locale: "ar" | "en" = "ar") {
     allowed_mentions: { parse: [] },
   };
 }
+function helpTopicMessage(topic: string, locale: "ar" | "en" = "ar") {
+  const en = locale === "en";
+  const topics: Record<string, { title: string; body: string }> = {
+    orders: { title: en ? "📦 ORDERS & SERVICES" : "📦 الطلبات والخدمات", body: en ? "Browse active games and services from Catalog. Sign in on the website to place and track orders. Never share your password or verification code." : "تصفح الألعاب والخدمات من الكتالوج. سجّل الدخول إلى الموقع لإنشاء الطلب ومتابعته. لا تشارك كلمة المرور أو رمز التحقق." },
+    account: { title: en ? "⚙️ PROFILE & PREFERENCES" : "⚙️ الملف الشخصي والتفضيلات", body: en ? "Use My Preferences to review your language, membership role, and selected game roles. Change them through Discord Channels & Roles, then Customize." : "استخدم «تخصيص تجربتي» لمراجعة اللغة ونوع العضوية ورتب الألعاب. للتعديل افتح Channels & Roles في Discord ثم Customize." },
+    safety: { title: en ? "🛡️ ACCOUNT SAFETY" : "🛡️ أمان الحساب", body: en ? "Never share passwords, one-time codes, recovery codes, or private payment credentials. Staff will never need your password. Open a private support ticket if something looks suspicious." : "لا تشارك كلمة المرور أو رموز التحقق أو الاسترداد أو بيانات الدفع الخاصة. فريق الدعم لا يحتاج إلى كلمة مرورك. افتح تذكرة خاصة إذا لاحظت شيئًا مريبًا." },
+  };
+  const item = topics[topic];
+  if (!item) return helpMenu(locale);
+  return {
+    embeds: [visualCard(item.title, item.body, 0x16a085)],
+    components: [
+      row(button(en ? "↩️ Help center" : "↩️ مركز المساعدة", "xpb_help")),
+      row(button(en ? "🎫 Contact support" : "🎫 التواصل مع الدعم", "xpb_ticket", 3), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
 function helpMenu(locale: "ar" | "en" = "ar") {
   const en = locale === "en";
   const description = en
@@ -208,6 +226,8 @@ function helpMenu(locale: "ar" | "en" = "ar") {
     embeds: [visualCard("🛟 SUPPORT CENTER", description, 0x16a085)],
     components: [
       row(button(en ? "🎮 Browse catalog" : "🎮 عرض الكتالوج", "xpb_catalog", 1), button(en ? "🎫 Support ticket" : "🎫 تذكرة دعم", "xpb_ticket", 3)),
+      row(button(en ? "📦 Orders" : "📦 الطلبات", "xpb_help_orders"), button(en ? "⚙️ Profile" : "⚙️ الملف الشخصي", "xpb_help_account")),
+      row(button(en ? "🛡️ Account safety" : "🛡️ أمان الحساب", "xpb_help_safety")),
       row(button(en ? "🏠 Main menu" : "🏠 القائمة الرئيسية", "xpb_home"), linkButton(en ? "🌐 Website" : "🌐 الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
@@ -1629,6 +1649,9 @@ Deno.serve(async (request: Request) => {
       if (customId === "xpb_workspace") return componentResponse(interaction, await getWorkspaceMessage(interaction));
       if (customId === "xpb_home") return componentResponse(interaction, mainMenu(await getMemberLocale(interaction)));
       if (customId === "xpb_help") return componentResponse(interaction, helpMenu(await getMemberLocale(interaction)));
+      if (customId === "xpb_help_orders" || customId === "xpb_help_account" || customId === "xpb_help_safety") {
+        return componentResponse(interaction, helpTopicMessage(customId.replace("xpb_help_", ""), await getMemberLocale(interaction)));
+      }
       if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction)));
       if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue, await getMemberLocale(interaction)));
       if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue, await getMemberLocale(interaction)));

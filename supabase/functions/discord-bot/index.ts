@@ -350,13 +350,13 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   );
   if (existing) {
     if (spec.privateForRoleId) {
-      const inheritsPrivateCategory = !Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0;
+      const inheritsPrivateCategory = (!Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0) && !(spec.additionalPrivateRoleIds?.length);
       const privateOverwrites = Array.isArray(existing.permission_overwrites) ? existing.permission_overwrites : [];
       const allowedRoleIds = new Set([guildId, String(spec.privateForRoleId), ...(spec.additionalPrivateRoleIds ?? []).map(String)]);
       const onlyExpectedRoles = privateOverwrites.every((item: any) => allowedRoleIds.has(String(item.id)));
       const explicitlyPrivate = onlyExpectedRoles && everyoneCannotView(existing, guildId) && roleCanView(existing, String(spec.privateForRoleId));
       if (inheritsPrivateCategory || explicitlyPrivate) return { created: false, name: String(existing.name) };
-    } else if (!spec.publicForEveryone || everyoneCanViewChannel(existing, guildId, spec.everyonePermissions)) {
+    } else if (!spec.publicForEveryone || everyoneCanUsePublicCategory(existing, guildId, spec.everyonePermissions)) {
       return { created: false, name: String(existing.name) };
     }
   }
@@ -609,7 +609,8 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
   const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
   const defaultNames = ["welcome", "introductions", "community-chat", "media", "off-topic", "catalog", "general"];
   const defaultChannels = defaultNames.map((name) => channels.find((channel: any) =>
-    channel.type === 0 && channel.name === name && everyoneCanUsePublicCategory(channel, guildId, everyoneRole?.permissions)
+    channel.type === 0 && (channel.name === name || channel.name.startsWith(name + "-public")) &&
+    everyoneCanUsePublicCategory(channel, guildId, everyoneRole?.permissions)
   )).filter(Boolean);
   const validDefaultIds = defaultChannels.map((channel: any) => String(channel.id));
   if (validDefaultIds.length < 7) {
@@ -688,7 +689,7 @@ async function runServerSetup(interaction: any) {
     });
   } catch {
     await editOriginalInteraction(interaction, {
-      content: "⚠️ تعذر إكمال إعداد السيرفر. راجع صلاحيات البوت: Manage Channels وManage Roles، وتأكد أن رتبة البوت أعلى من الرتب التي ينشئها. العناصر التي أُنشئت قبل الخطأ لم تُحذف؛ يمكنك إعادة المحاولة بأمان.",
+      content: "⚠️ تعذر إكمال إعداد السيرفر. راجع صلاحيات البوت: Manage Server وManage Channels وManage Roles، وتأكد من تفعيل Community وأن رتبة البوت أعلى من الرتب التي ينشئها. العناصر التي أُنشئت قبل الخطأ لم تُحذف؛ يمكنك إعادة المحاولة بأمان.",
       components: [row(button("🔄 إعادة المحاولة", "xpb_setup_confirm", 3), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });

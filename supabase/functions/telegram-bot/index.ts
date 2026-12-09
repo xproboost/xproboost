@@ -1570,6 +1570,80 @@ async function executeBuyAccount(chatId: number, msgId: number, _accountId: stri
   return editMsg(chatId, msgId, "⚠️ شراء الحسابات متوقف مؤقتًا حتى تفعيل معاملة ضمان ذرية. لم يتم إنشاء عملية شراء أو حجز أي مبلغ.", backBtn("menu_marketplace"));
 }
 
+// ─── Sell Account ──────────────────────────────────────
+async function startSellAccount(chatId: number, msgId: number) {
+  const { data: games } = await supabase.from("games").select("id, name").eq("is_active", true).order("name");
+  if (!games?.length) return editMsg(chatId, msgId, "❌ لا توجد ألعاب متاحة.", backBtn("menu_main"));
+
+  const btns = games.map(g => [inlineBtn(`🎮 ${g.name}`, `sell_game_${g.id}`)]);
+  btns.push([inlineBtn("🔙 الرئيسية", "menu_main")]);
+
+  await editMsg(chatId, msgId,
+    `📝 <b>عرض حساب للبيع</b>\n\nاختر اللعبة:`,
+    { inline_keyboard: btns }
+  );
+}
+
+async function selectSellGame(chatId: number, msgId: number, gameId: string, botUserId: string) {
+  userStates[chatId] = { step: "sell_title", gameId, botUserId };
+  await saveState(chatId);
+  await editMsg(chatId, msgId,
+    `📝 <b>عرض حساب للبيع</b>\n\n✅ تم اختيار اللعبة.\n\n📌 أرسل الآن <b>عنوان الحساب</b> (مثال: حساب TH15 ماكس):`
+  );
+}
+
+async function handleSellFlow(chatId: number, text: string) {
+  const state = userStates[chatId];
+  if (!state) return false;
+
+  if (state.step === "sell_title") {
+    userStates[chatId] = { ...state, step: "sell_description", title: text.trim() };
+    await saveState(chatId);
+    await send(chatId, `✅ العنوان: <b>${text.trim()}</b>\n\n📝 أرسل وصفاً مفصلاً للحساب:`);
+    return true;
+  }
+
+  if (state.step === "sell_description") {
+    userStates[chatId] = { ...state, step: "sell_price", description: text.trim() };
+    await saveState(chatId);
+    await send(chatId, `✅ تم حفظ الوصف.\n\n💲 أرسل السعر بالدولار (رقم فقط):`);
+    return true;
+  }
+
+  if (state.step === "sell_price") {
+    const price = parseFloat(text.trim());
+    if (isNaN(price) || price <= 0) {
+      await send(chatId, "❌ يرجى إرسال رقم صحيح أكبر من 0:");
+      return true;
+    }
+
+    const { title, description, gameId, botUserId } = state;
+    const { error } = await supabase.from("marketplace_accounts").insert({
+      seller_bot_user_id: botUserId,
+      game_id: gameId,
+      title,
+      description,
+      price,
+      status: "pending_review",
+    });
+
+    delete userStates[chatId];
+    await clearPersistedState(chatId);
+
+    if (error) {
+      await send(chatId, `❌ خطأ: ${error.message}`, { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] });
+    } else {
+      await send(chatId,
+        `✅ <b>تم عرض حسابك للبيع!</b>\n\n📌 ${title}\n💲 ${price}\n\n⏳ سيتم مراجعته من الإدارة قبل نشره في السوق.`,
+        { inline_keyboard: [[inlineBtn("🏪 السوق", "menu_marketplace"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
+      );
+    }
+    return true;
+  }
+
+  return false;
+}
+
 // ─── Auctions ──────────────────────────────────────────
 async function showAuctions(chatId: number, msgId: number) {
   const { data: auctions } = await supabase.from("auctions")

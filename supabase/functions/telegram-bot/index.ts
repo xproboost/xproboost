@@ -3392,7 +3392,7 @@ Deno.serve(async (req) => {
       }
       else if (data === "menu_services") { await showGames(chatId, msgId, "svc_game"); }
       else if (data.startsWith("svc_games_page_")) {
-        const match = data.match(/^svc_games_page_(svc_game|game_order)_(\\d+)$/);
+        const match = data.match(/^svc_games_page_(svc_game|game_order)_(\d+)$/);
         if (match) await showGames(chatId, msgId, match[1], Number(match[2]));
       }
       else if (data.startsWith("svc_page_")) {

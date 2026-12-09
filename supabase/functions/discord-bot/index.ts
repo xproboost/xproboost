@@ -86,6 +86,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
     { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
     { type: 1, name: "setup", description: "تهيئة سيرفر Xpro BOOST", default_member_permissions: "32" },
+    { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
   ];
   let changed = false;
   for (const command of required) {
@@ -147,7 +148,7 @@ function helpMenu() {
 }
 function setupPreview() {
   return {
-    content: "🛠️ **إعداد سيرفر Xpro BOOST**\n\nسيتم إنشاء العناصر الناقصة فقط:\n• فئتان: Xpro BOOST و Staff Area.\n• قنوات عامة: announcements, rules, catalog, general, support.\n• قنوات خاصة بالطاقم: staff-chat و staff-updates.\n• رتبتان بدون صلاحيات إدارية: Xpro Staff و Xpro Support.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي قناة أو رتبة موجودة. ستُحمى فئة Staff Area من الظهور للأعضاء العاديين. يلزم أن يكون للبوت صلاحيتا Manage Channels و Manage Roles.\n\nاضغط تأكيد للبدء، أو إلغاء للرجوع.",
+    content: "🛠️ **إعداد سيرفر Xpro BOOST**\n\nسيتم إنشاء العناصر الناقصة فقط:\n• فئتان: Xpro BOOST و Staff Area.\n• قنوات عامة: announcements, rules, catalog, general, support.\n• قنوات خاصة بالطاقم: staff-chat و staff-updates.\n• رتبتان بدون صلاحيات إدارية: Xpro Staff و Xpro Support.\n\nلن يتم حذف أو إعادة تسمية أو تعديل أي قناة أو رتبة موجودة. ستُحمى فئة Staff Area من الظهور للأعضاء العاديين. يلزم أن يكون للبوت صلاحيات Manage Channels و Manage Roles و View Channels و Send Messages.\n\nاضغط تأكيد للبدء، أو إلغاء للرجوع.",
     components: [row(button("✅ تأكيد إعداد السيرفر", "xpb_setup_confirm", 3), button("إلغاء", "xpb_setup_cancel", 4))],
     allowed_mentions: { parse: [] },
   };
@@ -423,6 +424,27 @@ async function runServerSetup(interaction: any) {
   }
 }
 
+async function runPublishMenu(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const channelId = String(interaction.channel_id ?? "");
+    if (!guildId || !channelId) throw new Error("Guild channel context is missing");
+    const message = await discordApi("/channels/" + channelId + "/messages", "POST", mainMenu());
+    const messageUrl = "https://discord.com/channels/" + guildId + "/" + channelId + "/" + String(message.id);
+    await editOriginalInteraction(interaction, {
+      content: "✅ تم نشر لوحة Xpro BOOST في القناة الحالية.",
+      components: [row(linkButton("فتح اللوحة المنشورة", messageUrl))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر نشر اللوحة. تأكد أن البوت لديه View Channel وSend Messages في هذه القناة.",
+      components: [],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
 function interactionMessage(payload: Record<string, unknown>) {
   return json({ type: 4, data: { ...payload, flags: EPHEMERAL } });
 }
@@ -480,6 +502,11 @@ Deno.serve(async (request: Request) => {
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
         return interactionMessage(setupPreview());
+      case "publish":
+        if (!interaction.guild_id) return interactionMessage({ content: "أمر /publish يعمل داخل سيرفر Discord فقط." });
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
+        EdgeRuntime.waitUntil(runPublishMenu(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
       default: return interactionMessage({ content: "الأمر غير معروف. استخدم /menu لفتح القائمة." });
     }
   } catch (error) {

@@ -100,6 +100,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
     { type: 1, name: "support", description: "فتح تذكرة دعم خاصة بفريق Xpro BOOST" },
     { type: 1, name: "health", description: "فحص اتصال البوت وصلاحياته في السيرفر", default_member_permissions: "32" },
+    { type: 1, name: "organize", description: "معاينة ترتيب القنوات ونقل المؤهل منها بعد التأكيد", default_member_permissions: "32" },
   ];
   for (const command of required) {
     if (!commands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
@@ -1246,9 +1247,9 @@ async function runServerOrganize(interaction: any, confirm = false) {
         "قنوات تم تخطيها لحماية الصلاحيات: " + skipped.length,
         "",
         "لن يتم حذف أو إعادة تسمية أي قناة أو رتبة. سيتم فقط نقل القنوات التي اجتازت فحص الاسم والخصوصية.",
-        ...(conflicts.length ? "\\n**تعارضات:**\\n" + conflicts.slice(0, 5).map((x) => "• " + x).join("\\n") : ""),
-        ...(skipped.length ? "\\n**تم تخطي:**\\n" + skipped.slice(0, 5).map((x) => "• " + x).join("\\n") : ""),
-      ].join("\\n");
+        ...(conflicts.length ? "\n**تعارضات:**\n" + conflicts.slice(0, 5).map((x) => "• " + x).join("\n") : ""),
+        ...(skipped.length ? "\n**تم تخطي:**\n" + skipped.slice(0, 5).map((x) => "• " + x).join("\n") : ""),
+      ].join("\n");
       await editOriginalInteraction(interaction, {
         content,
         components: plan.length
@@ -1269,9 +1270,9 @@ async function runServerOrganize(interaction: any, confirm = false) {
       }
     }
     await editOriginalInteraction(interaction, {
-      content: "✅ **اكتمل الترتيب الآمن**\\nتم نقل: **" + moved + "** قناة.\\nتعذر نقل: **" + failures.length +
-        "**.\\nلم يتم حذف أو إعادة تسمية أي عنصر أو تغيير صلاحياته." +
-        (failures.length ? "\\n\\n**تعذر نقل:**\\n" + failures.slice(0, 5).map((x) => "• " + x).join("\\n") : ""),
+      content: "✅ **اكتمل الترتيب الآمن**\nتم نقل: **" + moved + "** قناة.\nتعذر نقل: **" + failures.length +
+        "**.\nلم يتم حذف أو إعادة تسمية أي عنصر أو تغيير صلاحياته." +
+        (failures.length ? "\n\n**تعذر نقل:**\n" + failures.slice(0, 5).map((x) => "• " + x).join("\n") : ""),
       components: [row(button("🔎 فحص النتيجة", "xpb_admin_audit"), button("↩️ لوحة الإدارة", "xpb_admin"))],
       allowed_mentions: { parse: [] },
     });
@@ -1380,7 +1381,8 @@ function adminMenu() {
     ])],
     components: [
       row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")),
-      row(button("🩺 تشخيص البوت", "xpb_admin_health", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup"), button("📌 نشر اللوحة", "xpb_admin_publish", 1)),
+      row(button("🩺 تشخيص البوت", "xpb_admin_health", 1), button("🧭 ترتيب القنوات", "xpb_admin_organize", 3)),
+      row(button("🧰 إعداد السيرفر", "xpb_admin_setup"), button("📌 نشر اللوحة", "xpb_admin_publish", 1)),
       row(button("🔒 قفل كتابة @everyone", "xpb_admin_lock", 4), button("🔓 فتح كتابة @everyone", "xpb_admin_unlock", 3)),
       row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
       row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("🏠 الرئيسية", "xpb_home")),
@@ -2098,6 +2100,20 @@ Deno.serve(async (request: Request) => {
         EdgeRuntime.waitUntil(runBotHealthCheck(interaction));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       }
+      if (customId === "xpb_admin_organize") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "ترتيب السيرفر متاح للمديرين فقط." });
+        EdgeRuntime.waitUntil(runServerOrganize(interaction, false));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_organize_confirm") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "تأكيد ترتيب السيرفر متاح للمديرين فقط." });
+        EdgeRuntime.waitUntil(runServerOrganize(interaction, true));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_organize_cancel") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك." });
+        return componentResponse(interaction, adminMenu());
+      }
       if (customId === "xpb_ticket_priority") {
         try {
           const access = await getTicketAccess(interaction);
@@ -2271,6 +2287,12 @@ Deno.serve(async (request: Request) => {
           return interactionMessage({ content: "أمر /health متاح لمديري سيرفر Xpro BOOST فقط." });
         }
         EdgeRuntime.waitUntil(runBotHealthCheck(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      case "organize":
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {
+          return interactionMessage({ content: "أمر /organize متاح لمديري سيرفر Xpro BOOST فقط." });
+        }
+        EdgeRuntime.waitUntil(runServerOrganize(interaction, false));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       case "setup":
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });

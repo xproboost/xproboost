@@ -2336,11 +2336,16 @@ async function adminSendBroadcast(chatId: number, text: string) {
   delete userStates[chatId];
   await clearPersistedState(chatId);
 
-  const { data: users } = await supabase.from("bot_users").select("telegram_id").eq("is_blocked", false);
+  const broadcastText = text.trim().slice(0, 2000);
+  if (!broadcastText) return send(chatId, "❌ لا يمكن إرسال إعلان فارغ.");
+
+  const { data: users, error: usersError } = await supabase.from("bot_users")
+    .select("telegram_id").eq("is_blocked", false);
+  if (usersError) throw usersError;
   if (!users?.length) return send(chatId, "❌ لا يوجد مستخدمون.");
 
   await supabase.from("broadcasts").insert({
-    message: text.trim(),
+    message: broadcastText,
     total_count: users.length,
     sent_count: 0,
     status: "sending",
@@ -2349,16 +2354,21 @@ async function adminSendBroadcast(chatId: number, text: string) {
   let sent = 0;
   for (const u of users) {
     try {
-      await send(u.telegram_id, `📢 <b>إعلان:</b>\n\n${text.trim()}`);
-      sent++;
-    } catch (_) { /* skip */ }
+      const result = await send(
+        u.telegram_id,
+        `📢 <b>إعلان:</b>\\n\\n${escapeTelegramHtml(broadcastText)}`
+      );
+      if (result?.ok === true) sent++;
+    } catch (_) { /* failed delivery is not counted as sent */ }
   }
 
-  await supabase.from("broadcasts").update({ sent_count: sent, status: "sent" })
-    .eq("message", text.trim()).eq("status", "sending");
+  await supabase.from("broadcasts").update({
+    sent_count: sent,
+    status: sent === users.length ? "sent" : "partial",
+  }).eq("message", broadcastText).eq("status", "sending");
 
   await send(chatId,
-    `✅ <b>تم إرسال الرسالة الجماعية!</b>\n\n📨 وصلت لـ ${sent}/${users.length} مستخدم.`,
+    `📢 <b>اكتمل تنفيذ الإرسال الجماعي</b>\\n\\n✅ نجح: ${sent}\\n⚠️ لم يصل: ${users.length - sent}\\n👥 الإجمالي: ${users.length}`,
     { inline_keyboard: [[inlineBtn("🛡️ لوحة التحكم", "admin_panel")]] }
   );
 }

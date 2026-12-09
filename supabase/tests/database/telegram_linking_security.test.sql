@@ -1,7 +1,7 @@
 -- One-time Telegram account linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(10);
+SELECT plan(11);
 
 DO $$
 BEGIN
@@ -80,6 +80,19 @@ SELECT is(
   public.consume_telegram_link_challenge(current_setting('xpro.telegram_token_b'), 910000101),
   NULL::uuid,
   'a Telegram identity already linked to another account cannot be stolen'
+);
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '32000000-0000-4000-8000-000000000001', true);
+SELECT set_config('xpro.telegram_token_d', public.create_telegram_link_challenge(), true);
+RESET ROLE;
+
+SET LOCAL ROLE service_role;
+SELECT is(
+  public.consume_telegram_link_challenge(current_setting('xpro.telegram_token_d'), 910000103),
+  NULL::uuid,
+  'one site account cannot be linked to a second Telegram identity'
 );
 RESET ROLE;
 

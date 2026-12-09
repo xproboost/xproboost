@@ -359,12 +359,15 @@ async function getSupabase() {
   if (!url || !anonKey) throw new Error("Supabase public configuration is missing");
   return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-async function getCatalogMessage(locale: "ar" | "en" = "ar") {
+async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) {
   const en = locale === "en";
   const supabase = await getSupabase();
-  const { data: games, error } = await supabase.from("games").select("id, name, description")
-    .eq("is_active", true).order("name").limit(25);
+  const pageSize = 25;
+  const { data: games, error, count } = await supabase.from("games").select("id, name, description", { count: "exact" })
+    .eq("is_active", true).order("name").range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1);
   if (error) throw error;
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+  const page = Math.max(0, Math.min(Number.isInteger(requestedPage) ? requestedPage : 0, totalPages - 1));
   const options = (games ?? []).map((game: any) => ({
     label: cleanText(game.name, 100),
     value: String(game.id),
@@ -372,22 +375,28 @@ async function getCatalogMessage(locale: "ar" | "en" = "ar") {
   }));
   const components: ActionRow[] = [];
   if (options.length) components.push(row(selectMenu("xpb_game_select", en ? "Choose a game to browse services" : "اختر لعبة لعرض خدماتها", options)));
+  const navigation: any[] = [];
+  if (page > 0) navigation.push(button(en ? "⬅️ Previous" : "⬅️ السابق", "xpb_catalog_page:" + (page - 1)));
+  if (page + 1 < totalPages) navigation.push(button(en ? "Next ➡️" : "التالي ➡️", "xpb_catalog_page:" + (page + 1)));
+  if (navigation.length) components.push(row(...navigation));
   components.push(row(button(en ? "❓ Help" : "❓ المساعدة", "xpb_help"), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   return {
     embeds: [visualCard("🛍️ GAME CATALOG", options.length
       ? (en ? "Choose a game to view active services, prices, and details." : "اختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل.")
-      : (en ? "There are no active games right now. Please check again later." : "لا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً."), 0x8e44ad)],
+      : (en ? "There are no active games right now. Please check again later." : "لا توجد ألعاب نشطة حالياً."), 0x8e44ad,
+      [{ name: en ? "PAGE" : "الصفحة", value: (page + 1) + " / " + totalPages, inline: true }, { name: en ? "ACTIVE GAMES" : "الألعاب النشطة", value: String(count ?? 0), inline: true }])],
     components,
     allowed_mentions: { parse: [] },
   };
 }
-async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar") {
+async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar", requestedPage = 0) {
   const en = locale === "en";
   const supabase = await getSupabase();
-  const [{ data: game, error: gameError }, { data: services, error: servicesError }] = await Promise.all([
+  const pageSize = 25;
+  const [{ data: game, error: gameError }, { data: services, error: servicesError, count }] = await Promise.all([
     supabase.from("games").select("id, name, description, image_url, banner_url").eq("id", gameId).eq("is_active", true).maybeSingle(),
-    supabase.from("services").select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label")
-      .eq("game_id", gameId).eq("is_active", true).order("sort_order").limit(25),
+    supabase.from("services").select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label", { count: "exact" })
+      .eq("game_id", gameId).eq("is_active", true).order("sort_order").range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1),
   ]);
   if (gameError) throw gameError;
   if (servicesError) throw servicesError;
@@ -396,20 +405,26 @@ async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar") {
     components: [row(button(en ? "↩️ Back to catalog" : "↩️ رجوع للكتالوج", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"))],
     allowed_mentions: { parse: [] },
   };
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+  const page = Math.max(0, Math.min(Number.isInteger(requestedPage) ? requestedPage : 0, totalPages - 1));
   const options = (services ?? []).map((service: any) => ({
     label: cleanText(service.name, 100),
     value: String(service.id),
     description: cleanText(usd(service.base_price) + " • " + (service.pricing_type === "fixed" ? (en ? "Fixed price" : "سعر ثابت") : service.unit_label || (en ? "By quantity" : "حسب الكمية")), 100),
   }));
   const components: ActionRow[] = [];
-  if (options.length) components.push(row(selectMenu("xpb_service_select", en ? "Choose a service to view details" : "اختر الخدمة لعرض التفاصيل", options)));
+  if (options.length) components.push(row(selectMenu("xpb_service_select", en ? "Choose a service to view details" : "اختر الخدمة لعرض تفاصيلها", options)));
+  const navigation: any[] = [];
+  if (page > 0) navigation.push(button(en ? "⬅️ Previous services" : "⬅️ الخدمات السابقة", "xpb_game_services_page:" + gameId + ":" + (page - 1)));
+  if (page + 1 < totalPages) navigation.push(button(en ? "Next services ➡️" : "الخدمات التالية ➡️", "xpb_game_services_page:" + gameId + ":" + (page + 1)));
+  if (navigation.length) components.push(row(...navigation));
   components.push(row(button(en ? "↩️ All games" : "↩️ كل الألعاب", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   const gameEmbed = visualCard("🎮 " + cleanText(game.name, 100),
     (game.description ? cleanText(game.description, 700) + "\n\n" : "") +
     (options.length
-      ? (en ? "Available services: choose one from the list to see details." : "الخدمات المتاحة: اختر خدمة من القائمة لعرض تفاصيلها.")
+      ? (en ? "Choose a service below to see details." : "اختر خدمة من القائمة لعرض تفاصيلها.")
       : (en ? "No active services are currently available for this game." : "لا توجد خدمات نشطة لهذه اللعبة حالياً.")),
-    0x2980b9);
+    0x2980b9, [{ name: en ? "SERVICES PAGE" : "صفحة الخدمات", value: (page + 1) + " / " + totalPages, inline: true }, { name: en ? "ACTIVE SERVICES" : "الخدمات النشطة", value: String(count ?? 0), inline: true }]);
   const imageUrl = safeHttpsUrl(game.banner_url || game.image_url);
   if (imageUrl) gameEmbed.image = { url: imageUrl };
   return { embeds: [gameEmbed], components, allowed_mentions: { parse: [] } };
@@ -2117,6 +2132,17 @@ Deno.serve(async (request: Request) => {
         return componentResponse(interaction, helpTopicMessage(customId.replace("xpb_help_", ""), await getMemberLocale(interaction)));
       }
       if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction)));
+      if (customId.startsWith("xpb_catalog_page:")) {
+        const page = Number(customId.slice("xpb_catalog_page:".length));
+        if (!Number.isInteger(page) || page < 0 || page > 1000) return interactionMessage({ content: "رقم صفحة الكتالوج غير صالح." });
+        return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction), page));
+      }
+      if (customId.startsWith("xpb_game_services_page:")) {
+        const [, gameId, pageText] = customId.split(":");
+        const page = Number(pageText);
+        if (!gameId || !Number.isInteger(page) || page < 0 || page > 1000) return interactionMessage({ content: "رقم صفحة الخدمات غير صالح." });
+        return componentResponse(interaction, await getGameMessage(gameId, await getMemberLocale(interaction), page));
+      }
       if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue, await getMemberLocale(interaction)));
       if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue, await getMemberLocale(interaction)));
       if (customId === "xpb_ticket") {

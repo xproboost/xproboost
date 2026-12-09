@@ -2021,11 +2021,11 @@ async function adminShowOrders(chatId: number, msgId: number, filter = "all", re
   const page = Math.min(requested, totalPages);
   let orders = initial.data || [];
   if (page !== requested) {
-    const result = await supabase.from("orders")
+    let reloadQuery = supabase.from("orders")
       .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))", { count: "exact" })
-      .order("created_at", { ascending: false }).order("id", { ascending: false })
-      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-      .then((builder: any) => safeFilter === "all" ? builder : builder.eq("status", safeFilter));
+      .order("created_at", { ascending: false }).order("id", { ascending: false });
+    if (safeFilter !== "all") reloadQuery = reloadQuery.eq("status", safeFilter);
+    const result = await reloadQuery.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
     if (result.error) {
       console.error("Admin order page reload failed:", result.error.message);
       return editMsg(chatId, msgId, "⚠️ تعذر تحميل الصفحة المطلوبة. حاول التحديث.", backBtn("admin_panel"));

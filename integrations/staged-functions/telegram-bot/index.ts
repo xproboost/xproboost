@@ -2625,27 +2625,10 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     return;
   }
 
-  // Custom withdraw amount
+  // Custom withdrawal input is disabled until wallet-ledger safety is revalidated.
   if (state.step === "withdraw_custom_amount") {
-    const amount = parseFloat(text.trim());
-    if (isNaN(amount) || amount <= 0) {
-      await send(chatId, "❌ يرجى إرسال مبلغ صحيح:");
-      return;
-    }
     await clearPersistedState(chatId);
-    const { walletId, botUserId: buid } = state;
-    const { data: wallet } = await supabase.from("wallets").select("balance").eq("id", walletId).single();
-    if (!wallet || wallet.balance < amount) return send(chatId, "❌ رصيد غير كافٍ.");
-
-    await send(chatId,
-      `📤 <b>طريقة الدفع</b>\n\n💵 المبلغ: <b>$${amount}</b>\n\nاختر طريقة الاستلام:`,
-      { inline_keyboard: [
-        [inlineBtn("💳 فودافون كاش", `withdraw_method_${walletId}_${amount}_vodafone`)],
-        [inlineBtn("📱 انستاباي", `withdraw_method_${walletId}_${amount}_instapay`)],
-        [inlineBtn("🏦 تحويل بنكي", `withdraw_method_${walletId}_${amount}_bank`)],
-        [inlineBtn("₿ USDT (TRC20)", `withdraw_method_${walletId}_${amount}_usdt`)],
-      ]}
-    );
+    await send(chatId, "⚠️ طلبات السحب متوقفة مؤقتًا لحماية الأرصدة. لم يتم إنشاء طلب أو حجز أي مبلغ.", backBtn("menu_wallet"));
     return;
   }
 

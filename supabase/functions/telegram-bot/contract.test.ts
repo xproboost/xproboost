@@ -33,7 +33,7 @@ Deno.test("Telegram exposes working /start, /menu, /help and admin status comman
   for (const command of ['command: "start"', 'command: "menu"', 'command: "help"', 'command: "status"']) {
     if (!source.includes(command)) throw new Error("Missing Telegram command menu entry: " + command);
   }
-  if (!source.includes('message?.text === "/help"')) throw new Error("The /help command has no message handler");
+  if (!source.includes(String.raw\`/^\/help(?:@\w+)?(?:\s|$)/i\`)) throw new Error("The /help command must support /help and /help@BotUsername");
   if (!source.includes('message?.text === "/menu"')) throw new Error("The /menu command has no message handler");
   if (!source.includes('tg("setMyCommands"')) throw new Error("Telegram command menu is not synchronized");
 });

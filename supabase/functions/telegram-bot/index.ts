@@ -2140,7 +2140,10 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
     if (order.status !== "delivered") statusOptions.push({ label: "📬 تسليم", value: "delivered" });
     statusOptions.push({ label: "✅ مكتمل", value: "completed" });
     statusOptions.push({ label: "❌ إلغاء", value: "cancelled" });
-    btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_order_status_${orderId}_${s.value}`)));
+    const statusCodes: Record<string, string> = {
+      new: "n", in_progress: "p", delivered: "d", completed: "c", cancelled: "x",
+    };
+    btns.push(statusOptions.map(s => inlineBtn(s.label, `adm_os_${orderId}_${statusCodes[s.value]}`)));
   }
 
   if (!order.assigned_booster_id && (order.status === "new" || order.status === "in_progress")) {
@@ -2219,7 +2222,14 @@ async function adminAssignBooster(chatId: number, msgId: number, orderId: string
 
   if (!boosters?.length) return editMsg(chatId, msgId, "❌ لا يوجد معززون متاحون.", backBtn(`adm_order_${orderId}`));
 
-  const btns = boosters.map(b => [inlineBtn(`🎮 ${b.first_name || b.username || b.id.slice(0, 6)}`, `adm_assign_${orderId}_${b.id}`)]);
+  // Keep the full order ID in the admin's persisted state; Telegram callback_data
+  // can carry only 64 bytes, so the button contains the booster ID only.
+  userStates[chatId] = {
+    ...(userStates[chatId] || {}),
+    adminAssignOrderId: orderId,
+    adminAssignMessageId: msgId,
+  };
+  const btns = boosters.map(b => [inlineBtn(`🎮 ${b.first_name || b.username || b.id.slice(0, 6)}`, `adm_as_${b.id}`)]);
   btns.push([inlineBtn("🔙 الطلب", `adm_order_${orderId}`)]);
 
   await editMsg(chatId, msgId, `🎮 <b>اختر معزز للتعيين:</b>`, { inline_keyboard: btns });
@@ -4015,6 +4025,15 @@ Deno.serve(async (req) => {
           await adminShowOrders(chatId, msgId, filter, 1);
         }
       }
+      else if (data.startsWith("adm_os_")) {
+        const match = data.match(/^adm_os_([0-9a-f-]{36})_([npdcx])$/i);
+        const statusByCode: Record<string, string> = {
+          n: "new", p: "in_progress", d: "delivered", c: "completed", x: "cancelled",
+        };
+        if (match) await adminChangeOrderStatus(chatId, msgId, match[1], statusByCode[match[2]]);
+        else await editMsg(chatId, msgId, "❌ زر حالة الطلب غير صالح.", backBtn("adm_orders"));
+      }
+      // Legacy status callbacks remain supported for already-sent Telegram messages.
       else if (data.startsWith("adm_order_status_")) {
         const parts = data.replace("adm_order_status_", "").split("_");
         const status = parts.pop()!;
@@ -4022,6 +4041,22 @@ Deno.serve(async (req) => {
         await adminChangeOrderStatus(chatId, msgId, orderId, status);
       }
       else if (data.startsWith("adm_order_assign_")) { await adminAssignBooster(chatId, msgId, data.replace("adm_order_assign_", "")); }
+      else if (data.startsWith("adm_as_")) {
+        const boosterId = data.slice("adm_as_".length);
+        const pending = userStates[chatId];
+        const orderId = String(pending?.adminAssignOrderId ?? "");
+        const pendingMessageId = Number(pending?.adminAssignMessageId);
+        if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
+            !/^[0-9a-f-]{36}$/i.test(boosterId) ||
+            pendingMessageId !== msgId) {
+          await editMsg(chatId, msgId, "⚠️ انتهت صلاحية زر التعيين. افتح الطلب واختر المعزز مرة أخرى.", backBtn("adm_orders"));
+        } else {
+          delete pending.adminAssignOrderId;
+          delete pending.adminAssignMessageId;
+          await adminConfirmAssign(chatId, msgId, orderId, boosterId);
+        }
+      }
+      // Legacy long callbacks remain supported for already-sent Telegram messages.
       else if (data.startsWith("adm_assign_")) {
         const rest = data.replace("adm_assign_", "");
         const orderId = rest.slice(0, 36);

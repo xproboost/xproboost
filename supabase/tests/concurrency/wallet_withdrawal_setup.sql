@@ -1,6 +1,7 @@
 -- Disposable local-only fixture for concurrent withdrawal test.
 CREATE TABLE public.wallet_concurrency_test_results (
   client_id text PRIMARY KEY,
+  request_id uuid NOT NULL UNIQUE,
   outcome text NOT NULL CHECK (outcome IN ('accepted', 'insufficient_balance'))
 );
 GRANT INSERT ON public.wallet_concurrency_test_results TO authenticated;

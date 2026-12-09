@@ -1760,6 +1760,7 @@ async function runBotHealthCheck(interaction: any) {
 async function runAdminOverview(interaction: any) {
   try {
     const guildId = String(interaction.guild_id ?? "");
+    if (!isSnowflake(guildId)) throw new Error("Guild context is missing");
     const [guild, channels, roles] = await Promise.all([
       discordApi("/guilds/" + guildId + "?with_counts=true"),
       discordApi("/guilds/" + guildId + "/channels"),
@@ -1768,23 +1769,43 @@ async function runAdminOverview(interaction: any) {
     const openTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
     const closedTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket-closed:")).length;
     const priorityTickets = channels.filter((channel: any) => /^xproboost-ticket:[0-9]{17,20}(?::[0-9]+)?:priority$/.test(String(channel.topic ?? ""))).length;
+    const countType = (type: number) => channels.filter((channel: any) => Number(channel.type) === type).length;
+    const textChannels = countType(0);
+    const voiceChannels = countType(2) + countType(13);
+    const categories = countType(4);
+    const announcementChannels = countType(5);
+    const forumChannels = countType(15);
+    const activeChannels = textChannels + voiceChannels + announcementChannels + forumChannels;
     await editOriginalInteraction(interaction, {
-      embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API.", 0x2980b9, [
+      embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API • يتم تحديث الأرقام عند الضغط على تحديث.", 0x2980b9, [
         { name: "👥 الأعضاء التقريبي", value: String(guild.approximate_member_count ?? "غير متاح"), inline: true },
-        { name: "💬 القنوات", value: String(channels.length), inline: true },
+        { name: "🧩 القنوات النشطة", value: String(activeChannels), inline: true },
         { name: "🎭 الرتب", value: String(Math.max(0, roles.length - 1)), inline: true },
+        { name: "💬 نصية", value: String(textChannels), inline: true },
+        { name: "🔊 صوتية / Stage", value: String(voiceChannels), inline: true },
+        { name: "📁 الفئات", value: String(categories), inline: true },
+        { name: "📢 إعلانات", value: String(announcementChannels), inline: true },
+        { name: "💡 منتديات", value: String(forumChannels), inline: true },
         { name: "🎫 التذاكر المفتوحة", value: String(openTickets), inline: true },
         { name: "⭐ تذاكر الأولوية", value: String(priorityTickets), inline: true },
         { name: "🔒 التذاكر المغلقة", value: String(closedTickets), inline: true },
         { name: "🛡️ السيرفر", value: cleanText(guild.name, 100), inline: true },
       ])],
-      components: [row(button("🔄 تحديث", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")), row(button("↩️ لوحة الإدارة", "xpb_admin"), button("🏠 الرئيسية", "xpb_home"))],
+      components: [
+        row(button("🔄 تحديث", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")),
+        row(button("🩺 تشخيص البوت", "xpb_admin_health"), button("🎫 إدارة التذاكر", "xpb_admin_channels")),
+        row(button("🎭 الرتب", "xpb_admin_roles"), button("👥 إدارة الأعضاء", "xpb_admin_moderation")),
+        row(button("↩️ لوحة الإدارة", "xpb_admin"), button("🏠 الرئيسية", "xpb_home")),
+      ],
       allowed_mentions: { parse: [] },
     });
-  } catch {
+  } catch (error) {
+    const detail = error instanceof DiscordApiError
+      ? "Discord HTTP " + error.status + (error.discordCode ? " / code " + error.discordCode : "")
+      : "تعذر الوصول إلى بيانات السيرفر";
     await editOriginalInteraction(interaction, {
-      content: "⚠️ لم أستطع قراءة إحصائيات السيرفر. تحقق من صلاحية View Channels للبوت.",
-      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1))],
+      content: "⚠️ " + detail + ". تحقق من صلاحية View Channels للبوت.",
+      components: [row(button("🔄 إعادة المحاولة", "xpb_admin_overview", 1), button("↩️ لوحة الإدارة", "xpb_admin"))],
       allowed_mentions: { parse: [] },
     });
   }

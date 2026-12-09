@@ -542,33 +542,60 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[];
   privateForRoleId?: string; additionalPrivateRoleIds?: string[]; publicForEveryone?: boolean; everyonePermissions?: unknown;
 }): Promise<{ created: boolean; name: string }> {
-  const existing = channels.find((channel) =>
-    channel.name === spec.name && channel.type === spec.type &&
-    String(channel.parent_id ?? "") === String(spec.parent_id ?? "")
-  );
-  if (existing) {
+  const sameScope = (channel: any) =>
+    channel.type === spec.type &&
+    String(channel.parent_id ?? "") === String(spec.parent_id ?? "");
+  const isManagedName = (name: string) =>
+    name === spec.name || name.startsWith(spec.name + "-public") || name.startsWith(spec.name + "-private");
+  const candidates = channels.filter((channel) => sameScope(channel) && isManagedName(String(channel.name ?? "")));
+
+  // Reuse any previously-created variant that already has the requested visibility.
+  // This prevents every setup run from creating another -private-2, -private-3, etc.
+  const isSafeToReuse = (channel: any): boolean => {
     if (spec.privateForRoleId) {
-      const inheritsPrivateCategory = (!Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0) && !(spec.additionalPrivateRoleIds?.length);
-      const privateOverwrites = Array.isArray(existing.permission_overwrites) ? existing.permission_overwrites : [];
-      const allowedRoleIds = new Set([guildId, String(spec.privateForRoleId), ...(spec.additionalPrivateRoleIds ?? []).map(String)]);
+      const inheritsPrivateCategory =
+        (!Array.isArray(channel.permission_overwrites) || channel.permission_overwrites.length === 0) &&
+        !(spec.additionalPrivateRoleIds?.length);
+      const privateOverwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+      const allowedRoleIds = new Set([
+        guildId,
+        String(spec.privateForRoleId),
+        ...(spec.additionalPrivateRoleIds ?? []).map(String),
+      ]);
       const onlyExpectedRoles = privateOverwrites.every((item: any) => allowedRoleIds.has(String(item.id)));
-      const explicitlyPrivate = onlyExpectedRoles && everyoneCannotView(existing, guildId) && roleCanView(existing, String(spec.privateForRoleId));
-      if (inheritsPrivateCategory || explicitlyPrivate) return { created: false, name: String(existing.name) };
-    } else if (!spec.publicForEveryone || everyoneCanUsePublicCategory(existing, guildId, spec.everyonePermissions)) {
-      return { created: false, name: String(existing.name) };
+      const explicitlyPrivate =
+        onlyExpectedRoles &&
+        everyoneCannotView(channel, guildId) &&
+        roleCanView(channel, String(spec.privateForRoleId));
+      return inheritsPrivateCategory || explicitlyPrivate;
     }
-  }
-  const { privateForRoleId: _privateForRoleId, additionalPrivateRoleIds: _additionalPrivateRoleIds, publicForEveryone: _publicForEveryone, everyonePermissions: _everyonePermissions, ...payload } = spec;
-  if (existing) {
+    return !spec.publicForEveryone || everyoneCanUsePublicCategory(channel, guildId, spec.everyonePermissions);
+  };
+
+  const reusable = candidates.find(isSafeToReuse);
+  if (reusable) return { created: false, name: String(reusable.name) };
+
+  const {
+    privateForRoleId: _privateForRoleId,
+    additionalPrivateRoleIds: _additionalPrivateRoleIds,
+    publicForEveryone: _publicForEveryone,
+    everyonePermissions: _everyonePermissions,
+    ...payload
+  } = spec;
+
+  if (candidates.length) {
     const suffixType = spec.privateForRoleId ? "private" : "public";
     let suffix = 1;
     let safeName = spec.name + "-" + suffixType;
-    while (channels.some((channel) => channel.name === safeName && channel.type === spec.type && String(channel.parent_id ?? "") === String(spec.parent_id ?? ""))) {
+    const nameExists = (name: string) =>
+      channels.some((channel) => sameScope(channel) && channel.name === name);
+    while (nameExists(safeName)) {
       suffix += 1;
       safeName = spec.name + "-" + suffixType + "-" + suffix;
     }
     payload.name = safeName;
   }
+
   const created = await discordApi("/guilds/" + guildId + "/channels", "POST", payload as unknown as Record<string, unknown>);
   channels.push(created);
   return { created: true, name: String(created.name ?? payload.name) };

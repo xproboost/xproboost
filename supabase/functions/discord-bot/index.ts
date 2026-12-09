@@ -393,18 +393,46 @@ async function getServiceMessage(serviceId: string, locale: "ar" | "en" = "ar") 
     allowed_mentions: { parse: [] },
   };
 }
+function summarizeDiscordValidationErrors(errors: unknown): string {
+  const issues: string[] = [];
+  const visit = (value: unknown, path: string) => {
+    if (!value || typeof value !== "object" || issues.length >= 8) return;
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => visit(item, path + "." + index));
+      return;
+    }
+    const record = value as Record<string, unknown>;
+    if (Array.isArray(record._errors)) {
+      for (const item of record._errors) {
+        if (!item || typeof item !== "object") continue;
+        const entry = item as Record<string, unknown>;
+        const code = typeof entry.code === "string" ? entry.code.slice(0, 48) : "";
+        const message = typeof entry.message === "string" ? entry.message.slice(0, 120) : "Invalid value";
+        issues.push((path || "body") + (code ? " [" + code + "]" : "") + ": " + message);
+        if (issues.length >= 8) break;
+      }
+    }
+    for (const [key, child] of Object.entries(record)) {
+      if (key !== "_errors") visit(child, path ? path + "." + key : key);
+    }
+  };
+  visit(errors, "");
+  return issues.join("; ").slice(0, 700);
+}
 class DiscordApiError extends Error {
   status: number;
   discordCode: string;
   method: string;
   path: string;
-  constructor(status: number, discordCode: string, message: string, method: string, path: string) {
+  validationDetails: string;
+  constructor(status: number, discordCode: string, message: string, method: string, path: string, validationDetails = "") {
     super(message);
     this.name = "DiscordApiError";
     this.status = status;
     this.discordCode = discordCode;
     this.method = method;
     this.path = path;
+    this.validationDetails = validationDetails;
   }
 }
 async function discordApi(path: string, method = "GET", body?: Record<string, unknown>): Promise<any> {
@@ -420,14 +448,16 @@ async function discordApi(path: string, method = "GET", body?: Record<string, un
     const raw = await response.text().catch(() => "");
     let discordCode = "";
     let discordMessage = response.statusText || "Unknown Discord API error";
+    let validationDetails = "";
     try {
       const payload = JSON.parse(raw);
       if (payload && typeof payload === "object") {
         if (payload.code !== undefined) discordCode = String(payload.code).slice(0, 32);
         if (typeof payload.message === "string") discordMessage = payload.message.slice(0, 240);
+        validationDetails = summarizeDiscordValidationErrors(payload.errors);
       }
     } catch { /* Keep the HTTP status text; never expose raw response bodies. */ }
-    throw new DiscordApiError(response.status, discordCode, discordMessage, method, path);
+    throw new DiscordApiError(response.status, discordCode, discordMessage, method, path, validationDetails);
   }
   if (response.status === 204) return null;
   return await response.json();
@@ -614,6 +644,13 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   return { created, existing };
 }
 type OnboardingOption = { title: string; description?: string; emoji_name?: string; role_ids: string[]; channel_ids: string[] };
+function createOnboardingSnowflake(): string {
+  const random = new Uint32Array(1);
+  crypto.getRandomValues(random);
+  const discordEpoch = 1420070400000n;
+  const timestamp = BigInt(Date.now()) - discordEpoch;
+  return ((timestamp << 22n) | BigInt(random[0] & 0x3fffff)).toString();
+}
 function gameChannelSlug(name: string, id: string): string {
   const slug = name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
@@ -854,8 +891,18 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
     ? onboarding.default_channel_ids.map(String)
     : [];
   const mergedDefaultIds = [...new Set([...preservedDefaultIds, ...validDefaultIds])];
+  // Discord's onboarding update API requires snowflake IDs for newly-created prompts and options.
+  // Existing IDs are preserved so current community selections are not needlessly reset.
+  const promptsWithIds = prompts.map((prompt: any) => ({
+    ...prompt,
+    id: prompt.id ? String(prompt.id) : createOnboardingSnowflake(),
+    options: (Array.isArray(prompt.options) ? prompt.options : []).map((option: any) => ({
+      ...option,
+      id: option.id ? String(option.id) : createOnboardingSnowflake(),
+    })),
+  }));
   await discordApi("/guilds/" + guildId + "/onboarding", "PUT", {
-    prompts,
+    prompts: promptsWithIds,
     default_channel_ids: mergedDefaultIds,
     enabled: true,
     mode: Number.isInteger(onboarding?.mode) ? onboarding.mode : 0,
@@ -900,7 +947,8 @@ async function runServerSetup(interaction: any) {
     const apiError = error instanceof DiscordApiError ? error : null;
     const detail = apiError
       ? "Discord HTTP " + apiError.status + (apiError.discordCode ? " / code " + apiError.discordCode : "") +
-        " — " + apiError.message + " (" + apiError.method + " " + apiError.path + ")"
+        " — " + apiError.message + " (" + apiError.method + " " + apiError.path + ")" +
+        (apiError.validationDetails ? " — الحقول المرفوضة: " + apiError.validationDetails : "")
       : (error instanceof Error ? error.message.slice(0, 360) : "Unknown error");
     console.error("Discord server setup failed", {
       phase,

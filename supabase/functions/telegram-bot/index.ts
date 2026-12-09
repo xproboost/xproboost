@@ -1197,8 +1197,12 @@ async function sendChatToAdmin(chatId: number, text: string) {
   delete userStates[chatId];
   await clearPersistedState(chatId);
 
-  const { data: bu } = await supabase.from("bot_users").select("first_name, username, telegram_id").eq("id", botUserId).single();
-  const userName = escapeTelegramHtml(bu?.username ? `@${bu.username}` : bu?.first_name || "عميل");
+  const { data: bu, error: userError } = await supabase.from("bot_users")
+    .select("first_name, username, telegram_id").eq("id", botUserId).maybeSingle();
+  if (userError || !bu || String(bu.telegram_id ?? "") !== String(chatId)) {
+    return send(chatId, "❌ تعذر التحقق من حسابك. ابدأ المحادثة من جديد عبر /start.");
+  }
+  const userName = escapeTelegramHtml(bu.username ? `@${bu.username}` : bu.first_name || "عميل");
 
   const ADMIN_TG_ID = 6995704837;
   await send(ADMIN_TG_ID,
@@ -2344,12 +2348,15 @@ async function adminSendBroadcast(chatId: number, text: string) {
   if (usersError) throw usersError;
   if (!users?.length) return send(chatId, "❌ لا يوجد مستخدمون.");
 
-  await supabase.from("broadcasts").insert({
+  const { data: broadcast, error: broadcastInsertError } = await supabase.from("broadcasts").insert({
     message: broadcastText,
     total_count: users.length,
     sent_count: 0,
     status: "sending",
-  });
+  }).select("id").single();
+  if (broadcastInsertError || !broadcast?.id) {
+    throw broadcastInsertError || new Error("Broadcast record could not be created");
+  }
 
   let sent = 0;
   for (const u of users) {
@@ -2362,10 +2369,11 @@ async function adminSendBroadcast(chatId: number, text: string) {
     } catch (_) { /* failed delivery is not counted as sent */ }
   }
 
-  await supabase.from("broadcasts").update({
+  const { error: broadcastUpdateError } = await supabase.from("broadcasts").update({
     sent_count: sent,
     status: sent === users.length ? "sent" : "partial",
-  }).eq("message", broadcastText).eq("status", "sending");
+  }).eq("id", broadcast.id).eq("status", "sending");
+  if (broadcastUpdateError) throw broadcastUpdateError;
 
   await send(chatId,
     `📢 <b>اكتمل تنفيذ الإرسال الجماعي</b>\\n\\n✅ نجح: ${sent}\\n⚠️ لم يصل: ${users.length - sent}\\n👥 الإجمالي: ${users.length}`,

@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, x-signature-ed25519, x-signature-timestamp",
@@ -227,8 +229,9 @@ async function getServiceMessage(serviceId: string) {
   const rangeText = service.pricing_type === "range" && service.min_price != null && service.max_price != null
     ? "\nالنطاق: " + usd(service.min_price) + " إلى " + usd(service.max_price)
     : "";
+  const relatedGame = Array.isArray(service.games) ? service.games[0] : service.games;
   const content = "📦 **" + cleanText(service.name, 100) + "**\n" +
-    (service.games?.name ? "اللعبة: " + cleanText(service.games.name, 80) + "\n" : "") +
+    (relatedGame?.name ? "اللعبة: " + cleanText(relatedGame.name, 80) + "\n" : "") +
     (service.description ? cleanText(service.description, 700) + "\n" : "") +
     "\n**السعر الأساسي:** " + usd(service.base_price) +
     "\n**نظام التسعير:** " + pricingType + rangeText +

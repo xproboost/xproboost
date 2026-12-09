@@ -687,7 +687,7 @@ async function runModerationAction(interaction: any, action: string, userId: str
   try {
     const guildId = String(interaction.guild_id ?? "");
     const actorId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
-    if (!guildId || !/^\\d{17,20}$/.test(userId) || userId === actorId) throw new Error("Invalid moderation target");
+    if (!guildId || !/^\d{17,20}$/.test(userId) || userId === actorId) throw new Error("Invalid moderation target");
     const requiredPermission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : 4n;
     if (!hasPermission(interaction, requiredPermission)) throw new Error("Missing moderation permission");
     const guild = await discordApi("/guilds/" + guildId);

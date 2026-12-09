@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 DO $$
 BEGIN
@@ -195,6 +195,15 @@ SELECT is(
   (SELECT count(*)::integer FROM public.referral_earnings WHERE order_id = (SELECT order_id FROM public.order_request_idempotency WHERE request_id = '43500000-0000-4000-8000-000000000001')),
   1,
   'one completed order creates exactly one referral earning'
+);
+
+DELETE FROM public.user_roles
+WHERE user_id = '43000000-0000-4000-8000-000000000002'
+  AND role = 'marketer'::public.app_role;
+SELECT is(
+  (SELECT is_active FROM public.referral_codes WHERE bot_user_id = '43100000-0000-4000-8000-000000000002'),
+  false,
+  'revoking marketer role automatically deactivates referral code'
 );
 
 SELECT * FROM finish();

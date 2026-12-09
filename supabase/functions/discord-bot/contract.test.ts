@@ -106,6 +106,20 @@ Deno.test("moderation cancel action is protected by server management permission
   }
 });
 
+Deno.test("setup cancellation is protected by server management permission", () => {
+  const marker = 'if (customId === "xpb_setup_cancel")';
+  const start = source.indexOf(marker);
+  const end = source.indexOf('if (customId === "xpb_setup_confirm")', start);
+  if (start < 0 || end < 0) throw new Error("Setup cancellation route not found");
+  const route = source.slice(start, end);
+  if (!route.includes("hasServerManagementPermission(interaction)")) {
+    throw new Error("Setup cancellation must require server management permission");
+  }
+  if (!route.includes("!interaction.guild_id")) {
+    throw new Error("Setup cancellation must require a guild context");
+  }
+});
+
 Deno.test("Discord ticket access is bound to the interaction guild", () => {
   const start = source.indexOf("async function getTicketAccess");
   const end = source.indexOf("\nasync function runToggleTicketPriority", start);

@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty false",
-    "lint:changed": "eslint src/App.tsx src/contexts/AuthContext.tsx src/lib/roles.ts src/lib/roles.test.ts src/pages/TelegramLink.tsx src/pages/Login.tsx src/integrations/supabase/types.ts"
+    "lint:changed": "eslint src/App.tsx src/contexts/AuthContext.tsx src/lib/roles.ts src/lib/roles.test.ts src/pages/TelegramLink.tsx src/pages/Login.tsx src/integrations/supabase/types.ts src/pages/Orders.tsx src/pages/booster/BoosterOrders.tsx"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

@@ -236,7 +236,7 @@ Deno.test("Telegram admin broadcasts escape HTML, cap message size, and count on
 
 Deno.test("Telegram customer support messages verify the stored Telegram account identity", () => {
   const start = source.indexOf("async function sendChatToAdmin");
-  const end = source.indexOf("\\n// ─── Legacy Package Order", start);
+  const end = source.indexOf("\n// ─── Legacy Package Order", start);
   if (start < 0 || end < 0) throw new Error("Support message handler not found");
   const handler = source.slice(start, end);
   if (!handler.includes('String(bu.telegram_id ?? "") !== String(chatId)')) {
@@ -247,7 +247,7 @@ Deno.test("Telegram customer support messages verify the stored Telegram account
 
 Deno.test("Telegram broadcast completion updates only its own broadcast record", () => {
   const start = source.indexOf("async function adminSendBroadcast");
-  const end = source.indexOf("\\n// ─── Admin: Withdrawals", start);
+  const end = source.indexOf("\n// ─── Admin: Withdrawals", start);
   if (start < 0 || end < 0) throw new Error("Admin broadcast handler not found");
   const handler = source.slice(start, end);
   if (!handler.includes('.select("id").single()')) throw new Error("Broadcast creation must capture its unique row ID");

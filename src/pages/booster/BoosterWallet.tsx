@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import BoosterLayout from "@/components/BoosterLayout";
@@ -17,7 +17,7 @@ import { Wallet, ArrowDownToLine, DollarSign, Clock, CheckCircle, XCircle, Loade
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
   pending: { label: "قيد المراجعة", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },
-  approved: { label: "مقبول", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
+  approved: { label: "تم التحويل", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
   rejected: { label: "مرفوض", color: "bg-destructive/20 text-destructive", icon: XCircle },
 };
 
@@ -30,6 +30,7 @@ const BoosterWallet = () => {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ amount: "", method: "usdt", details: "" });
   const [loadError, setLoadError] = useState<string | null>(null);
+  const requestIdRef = useRef<string | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user) {
@@ -70,11 +71,37 @@ const BoosterWallet = () => {
   }, [fetchData]);
 
   const handleWithdraw = async () => {
-    toast({
-      title: "طلبات السحب متوقفة مؤقتًا",
-      description: "يجب حجز المبلغ وتسجيل طلب السحب داخل معاملة قاعدة بيانات واحدة لمنع تكرار الطلبات وتجاوز الرصيد.",
-      variant: "destructive",
-    });
+    const amount = Number(form.amount);
+    if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim()) || !Number.isFinite(amount) || amount <= 0 || amount >= 1000000000) {
+      toast({ title: "مبلغ غير صالح", description: "أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين.", variant: "destructive" });
+      return;
+    }
+    if (form.details.trim().length < 3 || form.details.trim().length > 500) {
+      toast({ title: "تفاصيل الدفع غير مكتملة", description: "أدخل بيانات دفع صحيحة بين 3 و500 حرف.", variant: "destructive" });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc("request_withdrawal", {
+        _request_id: requestIdRef.current ?? (requestIdRef.current = crypto.randomUUID()),
+        _amount: amount,
+        _payment_method: form.method,
+        _payment_details: form.details.trim(),
+      });
+      if (error) throw error;
+      toast({
+        title: "تم إرسال طلب السحب",
+        description: data?.already_processed ? "تم العثور على الطلب السابق دون إنشاء طلب مكرر." : "تم حجز المبلغ بأمان وإرسال الطلب للمراجعة.",
+      });
+      requestIdRef.current = null;
+      setDialogOpen(false);
+      setForm({ amount: "", method: "usdt", details: "" });
+      await fetchData();
+    } catch (error: any) {
+      toast({ title: "تعذر تقديم طلب السحب", description: error?.message || "حدث خطأ غير متوقع.", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -90,10 +117,10 @@ const BoosterWallet = () => {
   return (
     <BoosterLayout>
       <div className="space-y-6">
-        <Alert variant="destructive">
+        <Alert>
           <ShieldAlert className="h-4 w-4" />
           <AlertTitle>حماية رصيد المعزز</AlertTitle>
-          <AlertDescription>عرض الرصيد وسجل السحب متاح. إنشاء طلبات سحب متوقف مؤقتًا حتى يتم حجز الرصيد ومنع الطلبات المكررة داخل معاملة آمنة.</AlertDescription>
+          <AlertDescription>طلبات السحب تُسجّل الآن عبر معاملة ذرية تحجز المبلغ وتمنع تجاوز الرصيد والطلبات المكررة. يظل الدفع الفعلي خاضعًا لمراجعة الإدارة.</AlertDescription>
         </Alert>
         {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
         <div className="flex justify-end"><Button variant="outline" onClick={() => void fetchData()} disabled={loading}><RefreshCw className="h-4 w-4 ml-2" /> تحديث البيانات</Button></div>
@@ -107,7 +134,7 @@ const BoosterWallet = () => {
           </div>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="glow-primary font-display" disabled title="متوقف لحين تجهيز حجز الرصيد الآمن">
+              <Button className="glow-primary font-display" disabled={submitting || !wallet}>
                 <ArrowDownToLine className="h-4 w-4 ml-2" />
                 طلب سحب
               </Button>
@@ -122,16 +149,16 @@ const BoosterWallet = () => {
                   <Input
                     type="number"
                     value={form.amount}
-                    onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
+                    onChange={e => { requestIdRef.current = null; setForm(f => ({ ...f, amount: e.target.value })); }}
                     placeholder="0.00"
                     dir="ltr"
                     className="bg-secondary/50 border-border/50"
                   />
-                  <p className="text-xs text-muted-foreground">المتاح: ${wallet?.balance || 0}</p>
+                  <p className="text-xs text-muted-foreground">المتاح: ${Math.max(0, Number(wallet?.balance || 0) - Number(wallet?.pending_withdrawal || 0))}</p>
                 </div>
                 <div className="space-y-2">
                   <Label>طريقة الدفع</Label>
-                  <Select value={form.method} onValueChange={v => setForm(f => ({ ...f, method: v }))}>
+                  <Select value={form.method} onValueChange={v => { requestIdRef.current = null; setForm(f => ({ ...f, method: v })); }}>
                     <SelectTrigger className="bg-secondary/50 border-border/50">
                       <SelectValue />
                     </SelectTrigger>
@@ -147,7 +174,7 @@ const BoosterWallet = () => {
                   <Label>تفاصيل الدفع</Label>
                   <Textarea
                     value={form.details}
-                    onChange={e => setForm(f => ({ ...f, details: e.target.value }))}
+                    onChange={e => { requestIdRef.current = null; setForm(f => ({ ...f, details: e.target.value })); }}
                     placeholder="عنوان المحفظة أو رقم الحساب..."
                     className="bg-secondary/50 border-border/50"
                   />

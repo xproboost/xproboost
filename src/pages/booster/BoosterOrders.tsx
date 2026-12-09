@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, ShoppingCart, Play, CheckCircle } from "lucide-react";
+import { Loader2, ShoppingCart, Play } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,6 +53,10 @@ const BoosterOrders = () => {
   }, []);
 
   const updateOrderStatus = async (order: any, newStatus: string) => {
+    if (newStatus !== "in_progress" || order.status !== "new") {
+      toast({ title: "الإجراء غير متاح", description: "إكمال الطلب وإضافة مستحقات المعزز متوقفان حتى تجهيز العملية المالية الذرية.", variant: "destructive" });
+      return;
+    }
     setUpdating(order.id);
     try {
       const { error } = await supabase
@@ -176,29 +180,9 @@ const BoosterOrders = () => {
                               </AlertDialog>
                             )}
                             {order.status === "in_progress" && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button size="sm" variant="outline" className="h-8 text-xs border-gaming-green/30 text-gaming-green hover:bg-gaming-green/10" disabled={updating === order.id}>
-                                    {updating === order.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle className="h-3 w-3 ml-1" />}
-                                    إكمال
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent dir="rtl">
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>تأكيد إكمال الطلب</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      هل أكملت طلب <strong>{order.packages?.name}</strong>؟
-                                      سيتم إشعار العميل وإضافة الربح لمحفظتك.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => updateOrderStatus(order, "completed")} className="bg-gaming-green hover:bg-gaming-green/90">
-                                      ✅ تأكيد الإكمال
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                              <span className="text-xs text-muted-foreground" title="يتم تفعيل الإكمال بعد ربط دفتر الأرباح الذري">
+                                الإكمال المالي قيد التجهيز
+                              </span>
                             )}
                             {(order.status === "completed" || order.status === "cancelled") && (
                               <span className="text-xs text-muted-foreground">—</span>

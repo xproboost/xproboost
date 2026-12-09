@@ -16,7 +16,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 
 const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   pending: { label: "قيد الانتظار", color: "bg-gaming-orange/20 text-gaming-orange", icon: Clock },
-  approved: { label: "تمت الموافقة", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
+  approved: { label: "تم التحويل", color: "bg-gaming-green/20 text-gaming-green", icon: CheckCircle },
   rejected: { label: "مرفوض", color: "bg-destructive/20 text-destructive", icon: XCircle },
   processing: { label: "جاري التحويل", color: "bg-primary/20 text-primary", icon: RefreshCw },
 };
@@ -29,6 +29,7 @@ const WalletPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedRequest, setSelectedRequest] = useState<any>(null);
   const [adminNote, setAdminNote] = useState("");
+  const [processingWithdrawal, setProcessingWithdrawal] = useState(false);
 
   // Top-up state
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -109,15 +110,36 @@ const WalletPage = () => {
     });
   };
 
-  const handleWithdrawal = async (_requestId: string, _newStatus: string) => {
-    toast({
-      title: "معالجة السحب متوقفة مؤقتًا",
-      description: "يلزم تحديث حالة السحب والمحفظة داخل معاملة قاعدة بيانات واحدة مع منع التكرار.",
-      variant: "destructive",
-    });
+  const handleWithdrawal = async (requestId: string, newStatus: string) => {
+    if (newStatus !== "approved" && newStatus !== "rejected") return;
+    setProcessingWithdrawal(true);
+    try {
+      const { data, error } = await supabase.rpc("process_withdrawal", {
+        _withdrawal_id: requestId,
+        _decision: newStatus === "approved" ? "approve" : "reject",
+        _admin_note: adminNote.trim() || null,
+      });
+      if (error) throw error;
+      toast({
+        title: newStatus === "approved" ? "تم تسجيل تنفيذ التحويل" : "تم رفض طلب السحب",
+        description: data?.already_processed ? "هذا القرار سبق تسجيله، ولم تُكرر أي حركة مالية." : "تم تحديث الطلب والمحفظة وسجل الحركات في معاملة واحدة.",
+      });
+      setSelectedRequest(null);
+      setAdminNote("");
+      await fetchData();
+    } catch (error: any) {
+      toast({
+        title: "تعذرت معالجة طلب السحب",
+        description: error?.message || "قد يكون الطلب قد عولج بالفعل أو يحتاج إلى مراجعة يدوية.",
+        variant: "destructive",
+      });
+      await fetchData();
+    } finally {
+      setProcessingWithdrawal(false);
+    }
   };
 
-  const totalBalance = wallets.reduce((s, w) => s + Number(w.balance || 0), 0);
+  const totalBalance = wallets.reduce((s, w) => s + Math.max(0, Number(w.balance || 0) - Number(w.pending_withdrawal || 0)), 0);
   const totalEarned = wallets.reduce((s, w) => s + Number(w.total_earned || 0), 0);
   const totalWithdrawn = wallets.reduce((s, w) => s + Number(w.total_withdrawn || 0), 0);
   const pendingWithdrawals = withdrawals.filter(w => w.status === "pending");
@@ -152,7 +174,7 @@ const WalletPage = () => {
         <Alert variant="destructive">
           <ShieldAlert className="h-4 w-4" />
           <AlertTitle>وضع حماية العمليات المالية</AlertTitle>
-          <AlertDescription>عرض الأرصدة وطلبات السحب متاح. الشحن اليدوي، مزامنة الأرصدة، واعتماد/رفض السحب متوقفة مؤقتًا لأن التنفيذ الحالي لا يستخدم سجل معاملات ذريًا ولا يحمي من التكرار. لن يتم تعديل أي رصيد من هذه الشاشة حتى تجهيز العمليات الآمنة.</AlertDescription>
+          <AlertDescription>تأكيد تنفيذ التحويل أو رفض طلب السحب يتم عبر إجراء ذري يتحقق من صلاحية المدير ويحدّث الطلب والمحفظة وسجل الحركات معًا. لا تؤكد التنفيذ إلا بعد إرسال المبلغ فعليًا للمستفيد؛ التأكيد يخصم المبلغ من رصيده. الشحن اليدوي ومزامنة الأرصدة ما زالا متوقفين.</AlertDescription>
         </Alert>
         {loadError && <Alert variant="destructive"><AlertTitle>خطأ في التحميل</AlertTitle><AlertDescription>{loadError} <Button size="sm" variant="outline" className="mt-2" onClick={() => void fetchData()}>إعادة المحاولة</Button></AlertDescription></Alert>}
 
@@ -310,7 +332,7 @@ const WalletPage = () => {
                       </TableCell>
                       <TableCell>
                         {wr.status === "pending" && (
-                          <Button size="sm" variant="outline" disabled title="متوقف لحين تجهيز المعالجة المالية الآمنة" onClick={() => { setSelectedRequest(wr); setAdminNote(""); }}>
+                          <Button size="sm" variant="outline" onClick={() => { setSelectedRequest(wr); setAdminNote(""); }}>
                             مراجعة
                           </Button>
                         )}
@@ -356,15 +378,16 @@ const WalletPage = () => {
                   </div>
                 )}
                 <div>
+                  <Alert variant="destructive"><AlertTitle>تنبيه قبل التأكيد</AlertTitle><AlertDescription>زر تأكيد التنفيذ يسجل المبلغ كمدفوع ويخصمه من المحفظة. استخدمه فقط بعد إتمام التحويل الفعلي والتحقق من بيانات المستفيد.</AlertDescription></Alert>
                   <label className="text-sm text-muted-foreground">ملاحظة الأدمن (اختياري)</label>
                   <Textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="أضف ملاحظة..." />
                 </div>
                 <div className="flex gap-2">
-                  <Button className="flex-1 bg-gaming-green hover:bg-gaming-green/80 text-white" onClick={() => handleWithdrawal(selectedRequest.id, "approved")}>
+                  <Button className="flex-1 bg-gaming-green hover:bg-gaming-green/80 text-white" disabled={processingWithdrawal} onClick={() => void handleWithdrawal(selectedRequest.id, "approved")}>
                     <CheckCircle className="h-4 w-4 ml-2" />
-                    موافقة
+                    تأكيد تنفيذ التحويل
                   </Button>
-                  <Button className="flex-1" variant="destructive" onClick={() => handleWithdrawal(selectedRequest.id, "rejected")}>
+                  <Button className="flex-1" variant="destructive" disabled={processingWithdrawal} onClick={() => void handleWithdrawal(selectedRequest.id, "rejected")}>
                     <XCircle className="h-4 w-4 ml-2" />
                     رفض
                   </Button>

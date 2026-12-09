@@ -482,7 +482,7 @@ function adminMenu() {
 }
 function hasPermission(interaction: any, bit: bigint): boolean {
   const raw = interaction.member?.permissions;
-  if (typeof raw !== "string" || !/^\\d+$/.test(raw)) return false;
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return false;
   try {
     const permissions = BigInt(raw);
     return (permissions & 8n) === 8n || (permissions & bit) === bit;

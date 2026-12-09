@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { resolvePrimaryRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,14 +49,20 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      const { data: roleData } = await supabase
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw signInError;
+
+      const { data: userResult, error: userError } = await supabase.auth.getUser();
+      if (userError || !userResult.user) throw userError || new Error("تعذر التحقق من جلسة الدخول.");
+
+      const { data: roleRows, error: rolesError } = await supabase
         .from("user_roles")
         .select("role")
-        .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "")
-        .single();
-      navigateByRole(roleData?.role || "client");
+        .eq("user_id", userResult.user.id);
+      if (rolesError) throw rolesError;
+
+      const primaryRole = resolvePrimaryRole((roleRows || []).map((row) => row.role));
+      navigateByRole(primaryRole || "client");
     } catch (error: any) {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
     } finally {
@@ -67,7 +74,6 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const appRole = roleConfig[selectedType].appRole;
       const { data: signUpData, error } = await supabase.auth.signUp({
         email,
         password,
@@ -78,21 +84,16 @@ const Login = () => {
       });
       if (error) throw error;
 
-      if (signUpData.user) {
-        await supabase.from("user_roles").insert({
-          user_id: signUpData.user.id,
-          role: appRole as any,
-        });
-      }
-
       const messages: Record<UserType, string> = {
-        client: "مرحباً بك! يمكنك الآن طلب الخدمات ومتابعة طلباتك.",
-        booster: "مرحباً بك كمعزز! يرجى إكمال التحقق من الهوية عبر البوت على تلجرام.",
-        marketer: "مرحباً بك كمسوّق! ستحصل على رابط وكود إحالة خاص بك.",
+        client: "تم إنشاء حساب العميل. يمكنك الآن طلب الخدمات ومتابعة طلباتك.",
+        booster: "تم إنشاء حسابك الأساسي. صلاحية المعزز لا تُمنح تلقائيًا؛ يلزم تقديم طلب انضمام ومراجعته من الإدارة قبل تفعيلها.",
+        marketer: "تم إنشاء حسابك الأساسي. صلاحية المسوّق ورابط الإحالة لا يتفعّلان إلا بعد اعتماد الإدارة.",
       };
 
+      // The database deliberately grants only the least-privileged client role
+      // on signup. Privileged roles must be granted by the reviewed application flow.
       toast({ title: "تم إنشاء الحساب!", description: messages[selectedType] });
-      navigateByRole(appRole);
+      navigateByRole("client");
     } catch (error: any) {
       toast({ title: "خطأ", description: error.message, variant: "destructive" });
     } finally {

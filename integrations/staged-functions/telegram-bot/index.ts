@@ -2273,21 +2273,37 @@ async function adminShowStats(chatId: number, msgId: number) {
 // ─── Help ──────────────────────────────────────────────
 function showHelp(chatId: number, msgId: number) {
   return editMsg(chatId, msgId,
-    `ℹ️ <b>المساعدة — XproBOOST</b>\n\n` +
-    `🎮 <b>الخدمات</b> — استعرض الألعاب والأسعار\n` +
-    `📦 <b>طلب جديد</b> — اختر لعبة وباقة واطلب\n` +
-    `📋 <b>طلباتي</b> — تتبع حالة طلباتك\n` +
-    `💰 <b>محفظتي</b> — إدارة الأرباح والسحب\n` +
-    `🏪 <b>سوق الحسابات</b> — بيع وشراء\n` +
-    `🏆 <b>المزادات</b> — مزايدة على طلبات VIP\n` +
-    `📢 <b>التسويق</b> — اكسب عمولة من الإحالات\n` +
-    `🎮 <b>ألعابي</b> (للمعززين) — اختر ألعابك\n` +
-    `⚖️ <b>النزاعات</b> — فتح ومتابعة النزاعات\n` +
-    `⚙️ <b>الإعدادات</b> — ربط الحساب والتحويل\n\n` +
-    `📞 الدعم: @XproBOOST_Support\n` +
+    `🛟 <b>مركز المساعدة — XproBOOST</b>\\n\\n` +
+    `اختر القسم المناسب للوصول إلى إرشادات مختصرة:\\n\\n` +
+    `📦 الطلبات والخدمات — تصفح الخدمات ومتابعة الطلبات.\\n` +
+    `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\\n` +
+    `🛡️ الأمان — حماية حسابك وبياناتك.\\n\\n` +
+    `📞 الدعم: @XproBOOST_Support\\n` +
     `🌐 الموقع: xproboost.lovable.app`,
-    backBtn("menu_main")
+    { inline_keyboard: [
+      [inlineBtn("📦 الطلبات والخدمات", "help_topic_orders")],
+      [inlineBtn("👤 الحساب والإعدادات", "help_topic_account")],
+      [inlineBtn("🛡️ أمان الحساب", "help_topic_safety")],
+      [inlineBtn("🎫 الدعم الفني", "menu_chat")],
+      [inlineBtn("🏠 الرئيسية", "menu_main")]
+    ]}
   );
+}
+
+function showHelpTopic(chatId: number, msgId: number, topic: string) {
+  const topics: Record<string, { title: string; body: string }> = {
+    orders: { title: "📦 الطلبات والخدمات", body: "• تصفح الألعاب والخدمات من قائمة الخدمات والأسعار.\\n• راجع تفاصيل الخدمة قبل المتابعة.\\n• تابع حالة الطلب من «طلباتي».\\n• لا ترسل كلمة المرور أو رموز التحقق داخل المحادثة." },
+    account: { title: "👤 الحساب والإعدادات", body: "• استخدم الإعدادات لمراجعة نوع حسابك وربط حساب الموقع.\\n• استخدم حسابك الشخصي فقط.\\n• لا تشارك رموز تسجيل الدخول أو بيانات الاسترداد." },
+    safety: { title: "🛡️ أمان الحساب", body: "• لا تشارك كلمة المرور أو رموز التحقق أو رموز الاسترداد.\\n• لا تثق في روابط مجهولة تدّعي أنها دعم رسمي.\\n• عند الشك، تواصل مع الدعم من داخل البوت." }
+  };
+  const item = topics[topic];
+  if (!item) return showHelp(chatId, msgId);
+  return editMsg(chatId, msgId, `<b>${item.title}</b>\\n\\n${item.body}`, {
+    inline_keyboard: [
+      [inlineBtn("↩️ مركز المساعدة", "menu_help")],
+      [inlineBtn("🎫 التواصل مع الدعم", "menu_chat"), inlineBtn("🏠 الرئيسية", "menu_main")]
+    ]
+  });
 }
 
 // ─── Submit Rating ─────────────────────────────────────
@@ -3592,6 +3608,7 @@ Deno.serve(async (req) => {
       else if (data.startsWith("dispute_order_")) { await startDisputeForOrder(chatId, msgId, data.replace("dispute_order_", ""), cbUser.id); }
 
       // ── Help ──
+      else if (data.startsWith("help_topic_")) { showHelpTopic(chatId, msgId, data.replace("help_topic_", "")); }
       else if (data === "menu_help") { showHelp(chatId, msgId); }
 
       // ── Booster Games ──

@@ -294,3 +294,24 @@ Deno.test("Telegram order notes can be changed only by the assigned booster whil
     throw new Error("Order note updates must not confuse the customer owner with the assigned booster");
   }
 });
+
+Deno.test("Telegram API helper retries explicit rate limits only and bounds requests", () => {
+  const start = source.indexOf("async function tg(method: string, body: Record<string, any>)");
+  const end = source.indexOf("\n}\n", start);
+  if (start < 0 || end < 0) throw new Error("Telegram API helper not found");
+  const helper = source.slice(start, end);
+  for (const marker of [
+    "const maxRateLimitRetries = 2",
+    "res.status === 429",
+    "result?.parameters?.retry_after",
+    "Math.min(3, Math.max(1, retryAfter))",
+    "AbortSignal.timeout(12000)",
+    "Never retry ambiguous network/5xx",
+    "if (!res.ok || !result.ok)",
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Telegram API resilience contract missing: " + marker);
+  }
+  if (/catch[\\s\\S]{0,180}continue/.test(helper)) {
+    throw new Error("Transport failures must not trigger blind retries that could duplicate messages");
+  }
+});

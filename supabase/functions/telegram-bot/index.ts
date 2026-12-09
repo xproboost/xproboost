@@ -2156,32 +2156,55 @@ async function adminChangeOrderStatus(
 }
 
 async function adminAssignBooster(chatId: number, msgId: number, orderId: string) {
-  const { data: order } = await supabase.from("orders").select("packages(game_id)").eq("id", orderId).single();
+  const { data: order } = await supabase.from("orders")
+    .select("status, packages(game_id)")
+    .eq("id", orderId)
+    .maybeSingle();
   const gameId = relationOne(order?.packages)?.game_id;
 
-  let boosterIds: string[] = [];
-  if (gameId) {
-    const { data: bg } = await supabase.from("booster_games").select("bot_user_id").eq("game_id", gameId);
-    boosterIds = (bg || []).map(b => b.bot_user_id);
+  if (!order || order.status !== "new" || !gameId) {
+    return editMsg(chatId, msgId, "❌ لا يمكن تعيين معزز قبل تأكيد الدفع أو تعذر تحديد اللعبة.", backBtn(`adm_order_${orderId}`));
   }
 
-  let query = supabase.from("bot_users").select("id, first_name, username").eq("user_type", "booster").eq("is_blocked", false);
-  if (boosterIds.length > 0) query = query.in("id", boosterIds);
-  const { data: boosters } = await query.limit(10);
+  const { data: bg } = await supabase.from("booster_games")
+    .select("bot_user_id")
+    .eq("game_id", gameId);
+  const boosterIds = (bg || []).map((row) => row.bot_user_id);
+  if (!boosterIds.length) {
+    return editMsg(chatId, msgId, "❌ لا يوجد معزز مسجل لهذه اللعبة.", backBtn(`adm_order_${orderId}`));
+  }
 
-  if (!boosters?.length) return editMsg(chatId, msgId, "❌ لا يوجد معززون متاحون.", backBtn(`adm_order_${orderId}`));
+  const { data: verifiedRows } = await supabase.from("kyc_verifications")
+    .select("bot_user_id")
+    .eq("status", "approved")
+    .in("bot_user_id", boosterIds);
+  const verifiedIds = (verifiedRows || []).map((row) => row.bot_user_id);
+  if (!verifiedIds.length) {
+    return editMsg(chatId, msgId, "❌ لا يوجد معزز موثق ومؤهل لهذه اللعبة حاليًا.", backBtn(`adm_order_${orderId}`));
+  }
 
-  // Keep the full order ID in the admin's persisted state; Telegram callback_data
-  // can carry only 64 bytes, so the button contains the booster ID only.
+  const { data: boosters } = await supabase.from("bot_users")
+    .select("id, first_name, username")
+    .eq("user_type", "booster")
+    .eq("is_blocked", false)
+    .in("id", verifiedIds)
+    .limit(10);
+
+  if (!boosters?.length) {
+    return editMsg(chatId, msgId, "❌ لا يوجد معزز نشط متاح للتعيين.", backBtn(`adm_order_${orderId}`));
+  }
+
   userStates[chatId] = {
     ...(userStates[chatId] || {}),
     adminAssignOrderId: orderId,
     adminAssignMessageId: msgId,
   };
-  const btns = boosters.map(b => [inlineBtn(`🎮 ${b.first_name || b.username || b.id.slice(0, 6)}`, `adm_as_${b.id}`)]);
+  const btns = boosters.map((booster) => [
+    inlineBtn(`🎮 ${booster.first_name || booster.username || booster.id.slice(0, 6)}`, `adm_as_${booster.id}`)
+  ]);
   btns.push([inlineBtn("🔙 الطلب", `adm_order_${orderId}`)]);
 
-  await editMsg(chatId, msgId, `🎮 <b>اختر معزز للتعيين:</b>`, { inline_keyboard: btns });
+  await editMsg(chatId, msgId, `🎮 <b>اختر معززًا موثقًا لهذه اللعبة:</b>`, { inline_keyboard: btns });
 }
 
 async function adminConfirmAssign(
@@ -4007,7 +4030,7 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         const statusByCode: Record<string, string> = {
           n: "new", p: "in_progress", d: "delivered", c: "completed", x: "cancelled",
         };
-        if (match) await adminChangeOrderStatus(chatId, msgId, match[1], statusByCode[match[2]]);
+        if (match) await adminChangeOrderStatus(chatId, msgId, match[1], statusByCode[match[2]], cbUser.id);
         else await editMsg(chatId, msgId, "❌ زر حالة الطلب غير صالح.", backBtn("adm_orders"));
       }
       // Legacy status callbacks remain supported for already-sent Telegram messages.
@@ -4015,7 +4038,7 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         const parts = data.replace("adm_order_status_", "").split("_");
         const status = parts.pop()!;
         const orderId = parts.join("_");
-        await adminChangeOrderStatus(chatId, msgId, orderId, status);
+        await adminChangeOrderStatus(chatId, msgId, orderId, status, cbUser.id);
       }
       else if (data.startsWith("adm_order_assign_")) { await adminAssignBooster(chatId, msgId, data.replace("adm_order_assign_", "")); }
       else if (data.startsWith("adm_as_")) {
@@ -4030,7 +4053,7 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         } else {
           delete pending.adminAssignOrderId;
           delete pending.adminAssignMessageId;
-          await adminConfirmAssign(chatId, msgId, orderId, boosterId);
+          await adminConfirmAssign(chatId, msgId, orderId, boosterId, cbUser.id);
         }
       }
       // Legacy long callbacks remain supported for already-sent Telegram messages.

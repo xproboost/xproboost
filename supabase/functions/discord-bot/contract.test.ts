@@ -243,3 +243,23 @@ Deno.test("Discord health diagnostics recognize every supported admin command", 
   if (!source.includes('case "organize"')) throw new Error("/organize command route is missing");
 });
 
+Deno.test("Discord bot health uses inherited everyone and administrator permissions", () => {
+  const start = source.indexOf("async function runBotHealthCheck");
+  const end = source.indexOf("\\nasync function runAdminOverview", start);
+  if (start < 0 || end < 0) throw new Error("Bot health handler not found");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    'String(role.id) === guildId',
+    "const effectiveRoles =",
+    "const rawPermissionBits = effectiveRoles.reduce(",
+    "const hasAdministrator = (rawPermissionBits & 8n) !== 0n",
+    'String(guild.owner_id ?? "") === String(botUser.id)',
+    "(1n << 53n) - 1n",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Effective Discord permission calculation missing: " + marker);
+  }
+  if (!handler.includes("const topRole = botRoles.sort(")) {
+    throw new Error("Role hierarchy must continue to use assignable bot roles, not @everyone");
+  }
+});
+

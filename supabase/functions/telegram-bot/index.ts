@@ -931,50 +931,25 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 
-  let order: { id: string } | null = null;
-  if (paidFromWallet) {
-    const requestId = state?.orderRequestId || crypto.randomUUID();
-    userStates[chatId] = { ...state, orderRequestId: requestId };
-    await saveState(chatId);
-    const { data: atomicResult, error: atomicError } = await supabase.rpc("telegram_create_wallet_order", {
-      p_bot_user_id: botUserId,
-      p_idempotency_key: requestId,
-      p_order_data: orderData,
-    });
-    if (atomicError || !atomicResult?.order_id) {
-      const message = atomicError?.message || "تعذر تأكيد عملية الدفع";
-      return editMsg(chatId, msgId, `❌ ${message}. لم يتم تأكيد خصم الرصيد.`, backBtn("menu_main"));
-    }
-    order = { id: atomicResult.order_id };
-  } else {
-    const { data: insertedOrder, error } = await supabase.from("orders").insert(orderData).select("id").single();
-    if (error || !insertedOrder) return editMsg(chatId, msgId, `❌ حدث خطأ: ${error?.message || "تعذر إنشاء الطلب"}`, backBtn("menu_main"));
-    order = insertedOrder;
+  const requestId = state?.orderRequestId || crypto.randomUUID();
+  userStates[chatId] = { ...state, orderRequestId: requestId };
+  await saveState(chatId);
 
-    // Coupon consumption follows successful manual-payment order creation.
-    if (couponDiscount > 0 && couponCode) {
-      const { error: couponUseError } = await supabase.from("discount_coupons")
-        .update({ used_count: (await supabase.from("discount_coupons").select("used_count").eq("code", couponCode).maybeSingle()).data?.used_count + 1 })
-        .eq("code", couponCode);
-      if (couponUseError) console.error("Coupon usage count update failed", couponUseError);
-    }
+  const rpcName = paidFromWallet ? "telegram_create_wallet_order" : "telegram_create_manual_order";
+  const { data: atomicResult, error: atomicError } = await supabase.rpc(rpcName, {
+    p_bot_user_id: botUserId,
+    p_idempotency_key: requestId,
+    p_order_data: orderData,
+  });
 
-    // Referral reward for manual-payment orders. Wallet orders create this inside the RPC.
-    if (referral) {
-      const { data: refCode } = await supabase.from("referral_codes")
-        .select("commission_rate").eq("bot_user_id", referral.referrer_bot_user_id).single();
-      const rate = refCode?.commission_rate || 5;
-      const refEarning = price.final * (rate / 100);
-      const { error: referralError } = await supabase.from("referral_earnings").insert({
-        referrer_bot_user_id: referral.referrer_bot_user_id,
-        order_id: order.id,
-        amount: refEarning,
-        commission_rate: rate,
-        source_type: "order",
-      });
-      if (referralError) console.error("Referral earning insert failed", referralError);
-    }
+  if (atomicError || !atomicResult?.order_id) {
+    const message = atomicError?.message || "تعذر إنشاء الطلب";
+    return editMsg(chatId, msgId,
+      paidFromWallet ? `❌ ${message}. لم يتم تأكيد خصم الرصيد.` : `❌ ${message}. لم يتم تأكيد إنشاء الطلب.`,
+      backBtn("menu_main")
+    );
   }
+  const order = { id: atomicResult.order_id };
 
   await clearPersistedState(chatId);
 

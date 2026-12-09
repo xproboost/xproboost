@@ -349,7 +349,7 @@ Deno.test("every literal Telegram inline button callback is routed and within Te
   const uniqueCallbacks = [...new Set(callbacks)];
   for (const callback of uniqueCallbacks) {
     const exactRoute = source.includes(`data === "${callback}"`) || source.includes(`data === '${callback}'`);
-    const prefixRoutes = [...source.matchAll(/data\\.startsWith\\(["']([^"']+)["']\\)/g)].map((match) => match[1]);
+    const prefixRoutes = [...source.matchAll(/data\.startsWith\(["']([^"']+)["']\)/g)].map((match) => match[1]);
     const prefixRoute = prefixRoutes.some((prefix) => callback.startsWith(prefix));
     if (!exactRoute && !prefixRoute) {
       throw new Error("Telegram inline button has no matching callback route: " + callback);

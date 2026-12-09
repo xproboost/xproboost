@@ -38,7 +38,7 @@ Deno.test("new help topics, health, and support actions are actually routed", ()
   for (const id of ["xpb_help_orders", "xpb_help_account", "xpb_help_safety", "xpb_admin_health"]) {
     if (!source.includes(id)) throw new Error("Missing button: " + id);
   }
-  for (const name of ["support", "health"]) {
+  for (const name of ["support", "health", "organize"]) {
     if (!source.includes('name: "' + name + '"') || !source.includes('case "' + name + '"')) {
       throw new Error("Missing command registration or route: " + name);
     }

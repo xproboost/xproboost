@@ -5,6 +5,9 @@
 # Keep the handler-level checks in place whenever verify_jwt is false.
 project_id = "dmwvdyhmcgxzgcxhseur"
 
+[db]
+port = 55432
+
 [functions.telegram-bot]
 verify_jwt = false
 

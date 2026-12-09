@@ -883,6 +883,10 @@ export type Database = {
           created_at: string
           estimated_hours: number | null
           final_price: number
+          quantity_discount_percentage: number
+          quantity_discount_amount: number
+          referral_commission_rate: number
+          referral_commission_amount: number
           guest_contact: string | null
           guest_name: string | null
           id: string
@@ -910,6 +914,10 @@ export type Database = {
           created_at?: string
           estimated_hours?: number | null
           final_price?: number
+          quantity_discount_percentage?: number
+          quantity_discount_amount?: number
+          referral_commission_rate?: number
+          referral_commission_amount?: number
           guest_contact?: string | null
           guest_name?: string | null
           id?: string
@@ -936,6 +944,10 @@ export type Database = {
           created_at?: string
           estimated_hours?: number | null
           final_price?: number
+          quantity_discount_percentage?: number
+          quantity_discount_amount?: number
+          referral_commission_rate?: number
+          referral_commission_amount?: number
           guest_contact?: string | null
           guest_name?: string | null
           id?: string
@@ -1004,6 +1016,7 @@ export type Database = {
           is_active: boolean
           name: string
           price: number
+          service_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1015,6 +1028,7 @@ export type Database = {
           is_active?: boolean
           name: string
           price?: number
+          service_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1025,6 +1039,7 @@ export type Database = {
           is_active?: boolean
           name?: string
           price?: number
+          service_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1033,6 +1048,13 @@ export type Database = {
             columns: ["game_id"]
             isOneToOne: false
             referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packages_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
             referencedColumns: ["id"]
           },
         ]
@@ -1436,6 +1458,19 @@ export type Database = {
       }
       confirm_order_payment: {
         Args: { _actor_bot_user_id?: string | null; _order_id: string }
+        Returns: Json
+      }
+      create_order_from_bot: {
+        Args: {
+          _bot_user_id: string
+          _coupon_code: string | null
+          _notes: string | null
+          _payment_method_id: string | null
+          _quantity: number
+          _request_id: string
+          _selected_modifiers: Json
+          _service_id: string
+        }
         Returns: Json
       }
       admin_assign_order_booster: {

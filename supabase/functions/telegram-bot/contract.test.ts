@@ -14,6 +14,15 @@ Deno.test("Telegram game catalog pagination buttons have matching callback route
   }
 });
 
+Deno.test("Telegram exposes working /start, /menu, /help and admin status commands", () => {
+  for (const command of ['command: "start"', 'command: "menu"', 'command: "help"', 'command: "status"']) {
+    if (!source.includes(command)) throw new Error("Missing Telegram command menu entry: " + command);
+  }
+  if (!source.includes('message?.text === "/help"')) throw new Error("The /help command has no message handler");
+  if (!source.includes('message?.text === "/menu"')) throw new Error("The /menu command has no message handler");
+  if (!source.includes('tg("setMyCommands"')) throw new Error("Telegram command menu is not synchronized");
+});
+
 Deno.test("Telegram interactive help topics are displayed and routed", () => {
   for (const topic of ["orders", "account", "safety"]) {
     if (!source.includes('"help_topic_' + topic + '"')) {

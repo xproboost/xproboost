@@ -321,6 +321,12 @@ function everyoneCanUsePublicCategory(channel: any, guildId: string, everyonePer
   }
   return hasPermissionBit(everyonePermissions, VIEW_CHANNEL) && hasPermissionBit(everyonePermissions, SEND_MESSAGES);
 }
+function everyoneCanViewChannel(channel: any, guildId: string, everyonePermissions: unknown): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  const everyone = overwrites.find((item: any) => String(item.id) === guildId && Number(item.type) === 0);
+  if (everyone) return hasPermissionBit(everyone.allow, VIEW_CHANNEL) && !hasPermissionBit(everyone.deny, VIEW_CHANNEL);
+  return hasPermissionBit(everyonePermissions, VIEW_CHANNEL);
+}
 function roleCanView(channel: any, roleId: string): boolean {
   const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
   return overwrites.some((item: any) => String(item.id) === roleId && hasPermissionBit(item.allow, VIEW_CHANNEL));
@@ -333,7 +339,7 @@ function staffCategoryIsSafe(channel: any, guildId: string, staffRoleId: string)
 // Reuse channels only when their existing visibility matches the requested public/private scope.
 async function ensureChannel(guildId: string, channels: any[], spec: {
   name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[];
-  privateForRoleId?: string; publicForEveryone?: boolean;
+  privateForRoleId?: string; publicForEveryone?: boolean; everyonePermissions?: unknown;
 }): Promise<{ created: boolean; name: string }> {
   const existing = channels.find((channel) =>
     channel.name === spec.name && channel.type === spec.type &&
@@ -346,11 +352,11 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
       const onlyExpectedRoles = privateOverwrites.every((item: any) => String(item.id) === guildId || String(item.id) === String(spec.privateForRoleId));
       const explicitlyPrivate = onlyExpectedRoles && everyoneCannotView(existing, guildId) && roleCanView(existing, String(spec.privateForRoleId));
       if (inheritsPrivateCategory || explicitlyPrivate) return { created: false, name: String(existing.name) };
-    } else if (!spec.publicForEveryone || !everyoneCannotView(existing, guildId)) {
+    } else if (!spec.publicForEveryone || everyoneCanViewChannel(existing, guildId, spec.everyonePermissions)) {
       return { created: false, name: String(existing.name) };
     }
   }
-  const { privateForRoleId: _privateForRoleId, publicForEveryone: _publicForEveryone, ...payload } = spec;
+  const { privateForRoleId: _privateForRoleId, publicForEveryone: _publicForEveryone, everyonePermissions: _everyonePermissions, ...payload } = spec;
   if (existing) {
     const suffixType = spec.privateForRoleId ? "private" : "public";
     let suffix = 1;
@@ -430,10 +436,13 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   for (const spec of publicChannels) {
     const result = await ensureChannel(guildId, channels, {
       name: spec.name, type: 0, parent_id: String(publicCategory.id), topic: spec.topic, publicForEveryone: true,
-      ...(spec.readOnly ? { permission_overwrites: [
+      everyonePermissions: everyoneRole?.permissions,
+      permission_overwrites: spec.readOnly ? [
         { id: guildId, type: 0, allow: "66560", deny: SEND_MESSAGES },
         { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
-      ] } : {}),
+      ] : [
+        { id: guildId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ],
     });
     (result.created ? created : existing).push("#" + result.name);
   }
@@ -593,9 +602,15 @@ function roleToolsMenu() {
 async function runCreatePublicChannel(interaction: any) {
   try {
     const guildId = String(interaction.guild_id ?? "");
-    const channels = await discordApi("/guilds/" + guildId + "/channels");
+    const [channels, roles] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+    ]);
+    const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
     const result = await ensureChannel(guildId, channels, {
-      name: "community-chat", type: 0, topic: "قناة المجتمع الرسمية في Xpro BOOST.", publicForEveryone: true,
+      name: "community-chat", type: 0, topic: "قناة المجتمع الرسمية في Xpro BOOST.",
+      publicForEveryone: true, everyonePermissions: everyoneRole?.permissions,
+      permission_overwrites: [{ id: guildId, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" }],
     });
     await editOriginalInteraction(interaction, {
       content: result.created ? "✅ تم إنشاء قناة #"+result.name : "ℹ️ القناة #"+result.name+" موجودة بالفعل.",

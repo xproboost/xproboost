@@ -180,7 +180,7 @@ BEGIN
   WHERE dt.is_active = true
     AND _quantity >= dt.min_quantity
     AND (dt.max_quantity IS NULL OR _quantity <= dt.max_quantity)
-  ORDER BY dt.min_quantity DESC
+  ORDER BY dt.min_quantity DESC, dt.sort_order DESC, dt.created_at DESC
   LIMIT 1
   FOR SHARE;
 

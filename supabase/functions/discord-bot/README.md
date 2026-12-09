@@ -21,6 +21,7 @@ Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The Discord function u
 4. Grant the bot only the permissions needed for the enabled controls:
    - View Channels
    - Send Messages
+   - Read Message History
    - Manage Channels
    - Manage Roles
    - Moderate Members

@@ -60,12 +60,12 @@ import TelegramLink from "./pages/TelegramLink";
 import OrderSuccess from "./pages/OrderSuccess";
 import RoleMobileShell from "./components/mobile/RoleMobileShell";
 import ImageReliability from "./components/ImageReliability";
-import { roleHome, canAccessRole } from "@/lib/roles";
+import { roleHome, canAccessAnyRole } from "@/lib/roles";
 
 const queryClient = new QueryClient();
 
 const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) => {
-  const { user, loading, role } = useAuth();
+  const { user, loading, role, roles } = useAuth();
   if (loading) return (
     <div className="flex min-h-screen items-center justify-center bg-background circuit-pattern">
       <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent glow-primary" />
@@ -74,7 +74,7 @@ const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode;
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles) {
     if (!role) return <Navigate to="/login" replace />;
-    if (!canAccessRole(role, allowedRoles)) return <Navigate to={roleHome(role)} replace />;
+    if (!canAccessAnyRole(roles, allowedRoles)) return <Navigate to={roleHome(role)} replace />;
   }
   return <>{children}</>;
 };

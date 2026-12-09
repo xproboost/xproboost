@@ -1401,12 +1401,14 @@ async function runAdminOverview(interaction: any) {
     ]);
     const openTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
     const closedTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket-closed:")).length;
+    const priorityTickets = channels.filter((channel: any) => /^xproboost-ticket:[0-9]{17,20}(?::[0-9]+)?:priority$/.test(String(channel.topic ?? ""))).length;
     await editOriginalInteraction(interaction, {
       embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API.", 0x2980b9, [
         { name: "👥 الأعضاء التقريبي", value: String(guild.approximate_member_count ?? "غير متاح"), inline: true },
         { name: "💬 القنوات", value: String(channels.length), inline: true },
         { name: "🎭 الرتب", value: String(Math.max(0, roles.length - 1)), inline: true },
         { name: "🎫 التذاكر المفتوحة", value: String(openTickets), inline: true },
+        { name: "⭐ تذاكر الأولوية", value: String(priorityTickets), inline: true },
         { name: "🔒 التذاكر المغلقة", value: String(closedTickets), inline: true },
         { name: "🛡️ السيرفر", value: cleanText(guild.name, 100), inline: true },
       ])],
@@ -1497,7 +1499,7 @@ async function runCreateSupportTicket(interaction: any) {
       discordApi("/guilds/" + guildId + "/roles"),
       discordApi("/users/@me"),
     ]);
-    const existing = channels.find((channel: any) => channel.type === 0 && String(channel.topic ?? "") === "xproboost-ticket:" + userId);
+    const existing = channels.find((channel: any) => channel.type === 0 && String(channel.topic ?? "").match(/^xproboost-ticket:([0-9]{17,20})(?::[0-9]+)?(?::priority)?$/)?.[1] === userId);
     if (existing) {
       const recentMessages = await discordApi("/channels/" + existing.id + "/messages?limit=25");
       const hasCloseControl = recentMessages.some((message: any) =>
@@ -1505,10 +1507,22 @@ async function runCreateSupportTicket(interaction: any) {
           (actionRow.components ?? []).some((component: any) => component.custom_id === "xpb_ticket_close")
         )
       );
+      const hasPriorityControl = recentMessages.some((message: any) =>
+        (message.components ?? []).some((actionRow: any) =>
+          (actionRow.components ?? []).some((component: any) => component.custom_id === "xpb_ticket_priority")
+        )
+      );
       if (!hasCloseControl) {
         await discordApi("/channels/" + existing.id + "/messages", "POST", {
           embeds: [visualCard("🎫 SUPPORT TICKET CONTROLS", "يمكنك متابعة المحادثة هنا، وعند الانتهاء أغلق التذكرة من الزر. سيظل سجل المحادثة محفوظاً.", 0x16a085)],
           components: [row(button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
+          allowed_mentions: { parse: [] },
+        });
+      }
+      if (!hasPriorityControl) {
+        await discordApi("/channels/" + existing.id + "/messages", "POST", {
+          embeds: [visualCard("🛠️ STAFF CONTROLS", "أدوات فريق الدعم فقط: تمييز التذكرة ذات الأولوية. لا يتم تغيير حالة الطلب أو الدفع من هنا.", 0x5865f2)],
+          components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2))],
           allowed_mentions: { parse: [] },
         });
       }
@@ -1541,6 +1555,11 @@ async function runCreateSupportTicket(interaction: any) {
       components: [row(button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
       allowed_mentions: { parse: [] },
     });
+    await discordApi("/channels/" + ticket.id + "/messages", "POST", {
+      embeds: [visualCard("🛠️ STAFF CONTROLS", "أدوات فريق الدعم فقط: تمييز التذكرة ذات الأولوية. لا يتم تغيير حالة الطلب أو الدفع من هنا.", 0x5865f2)],
+      components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2))],
+      allowed_mentions: { parse: [] },
+    });
     const url = "https://discord.com/channels/" + guildId + "/" + ticket.id;
     await editOriginalInteraction(interaction, {
       content: "✅ تم فتح تذكرة دعم خاصة بك.",
@@ -1566,15 +1585,81 @@ async function getTicketAccess(interaction: any) {
     discordApi("/guilds/" + guildId + "/roles"),
   ]);
   const topic = String(channel.topic ?? "");
-  const match = topic.match(/^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?$/);
+  const match = topic.match(/^xproboost-ticket(-closed)?:([0-9]{17,20})(?::([0-9]+))?(?::(priority))?$/);
   if (!match) throw new Error("This channel is not an Xpro BOOST support ticket");
   const ownerId = match[2];
   const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
   const isSupport = hasPermission(interaction, 16n) || hasPermission(interaction, 8192n) ||
     roles.some((role: any) => memberRoleIds.includes(String(role.id)) &&
       (role.name === "Xpro Support | الدعم" || role.name === "Xpro Staff | الإدارة"));
-  return { guildId, channelId, userId, channel, ownerId, isSupport, isOwner: userId === ownerId, isClosed: match[1] === "-closed" };
+  return { guildId, channelId, userId, channel, ownerId, isSupport, isOwner: userId === ownerId, isClosed: match[1] === "-closed", isPriority: match[4] === "priority" };
 }
+async function runToggleTicketPriority(interaction: any) {
+  try {
+    const access = await getTicketAccess(interaction);
+    if (!access.isSupport) throw new Error("Support staff only");
+    if (access.isClosed) throw new Error("Closed tickets cannot be reprioritized");
+    const topic = "xproboost-ticket:" + access.ownerId + ":0" + (access.isPriority ? "" : ":priority");
+    await discordApi("/channels/" + access.channelId, "PATCH", { topic });
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard(access.isPriority ? "☆ PRIORITY REMOVED" : "⭐ HIGH PRIORITY",
+        access.isPriority ? "تم إلغاء تمييز الأولوية. لم يتم تعديل الطلب أو الدفع." : "تم تمييز التذكرة كأولوية لفريق الدعم. لم يتم تعديل الطلب أو الدفع.",
+        access.isPriority ? 0x95a5a6 : 0xf1c40f)],
+      components: [row(button("⭐ تبديل الأولوية", "xpb_ticket_priority", 2), button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تغيير أولوية التذكرة. هذا الإجراء متاح لفريق الدعم فقط وداخل تذكرة مفتوحة.",
+      components: [row(button("↩️ رجوع", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+async function runReopenSupportTicket(interaction: any) {
+  try {
+    const access = await getTicketAccess(interaction);
+    if (!access.isSupport) throw new Error("Support staff only");
+    if (!access.isClosed) {
+      await editOriginalInteraction(interaction, { content: "ℹ️ التذكرة مفتوحة بالفعل.", components: [], allowed_mentions: { parse: [] } });
+      return;
+    }
+    const overwrites: Array<Record<string, unknown>> = Array.isArray(access.channel.permission_overwrites)
+      ? access.channel.permission_overwrites.map((item: any) => ({ ...item }))
+      : [];
+    const ownerOverwrite = overwrites.find((item: any) => String(item.id) === access.ownerId && Number(item.type) === 1);
+    const allow = BigInt(String(ownerOverwrite?.allow ?? "0")) | 2048n;
+    const deny = BigInt(String(ownerOverwrite?.deny ?? "0")) & ~2048n;
+    const nextOverwrite = { id: access.ownerId, type: 1, allow: allow.toString(), deny: deny.toString() };
+    const existingIndex = overwrites.findIndex((item: any) => String(item.id) === access.ownerId && Number(item.type) === 1);
+    if (existingIndex >= 0) overwrites[existingIndex] = nextOverwrite;
+    else overwrites.push(nextOverwrite);
+    const currentName = String(access.channel.name ?? "ticket").replace(/^closed-/, "");
+    await discordApi("/channels/" + access.channelId, "PATCH", {
+      name: currentName,
+      topic: "xproboost-ticket:" + access.ownerId,
+      permission_overwrites: overwrites,
+    });
+    await discordApi("/channels/" + access.channelId + "/messages", "POST", {
+      embeds: [visualCard("🔓 TICKET REOPENED", "أعاد فريق الدعم فتح هذه التذكرة. يمكن لصاحبها متابعة المحادثة هنا.", 0x27ae60)],
+      components: [row(button("⭐ تبديل الأولوية (للدعم)", "xpb_ticket_priority", 2), button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
+      allowed_mentions: { parse: [] },
+    });
+    await editOriginalInteraction(interaction, {
+      content: "✅ تم إعادة فتح التذكرة بنجاح مع الاحتفاظ بسجل المحادثة.",
+      components: [row(button("⭐ تبديل الأولوية", "xpb_ticket_priority", 2))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر إعادة فتح التذكرة. هذا الإجراء متاح لفريق الدعم فقط.",
+      components: [row(button("↩️ رجوع", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
 async function runCloseSupportTicket(interaction: any) {
   try {
     const access = await getTicketAccess(interaction);
@@ -1598,6 +1683,11 @@ async function runCloseSupportTicket(interaction: any) {
       name: ("closed-" + currentName).slice(0, 100),
       topic: "xproboost-ticket-closed:" + access.ownerId + ":" + Date.now(),
       permission_overwrites: overwrites,
+    });
+    await discordApi("/channels/" + access.channelId + "/messages", "POST", {
+      embeds: [visualCard("🔒 TICKET CLOSED", "أُغلقت التذكرة مع الاحتفاظ بسجلها. يمكن لفريق الدعم إعادة فتحها عند الحاجة.", 0x95a5a6)],
+      components: [row(button("🔓 إعادة فتح التذكرة (للدعم)", "xpb_ticket_reopen", 3))],
+      allowed_mentions: { parse: [] },
     });
     await editOriginalInteraction(interaction, {
       embeds: [visualCard("🔒 TICKET CLOSED", "تم إغلاق التذكرة ومنع إرسال رسائل جديدة من صاحبها. سجل المحادثة لم يُحذف، ويظل متاحاً لفريق الدعم.", 0x27ae60)],
@@ -1672,6 +1762,28 @@ Deno.serve(async (request: Request) => {
       if (customId === "xpb_admin_audit") {
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بفحص السيرفر." });
         EdgeRuntime.waitUntil(runServerAudit(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_ticket_priority") {
+        try {
+          const access = await getTicketAccess(interaction);
+          if (!access.isSupport) return interactionMessage({ content: "تمييز الأولوية متاح لفريق الدعم فقط." });
+          if (access.isClosed) return interactionMessage({ content: "لا يمكن تغيير أولوية تذكرة مغلقة." });
+        } catch {
+          return interactionMessage({ content: "هذا الزر يعمل داخل تذكرة دعم Xpro BOOST فقط." });
+        }
+        EdgeRuntime.waitUntil(runToggleTicketPriority(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_ticket_reopen") {
+        try {
+          const access = await getTicketAccess(interaction);
+          if (!access.isSupport) return interactionMessage({ content: "إعادة فتح التذكرة متاحة لفريق الدعم فقط." });
+          if (!access.isClosed) return interactionMessage({ content: "التذكرة مفتوحة بالفعل." });
+        } catch {
+          return interactionMessage({ content: "هذا الزر يعمل داخل تذكرة دعم Xpro BOOST فقط." });
+        }
+        EdgeRuntime.waitUntil(runReopenSupportTicket(interaction));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       }
       if (customId === "xpb_ticket_close") {

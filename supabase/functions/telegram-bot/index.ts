@@ -70,6 +70,11 @@ function answerCb(cbId: string, text?: string) {
   return tg("answerCallbackQuery", { callback_query_id: cbId, text });
 }
 
+
+function relationOne(value: any): any {
+  return Array.isArray(value) ? value[0] ?? null : value ?? null;
+}
+
 function inlineBtn(text: string, data: string) {
   return { text, callback_data: data };
 }
@@ -1077,7 +1082,7 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
 
   await editMsg(chatId, msgId,
     `✅ <b>تم تسجيل إفادتك بإتمام الدفع</b>\n\n` +
-    `📦 ${order.packages?.name || "طلب"}\n` +
+    `📦 ${relationOne(order.packages)?.name || "طلب"}\n` +
     `💰 ${fmtPrice(+order.final_price)}\n\n` +
     `⏳ يقوم الأدمن الآن بالتحقق من الدفع.\n` +
     `سيتم إشعارك فور التأكيد وتعيين معزز لطلبك.`,
@@ -1094,8 +1099,8 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   await send(ADMIN_TG_ID,
     `💳 <b>عميل أفاد بإتمام الدفع — بانتظار تحقق الإدارة</b>\n\n` +
     `👤 ${clientName}\n` +
-    `📦 ${order.packages?.name || "طلب"}\n` +
-    `🎮 ${order.packages?.games?.name || "-"}\n` +
+    `📦 ${relationOne(order.packages)?.name || "طلب"}\n` +
+    `🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n` +
     `💰 ${fmtPrice(+order.final_price)}\n` +
     `📋 <code>${orderId.slice(0, 8)}</code>\n\n` +
     `⚡ يرجى التحقق من الدفع وتعيين معزز.`,
@@ -1213,25 +1218,25 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
   orders.forEach((o, i) => {
     const emoji = statusEmoji[o.status] || "📦";
     const assigned = o.assigned_booster_id ? "✅ معيّن" : "🔓 متاح";
-    text += `${i + 1}. ${emoji} <b>${o.packages?.name || "باقة"}</b>\n`;
-    text += `   🎮 ${o.packages?.games?.name || "-"} | 💲 ${fmtPrice(isBooster ? (o.booster_profit || 0) : o.final_price, 0)}\n`;
+    text += `${i + 1}. ${emoji} <b>${relationOne(o.packages)?.name || "باقة"}</b>\n`;
+    text += `   🎮 ${relationOne(relationOne(o.packages)?.games)?.name || "-"} | 💲 ${fmtPrice(isBooster ? (o.booster_profit || 0) : o.final_price, 0)}\n`;
     text += `   📌 ${statusLabel[o.status] || o.status}${isBooster ? ` | ${assigned}` : ""}\n\n`;
 
     // Client: pay pending orders
     if (!isBooster && o.status === "pending_payment") {
-      btns.push([inlineBtn(`💳 دفع — ${(o.packages?.name || "").slice(0, 20)}`, `payment_confirm_${o.id}`)]);
+      btns.push([inlineBtn(`💳 دفع — ${(relationOne(o.packages)?.name || "").slice(0, 20)}`, `payment_confirm_${o.id}`)]);
     }
     // Booster can accept unassigned orders
     if (isBooster && !o.assigned_booster_id && o.status === "new") {
-      btns.push([inlineBtn(`🤝 قبول — ${(o.packages?.name || "").slice(0, 20)}`, `order_accept_${o.id}`)]);
+      btns.push([inlineBtn(`🤝 قبول — ${(relationOne(o.packages)?.name || "").slice(0, 20)}`, `order_accept_${o.id}`)]);
     }
     // Booster can update status
     if (isBooster && o.assigned_booster_id === botUserId && o.status === "in_progress") {
-      btns.push([inlineBtn(`✅ تسليم — ${(o.packages?.name || "").slice(0, 20)}`, `order_deliver_${o.id}`)]);
+      btns.push([inlineBtn(`✅ تسليم — ${(relationOne(o.packages)?.name || "").slice(0, 20)}`, `order_deliver_${o.id}`)]);
     }
     // Client can cancel new/pending orders
     if (!isBooster && (o.status === "new" || o.status === "pending_payment")) {
-      btns.push([inlineBtn(`❌ إلغاء — ${(o.packages?.name || "").slice(0, 20)}`, `order_cancel_${o.id}`)]);
+      btns.push([inlineBtn(`❌ إلغاء — ${(relationOne(o.packages)?.name || "").slice(0, 20)}`, `order_cancel_${o.id}`)]);
     }
     btns.push([inlineBtn(`👁️ تفاصيل #${o.id.slice(0, 6)}`, `order_detail_${o.id}`)]);
   });
@@ -1254,8 +1259,8 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
 
   let text = `<b>📋 تفاصيل الطلب</b>\n\n`;
   text += `📋 الرقم: <code>${order.id.slice(0, 8)}</code>\n`;
-  text += `🎮 اللعبة: ${order.packages?.games?.name || "-"}\n`;
-  text += `📦 الباقة: ${order.packages?.name || "-"}\n`;
+  text += `🎮 اللعبة: ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n`;
+  text += `📦 الباقة: ${relationOne(order.packages)?.name || "-"}\n`;
   text += `💲 السعر: ${fmtPrice(+order.final_price)}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
   if (order.assigned_booster) {
@@ -1313,7 +1318,7 @@ async function acceptOrder(chatId: number, msgId: number, orderId: string, botUs
   }
 
   await editMsg(chatId, msgId,
-    `⚠️ <b>تأكيد قبول الطلب</b>\n\n📦 ${order.packages?.name}\n🎮 ${order.packages?.games?.name}\n\nهل أنت متأكد؟`,
+    `⚠️ <b>تأكيد قبول الطلب</b>\n\n📦 ${relationOne(order.packages)?.name}\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name}\n\nهل أنت متأكد؟`,
     { inline_keyboard: [
       [inlineBtn("✅ نعم، قبول", `order_accept_confirm_${orderId}`), inlineBtn("❌ لا", "menu_my_orders")],
     ]}
@@ -1335,7 +1340,7 @@ async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${order.packages?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
+        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(order.packages)?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
         { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
       );
     }
@@ -1368,7 +1373,7 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `📬 <b>تم تسليم طلبك!</b>\n\n📦 ${order.packages?.name}\n\nيرجى التأكد من الاستلام أو فتح نزاع خلال 24 ساعة.`,
+        `📬 <b>تم تسليم طلبك!</b>\n\n📦 ${relationOne(order.packages)?.name}\n\nيرجى التأكد من الاستلام أو فتح نزاع خلال 24 ساعة.`,
         { inline_keyboard: [
           [inlineBtn("✅ تأكيد الاستلام", `order_complete_${orderId}`)],
           [inlineBtn("⚖️ فتح نزاع", `dispute_order_${orderId}`)],
@@ -1522,7 +1527,7 @@ async function showMarketplace(chatId: number, msgId: number) {
   let text = `🏪 <b>سوق الحسابات</b>\n\n`;
   const btns: any[] = [];
   accounts.forEach((a, i) => {
-    text += `${i + 1}. ${a.is_featured ? "⭐ " : ""}<b>${a.title}</b>\n   🎮 ${a.games?.name || "-"} | 💲 $${a.price}\n\n`;
+    text += `${i + 1}. ${a.is_featured ? "⭐ " : ""}<b>${a.title}</b>\n   🎮 ${relationOne(a.games)?.name || "-"} | 💲 $${a.price}\n\n`;
     btns.push([inlineBtn(`👁️ ${a.title.slice(0, 25)}`, `mkt_view_${a.id}`)]);
   });
   btns.push([inlineBtn("📝 عرض حساب للبيع", "menu_sell_account")]);
@@ -1694,8 +1699,8 @@ async function showAuctions(chatId: number, msgId: number) {
   let text = `🏆 <b>المزادات النشطة:</b>\n\n`;
   const btns: any[] = [];
   auctions.forEach((a, i) => {
-    const orderName = a.orders?.packages?.name || "طلب";
-    const gameName = a.orders?.packages?.games?.name || "";
+    const orderName = relationOne(relationOne(a.orders)?.packages)?.name || "طلب";
+    const gameName = relationOne(relationOne(relationOne(a.orders)?.packages)?.games)?.name || "";
     const remaining = Math.max(0, Math.floor((new Date(a.ends_at).getTime() - Date.now()) / 3600000));
     text += `${i + 1}. <b>${orderName}</b> ${gameName ? `(${gameName})` : ""}\n   💰 الحد الأدنى: $${a.min_bid} | الحالية: $${a.current_bid || 0}\n   ⏰ متبقي: ${remaining} ساعة\n\n`;
     btns.push([inlineBtn(`🏆 مزايدة — ${orderName.slice(0, 20)}`, `auc_bid_${a.id}`)]);
@@ -1783,7 +1788,7 @@ async function startNewDispute(chatId: number, msgId: number, botUserId: string)
 
   if (!orders?.length) return editMsg(chatId, msgId, "❌ لا توجد طلبات يمكن فتح نزاع عليها.", backBtn("menu_disputes"));
 
-  const btns = orders.map(o => [inlineBtn(`📦 ${o.packages?.name || "طلب"} (${o.status})`, `dispute_order_${o.id}`)]);
+  const btns = orders.map(o => [inlineBtn(`📦 ${relationOne(o.packages)?.name || "طلب"} (${o.status})`, `dispute_order_${o.id}`)]);
   btns.push([inlineBtn("🔙 النزاعات", "menu_disputes")]);
 
   await editMsg(chatId, msgId, `⚖️ <b>فتح نزاع جديد</b>\n\nاختر الطلب:`, { inline_keyboard: btns });
@@ -1930,10 +1935,10 @@ async function adminShowOrders(chatId: number, msgId: number, filter = "all", pa
   const btns: any[][] = [];
 
   orders.forEach((o, i) => {
-    text += `${i + 1}. ${statusEmoji[o.status] || "📦"} <b>${o.packages?.name || "باقة"}</b>\n`;
-    text += `   🎮 ${o.packages?.games?.name || "-"} | 💲 $${o.final_price} | ${statusLabel[o.status] || o.status}\n`;
+    text += `${i + 1}. ${statusEmoji[o.status] || "📦"} <b>${relationOne(o.packages)?.name || "باقة"}</b>\n`;
+    text += `   🎮 ${relationOne(relationOne(o.packages)?.games)?.name || "-"} | 💲 $${o.final_price} | ${statusLabel[o.status] || o.status}\n`;
     text += `   📅 ${new Date(o.created_at).toLocaleDateString("ar")}\n\n`;
-    btns.push([inlineBtn(`⚙️ #${o.id.slice(0, 6)} — ${o.packages?.name?.slice(0, 15) || ""}`, `adm_order_${o.id}`)]);
+    btns.push([inlineBtn(`⚙️ #${o.id.slice(0, 6)} — ${relationOne(o.packages)?.name?.slice(0, 15) || ""}`, `adm_order_${o.id}`)]);
   });
 
   btns.push([
@@ -1964,7 +1969,7 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
 
   let text = `📋 <b>تفاصيل الطلب (أدمن)</b>\n\n`;
   text += `📋 ID: <code>${order.id.slice(0, 8)}</code>\n`;
-  text += `🎮 ${order.packages?.games?.name || "-"} — ${order.packages?.name || "-"}\n`;
+  text += `🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"} — ${relationOne(order.packages)?.name || "-"}\n`;
   text += `💲 السعر: $${order.final_price} | ربح المعزز: $${order.booster_profit}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
   text += `👤 العميل: ${order.client?.first_name || order.client?.username || "-"}\n`;
@@ -2007,7 +2012,7 @@ async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: st
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     const statusLabel: Record<string, string> = { new: "تم تأكيد الدفع ✅ — بانتظار تعيين معزز", in_progress: "قيد التنفيذ ⏳", completed: "مكتمل ✅", cancelled: "ملغي ❌", delivered: "تم التسليم 📬" };
     if (client?.telegram_id) {
-      await send(client.telegram_id, `📦 <b>تحديث الطلب</b>\n\n${order.packages?.name || "طلب"}\nالحالة الجديدة: <b>${statusLabel[newStatus] || newStatus}</b>`);
+      await send(client.telegram_id, `📦 <b>تحديث الطلب</b>\n\n${relationOne(order.packages)?.name || "طلب"}\nالحالة الجديدة: <b>${statusLabel[newStatus] || newStatus}</b>`);
     }
 
     // If status changed to "new" (payment confirmed), notify boosters about available order
@@ -2015,7 +2020,7 @@ async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: st
       // Get game_id from the order's package
       const { data: orderPkg } = await supabase.from("orders")
         .select("package_id, packages(game_id)").eq("id", orderId).single();
-      const gameId = orderPkg?.packages?.game_id;
+      const gameId = relationOne(orderPkg?.packages)?.game_id;
       if (gameId) {
         const { data: boosterGames } = await supabase.from("booster_games").select("bot_user_id").eq("game_id", gameId);
         if (boosterGames?.length) {
@@ -2027,7 +2032,7 @@ async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: st
             for (const b of boosters) {
               try {
                 await send(b.telegram_id,
-                  `🔔 <b>طلب جديد متاح!</b>\n\n🎮 ${order.packages?.games?.name || "-"}\n📦 ${order.packages?.name || "-"}\n\n⚡ سارع بقبول الطلب!`,
+                  `🔔 <b>طلب جديد متاح!</b>\n\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n📦 ${relationOne(order.packages)?.name || "-"}\n\n⚡ سارع بقبول الطلب!`,
                   { inline_keyboard: [[inlineBtn("📋 عرض الطلبات", "menu_my_orders")]] }
                 );
               } catch (_) { /* skip */ }
@@ -2043,7 +2048,7 @@ async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: st
 
 async function adminAssignBooster(chatId: number, msgId: number, orderId: string) {
   const { data: order } = await supabase.from("orders").select("packages(game_id)").eq("id", orderId).single();
-  const gameId = order?.packages?.game_id;
+  const gameId = relationOne(order?.packages)?.game_id;
 
   let boosterIds: string[] = [];
   if (gameId) {
@@ -2070,7 +2075,7 @@ async function adminConfirmAssign(chatId: number, msgId: number, orderId: string
   const { data: order } = await supabase.from("orders").select("booster_profit, bot_user_id, packages(name, games:game_id(name))").eq("id", orderId).single();
   if (booster?.telegram_id && order) {
     await send(booster.telegram_id,
-      `🎉 <b>تم تعيينك لطلب جديد!</b>\n\n🎮 ${order.packages?.games?.name || "-"}\n📦 ${order.packages?.name || "-"}\n💰 الربح: $${order.booster_profit}`,
+      `🎉 <b>تم تعيينك لطلب جديد!</b>\n\n🎮 ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n📦 ${relationOne(order.packages)?.name || "-"}\n💰 الربح: $${order.booster_profit}`,
       { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
     );
   }
@@ -2080,7 +2085,7 @@ async function adminConfirmAssign(chatId: number, msgId: number, orderId: string
     const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${order.packages?.name}\n\nالمعزز بدأ العمل على طلبك.`,
+        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(order.packages)?.name}\n\nالمعزز بدأ العمل على طلبك.`,
         { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
       );
     }
@@ -2726,20 +2731,28 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
       const { data: ord } = await supabase.from("orders").select("final_price, packages(name, games:game_id(name))").eq("id", orderId).single();
 
+      const { data: signedProof, error: signedProofError } = await supabase.storage
+        .from("payment-proofs")
+        .createSignedUrl(storagePath, 300);
+      if (signedProofError || !signedProof?.signedUrl) {
+        console.error("Could not create temporary payment proof URL:", signedProofError);
+        await send(ADMIN_TG_ID, `⚠️ وصل إثبات الدفع للطلب ${orderId.slice(0, 8)} لكن تعذر إنشاء رابط مؤقت. افتح الطلب من لوحة الإدارة.`);
+      } else {
       await send(ADMIN_TG_ID,
         `💳 <b>إثبات دفع جديد!</b>\n\n` +
         `👤 ${clientName}\n` +
-        `📦 ${ord?.packages?.name || "طلب"}\n` +
-        `🎮 ${ord?.packages?.games?.name || "-"}\n` +
+        `📦 ${relationOne(ord?.packages)?.name || "طلب"}\n` +
+        `🎮 ${relationOne(relationOne(ord?.packages)?.games)?.name || "-"}\n` +
         `💰 ${fmtPrice(+(ord?.final_price || 0))}\n` +
         `📋 <code>${orderId.slice(0, 8)}</code>\n` +
-        `📸 <a href="${publicUrl.publicUrl}">عرض الإثبات</a>\n\n` +
+        `📸 <a href="${signedProof.signedUrl}">عرض الإثبات (ينتهي خلال 5 دقائق)</a>\n\n` +
         `⚡ يرجى التحقق وتعيين معزز.`,
         { inline_keyboard: [
           [inlineBtn("⚙️ عرض الطلب", `adm_order_${orderId}`)],
           [inlineBtn("📦 كل الطلبات", "adm_orders")],
         ]}
       );
+      }
     } catch (err: any) {
       await send(chatId, `❌ حدث خطأ أثناء رفع الإثبات: ${err.message}`);
     }

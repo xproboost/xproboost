@@ -1,6 +1,6 @@
 # XproBOOST staged bot integrations
 
-The staged bot backend is kept outside `supabase/functions` until reviewed. This PR does not update the live Supabase functions. The production Telegram and Discord functions remain untouched.
+This directory keeps reference copies and work-in-progress bot backends separate from production. The enhanced Discord backend has now been promoted to `supabase/functions/discord-bot/index.ts` and deployed to the shared Supabase project. Telegram remains unchanged in production; its staged copy is not deployed.
 
 ## Telegram
 
@@ -14,8 +14,9 @@ The staged bot backend is kept outside `supabase/functions` until reviewed. This
 ## Discord
 
 - Function: `discord-bot`
-- Staged source: `integrations/staged-functions/discord-bot/index.ts`
-- Production source remains `supabase/functions/discord-bot/index.ts` until a separately approved deployment.
+- Reference copy: `integrations/staged-functions/discord-bot/index.ts`
+- Production source: `supabase/functions/discord-bot/index.ts`
+- The production Discord function is active as Supabase Edge Function version 3.
 - Required Edge Function secrets: `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID`, and `DISCORD_BOT_TOKEN`.
 - Supabase supplies `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The staged Discord handler does not use the service-role key.
 - The website URL is read from the canonical sitemap entry: `https://xproboost.vercel.app/`.

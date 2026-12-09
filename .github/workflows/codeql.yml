@@ -2,9 +2,9 @@ name: CodeQL Security Analysis
 
 on:
   push:
-    branches: [main, security/telegram-wallet-safety-on-atomic-wallet]
+    branches: [main]
   pull_request:
-    branches: [main, security/atomic-wallet-withdrawal-rpcs]
+    branches: [main]
   schedule:
     - cron: "23 4 * * 1"
 
@@ -21,9 +21,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           build-mode: none
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4

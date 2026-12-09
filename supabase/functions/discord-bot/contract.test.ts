@@ -354,7 +354,7 @@ Deno.test("Discord dynamic component custom IDs stay within the 100-character pl
 
 Deno.test("Discord ticket duplicate guard is explicit about its non-atomic limitation", () => {
   const start = source.indexOf("async function runCreateSupportTicket");
-  const end = source.indexOf("\\nasync function getTicketAccess", start);
+  const end = source.indexOf("\nasync function getTicketAccess", start);
   if (start < 0 || end < 0) throw new Error("Support ticket creation handler not found");
   const handler = source.slice(start, end);
   if (!handler.includes("const ownedOpenTickets = channels.filter")) {

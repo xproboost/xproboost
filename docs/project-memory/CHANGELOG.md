@@ -8,3 +8,5 @@
 - Added explicit security, privacy, financial-integrity, and deployment boundaries.
 - Added a memory validation workflow and script (see repository history for exact commit and CI run evidence).
 - Existing application source, Supabase schema/data, bot secrets, and production deployments were not changed by this memory setup.
+
+- Opened draft [PR #90](https://github.com/xproboost/xproboost/pull/90) and linked it to Linear [XPR-9](https://linear.app/x-pro-boost/issue/XPR-9/tthbyt-thakrh-almshrwa-wmrajah-msaad-albrmjh-wci).

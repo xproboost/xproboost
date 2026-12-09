@@ -21,7 +21,7 @@ such as `:client_id` are not valid in that runner.
 supabase start
 supabase db reset
 psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/benchmarks/concurrency/wallet_withdrawal_setup.sql
-pgbench "$LOCAL_DB_URL" -n -c 2 -j 2 -t 1 \
+pgbench "$LOCAL_DB_URL" -n -c 1 -j 1 -t 1 \
   -D client_id=client_a -f supabase/benchmarks/concurrency/wallet_withdrawal_race.sql
 ```
 

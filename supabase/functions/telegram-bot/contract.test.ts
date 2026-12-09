@@ -47,6 +47,9 @@ Deno.test("Telegram order details enforce ownership and booster eligibility", ()
     'supabase.from("booster_games")',
     'supabase.from("kyc_verifications")',
     'لا تملك صلاحية عرض تفاصيل هذا الطلب',
+    '📍 <b>تقدم الطلب:</b>',
+    '🔄 تحديث الحالة',
+    '🔄 تحديث قائمة الطلبات',
   ]) {
     if (!source.includes(marker)) throw new Error("Missing Telegram order access contract: " + marker);
   }

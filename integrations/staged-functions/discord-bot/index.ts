@@ -194,9 +194,9 @@ async function getCatalogMessage() {
   if (options.length) components.push(row(selectMenu("xpb_game_select", "اختر لعبة لعرض خدماتها", options)));
   components.push(row(button("❓ المساعدة", "xpb_help"), button("🏠 الرئيسية", "xpb_home")));
   return {
-    content: options.length
-      ? "🛍️ **كتالوج Xpro BOOST**\nاختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل."
-      : "🛍️ **كتالوج Xpro BOOST**\nلا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً.",
+    embeds: [visualCard("🛍️ GAME CATALOG", options.length
+      ? "اختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل."
+      : "لا توجد ألعاب نشطة حالياً. يرجى المحاولة لاحقاً.", 0x8e44ad)],
     components,
     allowed_mentions: { parse: [] },
   };
@@ -223,10 +223,14 @@ async function getGameMessage(gameId: string) {
   const components: ActionRow[] = [];
   if (options.length) components.push(row(selectMenu("xpb_service_select", "اختر الخدمة لعرض التفاصيل", options)));
   components.push(row(button("↩️ كل الألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")));
+  const gameEmbed = visualCard("🎮 " + cleanText(game.name, 100),
+    (game.description ? cleanText(game.description, 700) + "\n\n" : "") +
+    (options.length ? "الخدمات المتاحة: اختر خدمة من القائمة لعرض تفاصيلها." : "لا توجد خدمات نشطة لهذه اللعبة حالياً."),
+    0x2980b9);
+  const imageUrl = safeHttpsUrl(game.banner_url || game.image_url);
+  if (imageUrl) gameEmbed.image = { url: imageUrl };
   return {
-    content: "🎮 **" + cleanText(game.name, 100) + "**\n" +
-      (game.description ? cleanText(game.description, 700) + "\n\n" : "\n") +
-      (options.length ? "**الخدمات المتاحة:** اختر خدمة من القائمة لعرض تفاصيلها." : "لا توجد خدمات نشطة لهذه اللعبة حالياً."),
+    embeds: [gameEmbed],
     components,
     allowed_mentions: { parse: [] },
   };
@@ -258,7 +262,7 @@ async function getServiceMessage(serviceId: string) {
     "\n**نظام التسعير:** " + pricingType + rangeText +
     "\n\nلإتمام الطلب، افتح الموقع وسجّل الدخول إلى حسابك.";
   return {
-    content: content.slice(0, 1850),
+    embeds: [visualCard("📦 " + cleanText(service.name, 100), content.slice(0, 1850), 0x16a085)],
     components: [
       row(button("↩️ العودة للألعاب", "xpb_catalog", 1), button("🏠 الرئيسية", "xpb_home")),
       row(linkButton("🛒 اطلب من الموقع", SITE_URL)),
@@ -416,12 +420,13 @@ async function editOriginalInteraction(interaction: any, payload: Record<string,
   const applicationId = String(interaction.application_id ?? "");
   const token = String(interaction.token ?? "");
   if (!applicationId || !token) return;
-  await fetch(DISCORD_API + "/webhooks/" + applicationId + "/" + token + "/messages/@original", {
+  const response = await fetch(DISCORD_API + "/webhooks/" + applicationId + "/" + token + "/messages/@original", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(10000),
   });
+  if (!response.ok) console.warn("Discord original interaction update failed (" + response.status + ").");
 }
 async function runServerSetup(interaction: any) {
   try {

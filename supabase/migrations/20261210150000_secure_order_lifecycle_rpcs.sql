@@ -1,5 +1,23 @@
 -- Centralize order state transitions and remove direct client-side order mutations.
 -- All financial and workflow transitions are serialized by row locks in SECURITY DEFINER RPCs.
+CREATE OR REPLACE FUNCTION private.user_has_role(_user_id uuid, _role public.app_role)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_roles ur
+    WHERE ur.user_id = _user_id
+      AND ur.role = _role
+  );
+$$;
+
+REVOKE ALL ON FUNCTION private.user_has_role(uuid, public.app_role) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.user_has_role(uuid, public.app_role) TO authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION private.resolve_order_actor(_actor_bot_user_id uuid DEFAULT NULL)
 RETURNS TABLE(actor_user_id uuid, actor_bot_user_id uuid)
 LANGUAGE plpgsql
@@ -57,7 +75,7 @@ BEGIN
   SELECT actor_user_id INTO v_actor_user_id
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
-  IF NOT public.has_role(v_actor_user_id, 'admin'::public.app_role) THEN
+  IF NOT private.user_has_role(v_actor_user_id, 'admin'::public.app_role) THEN
     RAISE EXCEPTION 'admin_required' USING ERRCODE = '42501';
   END IF;
 
@@ -110,8 +128,8 @@ BEGIN
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
   IF NOT (
-    public.has_role(v_actor_user_id, 'admin'::public.app_role)
-    OR public.has_role(v_actor_user_id, 'employee'::public.app_role)
+    private.user_has_role(v_actor_user_id, 'admin'::public.app_role)
+    OR private.user_has_role(v_actor_user_id, 'employee'::public.app_role)
   ) THEN
     RAISE EXCEPTION 'order_assignment_permission_required' USING ERRCODE = '42501';
   END IF;
@@ -187,7 +205,7 @@ BEGIN
   INTO v_actor_user_id, v_actor_bot_user_id
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
-  IF NOT public.has_role(v_actor_user_id, 'booster'::public.app_role) THEN
+  IF NOT private.user_has_role(v_actor_user_id, 'booster'::public.app_role) THEN
     RAISE EXCEPTION 'booster_role_required' USING ERRCODE = '42501';
   END IF;
 
@@ -236,7 +254,7 @@ BEGIN
   INTO v_actor_user_id, v_actor_bot_user_id
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
-  IF NOT public.has_role(v_actor_user_id, 'booster'::public.app_role) THEN
+  IF NOT private.user_has_role(v_actor_user_id, 'booster'::public.app_role) THEN
     RAISE EXCEPTION 'booster_role_required' USING ERRCODE = '42501';
   END IF;
 
@@ -336,7 +354,7 @@ BEGIN
   INTO v_actor_user_id, v_actor_bot_user_id
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
-  v_is_admin := public.has_role(v_actor_user_id, 'admin'::public.app_role);
+  v_is_admin := private.user_has_role(v_actor_user_id, 'admin'::public.app_role);
 
   SELECT * INTO v_order
   FROM public.orders
@@ -447,7 +465,7 @@ BEGIN
   INTO v_actor_user_id, v_actor_bot_user_id
   FROM private.resolve_order_actor(_actor_bot_user_id);
 
-  IF NOT public.has_role(v_actor_user_id, 'booster'::public.app_role) THEN
+  IF NOT private.user_has_role(v_actor_user_id, 'booster'::public.app_role) THEN
     RAISE EXCEPTION 'booster_role_required' USING ERRCODE = '42501';
   END IF;
 

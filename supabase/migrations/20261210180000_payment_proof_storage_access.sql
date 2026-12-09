@@ -85,6 +85,16 @@ CREATE POLICY "Admins and employees read all payment proofs"
     )
   );
 
+CREATE POLICY "Clients remove unsubmitted payment proof uploads"
+  ON storage.objects
+  FOR DELETE
+  TO authenticated
+  USING (
+    bucket_id = 'payment-proofs'
+    AND pg_catalog.array_length(storage.foldername(name), 1) = 1
+    AND private.can_upload_payment_proof((storage.foldername(name))[1]::uuid, auth.uid())
+  );
+
 CREATE POLICY "Service role can delete payment proofs"
   ON storage.objects
   FOR DELETE

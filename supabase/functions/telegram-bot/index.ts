@@ -1296,6 +1296,22 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
   text += `📦 الباقة: ${packageGame?.name || "-"}\n`;
   text += `💲 السعر: ${fmtPrice(+order.final_price)}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
+  const progressSteps = [
+    { status: "pending_payment", label: "الدفع" },
+    { status: "new", label: "تجهيز الطلب" },
+    { status: "in_progress", label: "التنفيذ" },
+    { status: "delivered", label: "التسليم" },
+    { status: "completed", label: "الاستلام" },
+  ];
+  if (order.status === "cancelled") {
+    text += "\\n❌ <b>مسار الطلب:</b> تم إلغاء الطلب.\\n";
+  } else {
+    const activeStep = Math.max(0, progressSteps.findIndex((step) => step.status === order.status));
+    text += "\\n📍 <b>تقدم الطلب:</b>\\n" + progressSteps.map((step, index) =>
+      (index <= activeStep ? "🟢 " : "⚪ ") + step.label
+    ).join("  ›  ") + "\\n";
+  }
+  if (order.updated_at) text += `🕒 آخر تحديث: ${new Date(order.updated_at).toLocaleString("ar")}\\n`;
   if (order.assigned_booster && (isClientOwner || isAssignedBooster)) {
     text += `🎮 المعزز: ${order.assigned_booster.first_name || order.assigned_booster.username || "-"}\n`;
   }
@@ -1324,6 +1340,7 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
       btns.push([inlineBtn("⚖️ فتح نزاع", `dispute_order_${orderId}`)]);
     }
   }
+  btns.push([inlineBtn("🔄 تحديث الحالة", `order_detail_${orderId}`)]);
   btns.push([inlineBtn("🔙 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }

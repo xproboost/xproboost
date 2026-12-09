@@ -299,7 +299,7 @@ Deno.test("Discord support tickets grant access to both existing staff roles", (
   if (!handler.includes("...supportRoles.map((role: any) => ({")) {
     throw new Error("Every matching staff role must receive a channel overwrite");
   }
-  if (!handler.includes("String(role.permissions ?? \"0\") === \"0\"")) {
-    throw new Error("Ticket access must not silently grant permissions to privileged roles");
+  if (handler.includes("String(role.permissions ??")) {
+    throw new Error("Known support roles must not be excluded because of unrelated server permissions");
   }
 });

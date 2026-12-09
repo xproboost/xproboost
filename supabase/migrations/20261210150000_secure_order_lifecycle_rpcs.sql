@@ -98,6 +98,14 @@ BEGIN
     RAISE EXCEPTION 'payment_proof_required';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.objects so
+    WHERE so.bucket_id = 'payment-proofs'
+      AND so.name = v_order.payment_proof_url
+  ) THEN
+    RAISE EXCEPTION 'payment_proof_file_missing';
+  END IF;
+
   UPDATE public.orders
   SET status = 'new',
       updated_at = now()
@@ -411,6 +419,14 @@ BEGIN
      OR left(_storage_path, length(_order_id::text) + 1) <> (_order_id::text || '/')
      OR position('..' in _storage_path) > 0 THEN
     RAISE EXCEPTION 'invalid_payment_proof_path';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.objects so
+    WHERE so.bucket_id = 'payment-proofs'
+      AND so.name = _storage_path
+  ) THEN
+    RAISE EXCEPTION 'payment_proof_file_missing';
   END IF;
 
   SELECT * INTO v_order

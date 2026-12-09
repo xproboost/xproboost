@@ -130,7 +130,7 @@ function hasServerManagementPermission(interaction: any): boolean {
   return (permissions & 8n) === 8n || (permissions & 32n) === 32n;
 }
 
-function visualCard(title: string, description: string, color = 0x6d5dfc, fields: Array<{ name: string; value: string; inline?: boolean }> = []) {
+function visualCard(title: string, description: string, color = 0x6d5dfc, fields: Array<{ name: string; value: string; inline?: boolean }> = []): { title: string; description: string; color: number; fields: Array<{ name: string; value: string; inline?: boolean }>; footer: { text: string }; image?: { url: string } } {
   return {
     title,
     description,
@@ -208,7 +208,7 @@ async function getCatalogMessage() {
 async function getGameMessage(gameId: string) {
   const supabase = await getSupabase();
   const [{ data: game, error: gameError }, { data: services, error: servicesError }] = await Promise.all([
-    supabase.from("games").select("id, name, description").eq("id", gameId).eq("is_active", true).maybeSingle(),
+    supabase.from("games").select("id, name, description, image_url, banner_url").eq("id", gameId).eq("is_active", true).maybeSingle(),
     supabase.from("services").select("id, name, description, pricing_type, base_price, min_price, max_price, unit_label")
       .eq("game_id", gameId).eq("is_active", true).order("sort_order").limit(25),
   ]);

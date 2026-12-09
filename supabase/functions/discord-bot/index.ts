@@ -256,19 +256,36 @@ async function discordApi(path: string, method = "GET", body?: Record<string, un
   if (response.status === 204) return null;
   return await response.json();
 }
-async function ensureRole(guildId: string, roles: any[], name: string, color: number): Promise<{ id: string; created: boolean }> {
-  const existing = roles.find((role) => role.name === name);
-  if (existing) return { id: String(existing.id), created: false };
+async function ensureRole(guildId: string, roles: any[], baseName: string, color: number): Promise<{ id: string; name: string; created: boolean }> {
+  const safeExisting = roles.find((role) => role.name === baseName && String(role.permissions ?? "0") === "0");
+  if (safeExisting) return { id: String(safeExisting.id), name: baseName, created: false };
+  let name = baseName;
+  let suffix = 1;
+  while (roles.some((role) => role.name === name)) {
+    suffix += 1;
+    name = baseName + " Team " + suffix;
+  }
   const created = await discordApi("/guilds/" + guildId + "/roles", "POST", {
     name, color, hoist: true, mentionable: false, permissions: "0",
   });
   roles.push(created);
-  return { id: String(created.id), created: true };
+  return { id: String(created.id), name, created: true };
+}
+function everyoneCannotView(channel: any, guildId: string): boolean {
+  const overwrites = Array.isArray(channel.permission_overwrites) ? channel.permission_overwrites : [];
+  return overwrites.some((item: any) => {
+    if (String(item.id) !== guildId) return false;
+    try { return (BigInt(String(item.deny ?? "0")) & BigInt(VIEW_CHANNEL)) !== 0n; } catch { return false; }
+  });
 }
 async function ensureChannel(guildId: string, channels: any[], spec: {
   name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[];
 }): Promise<boolean> {
-  if (channels.some((channel) => channel.name === spec.name && channel.type === spec.type)) return false;
+  const existing = channels.some((channel) =>
+    channel.name === spec.name && channel.type === spec.type &&
+    String(channel.parent_id ?? "") === String(spec.parent_id ?? "")
+  );
+  if (existing) return false;
   const created = await discordApi("/guilds/" + guildId + "/channels", "POST", spec as unknown as Record<string, unknown>);
   channels.push(created);
   return true;
@@ -282,20 +299,37 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
   const existing: string[] = [];
   const staff = await ensureRole(guildId, roles, "Xpro Staff", 3447003);
   const support = await ensureRole(guildId, roles, "Xpro Support", 3066993);
-  (staff.created ? created : existing).push("رتبة Xpro Staff");
-  (support.created ? created : existing).push("رتبة Xpro Support");
+  (staff.created ? created : existing).push("رتبة " + staff.name);
+  (support.created ? created : existing).push("رتبة " + support.name);
 
-  let publicCategory = channels.find((channel: any) => channel.name === "Xpro BOOST" && channel.type === 4);
+  let publicCategory = channels.find((channel: any) =>
+    channel.type === 4 && (channel.name === "Xpro BOOST" || channel.name === "Xpro BOOST Community") &&
+    !everyoneCannotView(channel, guildId)
+  );
   if (!publicCategory) {
-    publicCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", { name: "Xpro BOOST", type: 4 });
+    let name = channels.some((channel: any) => channel.name === "Xpro BOOST" && channel.type === 4)
+      ? "Xpro BOOST Community" : "Xpro BOOST";
+    let suffix = 1;
+    while (channels.some((channel: any) => channel.name === name && channel.type === 4)) {
+      suffix += 1;
+      name = "Xpro BOOST Community " + suffix;
+    }
+    publicCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", { name, type: 4 });
     channels.push(publicCategory);
-    created.push("فئة Xpro BOOST");
-  } else existing.push("فئة Xpro BOOST");
+    created.push("فئة " + name);
+  } else existing.push("فئة " + publicCategory.name);
 
-  let staffCategory = channels.find((channel: any) => channel.name === "Staff Area" && channel.type === 4);
+  let staffCategory = channels.find((channel: any) => channel.name === "Staff Area" && channel.type === 4 && everyoneCannotView(channel, guildId));
   if (!staffCategory) {
+    let name = channels.some((channel: any) => channel.name === "Staff Area" && channel.type === 4)
+      ? "Staff Area - Private" : "Staff Area";
+    let suffix = 1;
+    while (channels.some((channel: any) => channel.name === name && channel.type === 4)) {
+      suffix += 1;
+      name = "Staff Area - Private " + suffix;
+    }
     staffCategory = await discordApi("/guilds/" + guildId + "/channels", "POST", {
-      name: "Staff Area",
+      name,
       type: 4,
       permission_overwrites: [
         { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
@@ -303,8 +337,8 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
       ],
     });
     channels.push(staffCategory);
-    created.push("فئة Staff Area الخاصة");
-  } else existing.push("فئة Staff Area (لم يتم تغيير صلاحياتها الحالية)");
+    created.push("فئة " + name + " الخاصة");
+  } else existing.push("فئة " + staffCategory.name + " الخاصة");
 
   const publicChannels = [
     { name: "announcements", topic: "إعلانات وتحديثات Xpro BOOST الرسمية." },
@@ -402,9 +436,12 @@ Deno.serve(async (request: Request) => {
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {
           return interactionMessage({ content: "يجب أن تنفذ هذا الإجراء من داخل السيرفر وبصلاحية Manage Server أو Administrator." });
         }
-        const deferred = json({ type: 6 });
         EdgeRuntime.waitUntil(runServerSetup(interaction));
-        return deferred;
+        return updateMessage({
+          content: "⏳ بدأ إعداد السيرفر. انتظر رسالة التأكيد عند الانتهاء.",
+          components: [],
+          allowed_mentions: { parse: [] },
+        });
       }
       return interactionMessage({ content: "الاختيار غير معروف أو انتهت صلاحيته. افتح القائمة من /menu.", allowed_mentions: { parse: [] } });
     }

@@ -105,3 +105,16 @@ Deno.test("moderation cancel action is protected by server management permission
     throw new Error("Moderation cancel route must reject unauthorized users");
   }
 });
+
+Deno.test("Discord ticket access is bound to the interaction guild", () => {
+  const start = source.indexOf("async function getTicketAccess");
+  const end = source.indexOf("\nasync function runToggleTicketPriority", start);
+  if (start < 0 || end < 0) throw new Error("Ticket access function not found");
+  const block = source.slice(start, end);
+  if (!block.includes('String(channel.guild_id ?? "") !== guildId')) {
+    throw new Error("Ticket actions must reject channels from another server");
+  }
+  if (!block.includes('String(interaction.guild_id ?? "")')) {
+    throw new Error("Ticket access must derive the expected server from the interaction");
+  }
+});

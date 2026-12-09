@@ -1326,12 +1326,17 @@ async function acceptOrder(chatId: number, msgId: number, orderId: string, botUs
 }
 
 async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { error } = await supabase.from("orders").update({
+  const { data: booster } = await supabase.from("bot_users").select("id, is_blocked, user_type").eq("id", botUserId).maybeSingle();
+  const { data: kyc } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).maybeSingle();
+  if (!booster || booster.is_blocked || booster.user_type !== "booster" || kyc?.status !== "approved") {
+    return editMsg(chatId, msgId, "❌ يجب أن يكون حساب المعزز نشطًا وموثقًا لقبول الطلب.", backBtn("menu_my_orders"));
+  }
+  const { data: accepted, error } = await supabase.from("orders").update({
     assigned_booster_id: botUserId,
     status: "in_progress",
-  }).eq("id", orderId).eq("status", "new");
+  }).eq("id", orderId).eq("status", "new").is("assigned_booster_id", null).select("id").maybeSingle();
 
-  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_my_orders"));
+  if (error || !accepted) return editMsg(chatId, msgId, "⚠️ الطلب لم يعد متاحًا للقبول أو تعذر تحديثه. حدّث القائمة.", backBtn("menu_my_orders"));
 
   // Notify client
   const { data: order } = await supabase.from("orders")
@@ -1362,10 +1367,10 @@ async function deliverOrder(chatId: number, msgId: number, orderId: string, botU
 }
 
 async function confirmDeliverOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { error } = await supabase.from("orders").update({ status: "delivered" })
-    .eq("id", orderId).eq("assigned_booster_id", botUserId);
+  const { data: delivered, error } = await supabase.from("orders").update({ status: "delivered" })
+    .eq("id", orderId).eq("assigned_booster_id", botUserId).eq("status", "in_progress").select("id").maybeSingle();
 
-  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_my_orders"));
+  if (error || !delivered) return editMsg(chatId, msgId, "⚠️ لا يمكنك تسليم هذا الطلب أو أنه لم يعد قيد التنفيذ.", backBtn("menu_my_orders"));
 
   const { data: order } = await supabase.from("orders")
     .select("bot_user_id, packages(name)").eq("id", orderId).single();
@@ -1390,7 +1395,7 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
 
 async function completeOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
   const { data: order } = await supabase.from("orders")
-    .select("status, assigned_booster_id, booster_profit").eq("id", orderId).single();
+    .select("status, assigned_booster_id, booster_profit").eq("id", orderId).eq("bot_user_id", botUserId).maybeSingle();
   if (!order || order.status !== "delivered") {
     return editMsg(chatId, msgId, "❌ لا يمكن تأكيد الطلب في هذه الحالة.", backBtn("menu_my_orders"));
   }
@@ -1401,7 +1406,9 @@ async function completeOrder(chatId: number, msgId: number, orderId: string, bot
     return editMsg(chatId, msgId, "⚠️ تأكيد إكمال هذا الطلب متوقف مؤقتًا لحماية مستحقات المعزز. سيعود بعد تفعيل تسجيل الأرباح الذري.", backBtn("menu_my_orders"));
   }
 
-  await supabase.from("orders").update({ status: "completed" }).eq("id", orderId);
+  const { data: completed, error: completeError } = await supabase.from("orders").update({ status: "completed" })
+    .eq("id", orderId).eq("bot_user_id", botUserId).eq("status", "delivered").select("id").maybeSingle();
+  if (completeError || !completed) return editMsg(chatId, msgId, "⚠️ تعذر تأكيد الاستلام؛ حدّث الطلب وحاول مرة أخرى.", backBtn("menu_my_orders"));
 
   // Prompt client to rate
   await editMsg(chatId, msgId,
@@ -1428,11 +1435,11 @@ async function cancelOrder(chatId: number, msgId: number, orderId: string) {
   );
 }
 
-async function confirmCancelOrder(chatId: number, msgId: number, orderId: string) {
-  const { error } = await supabase.from("orders").update({ status: "cancelled" })
-    .eq("id", orderId).in("status", ["new", "pending_payment"]);
+async function confirmCancelOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
+  const { data: cancelled, error } = await supabase.from("orders").update({ status: "cancelled" })
+    .eq("id", orderId).eq("bot_user_id", botUserId).in("status", ["new", "pending_payment"]).select("id").maybeSingle();
 
-  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_my_orders"));
+  if (error || !cancelled) return editMsg(chatId, msgId, "⚠️ لا يمكن إلغاء هذا الطلب أو أنه لم يعد تابعًا لحسابك.", backBtn("menu_my_orders"));
 
   await editMsg(chatId, msgId,
     `✅ <b>تم إلغاء الطلب.</b>`,
@@ -3087,6 +3094,12 @@ Deno.serve(async (req) => {
         return new Response("OK", { headers: corsHeaders });
       }
 
+      const adminCallback = /^(admin_|adm_|status_)/.test(String(data || ""));
+      if (adminCallback && !await isAdmin(cbUser.id)) {
+        await answerCb(callback.id, "🚫 هذا الإجراء متاح للإدارة فقط.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+
       await answerCb(callback.id);
       await loadState(chatId);
       const activeState = userStates[chatId];
@@ -3539,7 +3552,7 @@ Deno.serve(async (req) => {
       else if (data.startsWith("order_deliver_confirm_")) { await confirmDeliverOrder(chatId, msgId, data.replace("order_deliver_confirm_", ""), cbUser.id); }
       else if (data.startsWith("order_deliver_")) { await deliverOrder(chatId, msgId, data.replace("order_deliver_", ""), cbUser.id); }
       else if (data.startsWith("order_complete_")) { await completeOrder(chatId, msgId, data.replace("order_complete_", ""), cbUser.id); }
-      else if (data.startsWith("order_cancel_confirm_")) { await confirmCancelOrder(chatId, msgId, data.replace("order_cancel_confirm_", "")); }
+      else if (data.startsWith("order_cancel_confirm_")) { await confirmCancelOrder(chatId, msgId, data.replace("order_cancel_confirm_", ""), cbUser.id); }
       else if (data.startsWith("order_cancel_")) { await cancelOrder(chatId, msgId, data.replace("order_cancel_", "")); }
       else if (data.startsWith("order_note_")) {
         userStates[chatId] = { step: "order_note", orderId: data.replace("order_note_", "") };

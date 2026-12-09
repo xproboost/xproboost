@@ -96,10 +96,10 @@ SELECT throws_ok(
   'booster cannot complete an order directly'
 );
 SELECT lives_ok(
-  $UPDATE public.orders
+  $$UPDATE public.orders
     SET assigned_booster_id=(SELECT id FROM public.bot_users WHERE username='completion_booster'),
         status='in_progress'
-    WHERE id='40000000-0000-4000-8000-000000000002'$,
+    WHERE id='40000000-0000-4000-8000-000000000002'$$,
   'booster can atomically claim an unassigned new order and start it'
 );
 RESET ROLE;

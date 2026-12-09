@@ -182,3 +182,26 @@ Deno.test("Discord channel lock and unlock actions reject channels from another 
     throw new Error("Expected guild must come from the signed interaction context");
   }
 });
+
+Deno.test("server setup reuses existing resources without renaming them", () => {
+  const roleStart = source.indexOf("async function ensureRole");
+  const categoryStart = source.indexOf("async function ensureCategory");
+  const channelStart = source.indexOf("async function ensureChannel");
+  const setupStart = source.indexOf("async function provisionServer");
+  const onboardingStart = source.indexOf("type OnboardingOption");
+  if ([roleStart, categoryStart, channelStart, setupStart, onboardingStart].some((value) => value < 0)) {
+    throw new Error("Server setup resource handlers not found");
+  }
+  const role = source.slice(roleStart, categoryStart);
+  const category = source.slice(categoryStart, source.indexOf("function hasPermissionBit", categoryStart));
+  const channel = source.slice(channelStart, source.indexOf("async function normalizeLegacyServerNames", channelStart));
+  const setup = source.slice(setupStart, onboardingStart);
+  for (const [name, block] of [["role", role], ["category", category], ["channel", channel]] as const) {
+    if (/discordApi\([^\n]*,\s*"PATCH"[^\n]*\{\s*name:/.test(block)) {
+      throw new Error("Existing " + name + " names must never be changed by setup");
+    }
+  }
+  if (setup.includes("normalizeLegacyServerNames(")) {
+    throw new Error("Provisioning must not invoke legacy resource renaming");
+  }
+});

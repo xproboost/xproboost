@@ -125,6 +125,9 @@ async function showRegistration(chatId: number, name: string) {
 }
 
 async function setUserType(chatId: number, msgId: number, botUserId: string, userType: string) {
+  if (!["booster", "client", "marketer"].includes(userType)) {
+    return editMsg(chatId, msgId, "❌ نوع الحساب غير صالح.", backBtn("menu_main"));
+  }
   await supabase.from("bot_users").update({ user_type: userType }).eq("id", botUserId);
 
   if (userType === "booster") {
@@ -3673,6 +3676,10 @@ Deno.serve(async (req) => {
       }
       else if (data.startsWith("settings_set_type_")) {
         const newType = data.replace("settings_set_type_", "");
+        if (!["booster", "client", "marketer"].includes(newType)) {
+          await editMsg(chatId, msgId, "❌ نوع الحساب غير صالح.", backBtn("menu_settings"));
+          return new Response("OK", { headers: corsHeaders });
+        }
         const { data: bu } = await supabase.from("bot_users").select("type_changes_count").eq("id", cbUser.id).single();
         const changesLeft = 2 - (bu?.type_changes_count || 0);
         if (changesLeft <= 0) {

@@ -1717,9 +1717,9 @@ async function runBotHealthCheck(interaction: any) {
           .filter((command) => Number(command.type ?? 1) === 1)
           .map((command) => String(command.name ?? "").trim().toLowerCase())
           .filter(Boolean))].sort();
-        const handled = new Set(["help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "ticket", "health"]);
+        const handled = new Set(["help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "ticket", "health", "organize"]);
         const unhandled = commandNames.filter((name) => !handled.has(name));
-        const expected = ["help", "catalog", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "health"];
+        const expected = ["help", "catalog", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "health", "organize"];
         const absent = expected.filter((name) => !commandNames.includes(name));
         commandStatus = [
           "مسجلة: " + commandNames.length,

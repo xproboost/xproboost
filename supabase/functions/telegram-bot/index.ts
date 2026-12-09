@@ -1217,7 +1217,7 @@ async function showPackages(chatId: number, msgId: number, gameId: string) {
 }
 
 // ─── My Orders (filtered by user type) ─────────────────
-async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string) {
+async function showMyOrders(chatId: number, msgId: number, botUserId: string, userType: string, requestedPage = 0) {
   if (userType === "booster") {
     const { data: myGames } = await supabase.from("booster_games").select("game_id").eq("bot_user_id", botUserId);
     const gameIds = (myGames || []).map(g => g.game_id);
@@ -1242,16 +1242,30 @@ async function showMyOrders(chatId: number, msgId: number, botUserId: string, us
     return formatOrders(chatId, msgId, allOrders, true, botUserId);
   }
 
-  // Client: show all their orders including pending_payment
-  const { data: orders } = await supabase.from("orders")
-    .select("id, status, final_price, created_at, booster_profit, assigned_booster_id, packages(name, game_id, games:game_id(name))")
+  // Client: bounded, count-aware pages; includes pending_payment orders.
+  const pageSize = 5;
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  const loadPage = (page: number) => supabase.from("orders")
+    .select("id, status, final_price, created_at, booster_profit, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })
     .eq("bot_user_id", botUserId)
-    .order("created_at", { ascending: false }).limit(10);
-
-  return formatOrders(chatId, msgId, orders || [], false, botUserId);
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(page * pageSize, (page + 1) * pageSize - 1);
+  const initial = await loadPage(requested);
+  if (initial.error) throw initial.error;
+  const total = initial.count ?? 0;
+  if (!total) return formatOrders(chatId, msgId, [], false, botUserId);
+  const totalPages = Math.ceil(total / pageSize);
+  const page = Math.min(requested, totalPages - 1);
+  let orders = initial.data ?? [];
+  if (page !== requested) {
+    const result = await loadPage(page);
+    if (result.error) throw result.error;
+    orders = result.data ?? [];
+  }
+  return formatOrders(chatId, msgId, orders, false, botUserId, { page, totalPages, total });
 }
 
-async function formatOrders(chatId: number, msgId: number, orders: any[], isBooster: boolean, botUserId: string) {
+async function formatOrders(chatId: number, msgId: number, orders: any[], isBooster: boolean, botUserId: string, pagination?: { page: number; totalPages: number; total: number }) {
   if (!orders.length) return editMsg(chatId, msgId, "📋 لا توجد طلبات.", {
     inline_keyboard: [
       ...(!isBooster ? [[inlineBtn("📦 طلب جديد", "menu_new_order")]] : []),
@@ -1262,7 +1276,7 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
   const statusEmoji: Record<string, string> = { pending_payment: "💳", new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌", delivered: "📬" };
   const statusLabel: Record<string, string> = { pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي", delivered: "تم التسليم" };
 
-  let text = `<b>📋 ${isBooster ? "الطلبات المتاحة والمعيّنة" : "طلباتي"}:</b>\n\n`;
+  let text = `<b>📋 ${isBooster ? "الطلبات المتاحة والمعيّنة" : "طلباتي"}:</b>`;\n  if (pagination) text += `\nالصفحة ${pagination.page + 1} من ${pagination.totalPages} • إجمالي الطلبات: ${pagination.total}`;\n  text += `\n\n`;
   const btns: any[][] = [];
 
   orders.forEach((o, i) => {
@@ -1291,6 +1305,12 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
     btns.push([inlineBtn(`👁️ تفاصيل #${o.id.slice(0, 6)}`, `order_detail_${o.id}`)]);
   });
 
+  if (pagination && pagination.totalPages > 1) {
+    const navigation = [];
+    if (pagination.page > 0) navigation.push(inlineBtn("⬅️ السابق", `my_orders_page_${pagination.page - 1}`));
+    if (pagination.page + 1 < pagination.totalPages) navigation.push(inlineBtn("التالي ➡️", `my_orders_page_${pagination.page + 1}`));
+    if (navigation.length) btns.push(navigation);
+  }
   if (!isBooster) btns.push([inlineBtn("📦 طلب جديد", "menu_new_order")]);
   btns.push([inlineBtn("🔄 تحديث قائمة الطلبات", "menu_my_orders")]);
   btns.push([inlineBtn("🏠 الرئيسية", "menu_main")]);
@@ -3665,6 +3685,12 @@ Deno.serve(async (req) => {
       else if (data === "menu_chat") { await showClientChat(chatId, msgId, cbUser.id); }
       else if (data.startsWith("chat_admin_")) { await chatWithAdmin(chatId, msgId, cbUser.id); }
 
+      else if (data.startsWith("my_orders_page_")) {
+        const page = Number(data.slice("my_orders_page_".length));
+        if (Number.isInteger(page) && page >= 0 && page <= 100) {
+          await showMyOrders(chatId, msgId, cbUser.id, cbUser.user_type || "client", page);
+        }
+      }
       else if (data === "menu_my_orders") { await showMyOrders(chatId, msgId, cbUser.id, cbUser.user_type || "client"); }
 
       // ── Order details ──

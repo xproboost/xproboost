@@ -178,3 +178,20 @@ Deno.test("Telegram admin order pagination parses underscore-containing status f
     if (!block.includes(marker)) throw new Error("Admin order page parser missing: " + marker);
   }
 });
+
+Deno.test("Telegram support message callback cannot impersonate another bot user", () => {
+  const marker = 'data.startsWith("chat_admin_")';
+  const start = source.indexOf(marker);
+  const end = source.indexOf("\n\n", start);
+  if (start < 0 || end < 0) throw new Error("Support callback route not found");
+  const route = source.slice(start, end);
+  if (!route.includes('data.slice("chat_admin_".length)')) {
+    throw new Error("Support callback must parse its target identity");
+  }
+  if (!route.includes("requestedUserId !== cbUser.id")) {
+    throw new Error("Support callback must reject another user's identity");
+  }
+  if (!route.includes("chatWithAdmin(chatId, msgId, cbUser.id)")) {
+    throw new Error("Support callback must use the authenticated callback user");
+  }
+});

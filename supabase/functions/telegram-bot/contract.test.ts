@@ -117,3 +117,17 @@ Deno.test("Telegram order page callback is routed before the legacy orders menu"
     throw new Error("Order history page callback does not invoke requested page");
   }
 });
+
+Deno.test("Telegram booster order history uses bounded count-aware pagination across assigned and eligible open orders", () => {
+  for (const marker of [
+    'const requested = Math.min(99, Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0)))',
+    '.select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages(name, game_id, games:game_id(name))", { count: "exact" })',
+    '.select("id, status, final_price, booster_profit, created_at, assigned_booster_id, packages!inner(name, game_id, games:game_id(name))", { count: "exact" })',
+    '.range(0, end)',
+    'const total = (assignedResult.count || 0) + (availableResult.count || 0)',
+    'const pageOrders = allOrders.slice(start, start + pageSize)',
+    'my_orders_page_${pagination.page + 1}',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing booster order pagination contract: " + marker);
+  }
+});

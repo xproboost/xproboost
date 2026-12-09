@@ -2732,12 +2732,12 @@ async function ensureWebhook() {
     const expectedUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
     const infoRes = await fetch(`${API}/getWebhookInfo`);
     const info = await infoRes.json();
+    if (!infoRes.ok || !info?.ok) throw new Error("Telegram getWebhookInfo failed.");
     const currentUrl = info?.result?.url;
     const lastErr: string = info?.result?.last_error_message || "";
     const needsReset = currentUrl !== expectedUrl || /401|unauthorized|wrong response/i.test(lastErr);
     if (needsReset) {
-
-      await fetch(`${API}/setWebhook`, {
+      const setRes = await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -2747,10 +2747,14 @@ async function ensureWebhook() {
           drop_pending_updates: false,
         }),
       });
+      const setResult = await setRes.json();
+      if (!setRes.ok || !setResult?.ok) throw new Error("Telegram setWebhook failed.");
+      console.info("[ensureWebhook] repaired Telegram webhook.");
     } else {
       console.log(`[ensureWebhook] ok: ${currentUrl}`);
     }
   } catch (e) {
+    webhookChecked = false;
     console.error("[ensureWebhook] failed:", e);
   }
 }
@@ -2840,20 +2844,30 @@ Deno.serve(async (req) => {
 
     if (body.action === "set_webhook") {
       const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;
-      await fetch(`${API}/deleteWebhook`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       const res = await fetch(`${API}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, secret_token: WEBHOOK_SECRET, allowed_updates: ["message", "callback_query", "edited_message"] }),
+        body: JSON.stringify({
+          url: webhookUrl,
+          secret_token: WEBHOOK_SECRET,
+          allowed_updates: ["message", "callback_query", "edited_message"],
+          drop_pending_updates: false,
+        }),
       });
       const result = await res.json();
-      return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(result), {
+        status: res.ok && result?.ok ? 200 : 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (body.action === "get_webhook_info") {
       const res = await fetch(`${API}/getWebhookInfo`);
       const result = await res.json();
-      return new Response(JSON.stringify(result), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(result), {
+        status: res.ok && result?.ok ? 200 : 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     if (body.action === "notify") {

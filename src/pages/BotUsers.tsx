@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { MessageSquare, Trash2, Loader2, ShieldCheck, ShieldX, RotateCcw } from "lucide-react";
+import { MessageSquare, Trash2, Loader2, ShieldCheck, ShieldX, RotateCcw, Activity, RefreshCw } from "lucide-react";
 
 const userTypeLabels: Record<string, string> = {
   admin: "أدمن",
@@ -43,6 +43,11 @@ const BotUsers = () => {
   const [blocking, setBlocking] = useState<string | null>(null);
   const [changingType, setChangingType] = useState<string | null>(null);
   const [adminConfirm, setAdminConfirm] = useState<{ user: any; type: string } | null>(null);
+  const expectedTelegramWebhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-bot`;
+  const [telegramWebhookInfo, setTelegramWebhookInfo] = useState<any>(null);
+  const [telegramWebhookState, setTelegramWebhookState] = useState<"checking" | "connected" | "needs-repair" | "error">("checking");
+  const [telegramWebhookBusy, setTelegramWebhookBusy] = useState(false);
+  const [telegramWebhookError, setTelegramWebhookError] = useState("");
 
   const fetchUsers = async () => {
     const { data } = await supabase
@@ -52,7 +57,60 @@ const BotUsers = () => {
     setUsers(data || []);
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  const readTelegramWebhook = async () => {
+    const { data, error } = await supabase.functions.invoke("telegram-bot", {
+      body: { action: "get_webhook_info" },
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.description || "تعذر قراءة حالة Telegram.");
+    const info = data.result || {};
+    const connected = info.url === expectedTelegramWebhookUrl && !info.last_error_message;
+    setTelegramWebhookInfo(info);
+    setTelegramWebhookState(connected ? "connected" : "needs-repair");
+    setTelegramWebhookError(info.last_error_message || (connected ? "" : "عنوان Webhook غير مطابق لإعدادات Xpro BOOST."));
+    return connected;
+  };
+
+  const checkTelegramWebhook = async () => {
+    setTelegramWebhookBusy(true);
+    setTelegramWebhookState("checking");
+    setTelegramWebhookError("");
+    try {
+      await readTelegramWebhook();
+    } catch (err: any) {
+      setTelegramWebhookState("error");
+      setTelegramWebhookError(err?.message || "تعذر فحص اتصال Telegram.");
+    } finally {
+      setTelegramWebhookBusy(false);
+    }
+  };
+
+  const repairTelegramWebhook = async () => {
+    setTelegramWebhookBusy(true);
+    setTelegramWebhookState("checking");
+    setTelegramWebhookError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("telegram-bot", {
+        body: { action: "set_webhook" },
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.description || "فشل إصلاح Webhook الخاص بـ Telegram.");
+      const connected = await readTelegramWebhook();
+      if (!connected) throw new Error("تم إرسال طلب الإصلاح لكن التحقق النهائي لم ينجح.");
+      toast({ title: "تم إصلاح Telegram", description: "تم التحقق من ربط Webhook بنجاح." });
+    } catch (err: any) {
+      setTelegramWebhookState("error");
+      setTelegramWebhookError(err?.message || "تعذر إصلاح اتصال Telegram.");
+      toast({ title: "تعذر إصلاح Telegram", description: err?.message || "راجع إعدادات البوت.", variant: "destructive" });
+    } finally {
+      setTelegramWebhookBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+    checkTelegramWebhook();
+  }, []);
 
   const sendMessage = async () => {
     if (!selectedUser || !message) return;
@@ -209,6 +267,46 @@ const BotUsers = () => {
           </div>
           <Input placeholder="بحث..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-64" />
         </div>
+
+        <Card className="border-border/50 bg-card/80">
+          <CardContent className="p-4 sm:p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-primary/10 p-2.5 text-primary"><Activity className="h-5 w-5" /></div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-semibold">اتصال Telegram Bot</h2>
+                  <Badge variant="secondary" className={
+                    telegramWebhookState === "connected"
+                      ? "bg-gaming-green/15 text-gaming-green"
+                      : telegramWebhookState === "needs-repair"
+                        ? "bg-amber-500/15 text-amber-600"
+                        : telegramWebhookState === "error"
+                          ? "bg-destructive/15 text-destructive"
+                          : "bg-muted text-muted-foreground"
+                  }>
+                    {telegramWebhookState === "connected" ? "متصل" : telegramWebhookState === "needs-repair" ? "يحتاج إصلاح" : telegramWebhookState === "error" ? "تعذر الفحص" : "جار الفحص"}
+                  </Badge>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {telegramWebhookInfo
+                    ? `التحديثات المعلّقة: ${telegramWebhookInfo.pending_update_count ?? 0}`
+                    : "فحص استقبال رسائل وأزرار Telegram من خلال Webhook."}
+                </p>
+                {telegramWebhookError && <p className="text-xs text-destructive break-words">{telegramWebhookError}</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={checkTelegramWebhook} disabled={telegramWebhookBusy}>
+                {telegramWebhookBusy ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <RefreshCw className="ml-2 h-4 w-4" />}
+                فحص الاتصال
+              </Button>
+              <Button onClick={repairTelegramWebhook} disabled={telegramWebhookBusy}>
+                <Activity className="ml-2 h-4 w-4" />
+                إصلاح الربط
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Card className="glass-card">

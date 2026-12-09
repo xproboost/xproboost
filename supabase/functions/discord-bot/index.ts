@@ -979,7 +979,7 @@ async function runServerSetup(interaction: any) {
       content: "✅ **اكتمل إعداد سيرفر Xpro BOOST**\n\n**تم إنشاؤه:**\n" + created +
         "\n\n**كان موجوداً بالفعل:**\n" + existing +
         onboardingStatus +
-        "\n\nتم الاحتفاظ بالعناصر الموجودة دون حذف أو إعادة تسمية.",
+        "\n\nتم الحفاظ على العناصر الموجودة، وتوحيد أسماء العناصر المعروفة دون حذف محتواها أو صلاحياتها.",
       components: [],
       allowed_mentions: { parse: [] },
     });
@@ -1002,7 +1002,7 @@ async function runServerSetup(interaction: any) {
     await editOriginalInteraction(interaction, {
       content: "⚠️ **تعذر إكمال إعداد السيرفر**\n\n**المرحلة:** " + phase +
         "\n**التفاصيل:** " + detail +
-        "\n\nالعناصر التي أُنشئت قبل الخطأ لم تُحذف. لم يتم حذف أو إعادة تسمية أي قناة أو رتبة. أرسل هذه الرسالة لي لتحديد الإصلاح الدقيق.",
+        "\n\nالعناصر التي أُنشئت قبل الخطأ لم تُحذف. لم يتم حذف أي قناة أو رتبة؛ وقد تكون أسماء بعض العناصر المعروفة وُحّدت مع الحفاظ على محتواها وصلاحياتها. أرسل هذه الرسالة لي لتحديد الإصلاح الدقيق.",
       components: [row(button("🔄 إعادة المحاولة", "xpb_setup_confirm", 3), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });
@@ -1534,6 +1534,7 @@ Deno.serve(async (request: Request) => {
       case "preferences": return interactionMessage(await getPreferencesMessage(interaction));
       case "workspace": return interactionMessage(await getWorkspaceMessage(interaction));
       case "help": return interactionMessage(helpMenu(await getMemberLocale(interaction)));
+      case "catalog":
       case "catalog-الكتالوج": return interactionMessage(await getCatalogMessage(await getMemberLocale(interaction)));
       case "setup":
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });

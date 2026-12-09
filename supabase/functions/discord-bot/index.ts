@@ -1152,6 +1152,139 @@ async function runServerAudit(interaction: any) {
   }
 }
 
+async function runServerOrganize(interaction: any, confirm = false) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const [channels, roles] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+    ]);
+    const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
+    const staffRole = roles.find((role: any) => normalizeDiscordResourceName(role.name) === normalizeDiscordResourceName("Xpro Staff"));
+    const publicCategories = findLogicalDiscordResources(channels, "Xpro BOOST | المجتمع", 4);
+    const staffCategories = findLogicalDiscordResources(channels, "Staff Area | الإدارة", 4);
+    if (publicCategories.length !== 1 || staffCategories.length !== 1 || !staffRole) {
+      throw new Error("لا يمكن ترتيب السيرفر بأمان: تأكد من وجود فئة عامة واحدة وفئة إدارة خاصة واحدة ورتبة Xpro Staff واحدة. شغّل /audit أولاً.");
+    }
+    const publicCategory = publicCategories[0];
+    const staffCategory = staffCategories[0];
+    if (everyoneCannotView(publicCategory, guildId) ||
+      !everyoneCanUsePublicCategory(publicCategory, guildId, everyoneRole?.permissions)) {
+      throw new Error("الفئة العامة لا تسمح بعرض القنوات العامة. راجع صلاحياتها قبل الترتيب.");
+    }
+    if (!staffCategoryIsSafe(staffCategory, guildId, String(staffRole.id))) {
+      throw new Error("فئة الإدارة ليست خاصة بشكل آمن. لن يتم نقل أي قناة إليها.");
+    }
+    const publicNames = [
+      "announcements-الإعلانات", "rules-القوانين", "catalog-الكتالوج", "general-العام",
+      "support-الدعم", "welcome-الترحيب", "introductions-التعارف",
+      "community-chat-دردشة-المجتمع", "media-الوسائط", "off-topic-مواضيع-متنوعة",
+    ];
+    const staffNames = ["staff-chat-دردشة-الإدارة", "staff-updates-تحديثات-الإدارة", "staff-room"];
+    const plan: Array<{ channel: any; target: any; label: string }> = [];
+    const conflicts: string[] = [];
+    const already: string[] = [];
+    const skipped: string[] = [];
+    const inspect = (names: string[], target: any, scope: "public" | "staff") => {
+      for (const name of names) {
+        const matches = findLogicalDiscordResources(channels, name, 0);
+        if (matches.length > 1) {
+          conflicts.push(name + " — IDs: " + matches.map((item: any) => String(item.id)).join(", "));
+          continue;
+        }
+        const channel = matches[0];
+        if (!channel) continue;
+        const safe = scope === "public"
+          ? !everyoneCannotView(channel, guildId) && everyoneCanUsePublicCategory(channel, guildId, everyoneRole?.permissions)
+          : everyoneCannotView(channel, guildId) && roleCanView(channel, String(staffRole.id));
+        if (!safe) {
+          skipped.push("#" + String(channel.name) + " — صلاحياته لا تطابق نوع الفئة.");
+          continue;
+        }
+        if (String(channel.parent_id ?? "") === String(target.id)) {
+          already.push("#" + String(channel.name));
+          continue;
+        }
+        plan.push({ channel, target, label: "#" + String(channel.name) });
+      }
+    };
+    inspect(publicNames, publicCategory, "public");
+    inspect(staffNames, staffCategory, "staff");
+    // Move game hubs only when they are already private and have no ambiguous duplicate identity.
+    const gameChannels = channels.filter((channel: any) =>
+      Number(channel.type) === 0 && String(channel.name ?? "").startsWith("game-")
+    );
+    const gameCategories = findLogicalDiscordResources(channels, "Game Hubs | مجتمعات الألعاب", 4);
+    if (gameChannels.length && gameCategories.length === 1) {
+      for (const channel of gameChannels) {
+        const matches = findLogicalDiscordResources(channels, String(channel.name), 0);
+        if (matches.length !== 1) continue;
+        const explicitPrivate = everyoneCannotView(channel, guildId) &&
+          (Array.isArray(channel.permission_overwrites) && channel.permission_overwrites.some((item: any) =>
+            String(item.id) !== guildId && hasPermissionBit(item.allow, VIEW_CHANNEL)
+          ));
+        if (!explicitPrivate) {
+          skipped.push("#" + String(channel.name) + " — لم تثبت خصوصيته.");
+          continue;
+        }
+        if (String(channel.parent_id ?? "") !== String(gameCategories[0].id)) {
+          plan.push({ channel, target: gameCategories[0], label: "#" + String(channel.name) });
+        }
+      }
+    } else if (gameChannels.length) {
+      skipped.push("قنوات الألعاب — فئة الألعاب غير موجودة أو مكررة.");
+    }
+    if (!confirm) {
+      const preview = plan.slice(0, 20).map((item) => "• " + item.label + " ← " + String(item.target.name));
+      const content = [
+        "🧭 **معاينة ترتيب سيرفر Xpro BOOST**",
+        "القنوات التي يمكن نقلها بأمان: **" + plan.length + "**",
+        ...(preview.length ? preview : ["• لا توجد قنوات مؤهلة للنقل."]),
+        "",
+        "موجودة بالفعل في مكانها: " + already.length,
+        "تعارضات أسماء تحتاج مراجعة يدوية: " + conflicts.length,
+        "قنوات تم تخطيها لحماية الصلاحيات: " + skipped.length,
+        "",
+        "لن يتم حذف أو إعادة تسمية أي قناة أو رتبة. سيتم فقط نقل القنوات التي اجتازت فحص الاسم والخصوصية.",
+        ...(conflicts.length ? "\\n**تعارضات:**\\n" + conflicts.slice(0, 5).map((x) => "• " + x).join("\\n") : ""),
+        ...(skipped.length ? "\\n**تم تخطي:**\\n" + skipped.slice(0, 5).map((x) => "• " + x).join("\\n") : ""),
+      ].join("\\n");
+      await editOriginalInteraction(interaction, {
+        content,
+        components: plan.length
+          ? [row(button("✅ تأكيد نقل القنوات المؤهلة", "xpb_organize_confirm", 3), button("إلغاء", "xpb_organize_cancel", 2))]
+          : [row(button("↩️ لوحة الإدارة", "xpb_admin"))],
+        allowed_mentions: { parse: [] },
+      });
+      return;
+    }
+    let moved = 0;
+    const failures: string[] = [];
+    for (const item of plan) {
+      try {
+        await discordApi("/channels/" + item.channel.id, "PATCH", { parent_id: String(item.target.id) });
+        moved++;
+      } catch (error) {
+        failures.push(item.label + ": " + (error instanceof Error ? error.message.slice(0, 100) : "Unknown error"));
+      }
+    }
+    await editOriginalInteraction(interaction, {
+      content: "✅ **اكتمل الترتيب الآمن**\\nتم نقل: **" + moved + "** قناة.\\nتعذر نقل: **" + failures.length +
+        "**.\\nلم يتم حذف أو إعادة تسمية أي عنصر أو تغيير صلاحياته." +
+        (failures.length ? "\\n\\n**تعذر نقل:**\\n" + failures.slice(0, 5).map((x) => "• " + x).join("\\n") : ""),
+      components: [row(button("🔎 فحص النتيجة", "xpb_admin_audit"), button("↩️ لوحة الإدارة", "xpb_admin"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.slice(0, 500) : "Unknown error";
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر ترتيب السيرفر: " + detail,
+      components: [row(button("🔎 فحص السيرفر", "xpb_admin_audit"), button("↩️ لوحة الإدارة", "xpb_admin"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
 async function runServerSetup(interaction: any) {
   let phase = "إنشاء القنوات والرتب الأساسية";
   try {

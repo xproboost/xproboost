@@ -84,7 +84,7 @@ const BoosterOrders = () => {
           body: {
             action: "notify",
             telegram_id: telegramId,
-            message: `⚡ <b>بدأ المعزز العمل على طلبك!</b>\\n\\n📦 ${order.packages?.name || "باقة"}\\n🎮 ${order.packages?.games?.name || ""}\\n\\nسيتم إعلامك عند التسليم.`,
+            message: `⚡ <b>بدأ المعزز العمل على طلبك!</b>\n\n📦 ${order.packages?.name || "باقة"}\n🎮 ${order.packages?.games?.name || ""}\n\nسيتم إعلامك عند التسليم.`,
           },
         });
       }

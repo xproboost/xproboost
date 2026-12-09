@@ -380,6 +380,7 @@ async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) 
   if (page > 0) navigation.push(button(en ? "⬅️ Previous" : "⬅️ السابق", "xpb_catalog_page:" + (page - 1)));
   if (page + 1 < totalPages) navigation.push(button(en ? "Next ➡️" : "التالي ➡️", "xpb_catalog_page:" + (page + 1)));
   if (navigation.length) components.push(row(...navigation));
+  components.push(row(button(en ? "🔄 Refresh games" : "🔄 تحديث الألعاب", "xpb_catalog_refresh:" + page)));
   components.push(row(button(en ? "❓ Help" : "❓ المساعدة", "xpb_help"), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   return {
     embeds: [visualCard("🛍️ GAME CATALOG", options.length
@@ -420,6 +421,7 @@ async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar", reques
   if (page > 0) navigation.push(button(en ? "⬅️ Previous services" : "⬅️ الخدمات السابقة", "xpb_game_services_page:" + gameId + ":" + (page - 1)));
   if (page + 1 < totalPages) navigation.push(button(en ? "Next services ➡️" : "الخدمات التالية ➡️", "xpb_game_services_page:" + gameId + ":" + (page + 1)));
   if (navigation.length) components.push(row(...navigation));
+  components.push(row(button(en ? "🔄 Refresh services" : "🔄 تحديث الخدمات", "xpb_game_services_refresh:" + gameId + ":" + page)));
   components.push(row(button(en ? "↩️ All games" : "↩️ كل الألعاب", "xpb_catalog", 1), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   const gameEmbed = visualCard("🎮 " + cleanText(game.name, 100),
     (game.description ? cleanText(game.description, 700) + "\n\n" : "") +
@@ -2134,6 +2136,17 @@ Deno.serve(async (request: Request) => {
         return componentResponse(interaction, helpTopicMessage(customId.replace("xpb_help_", ""), await getMemberLocale(interaction)));
       }
       if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction)));
+      if (customId.startsWith("xpb_catalog_refresh:")) {
+        const page = Number(customId.slice("xpb_catalog_refresh:".length));
+        if (!Number.isInteger(page) || page < 0 || page > 1000) return interactionMessage({ content: "رقم صفحة الكتالوج غير صالح." });
+        return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction), page));
+      }
+      if (customId.startsWith("xpb_game_services_refresh:")) {
+        const [, gameId, pageText] = customId.split(":");
+        const page = Number(pageText);
+        if (!gameId || !Number.isInteger(page) || page < 0 || page > 1000) return interactionMessage({ content: "رقم صفحة الخدمات غير صالح." });
+        return componentResponse(interaction, await getGameMessage(gameId, await getMemberLocale(interaction), page));
+      }
       if (customId.startsWith("xpb_catalog_page:")) {
         const page = Number(customId.slice("xpb_catalog_page:".length));
         if (!Number.isInteger(page) || page < 0 || page > 1000) return interactionMessage({ content: "رقم صفحة الكتالوج غير صالح." });

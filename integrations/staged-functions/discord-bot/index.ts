@@ -617,7 +617,7 @@ async function runCreatePrivateStaffChannel(interaction: any) {
 async function runRoleMembershipAction(interaction: any, action: "assign" | "remove", roleId: string, userId: string) {
   try {
     const guildId = String(interaction.guild_id ?? "");
-    if (!guildId || !/^\\d{17,20}$/.test(roleId) || !/^\\d{17,20}$/.test(userId)) throw new Error("Invalid role or user");
+    if (!guildId || !isSnowflake(roleId) || !isSnowflake(userId)) throw new Error("Invalid role or user");
     if (!hasPermission(interaction, 268435456n)) throw new Error("Missing Manage Roles");
     const member = await discordApi("/guilds/" + guildId + "/members/" + userId);
     const roles = Array.isArray(member.roles) ? member.roles.map(String) : [];
@@ -910,6 +910,37 @@ Deno.serve(async (request: Request) => {
       if (customId === "xpb_admin_role_create") {
         if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
         EdgeRuntime.waitUntil(runCreateCommunityRole(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_assign_community") {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        const roles = await discordApi("/guilds/" + String(interaction.guild_id) + "/roles");
+        const communityRole = roles.find((role: any) => role.name === "Xpro Community" && String(role.permissions ?? "0") === "0");
+        if (!communityRole) return interactionMessage({ content: "أنشئ رتبة Xpro Community أولاً من قائمة إدارة الرتب." });
+        return componentResponse(interaction, {
+          embeds: [visualCard("👤 ASSIGN COMMUNITY ROLE", "اختر العضو الذي تريد تعيين رتبة Xpro Community له.", 0x9b59b6)],
+          components: [row(userSelectMenu("xpb_role_assign_user:" + String(communityRole.id), "اختر العضو")), row(button("↩️ إدارة الرتب", "xpb_admin_roles"))],
+          allowed_mentions: { parse: [] },
+        });
+      }
+      if (customId.startsWith("xpb_role_assign_user:") && selectedValue) {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        const roleId = customId.split(":")[1] ?? "";
+        if (!isSnowflake(roleId) || !isSnowflake(selectedValue)) return interactionMessage({ content: "اختيار الرتبة أو العضو غير صالح." });
+        return componentResponse(interaction, {
+          embeds: [visualCard("⚖️ CONFIRM ROLE CHANGE", "اختر تعيين الرتبة أو إزالتها. سيتم الحفاظ على بقية رتب العضو.", 0x9b59b6)],
+          components: [
+            row(button("➕ تعيين الرتبة", "xpb_role_action:assign:" + roleId + ":" + selectedValue, 3), button("➖ إزالة الرتبة", "xpb_role_action:remove:" + roleId + ":" + selectedValue, 4)),
+            row(button("إلغاء", "xpb_admin_roles")),
+          ],
+          allowed_mentions: { parse: [] },
+        });
+      }
+      if (customId.startsWith("xpb_role_action:")) {
+        if (!hasPermission(interaction, 268435456n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Roles." });
+        const [, action, roleId, userId] = customId.split(":");
+        if ((action !== "assign" && action !== "remove") || !isSnowflake(roleId ?? "") || !isSnowflake(userId ?? "")) return interactionMessage({ content: "طلب تعديل الرتبة غير صالح." });
+        EdgeRuntime.waitUntil(runRoleMembershipAction(interaction, action, roleId, userId));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       }
       if (customId === "xpb_admin_publish") {

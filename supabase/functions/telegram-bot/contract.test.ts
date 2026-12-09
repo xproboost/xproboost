@@ -75,7 +75,7 @@ Deno.test("Telegram order service selector uses bounded pagination and stable or
     'async function showOrderServices(chatId: number, msgId: number, gameId: string, requestedPage = 0)',
     '.select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate", { count: "exact" })',
     '.order("sort_order").order("id")',
-    '`.range(page * pageSize, (page + 1) * pageSize - 1)`',
+    '.range(page * pageSize, (page + 1) * pageSize - 1)',
     'os_page_${gameId}_${page - 1}',
     'إجمالي الخدمات:',
   ]) {

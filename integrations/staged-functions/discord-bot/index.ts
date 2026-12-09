@@ -480,6 +480,7 @@ function adminMenu() {
     components: [
       row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
       row(button("🔒 قفل القناة", "xpb_admin_lock", 4), button("🔓 فتح القناة", "xpb_admin_unlock", 3)),
+      row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
       row(button("📌 نشر لوحة البوت", "xpb_admin_publish", 1), button("🏠 الرئيسية", "xpb_home")),
     ],
     allowed_mentions: { parse: [] },
@@ -492,6 +493,93 @@ function hasPermission(interaction: any, bit: bigint): boolean {
     const permissions = BigInt(raw);
     return (permissions & 8n) === 8n || (permissions & bit) === bit;
   } catch { return false; }
+}
+
+function channelToolsMenu() {
+  return {
+    embeds: [visualCard("💬 CHANNEL CONTROL", "إدارة القنوات العامة والخاصة. لن يتم تعديل أو حذف أي قناة موجودة.", 0x34495e)],
+    components: [
+      row(button("➕ إنشاء قناة عامة", "xpb_admin_channel_create", 1), button("🔐 قناة خاصة للطاقم", "xpb_admin_staff_channel")),
+      row(button("🔒 قفل الحالية", "xpb_admin_lock", 4), button("🔓 فتح الحالية", "xpb_admin_unlock", 3)),
+      row(button("↩️ لوحة الإدارة", "xpb_admin")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function roleToolsMenu() {
+  return {
+    embeds: [visualCard("🎭 ROLE CONTROL", "إنشاء رتب منظمة بصلاحيات محدودة. تعيين الرتب للأعضاء يظل يدويًا من مدير السيرفر.", 0x9b59b6)],
+    components: [
+      row(button("➕ إنشاء رتبة Xpro Community", "xpb_admin_role_create", 1)),
+      row(button("↩️ لوحة الإدارة", "xpb_admin")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+async function runCreatePublicChannel(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const channels = await discordApi("/guilds/" + guildId + "/channels");
+    const result = await ensureChannel(guildId, channels, {
+      name: "community-chat", type: 0, topic: "قناة المجتمع الرسمية في Xpro BOOST.",
+    });
+    await editOriginalInteraction(interaction, {
+      content: result.created ? "✅ تم إنشاء قناة #"+result.name : "ℹ️ القناة #"+result.name+" موجودة بالفعل.",
+      components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة. تأكد من صلاحية Manage Channels للبوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
+  }
+}
+async function runCreatePrivateStaffChannel(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const [roles, channels] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/roles"),
+      discordApi("/guilds/" + guildId + "/channels"),
+    ]);
+    const staff = await ensureRole(guildId, roles, "Xpro Staff", 3447003);
+    let category = channels.find((channel: any) => channel.type === 4 && staffCategoryIsSafe(channel, guildId, staff.id));
+    if (!category) {
+      category = await discordApi("/guilds/" + guildId + "/channels", "POST", {
+        name: "Staff Area Private", type: 4,
+        permission_overwrites: [
+          { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+          { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+        ],
+      });
+      channels.push(category);
+    }
+    const result = await ensureChannel(guildId, channels, {
+      name: "staff-room", type: 0, parent_id: String(category.id), privateForRoleId: staff.id,
+      permission_overwrites: [
+        { id: guildId, type: 0, allow: "0", deny: VIEW_CHANNEL },
+        { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
+      ],
+    });
+    await editOriginalInteraction(interaction, {
+      content: result.created ? "🔐 تم إنشاء القناة الخاصة #"+result.name+". امنح رتبة Xpro Staff للأشخاص المصرح لهم فقط." : "ℹ️ القناة الخاصة #"+result.name+" موجودة بالفعل.",
+      components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة الخاصة. راجع Manage Channels وManage Roles وترتيب رتبة البوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
+  }
+}
+async function runCreateCommunityRole(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const roles = await discordApi("/guilds/" + guildId + "/roles");
+    const result = await ensureRole(guildId, roles, "Xpro Community", 5793266);
+    await editOriginalInteraction(interaction, {
+      content: result.created ? "✅ تم إنشاء رتبة "+result.name+" بصلاحيات إدارية صفرية. عيّنها يدويًا للأعضاء المناسبين." : "ℹ️ الرتبة "+result.name+" موجودة بالفعل بصلاحيات آمنة.",
+      components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء الرتبة. تأكد من صلاحية Manage Roles وأن رتبة البوت أعلى من الرتبة الجديدة.", components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"))], allowed_mentions: { parse: [] } });
+  }
 }
 async function runAdminOverview(interaction: any) {
   try {

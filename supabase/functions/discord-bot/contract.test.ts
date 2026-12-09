@@ -35,11 +35,11 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
 });
 
 Deno.test("legacy /ticket alias remains routed and existing Discord commands are preserved", () => {
-  if (!source.includes('case "support":\\n      case "ticket":')) {
+  if (!source.includes('case "support":\n      case "ticket":')) {
     throw new Error("Legacy /ticket alias must continue to use the support ticket flow");
   }
   const syncStart = source.indexOf("async function syncDiscordCommands");
-  const syncEnd = source.indexOf("\\nfunction ", syncStart);
+  const syncEnd = source.indexOf("\nfunction ", syncStart);
   const syncBlock = source.slice(syncStart, syncEnd < 0 ? undefined : syncEnd);
   if (!syncBlock.includes("dedupeDiscordCommandDefinitions(current.map(toCommandDefinition))")) {
     throw new Error("Discord command sync must begin with existing commands, not replace them with a reduced list");

@@ -2382,35 +2382,57 @@ async function adminSendBroadcast(chatId: number, text: string) {
 }
 
 // ─── Admin: Withdrawals ────────────────────────────────
-async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
+async function adminShowWithdrawals(chatId: number, msgId: number, requestedPage = 1) {
   const PAGE_SIZE = 5;
-  const { data: requests } = await supabase.from("withdraw_requests")
-    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)")
+  const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
+  const loadPage = async (page: number) => await supabase.from("withdraw_requests")
+    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })
     .eq("status", "pending")
-    .order("created_at", { ascending: true })
+    .order("created_at", { ascending: true }).order("id", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
-  if (!requests?.length) return editMsg(chatId, msgId, "💳 لا توجد طلبات سحب معلقة.", backBtn("admin_panel"));
+  const initial = await loadPage(requested);
+  if (initial.error) {
+    console.error("Admin withdrawal list query failed:", initial.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل طلبات السحب حالياً. حاول التحديث بعد قليل.", {
+      inline_keyboard: [[inlineBtn("🔄 إعادة المحاولة", `adm_wd_p_${requested}`)], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
+
+  const total = initial.count ?? 0;
+  if (!total) return editMsg(chatId, msgId, "💳 لا توجد طلبات سحب معلقة.", {
+    inline_keyboard: [[inlineBtn("🔄 تحديث", "adm_withdrawals")], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+  });
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(requested, totalPages);
+  let requests = initial.data || [];
+  if (page !== requested) {
+    const corrected = await loadPage(page);
+    if (corrected.error) {
+      console.error("Admin withdrawal page correction failed:", corrected.error.message);
+      return editMsg(chatId, msgId, "⚠️ تعذر تحميل الصفحة المطلوبة. حاول التحديث.", backBtn("admin_panel"));
+    }
+    requests = corrected.data || [];
+  }
+  if (!requests.length) return editMsg(chatId, msgId, "💳 لا توجد طلبات في هذه الصفحة.", backBtn("admin_panel"));
 
   const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT" };
-
-  let text = `💳 <b>طلبات السحب المعلقة:</b>\n\n`;
+  let text = `💳 <b>طلبات السحب المعلقة</b>\nالصفحة <b>${page}</b> من <b>${totalPages}</b> • الإجمالي: <b>${total}</b>\n\n`;
+  text += "⚠️ إجراءات الموافقة والرفض متوقفة مؤقتًا حتى تتم معالجة الرصيد والطلب داخل معاملة واحدة.\n\n";
   const btns: any[][] = [];
-  text += `⚠️ إجراءات الموافقة والرفض متوقفة مؤقتًا حتى تتم معالجة الرصيد والطلب داخل معاملة واحدة.\n\n`;
-
   requests.forEach((r, i) => {
     const user = (r as any).bot_users;
-    text += `${i + 1}. <b>$${r.amount}</b> — ${methodLabels[r.payment_method || ""] || r.payment_method || "-"}\n`;
+    text += `${(page - 1) * PAGE_SIZE + i + 1}. <b>$${r.amount}</b> — ${methodLabels[r.payment_method || ""] || r.payment_method || "-"}\n`;
     text += `   👤 ${user?.first_name || user?.username || "-"}\n`;
     text += `   📅 ${new Date(r.created_at).toLocaleDateString("ar")}\n\n`;
-    // No approval/rejection buttons until wallet and request transitions are atomic.
   });
 
   const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_wd_p_${page - 1}`));
-  if (requests.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_wd_p_${page + 1}`));
+  if (page > 1) navRow.push(inlineBtn("⬅️ السابق", `adm_wd_p_${page - 1}`));
+  if (page < totalPages && page < 100) navRow.push(inlineBtn("التالي ➡️", `adm_wd_p_${page + 1}`));
   if (navRow.length) btns.push(navRow);
-
+  btns.push([inlineBtn("🔄 تحديث", `adm_wd_p_${page}`)]);
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }

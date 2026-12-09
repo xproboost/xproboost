@@ -1668,7 +1668,20 @@ async function runBotHealthCheck(interaction: any) {
     const member = await discordApi("/guilds/" + guildId + "/members/" + String(botUser.id));
     const memberRoleIds = new Set((Array.isArray(member.roles) ? member.roles : []).map(String));
     const botRoles = roles.filter((role: any) => memberRoleIds.has(String(role.id)));
-    const permissionBits = botRoles.reduce((value: bigint, role: any) => value | BigInt(String(role.permissions ?? "0")), 0n);
+    // Discord excludes @everyone from member.roles; its permissions are inherited by every member.
+    const everyoneRole = roles.find((role: any) => String(role.id) === guildId);
+    const effectiveRoles = everyoneRole && !botRoles.some((role: any) => String(role.id) === guildId)
+      ? [...botRoles, everyoneRole]
+      : botRoles;
+    const rawPermissionBits = effectiveRoles.reduce(
+      (value: bigint, role: any) => value | BigInt(String(role.permissions ?? "0")),
+      0n,
+    );
+    // Administrator (and guild ownership) bypasses the individual permission checks.
+    const hasAdministrator = (rawPermissionBits & 8n) !== 0n;
+    const permissionBits = String(guild.owner_id ?? "") === String(botUser.id) || hasAdministrator
+      ? (1n << 53n) - 1n
+      : rawPermissionBits;
     const checks = [
       { bit: 1024n, label: "View Channels" },
       { bit: 2048n, label: "Send Messages" },

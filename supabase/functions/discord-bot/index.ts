@@ -1534,7 +1534,7 @@ Deno.serve(async (request: Request) => {
       case "preferences": return interactionMessage(await getPreferencesMessage(interaction));
       case "workspace": return interactionMessage(await getWorkspaceMessage(interaction));
       case "help": return interactionMessage(helpMenu(await getMemberLocale(interaction)));
-      case "catalog-الكتالوج": return interactionMessage(await getCatalogMessage(await getMemberLocale(interaction)));
+      case "catalog": return interactionMessage(await getCatalogMessage(await getMemberLocale(interaction)));
       case "setup":
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });

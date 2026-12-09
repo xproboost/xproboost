@@ -17,7 +17,16 @@ export function normalizeDiscordResourceName(value: unknown): string {
     name = name.replace(/[\u0600-\u06FF]/g, "");
   }
   name = name.replace(/[^a-z0-9\u0600-\u06FF]/g, "");
-  if (name === "xproboostcommunity") name = "xproboost";
+  if (/^xproboostcommunity\d*$/.test(name)) name = "xproboost";
+  if (/^staffareaprivate\d*$/.test(name)) name = "staffarea";
+  return name;
+}
+
+export function normalizeDiscordRoleName(value: unknown): string {
+  const name = normalizeDiscordResourceName(value);
+  if (/^xpro(staff|support|community|member)team\d+$/.test(name)) {
+    return name.replace(/team\d+$/, "");
+  }
   return name;
 }
 

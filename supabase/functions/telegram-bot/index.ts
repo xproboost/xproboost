@@ -1546,7 +1546,7 @@ async function viewMarketplaceAccount(chatId: number, msgId: number, accountId: 
   const { data: acc } = await supabase.from("marketplace_accounts").select("*, games:game_id(name)").eq("id", accountId).single();
   if (!acc) return editMsg(chatId, msgId, "❌ الحساب غير موجود.", backBtn("menu_marketplace"));
 
-  let text = `🏪 <b>${acc.title}</b>\n\n🎮 اللعبة: ${acc.games?.name}\n💲 السعر: <b>$${acc.price}</b>\n`;
+  let text = `🏪 <b>${acc.title}</b>\n\n🎮 اللعبة: ${relationOne(acc.games)?.name}\n💲 السعر: <b>$${acc.price}</b>\n`;
   if (acc.description) text += `📝 ${acc.description}\n`;
   if (acc.is_featured) text += `⭐ حساب مميز\n`;
 

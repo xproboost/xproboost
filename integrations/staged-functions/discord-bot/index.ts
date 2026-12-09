@@ -105,12 +105,16 @@ void syncDiscordCommands().catch(() => console.error("Discord command synchroniz
 type Button = { type: 2; style: number; label: string; custom_id?: string; url?: string };
 type SelectOption = { label: string; value: string; description?: string };
 type SelectMenu = { type: 3; custom_id: string; placeholder: string; min_values: number; max_values: number; options: SelectOption[] };
-type Component = Button | SelectMenu;
+type UserSelectMenu = { type: 5; custom_id: string; placeholder: string; min_values: number; max_values: number };
+type Component = Button | SelectMenu | UserSelectMenu;
 type ActionRow = { type: 1; components: Component[] };
 const button = (label: string, customId: string, style = 2): Button => ({ type: 2, style, label, custom_id: customId });
 const linkButton = (label: string, url: string): Button => ({ type: 2, style: 5, label, url });
 const selectMenu = (customId: string, placeholder: string, options: SelectOption[]): SelectMenu => ({
   type: 3, custom_id: customId, placeholder, min_values: 1, max_values: 1, options: options.slice(0, 25),
+});
+const userSelectMenu = (customId: string, placeholder: string): UserSelectMenu => ({
+  type: 5, custom_id: customId, placeholder, min_values: 1, max_values: 1,
 });
 const row = (...components: Component[]): ActionRow => ({ type: 1, components });
 const cleanText = (value: unknown, max = 90): string =>
@@ -481,7 +485,8 @@ function adminMenu() {
       row(button("📊 نظرة عامة", "xpb_admin_overview", 1), button("🧰 إعداد السيرفر", "xpb_admin_setup")),
       row(button("🔒 قفل القناة", "xpb_admin_lock", 4), button("🔓 فتح القناة", "xpb_admin_unlock", 3)),
       row(button("💬 إدارة القنوات", "xpb_admin_channels"), button("🎭 إدارة الرتب", "xpb_admin_roles")),
-      row(button("📌 نشر لوحة البوت", "xpb_admin_publish", 1), button("🏠 الرئيسية", "xpb_home")),
+      row(button("👥 إدارة الأعضاء", "xpb_admin_moderation", 4), button("📌 نشر لوحة البوت", "xpb_admin_publish", 1)),
+      row(button("🏠 الرئيسية", "xpb_home")),
     ],
     allowed_mentions: { parse: [] },
   };
@@ -495,6 +500,40 @@ function hasPermission(interaction: any, bit: bigint): boolean {
   } catch { return false; }
 }
 
+function moderationMenu() {
+  return {
+    embeds: [visualCard("👥 MEMBER CONTROL", "اختر العضو من القائمة، ثم اختر الإجراء. كل إجراء يحتاج تأكيدًا منفصلًا قبل التنفيذ.", 0xc0392b)],
+    components: [
+      row(userSelectMenu("xpb_mod_user", "اختر العضو المراد إدارة حالته")),
+      row(button("↩️ لوحة الإدارة", "xpb_admin")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function moderationActionsMenu(userId: string) {
+  return {
+    embeds: [visualCard("⚖️ MEMBER ACTIONS", "تم اختيار العضو. اختر إجراءً للمراجعة، ولن يتم تنفيذه إلا بعد تأكيد إضافي.", 0x8e44ad)],
+    components: [
+      row(button("⏳ مهلة 10 دقائق", "xpb_mod_timeout10:" + userId, 2), button("🚪 طرد", "xpb_mod_kick:" + userId, 4)),
+      row(button("⛔ حظر", "xpb_mod_ban:" + userId, 4), button("إلغاء", "xpb_mod_cancel", 2)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+function moderationConfirmMenu(action: string, userId: string) {
+  const labels: Record<string, string> = {
+    timeout10: "إعطاء مهلة 10 دقائق",
+    kick: "طرد العضو من السيرفر",
+    ban: "حظر العضو من السيرفر",
+  };
+  return {
+    embeds: [visualCard("⚠️ CONFIRM MODERATION ACTION", "الإجراء المطلوب: **" + labels[action] + "**\nمعرّف العضو: " + userId + "\n\nراجع اختيارك. لن يتم التنفيذ إلا عند الضغط على تأكيد.", 0xc0392b)],
+    components: [
+      row(button("تأكيد الإجراء", "xpb_mod_execute:" + action + ":" + userId, 4), button("إلغاء", "xpb_mod_cancel", 2)),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
 function channelToolsMenu() {
   return {
     embeds: [visualCard("💬 CHANNEL CONTROL", "إدارة القنوات العامة والخاصة. لن يتم تعديل أو حذف أي قناة موجودة.", 0x34495e)],
@@ -640,6 +679,37 @@ async function runChannelPermissionAction(interaction: any, lock: boolean) {
     await editOriginalInteraction(interaction, {
       content: "⚠️ تعذر تعديل صلاحيات القناة. يلزم Manage Channels للبوت، وأن تكون رتبة البوت قادرة على إدارة القناة.",
       components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+async function runModerationAction(interaction: any, action: string, userId: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    const actorId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+    if (!guildId || !/^\\d{17,20}$/.test(userId) || userId === actorId) throw new Error("Invalid moderation target");
+    const requiredPermission = action === "timeout10" ? 1099511627776n : action === "kick" ? 2n : 4n;
+    if (!hasPermission(interaction, requiredPermission)) throw new Error("Missing moderation permission");
+    const guild = await discordApi("/guilds/" + guildId);
+    if (String(guild.owner_id) === userId) throw new Error("Cannot moderate server owner");
+    if (action === "timeout10") {
+      const until = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      await discordApi("/guilds/" + guildId + "/members/" + userId, "PATCH", { communication_disabled_until: until });
+    } else if (action === "kick") {
+      await discordApi("/guilds/" + guildId + "/members/" + userId, "DELETE");
+    } else if (action === "ban") {
+      await discordApi("/guilds/" + guildId + "/bans/" + userId, "PUT", { delete_message_seconds: 0 });
+    } else throw new Error("Unsupported moderation action");
+    const labels: Record<string, string> = { timeout10: "تم إعطاء العضو مهلة 10 دقائق.", kick: "تم طرد العضو من السيرفر.", ban: "تم حظر العضو من السيرفر." };
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("✅ MODERATION COMPLETE", labels[action], 0x27ae60)],
+      components: [row(button("↩️ لوحة إدارة الأعضاء", "xpb_admin_moderation"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تنفيذ الإجراء. تحقق من صلاحيات Moderate Members أو Kick Members أو Ban Members، ومن ترتيب رتب البوت، وأن العضو ليس مالك السيرفر.",
+      components: [row(button("↩️ إدارة الأعضاء", "xpb_admin_moderation"), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });
   }

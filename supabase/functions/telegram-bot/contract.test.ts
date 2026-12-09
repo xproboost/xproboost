@@ -35,6 +35,7 @@ Deno.test("Telegram exposes working /start, /menu, /help and admin status comman
   }
   if (!source.includes("help(?:@") || !source.includes("message?.text ??")) throw new Error("The /help command must support /help and /help@BotUsername");
   if (!source.includes("function helpMessageText()") || !source.includes("helpMessageText(), helpKeyboard()")) throw new Error("The /help command and Help button must share the same content and keyboard");
+  if (!source.includes('await showHelpTopic(chatId, msgId') || !source.includes('await showHelp(chatId, msgId)')) throw new Error("Telegram help callbacks must await their responses");
   if (!source.includes('message?.text === "/menu"')) throw new Error("The /menu command has no message handler");
   if (!source.includes('tg("setMyCommands"')) throw new Error("Telegram command menu is not synchronized");
 });

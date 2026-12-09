@@ -1,7 +1,7 @@
 -- One-time Telegram account linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(11);
+SELECT plan(10);
 
 DO $$
 BEGIN

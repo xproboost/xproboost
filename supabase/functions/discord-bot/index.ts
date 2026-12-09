@@ -957,7 +957,7 @@ async function provisionMemberOnboarding(guildId: string): Promise<{ created: st
       const bilingualRoleName = "Game • " + gameName + " | " + arabicGameName;
       const role = await ensureRole(guildId, roles, bilingualRoleName, 0x5865f2);
       (role.created ? created : existing).push("رتبة " + role.name);
-      const channelName = gameChannelSlug(String(game.name ?? ""), gameId);      const channelName = gameChannelSlug(String(game.name ?? ""), gameId);
+      const channelName = gameChannelSlug(String(game.name ?? ""), gameId);
       const legacyChannelName = "game-" + String(game.name ?? "").toLowerCase().normalize("NFKD")
         .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
       const legacyChannel = channels.find((item: any) => item.type === 0 &&

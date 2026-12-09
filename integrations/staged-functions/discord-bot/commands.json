@@ -6,5 +6,9 @@
   {
     "name": "catalog",
     "description": "عرض الألعاب والخدمات النشطة والأسعار"
+  },
+  {
+    "name": "support",
+    "description": "فتح تذكرة دعم خاصة"
   }
 ]

@@ -172,7 +172,7 @@ Deno.test("Discord ticket priority controls require support staff and an open ti
 
 Deno.test("Discord channel lock and unlock actions reject channels from another guild", () => {
   const start = source.indexOf("async function runChannelPermissionAction");
-  const end = source.indexOf("\\nasync function runModerationAction", start);
+  const end = source.indexOf("\nasync function runModerationAction", start);
   if (start < 0 || end < 0) throw new Error("Channel permission action handler not found");
   const handler = source.slice(start, end);
   if (!handler.includes('String(channel.guild_id ?? "") !== guildId')) {

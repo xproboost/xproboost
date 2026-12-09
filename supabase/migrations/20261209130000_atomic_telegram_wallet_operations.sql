@@ -141,15 +141,15 @@ BEGIN
     'new',
     COALESCE(NULLIF(p_order_data->>'quantity', '')::numeric, 1),
     COALESCE(p_order_data->'selected_modifiers', '[]'::jsonb),
-    COALESCE(NULLIF(p_order_data->>'base_amount', '')::numeric, 0),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'base_amount', '')::numeric, 0), 2),
     v_price,
     COALESCE(NULLIF(p_order_data->>'commission_rate', '')::numeric, 15),
-    COALESCE(NULLIF(p_order_data->>'commission_amount', '')::numeric, 0),
-    COALESCE(NULLIF(p_order_data->>'booster_profit', '')::numeric, 0),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'commission_amount', '')::numeric, 0), 2),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'booster_profit', '')::numeric, 0), 2),
     NULLIF(p_order_data->>'estimated_hours', '')::integer,
     NULLIF(p_order_data->>'notes', ''),
     v_coupon_code,
-    COALESCE(NULLIF(p_order_data->>'coupon_discount', '')::numeric, 0),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'coupon_discount', '')::numeric, 0), 2),
     NULL,
     true,
     p_idempotency_key,
@@ -199,7 +199,7 @@ BEGIN
     END IF;
   END IF;
 
-  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'replayed', false);
+  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'final_price', v_price, 'replayed', false);
 END;
 $$;
 
@@ -302,7 +302,7 @@ DECLARE
   v_request_id uuid;
 BEGIN
   IF p_bot_user_id IS NULL OR p_wallet_id IS NULL OR p_idempotency_key IS NULL
-     OR p_amount IS NULL OR p_amount <= 0 OR p_amount > 1000000
+     OR p_amount IS NULL OR p_amount <= 0 OR p_amount > 1000000 OR p_amount <> pg_catalog.round(p_amount, 2)
      OR p_method NOT IN ('vodafone', 'instapay', 'bank', 'usdt')
      OR p_details IS NULL OR pg_catalog.length(pg_catalog.btrim(p_details)) < 3
      OR pg_catalog.length(p_details) > 500 THEN
@@ -522,15 +522,15 @@ BEGIN
     'pending_payment',
     COALESCE(NULLIF(p_order_data->>'quantity', '')::numeric, 1),
     COALESCE(p_order_data->'selected_modifiers', '[]'::jsonb),
-    COALESCE(NULLIF(p_order_data->>'base_amount', '')::numeric, 0),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'base_amount', '')::numeric, 0), 2),
     v_price,
     COALESCE(NULLIF(p_order_data->>'commission_rate', '')::numeric, 15),
-    COALESCE(NULLIF(p_order_data->>'commission_amount', '')::numeric, 0),
-    COALESCE(NULLIF(p_order_data->>'booster_profit', '')::numeric, 0),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'commission_amount', '')::numeric, 0), 2),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'booster_profit', '')::numeric, 0), 2),
     NULLIF(p_order_data->>'estimated_hours', '')::integer,
     NULLIF(p_order_data->>'notes', ''),
     v_coupon_code,
-    COALESCE(NULLIF(p_order_data->>'coupon_discount', '')::numeric, 0),
+    pg_catalog.round(COALESCE(NULLIF(p_order_data->>'coupon_discount', '')::numeric, 0), 2),
     NULLIF(p_order_data->>'payment_method_id', '')::uuid,
     false,
     p_idempotency_key,
@@ -561,7 +561,7 @@ BEGIN
     END IF;
   END IF;
 
-  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'replayed', false);
+  RETURN pg_catalog.jsonb_build_object('order_id', v_order_id, 'final_price', v_price, 'replayed', false);
 END;
 $$;
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
@@ -42,7 +42,7 @@ const ClientDashboard = () => {
   const [profile, setProfile] = useState<Database["public"]["Tables"]["profiles"]["Row"] | null>(null);
   const [uploadingOrderId, setUploadingOrderId] = useState<string | null>(null);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     if (!user) return;
     const { data: botUser, error: botUserError } = await supabase
       .from("bot_users")
@@ -69,7 +69,7 @@ const ClientDashboard = () => {
       return;
     }
     setOrders((data || []) as ClientOrderRow[]);
-  };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -82,9 +82,9 @@ const ClientDashboard = () => {
     };
 
     void fetchData();
-  }, [user]);
+  }, [user, fetchOrders]);
 
-  const handlePaymentProofUpload = async (orderId: string, file: File) => {
+  const handlePaymentProofUpload = useCallback(async (orderId: string, file: File) => {
     if (!user || uploadingOrderId) return;
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
@@ -123,7 +123,7 @@ const ClientDashboard = () => {
     } finally {
       setUploadingOrderId(null);
     }
-  };
+  }, [user, uploadingOrderId, fetchOrders]);
 
   const stats = {
     total: orders.length,

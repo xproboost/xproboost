@@ -342,7 +342,7 @@ Deno.test("Telegram callback queries are acknowledged once after authorization a
 });
 
 Deno.test("every literal Telegram inline button callback is routed and within Telegram's 64-byte limit", () => {
-  const buttonPattern = /inlineBtn\\(\\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\\s*,\\s*(["'])([^"'\\\\]+)\\1\\s*\\)/g;
+  const buttonPattern = /inlineBtn\(\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\s*,\s*(["'])([^"']+)\1\s*\)/g;
   const callbacks = [...source.matchAll(buttonPattern)].map((match) => match[2]);
   if (callbacks.length === 0) throw new Error("No literal Telegram inline button callbacks were inspected");
 

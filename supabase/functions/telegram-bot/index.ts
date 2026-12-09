@@ -3736,7 +3736,14 @@ Deno.serve(async (req) => {
       }
       // ── Client chat ──
       else if (data === "menu_chat") { await showClientChat(chatId, msgId, cbUser.id); }
-      else if (data.startsWith("chat_admin_")) { await chatWithAdmin(chatId, msgId, cbUser.id); }
+      else if (data.startsWith("chat_admin_")) {
+        const requestedUserId = data.slice("chat_admin_".length);
+        if (requestedUserId !== cbUser.id) {
+          await editMsg(chatId, msgId, "⚠️ هذا الزر لا يخص حسابك. افتح الدعم من قائمتك الرئيسية.");
+        } else {
+          await chatWithAdmin(chatId, msgId, cbUser.id);
+        }
+      }
 
       else if (data.startsWith("my_orders_page_")) {
         const page = Number(data.slice("my_orders_page_".length));

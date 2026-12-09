@@ -2391,7 +2391,12 @@ Deno.serve(async (request: Request) => {
         EdgeRuntime.waitUntil(runChannelPermissionAction(interaction, customId === "xpb_admin_lock"));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       }
-      if (customId === "xpb_setup_cancel") return updateMessage({ content: "تم إلغاء إعداد السيرفر. لم يتم إجراء أي تغييرات.", components: [], allowed_mentions: { parse: [] } });
+      if (customId === "xpb_setup_cancel") {
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {
+          return interactionMessage({ content: "إلغاء إعداد السيرفر متاح لمديري السيرفر فقط." });
+        }
+        return updateMessage({ content: "تم إلغاء إعداد السيرفر. لم يتم إجراء أي تغييرات.", components: [], allowed_mentions: { parse: [] } });
+      }
       if (customId === "xpb_setup_confirm") {
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {
           return interactionMessage({ content: "يجب أن تنفذ هذا الإجراء من داخل السيرفر وبصلاحية Manage Server أو Administrator." });

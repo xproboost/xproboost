@@ -140,3 +140,26 @@ Deno.test("Telegram order history pagination caps navigation to a safe bounded p
     throw new Error("Order history callback must reject out-of-range page indexes");
   }
 });
+
+Deno.test("Telegram admin order list uses exact-count bounded pagination and deterministic ordering", () => {
+  for (const marker of [
+    'const allowedFilters = new Set(["all", "pending_payment", "new", "in_progress", "completed"])',
+    '.select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))", { count: "exact" })',
+    '.order("created_at", { ascending: false }).order("id", { ascending: false })',
+    'query.range((requested - 1) * PAGE_SIZE, requested * PAGE_SIZE - 1)',
+    'إجمالي النتائج:',
+    'adm_orders_p_${safeFilter}_${page}',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing admin order pagination contract: " + marker);
+  }
+});
+
+Deno.test("Telegram admin order pagination retains callback routes and adds a refresh action", () => {
+  if (!source.includes('data.startsWith("adm_orders_p_")')) throw new Error("Admin order page callback route missing");
+  if (!source.includes('inlineBtn("🔄 تحديث", `adm_orders_p_${safeFilter}_${page}`)')) {
+    throw new Error("Admin order list refresh action missing");
+  }
+  if (!source.includes('const adminCallback = /^(admin_|adm_|status_)/')) {
+    throw new Error("Admin callback authorization guard missing");
+  }
+});

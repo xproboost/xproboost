@@ -238,14 +238,16 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                   viewport={{ once: true, margin: "-50px" }}
                   variants={fadeUp}
                   layout
-                  className="group relative h-full"
+                  className="group relative h-full [perspective:1200px]"
                 >
                   {/* Outer neon glow ring on hover */}
                   <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-primary/40 via-primary/0 to-primary/40 opacity-0 group-hover:opacity-100 blur-md transition-opacity duration-500 pointer-events-none" />
 
-                  <div className="relative h-full rounded-2xl overflow-hidden border border-border/40 bg-card flex flex-col hover:border-primary/60 transition-all duration-500 hover:shadow-[0_8px_50px_hsl(var(--primary)/0.3)] hover:-translate-y-1">
+                  <div className="relative h-full rounded-2xl overflow-hidden border border-border/40 bg-card flex flex-col [transform-style:preserve-3d] [transform:rotateX(0deg)_rotateY(0deg)] group-hover:[transform:rotateX(3deg)_rotateY(-3deg)_translateY(-7px)] transition-[transform,border-color,box-shadow] duration-500 hover:border-primary/60 hover:shadow-[0_18px_65px_hsl(var(--primary)/0.28)]">
+                    {/* 3D ambient light */}
+                    <div aria-hidden="true" className="pointer-events-none absolute -inset-10 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)/0.22),transparent_62%)]" />
                     {/* Cinematic banner — clickable area */}
-                    <Link to={`/game/${game.id}`} className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background block">
+                    <Link to={`/game/${game.id}`} className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background block [transform-style:preserve-3d]">
                       {banner ? (
                         <img
                           src={bannerR?.src || banner}
@@ -292,12 +294,12 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                       )}
 
                       {/* Title block */}
-                      <div className="absolute bottom-0 inset-x-0 p-4 z-10">
+                      <div className="absolute bottom-0 inset-x-0 p-4 z-10 [transform:translateZ(34px)]">
                         <div className="flex items-end gap-3">
                           {logo && (() => {
                             const iconR = getGameIconResponsive(game.name);
                             return (
-                              <div className="shrink-0 h-14 w-14 rounded-xl bg-card/90 backdrop-blur-md border border-primary/30 p-1.5 shadow-xl group-hover:border-primary/70 transition-colors">
+                              <div className="shrink-0 h-14 w-14 rounded-xl bg-card/90 backdrop-blur-md border border-primary/30 p-1.5 shadow-[0_14px_30px_hsl(0_0%_0%/0.45)] group-hover:border-primary/70 group-hover:scale-110 transition-all duration-500 [transform:translateZ(48px)]">
                                 <img
                                   src={iconR?.src || logo}
                                   srcSet={iconR?.srcSet}

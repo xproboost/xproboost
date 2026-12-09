@@ -2722,6 +2722,19 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
   if (userStates[chatId]) await saveState(chatId);
 }
 
+// Keep Telegram's native command picker aligned with the supported message handlers.
+async function syncBotCommands() {
+  const commands = [
+    { command: "start", description: "بدء استخدام Xpro BOOST" },
+    { command: "help", description: "عرض المساعدة والدعم" },
+    { command: "menu", description: "فتح القائمة الرئيسية" },
+    { command: "status", description: "حالة البوت (للإدارة)" },
+  ];
+  const result = await tg("setMyCommands", { commands });
+  if (!result?.ok) throw new Error("Telegram setMyCommands failed.");
+  return result;
+}
+
 // ─── Self-heal: ensure webhook is registered on cold start ───
 let webhookChecked = false;
 async function ensureWebhook() {
@@ -2754,6 +2767,7 @@ async function ensureWebhook() {
     } else {
       console.log(`[ensureWebhook] ok: ${currentUrl}`);
     }
+    await syncBotCommands();
   } catch (e) {
     webhookChecked = false;
     console.error("[ensureWebhook] failed:", e);
@@ -2856,8 +2870,15 @@ Deno.serve(async (req) => {
         }),
       });
       const result = await res.json();
+      if (res.ok && result?.ok) {
+        const commandsResult = await syncBotCommands();
+        return new Response(JSON.stringify({ ...result, commands_registered: !!commandsResult?.ok }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       return new Response(JSON.stringify(result), {
-        status: res.ok && result?.ok ? 200 : 502,
+        status: 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

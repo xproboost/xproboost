@@ -3,6 +3,7 @@ export type DiscordNamedResource = {
   name?: string;
   type?: number;
   parent_id?: string | number | null;
+  permission_overwrites?: unknown[];
 };
 
 export function normalizeDiscordResourceName(value: unknown): string {

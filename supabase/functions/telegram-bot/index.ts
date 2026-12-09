@@ -849,6 +849,12 @@ async function showPaymentMethodSelection(chatId: number, msgId: number, gameId:
 
 async function placeSmartOrder(chatId: number, msgId: number, gameId: string, serviceId: string, botUserId: string, paymentMethodId: string | null = null) {
   const state = userStates[chatId];
+  if (state?.step === "order_completed" && state.completedOrderId) {
+    return editMsg(chatId, msgId,
+      `ℹ️ تم تسجيل هذا الطلب بالفعل. رقم الطلب: <code>${state.completedOrderId.slice(0, 8)}</code>`,
+      { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
+    );
+  }
   const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
   const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
   if (!service) return editMsg(chatId, msgId, "❌ خطأ", backBtn("menu_main"));
@@ -951,7 +957,15 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   }
   const order = { id: atomicResult.order_id };
 
-  await clearPersistedState(chatId);
+  // Keep a completion marker so replayed Telegram callbacks cannot create a
+  // second order after the original request has committed.
+  userStates[chatId] = {
+    step: "order_completed",
+    orderRequestId: requestId,
+    completedOrderId: order.id,
+    botUserId,
+  };
+  await saveState(chatId);
 
   const gameName = game?.name || "";
   const egpPrice = Math.round(price.final * EGP_RATE);

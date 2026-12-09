@@ -1857,7 +1857,7 @@ async function placeAuctionBid(chatId: number, msgId: number, auctionId: string,
   };
   await saveState(chatId);
   await editMsg(chatId, msgId,
-    `⚠️ <b>تأكيد المزايدة</b>\n\n💰 المبلغ: <b>${amount}</b>\n\nهل تؤكد؟`,
+    `⚠️ <b>تأكيد المزايدة</b>\n\n💰 المبلغ: <b>$${amount}</b>\n\nهل تؤكد؟`,
     { inline_keyboard: [
       [inlineBtn("✅ تأكيد", `auc_cf_${auctionId}`), inlineBtn("❌ إلغاء", `auc_bid_${auctionId}`)],
     ]}

@@ -1989,26 +1989,61 @@ async function showAdminPanel(chatId: number, msgId: number, botUserId: string) 
 }
 
 // ─── Admin: Orders ─────────────────────────────────────
-async function adminShowOrders(chatId: number, msgId: number, filter = "all", page = 1) {
+async function adminShowOrders(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 5;
+  const allowedFilters = new Set(["all", "pending_payment", "new", "in_progress", "completed"]);
+  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
+
   let query = supabase.from("orders")
-    .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))")
-    .order("created_at", { ascending: false });
+    .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id", { ascending: false });
 
-  if (filter !== "all") query = query.eq("status", filter);
+  if (safeFilter !== "all") query = query.eq("status", safeFilter);
 
-  const { data: orders } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const initial = await query.range((requested - 1) * PAGE_SIZE, requested * PAGE_SIZE - 1);
+  if (initial.error) {
+    console.error("Admin order list query failed:", initial.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل الطلبات حالياً. حاول التحديث بعد قليل.", {
+      inline_keyboard: [[inlineBtn("🔄 إعادة المحاولة", `adm_orders_p_${safeFilter}_${requested}`)], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
 
-  if (!orders?.length) return editMsg(chatId, msgId, "📦 لا توجد طلبات.", backBtn("admin_panel"));
+  const total = initial.count ?? 0;
+  if (!total) return editMsg(chatId, msgId, "📦 لا توجد طلبات بهذا التصنيف.", {
+    inline_keyboard: [
+      [inlineBtn("📦 الكل", "adm_orders"), inlineBtn("🔄 تحديث", `adm_orders_p_${safeFilter}_1`)],
+      [inlineBtn("🔙 لوحة التحكم", "admin_panel")],
+    ],
+  });
+
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const page = Math.min(requested, totalPages);
+  let orders = initial.data || [];
+  if (page !== requested) {
+    const result = await supabase.from("orders")
+      .select("id, status, final_price, booster_profit, created_at, assigned_booster_id, bot_user_id, packages(name, games:game_id(name))", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
+      .then((builder: any) => safeFilter === "all" ? builder : builder.eq("status", safeFilter));
+    if (result.error) {
+      console.error("Admin order page reload failed:", result.error.message);
+      return editMsg(chatId, msgId, "⚠️ تعذر تحميل الصفحة المطلوبة. حاول التحديث.", backBtn("admin_panel"));
+    }
+    orders = result.data || [];
+  }
+
+  if (!orders.length) return editMsg(chatId, msgId, "📦 لا توجد طلبات في هذه الصفحة.", backBtn("admin_panel"));
 
   const statusEmoji: Record<string, string> = { pending_payment: "💳", new: "🆕", in_progress: "⏳", completed: "✅", cancelled: "❌", delivered: "📬" };
   const statusLabel: Record<string, string> = { pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي", delivered: "تم التسليم" };
 
-  let text = `📦 <b>إدارة الطلبات</b> ${filter !== "all" ? `(${statusLabel[filter] || filter})` : ""}\n\n`;
+  let text = `📦 <b>إدارة الطلبات</b> ${safeFilter !== "all" ? `(${statusLabel[safeFilter] || safeFilter})` : ""}\n`;
+  text += `الصفحة <b>${page}</b> من <b>${totalPages}</b> • إجمالي النتائج: <b>${total}</b>\n\n`;
   const btns: any[][] = [];
 
   orders.forEach((o, i) => {
-    text += `${i + 1}. ${statusEmoji[o.status] || "📦"} <b>${relationOne(o.packages)?.name || "باقة"}</b>\n`;
+    text += `${(page - 1) * PAGE_SIZE + i + 1}. ${statusEmoji[o.status] || "📦"} <b>${relationOne(o.packages)?.name || "باقة"}</b>\n`;
     text += `   🎮 ${relationOne(relationOne(o.packages)?.games)?.name || "-"} | 💲 $${o.final_price} | ${statusLabel[o.status] || o.status}\n`;
     text += `   📅 ${new Date(o.created_at).toLocaleDateString("ar")}\n\n`;
     btns.push([inlineBtn(`⚙️ #${o.id.slice(0, 6)} — ${relationOne(o.packages)?.name?.slice(0, 15) || ""}`, `adm_order_${o.id}`)]);
@@ -2023,9 +2058,10 @@ async function adminShowOrders(chatId: number, msgId: number, filter = "all", pa
   ]);
 
   const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_orders_p_${filter}_${page - 1}`));
-  if (orders.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_orders_p_${filter}_${page + 1}`));
+  if (page > 1) navRow.push(inlineBtn("⬅️ السابق", `adm_orders_p_${safeFilter}_${page - 1}`));
+  if (page < totalPages && page < 100) navRow.push(inlineBtn("التالي ➡️", `adm_orders_p_${safeFilter}_${page + 1}`));
   if (navRow.length) btns.push(navRow);
+  btns.push([inlineBtn("🔄 تحديث", `adm_orders_p_${safeFilter}_${page}`)]);
 
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });

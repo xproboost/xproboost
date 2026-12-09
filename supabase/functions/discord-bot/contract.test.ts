@@ -205,3 +205,26 @@ Deno.test("server setup reuses existing resources without renaming them", () => 
     throw new Error("Provisioning must not invoke legacy resource renaming");
   }
 });
+
+Deno.test("Discord API helper retries only explicit short rate limits", () => {
+  const start = source.indexOf("async function discordApi(");
+  const end = source.indexOf("\nasync function ensureRole", start);
+  if (start < 0 || end < 0) throw new Error("Discord API helper not found");
+  const helper = source.slice(start, end);
+  for (const marker of [
+    "const maxRateLimitRetries = 2",
+    "response.status === 429",
+    "payload?.retry_after",
+    'response.headers.get("retry-after")',
+    "delayMs <= 5000",
+    "await new Promise((resolve) => setTimeout(resolve, delayMs))",
+    "attempt < maxRateLimitRetries",
+    "Never replay ambiguous network errors or 5xx writes",
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Discord API resilience contract missing: " + marker);
+  }
+  if (helper.includes("response.status >= 500 && attempt")) {
+    throw new Error("Discord 5xx responses must not be blindly retried");
+  }
+});
+

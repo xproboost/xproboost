@@ -1826,6 +1826,9 @@ async function showAuctionBid(chatId: number, msgId: number, auctionId: string) 
   if (!auction || auction.status !== "active") return editMsg(chatId, msgId, "❌ المزاد غير متاح.", backBtn("menu_auctions"));
 
   const minNext = (auction.current_bid || auction.min_bid) + 1;
+  if (!Number.isSafeInteger(minNext) || minNext <= 0 || minNext + 10 > Number.MAX_SAFE_INTEGER) {
+    return editMsg(chatId, msgId, "⚠️ قيمة المزايدة الحالية غير صالحة أو أكبر من الحد الآمن. تواصل مع الدعم.", backBtn("menu_auctions"));
+  }
   await editMsg(chatId, msgId,
     `🏆 <b>مزايدة</b>\n\n📦 ${relationOne(relationOne(auction.orders)?.packages)?.name || "طلب"}\n🎮 ${relationOne(relationOne(relationOne(auction.orders)?.packages)?.games)?.name || ""}\n💰 الحالية: $${auction.current_bid || 0}\n📌 الحد الأدنى: $${minNext}`,
     { inline_keyboard: [
@@ -1839,16 +1842,24 @@ async function showAuctionBid(chatId: number, msgId: number, auctionId: string) 
 }
 
 async function placeAuctionBid(chatId: number, msgId: number, auctionId: string, amount: number, botUserId: string) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(auctionId) || !Number.isSafeInteger(amount) || amount <= 0) {
+    return editMsg(chatId, msgId, "❌ بيانات المزايدة غير صالحة.", backBtn("menu_auctions"));
+  }
   const { data: auction } = await supabase.from("auctions").select("current_bid, min_bid, status").eq("id", auctionId).single();
   if (!auction || auction.status !== "active") return editMsg(chatId, msgId, "❌ المزاد غير متاح.", backBtn("menu_auctions"));
 
   const minBid = (auction.current_bid || auction.min_bid) + 1;
   if (amount < minBid) return editMsg(chatId, msgId, `❌ المبلغ أقل من الحد الأدنى ($${minBid}).`, backBtn("menu_auctions"));
 
+  userStates[chatId] = {
+    ...(userStates[chatId] || {}),
+    pendingAuctionBid: { auctionId, amount, messageId: msgId },
+  };
+  await saveState(chatId);
   await editMsg(chatId, msgId,
-    `⚠️ <b>تأكيد المزايدة</b>\n\n💰 المبلغ: <b>$${amount}</b>\n\nهل تؤكد؟`,
+    `⚠️ <b>تأكيد المزايدة</b>\n\n💰 المبلغ: <b>${amount}</b>\n\nهل تؤكد؟`,
     { inline_keyboard: [
-      [inlineBtn("✅ تأكيد", `auc_confirm_${auctionId}_${amount}`), inlineBtn("❌ إلغاء", `auc_bid_${auctionId}`)],
+      [inlineBtn("✅ تأكيد", `auc_cf_${auctionId}`), inlineBtn("❌ إلغاء", `auc_bid_${auctionId}`)],
     ]}
   );
 }
@@ -3910,6 +3921,18 @@ Deno.serve(async (req) => {
       // ── Auctions ──
       else if (data === "menu_auctions") { await showAuctions(chatId, msgId); }
       else if (data.startsWith("auc_bid_")) { await showAuctionBid(chatId, msgId, data.replace("auc_bid_", "")); }
+      else if (data.startsWith("auc_cf_")) {
+        const auctionId = data.slice("auc_cf_".length);
+        const pending = userStates[chatId]?.pendingAuctionBid;
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(auctionId) ||
+            pending?.auctionId !== auctionId || pending?.messageId !== msgId || !Number.isSafeInteger(pending?.amount)) {
+          await editMsg(chatId, msgId, "⚠️ انتهت صلاحية زر تأكيد المزايدة. افتح المزاد من جديد.", backBtn("menu_auctions"));
+        } else {
+          delete userStates[chatId].pendingAuctionBid;
+          await saveState(chatId);
+          await confirmAuctionBid(chatId, msgId, auctionId, pending.amount, cbUser.id);
+        }
+      }
       else if (data.startsWith("auc_confirm_")) {
         const parts = data.replace("auc_confirm_", "").split("_");
         await confirmAuctionBid(chatId, msgId, parts[0], parseInt(parts[1]), cbUser.id);

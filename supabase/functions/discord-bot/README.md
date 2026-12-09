@@ -7,6 +7,7 @@ The Discord bot is an HTTP interactions endpoint hosted as a Supabase Edge Funct
 - `/menu`: opens the interactive Xpro BOOST menu.
 - `/help`: shows safe usage and support guidance.
 - `/catalog`: opens a game selector, then a service selector, then service details.
+- `/publish`: server managers can publish a persistent public menu panel in the current channel.
 - Buttons navigate between the main menu, help, and catalog.
 - Catalog data is read from active public games and services using the Supabase anon/publishable key and the existing public-read RLS policies.
 - Prices are displayed in USD because `services.base_price` is the USD base amount used by the website pricing flow.
@@ -31,6 +32,7 @@ Required bot permissions in the target server:
 - Manage Channels
 - Manage Roles
 - View Channels
+- Send Messages (for `/publish`)
 
 The bot role must be installed in the server and positioned appropriately in the role hierarchy. Do not grant Administrator as a shortcut. If setup fails partway through, the bot reports the failure and can safely be run again; resources already created are not deleted.
 
@@ -52,8 +54,9 @@ Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the Edge Function. T
 3. Grant only Manage Channels, Manage Roles, and View Channels to the bot role; never grant Administrator.
 4. Store the three Discord values as Supabase secrets only.
 5. Deploy the function with JWT verification disabled. Discord does not send Supabase JWTs; the handler performs Ed25519 verification itself.
-6. The function synchronizes `/help`, `/catalog`, `/menu`, and `/setup`, preserving other global command definitions returned by Discord.
-7. In the server, test `/menu`, select a game, select a service, and test navigation. Then run `/setup` as a server administrator, inspect the preview, and confirm only if the proposed layout is appropriate.
+6. The function synchronizes `/help`, `/catalog`, `/menu`, `/setup`, and `/publish`, preserving other global command definitions returned by Discord.
+7. In the server, test `/menu`, select a game, select a service, and test navigation. Run `/publish` as a server administrator in the channel where the permanent menu should appear.
+8. Run `/setup` as a server administrator, inspect the preview, and confirm only if the proposed layout is appropriate.
 
 ## Security boundaries and current limitations
 

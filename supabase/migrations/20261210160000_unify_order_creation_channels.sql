@@ -241,9 +241,11 @@ BEGIN
   _final_price := GREATEST(pg_catalog.round(_subtotal - _coupon_discount, 2), 5);
   _commission_rate := COALESCE(_service.commission_rate, 15);
   IF _referrer_bot_user_id IS NOT NULL THEN
-    IF _referral_rate < 0 OR _referral_rate > _commission_rate THEN
-      RAISE EXCEPTION 'referral_commission_exceeds_platform_commission';
+    IF _referral_rate < 0 THEN
+      RAISE EXCEPTION 'invalid_referral_commission_rate';
     END IF;
+    -- Referral payouts are funded from the platform commission, never the booster share.
+    _referral_rate := LEAST(_referral_rate, _commission_rate);
     _referral_commission_amount := pg_catalog.round(_final_price * (_referral_rate / 100.0), 2);
   END IF;
   _commission_amount := pg_catalog.round(_final_price * (_commission_rate / 100.0), 2);

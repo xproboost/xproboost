@@ -3912,8 +3912,15 @@ Deno.serve(async (req) => {
       else if (data === "adm_orders") { await adminShowOrders(chatId, msgId); }
       else if (data.startsWith("adm_orders_f_")) { await adminShowOrders(chatId, msgId, data.replace("adm_orders_f_", "")); }
       else if (data.startsWith("adm_orders_p_")) {
-        const parts = data.replace("adm_orders_p_", "").split("_");
-        await adminShowOrders(chatId, msgId, parts[0], parseInt(parts[1]));
+        const payload = data.slice("adm_orders_p_".length);
+        const separator = payload.lastIndexOf("_");
+        const filter = separator >= 0 ? payload.slice(0, separator) : "all";
+        const page = separator >= 0 ? Number(payload.slice(separator + 1)) : 1;
+        if (Number.isInteger(page) && page >= 1 && page <= 100) {
+          await adminShowOrders(chatId, msgId, filter, page);
+        } else {
+          await adminShowOrders(chatId, msgId, filter, 1);
+        }
       }
       else if (data.startsWith("adm_order_status_")) {
         const parts = data.replace("adm_order_status_", "").split("_");

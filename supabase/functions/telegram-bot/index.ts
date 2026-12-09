@@ -2422,41 +2422,25 @@ async function adminShowWithdrawals(chatId: number, msgId: number, page = 1) {
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
-async function adminHandleWithdrawal(chatId: number, msgId: number, requestId: string, approve: boolean) {
-  const newStatus = approve ? "approved" : "rejected";
-  const { data: req } = await supabase.from("withdraw_requests")
-    .select("amount, bot_user_id, wallet_id").eq("id", requestId).single();
-
-  if (!req) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_withdrawals"));
-
-  await supabase.from("withdraw_requests").update({
-    status: newStatus,
-    processed_at: new Date().toISOString(),
-  }).eq("id", requestId);
-
-  if (!approve) {
-    const { data: wallet } = await supabase.from("wallets").select("balance, pending_withdrawal").eq("id", req.wallet_id).single();
-    if (wallet) {
-      await supabase.from("wallets").update({
-        balance: wallet.balance + req.amount,
-        pending_withdrawal: Math.max(0, wallet.pending_withdrawal - req.amount),
-      }).eq("id", req.wallet_id);
-    }
-  } else {
-    const { data: wallet } = await supabase.from("wallets").select("pending_withdrawal, total_withdrawn").eq("id", req.wallet_id).single();
-    if (wallet) {
-      await supabase.from("wallets").update({
-        pending_withdrawal: Math.max(0, wallet.pending_withdrawal - req.amount),
-        total_withdrawn: wallet.total_withdrawn + req.amount,
-      }).eq("id", req.wallet_id);
-    }
+async function adminHandleWithdrawal(chatId: number, msgId: number, requestId: string, approve: boolean, adminBotUserId: string) {
+  if (!await isAdmin(adminBotUserId)) {
+    return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("admin_panel"));
   }
 
-  const { data: user } = await supabase.from("bot_users").select("telegram_id").eq("id", req.bot_user_id).single();
+  const { data: result, error } = await supabase.rpc("telegram_process_withdrawal", {
+    p_request_id: requestId,
+    p_approve: approve,
+  });
+  if (error || !result?.processed) {
+    return editMsg(chatId, msgId, "⚠️ طلب السحب غير موجود أو تمت معالجته بالفعل.", backBtn("adm_withdrawals"));
+  }
+
+  const { data: user } = await supabase.from("bot_users")
+    .select("telegram_id").eq("id", result.bot_user_id).maybeSingle();
   if (user?.telegram_id) {
     const msg = approve
-      ? `✅ <b>تمت الموافقة على طلب السحب!</b>\n\n💵 $${req.amount}\nسيتم التحويل قريباً.`
-      : `❌ <b>تم رفض طلب السحب</b>\n\n💵 $${req.amount}\nتم إرجاع المبلغ لمحفظتك.`;
+      ? `✅ <b>تمت الموافقة على طلب السحب!</b>\n\n💵 ${result.amount}\nسيتم التحويل قريباً.`
+      : `❌ <b>تم رفض طلب السحب</b>\n\n💵 ${result.amount}\nتم إرجاع المبلغ لمحفظتك.`;
     await send(user.telegram_id, msg);
   }
 
@@ -3858,8 +3842,8 @@ Deno.serve(async (req) => {
       else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
       else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
       else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
-      else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true); }
-      else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false); }
+      else if (data.startsWith("adm_wd_approve_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_approve_", ""), true, cbUser.id); }
+      else if (data.startsWith("adm_wd_reject_")) { await adminHandleWithdrawal(chatId, msgId, data.replace("adm_wd_reject_", ""), false, cbUser.id); }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
       if (userStates[chatId]) await saveState(chatId);

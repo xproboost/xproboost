@@ -7,7 +7,7 @@
 
 begin;
 
-select plan(24);
+select plan(27);
 
 select ok(to_regprocedure('public.telegram_create_wallet_order(uuid,uuid,jsonb)') is not null,
   'wallet order RPC exists');
@@ -41,6 +41,17 @@ select ok(
   'browser roles cannot execute wallet order RPC directly'
 );
 select ok(
+  not has_function_privilege('anon', 'public.telegram_create_manual_order(uuid,uuid,jsonb)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.telegram_create_manual_order(uuid,uuid,jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.telegram_complete_order(uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.telegram_complete_order(uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.telegram_create_withdrawal(uuid,uuid,numeric,text,text,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.telegram_create_withdrawal(uuid,uuid,numeric,text,text,uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.telegram_cancel_order(uuid,uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.telegram_cancel_order(uuid,uuid)', 'EXECUTE'),
+  'browser roles cannot execute the remaining financial RPCs directly'
+);
+select ok(
   not has_function_privilege('anon', 'public.telegram_process_withdrawal(uuid,boolean)', 'EXECUTE')
   and not has_function_privilege('authenticated', 'public.telegram_process_withdrawal(uuid,boolean)', 'EXECUTE'),
   'browser roles cannot process withdrawals directly'
@@ -56,9 +67,20 @@ select ok(
   'browser roles cannot read the private wallet ledger directly'
 );
 select ok(
+  has_table_privilege('service_role', 'public.wallet_transactions', 'SELECT')
+  and has_table_privilege('service_role', 'public.wallet_transactions', 'INSERT')
+  and not has_table_privilege('service_role', 'public.wallet_transactions', 'UPDATE')
+  and not has_table_privilege('service_role', 'public.wallet_transactions', 'DELETE'),
+  'service_role has only the intended direct ledger privileges'
+);
+select ok(
   exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'orders_telegram_idempotency_key_uidx')
   and exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'withdraw_requests_idempotency_key_uidx'),
   'order and withdrawal idempotency indexes exist'
+);
+select ok(
+  exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'referral_earnings_order_id_uidx'),
+  'referral earnings cannot be duplicated for the same order'
 );
 select ok(
   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'paid_from_wallet')

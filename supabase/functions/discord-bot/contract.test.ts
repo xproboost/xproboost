@@ -62,3 +62,32 @@ Deno.test("Discord catalog and service selectors have safe paginated navigation"
     if (!source.includes(marker)) throw new Error("Missing Discord pagination contract: " + marker);
   }
 });
+
+Deno.test("Discord admin overview reports channel types and ticket metrics with quick-action navigation", () => {
+  const start = source.indexOf("async function runAdminOverview");
+  const end = source.indexOf("\nasync function runChannelPermissionAction", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'if (!isSnowflake(guildId))',
+    'const textChannels = countType(0)',
+    'const voiceChannels = countType(2) + countType(13)',
+    'const categories = countType(4)',
+    'const announcementChannels = countType(5)',
+    'const forumChannels = countType(15)',
+    '⭐ تذاكر الأولوية',
+    '"xpb_admin_health"',
+    '"xpb_admin_moderation"',
+    '"xpb_admin_overview"',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Missing admin overview control or metric: " + marker);
+  }
+});
+
+Deno.test("Discord admin overview errors retain safe retry and admin navigation", () => {
+  const start = source.indexOf("async function runAdminOverview");
+  const end = source.indexOf("\nasync function runChannelPermissionAction", start);
+  const block = source.slice(start, end);
+  if (!block.includes('components: [row(button("🔄 إعادة المحاولة", "xpb_admin_overview", 1), button("↩️ لوحة الإدارة", "xpb_admin"))]')) {
+    throw new Error("Admin overview failure path must retain retry and admin navigation");
+  }
+});

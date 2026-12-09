@@ -37,7 +37,7 @@ The admin dashboard is opened from the menu and checks Discord permissions on ev
 - Server overview: approximate member count, channel count, role count, and open support-ticket count.
 - Safe server setup preview and confirmation.
 - Channel tools: create a public community channel; create a private staff room; lock or unlock message sending in the current channel.
-- Role tools: create a non-administrative `Xpro Community` role. The role is not automatically assigned.
+- Role tools: create a non-administrative `Xpro Community` role and assign/remove it for a selected member while preserving the member's other roles.
 - Publish the reusable public menu panel in the current channel.
 - Member moderation: choose a member from a Discord user selector, then select timeout (10 minutes), kick, or ban. Every moderation action requires a second confirmation click and a matching Discord permission.
 

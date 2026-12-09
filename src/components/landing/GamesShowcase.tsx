@@ -241,11 +241,11 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                   className="group relative h-full [perspective:1200px]"
                 >
                   {/* Outer neon glow ring on hover */}
-                  <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-primary/40 via-primary/0 to-primary/40 opacity-0 group-hover:opacity-100 blur-md transition-opacity duration-500 pointer-events-none" />
+                  <div className="absolute -inset-px rounded-2xl bg-gradient-to-br from-primary/40 via-primary/0 to-primary/40 opacity-35 sm:opacity-0 group-hover:opacity-100 blur-md transition-opacity duration-500 pointer-events-none" />
 
-                  <div className="relative h-full rounded-2xl overflow-hidden border border-border/40 bg-card flex flex-col [transform-style:preserve-3d] [transform:rotateX(0deg)_rotateY(0deg)] group-hover:[transform:rotateX(3deg)_rotateY(-3deg)_translateY(-7px)] transition-[transform,border-color,box-shadow] duration-500 hover:border-primary/60 hover:shadow-[0_18px_65px_hsl(var(--primary)/0.28)]">
+                  <div className="relative h-full rounded-2xl overflow-hidden border border-primary/30 bg-card flex flex-col [transform-style:preserve-3d] [transform:rotateX(1.5deg)_rotateY(-1.5deg)_translateY(-2px)] sm:[transform:rotateX(0deg)_rotateY(0deg)] group-hover:[transform:rotateX(3deg)_rotateY(-3deg)_translateY(-7px)] transition-[transform,border-color,box-shadow] duration-500 hover:border-primary/60 shadow-[0_12px_38px_hsl(var(--primary)/0.12)] hover:shadow-[0_18px_65px_hsl(var(--primary)/0.28)]">
                     {/* 3D ambient light */}
-                    <div aria-hidden="true" className="pointer-events-none absolute -inset-10 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)/0.22),transparent_62%)]" />
+                    <div aria-hidden="true" className="pointer-events-none absolute -inset-10 z-20 opacity-35 sm:opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)/0.22),transparent_62%)]" />
                     {/* Cinematic banner — clickable area */}
                     <Link to={`/game/${game.id}`} className="relative aspect-[16/10] overflow-hidden bg-gradient-to-b from-primary/10 to-background block [transform-style:preserve-3d]">
                       {banner ? (

@@ -53,7 +53,15 @@ BEGIN
   SET assigned_booster_id = '42100000-0000-4000-8000-000000000003'
   WHERE id = '42400000-0000-4000-8000-000000000006';
 END;
-$$;
+$;
+
+INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
+VALUES
+  ('payment-proofs', '42400000-0000-4000-8000-000000000002/proof.jpg', '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002', '{"mimetype":"image/jpeg","size":1024}'::jsonb),
+  ('payment-proofs', '42400000-0000-4000-8000-000000000003/proof.jpg', '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002', '{"mimetype":"image/jpeg","size":1024}'::jsonb),
+  ('payment-proofs', '42400000-0000-4000-8000-000000000004/proof.jpg', '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002', '{"mimetype":"image/jpeg","size":1024}'::jsonb),
+  ('payment-proofs', '42400000-0000-4000-8000-000000000005/proof.png', '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002', '{"mimetype":"image/png","size":1024}'::jsonb),
+  ('payment-proofs', '42400000-0000-4000-8000-000000000006/proof.jpg', '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002', '{"mimetype":"image/jpeg","size":1024}'::jsonb);
 
 SELECT ok(NOT has_table_privilege('authenticated', 'public.orders', 'INSERT'), 'authenticated users cannot insert orders directly');
 SELECT ok(NOT has_table_privilege('authenticated', 'public.orders', 'UPDATE'), 'authenticated users cannot update order rows directly');

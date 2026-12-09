@@ -83,7 +83,7 @@ async function syncDiscordCommands(): Promise<void> {
   const commands = current.map(toCommandDefinition);
   const required: DiscordCommand[] = [
     { type: 1, name: "help", description: "عرض المساعدة والدعم" },
-    { type: 1, name: "catalog-الكتالوج", description: "تصفح الألعاب والخدمات والأسعار" },
+    { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
     { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
     { type: 1, name: "preferences", description: "عرض وتخصيص اللغة والألعاب ونوع العضوية" },
     { type: 1, name: "workspace", description: "فتح مساحة العمل الخاصة بنوع عضويتك" },

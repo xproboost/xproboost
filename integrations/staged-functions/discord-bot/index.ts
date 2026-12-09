@@ -554,6 +554,7 @@ function roleToolsMenu() {
     embeds: [visualCard("🎭 ROLE CONTROL", "إنشاء رتب منظمة بصلاحيات محدودة. تعيين الرتب للأعضاء يظل يدويًا من مدير السيرفر.", 0x9b59b6)],
     components: [
       row(button("➕ إنشاء رتبة Xpro Community", "xpb_admin_role_create", 1)),
+      row(button("👤 تعيين رتبة Xpro Community", "xpb_admin_assign_community", 2)),
       row(button("↩️ لوحة الإدارة", "xpb_admin")),
     ],
     allowed_mentions: { parse: [] },
@@ -608,6 +609,41 @@ async function runCreatePrivateStaffChannel(interaction: any) {
     });
   } catch {
     await editOriginalInteraction(interaction, { content: "⚠️ تعذر إنشاء القناة الخاصة. راجع Manage Channels وManage Roles وترتيب رتبة البوت.", components: [row(button("↩️ إدارة القنوات", "xpb_admin_channels"))], allowed_mentions: { parse: [] } });
+  }
+}
+async function runRoleMembershipAction(interaction: any, action: "assign" | "remove", roleId: string, userId: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    if (!guildId || !/^\\d{17,20}$/.test(roleId) || !/^\\d{17,20}$/.test(userId)) throw new Error("Invalid role or user");
+    if (!hasPermission(interaction, 268435456n)) throw new Error("Missing Manage Roles");
+    const member = await discordApi("/guilds/" + guildId + "/members/" + userId);
+    const roles = Array.isArray(member.roles) ? member.roles.map(String) : [];
+    const hasRole = roles.includes(roleId);
+    if (action === "assign" && !hasRole) roles.push(roleId);
+    if (action === "remove" && hasRole) {
+      const index = roles.indexOf(roleId);
+      if (index >= 0) roles.splice(index, 1);
+    }
+    if ((action === "assign" && hasRole) || (action === "remove" && !hasRole)) {
+      await editOriginalInteraction(interaction, {
+        content: action === "assign" ? "ℹ️ العضو لديه هذه الرتبة بالفعل." : "ℹ️ العضو لا يحمل هذه الرتبة.",
+        components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"), button("🏠 الرئيسية", "xpb_home"))],
+        allowed_mentions: { parse: [] },
+      });
+      return;
+    }
+    await discordApi("/guilds/" + guildId + "/members/" + userId, "PATCH", { roles });
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("✅ ROLE UPDATED", action === "assign" ? "تم تعيين الرتبة للعضو." : "تمت إزالة الرتبة من العضو.", 0x27ae60)],
+      components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch {
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تعديل رتبة العضو. تأكد من صلاحية Manage Roles وأن رتبة البوت أعلى من الرتبة المستهدفة.",
+      components: [row(button("↩️ إدارة الرتب", "xpb_admin_roles"))],
+      allowed_mentions: { parse: [] },
+    });
   }
 }
 async function runCreateCommunityRole(interaction: any) {

@@ -1261,55 +1261,61 @@ async function formatOrders(chatId: number, msgId: number, orders: any[], isBoos
 }
 
 // ─── Order Details ─────────────────────────────────────
-async function showOrderDetail(chatId: number, msgId: number, orderId: string, botUserId: string, userType: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("*, packages(name, price, description, games:game_id(name)), assigned_booster:assigned_booster_id(first_name, username)")
-    .eq("id", orderId).single();
+async function isEligibleBoosterForGame(botUserId: string, gameId: string | null | undefined): Promise<boolean> {
+  if (!gameId) return false;
+  const [{ data: booster }, { data: kyc }, { data: gameLink }] = await Promise.all([
+    supabase.from("bot_users").select("id, is_blocked, user_type").eq("id", botUserId).maybeSingle(),
+    supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).maybeSingle(),
+    supabase.from("booster_games").select("game_id").eq("bot_user_id", botUserId).eq("game_id", gameId).maybeSingle(),
+  ]);
+  return !!booster && !booster.is_blocked && booster.user_type === "booster" && kyc?.status === "approved" && !!gameLink;
+}
 
-  if (!order) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("menu_my_orders"));
+async function showOrderDetail(chatId: number, msgId: number, orderId: string, botUserId: string, userType: string) {
+  const { data: order, error } = await supabase.from("orders")
+    .select("*, packages(name, price, description, game_id, games:game_id(name)), assigned_booster:assigned_booster_id(first_name, username)")
+    .eq("id", orderId).maybeSingle();
+
+  if (error || !order) return editMsg(chatId, msgId, "❌ الطلب غير موجود أو لم يعد متاحاً.", backBtn("menu_my_orders"));
+
+  const isClientOwner = order.bot_user_id === botUserId;
+  const isAssignedBooster = order.assigned_booster_id === botUserId;
+  const packageGame = relationOne(order.packages);
+  const canClaim = userType === "booster" && !order.assigned_booster_id && order.status === "new" &&
+    await isEligibleBoosterForGame(botUserId, packageGame?.game_id);
+  if (!isClientOwner && !isAssignedBooster && !canClaim) {
+    return editMsg(chatId, msgId, "🔒 لا تملك صلاحية عرض تفاصيل هذا الطلب.", backBtn("menu_my_orders"));
+  }
 
   const statusLabel: Record<string, string> = { pending_payment: "💳 بانتظار الدفع", new: "🆕 جديد", in_progress: "⏳ قيد التنفيذ", completed: "✅ مكتمل", cancelled: "❌ ملغي", delivered: "📬 تم التسليم" };
+  const isBoosterView = userType === "booster" && (isAssignedBooster || canClaim);
 
   let text = `<b>📋 تفاصيل الطلب</b>\n\n`;
-  text += `📋 الرقم: <code>${order.id.slice(0, 8)}</code>\n`;
-  text += `🎮 اللعبة: ${relationOne(relationOne(order.packages)?.games)?.name || "-"}\n`;
-  text += `📦 الباقة: ${relationOne(order.packages)?.name || "-"}\n`;
+  text += `📋 الرقم: <code>${String(order.id).slice(0, 8)}</code>\n`;
+  text += `🎮 اللعبة: ${relationOne(packageGame?.games)?.name || "-"}\n`;
+  text += `📦 الباقة: ${packageGame?.name || "-"}\n`;
   text += `💲 السعر: ${fmtPrice(+order.final_price)}\n`;
   text += `📌 الحالة: ${statusLabel[order.status] || order.status}\n`;
-  if (order.assigned_booster) {
+  if (order.assigned_booster && (isClientOwner || isAssignedBooster)) {
     text += `🎮 المعزز: ${order.assigned_booster.first_name || order.assigned_booster.username || "-"}\n`;
   }
-  if (order.notes) text += `📝 ملاحظات: ${order.notes}\n`;
+  if (order.notes && (isClientOwner || isAssignedBooster)) text += `📝 ملاحظات: ${order.notes}\n`;
   text += `📅 التاريخ: ${new Date(order.created_at).toLocaleDateString("ar")}\n`;
 
-  if (userType === "booster") {
-    text += `\n💰 ربحك: <b>${fmtPrice(+order.booster_profit)}</b>\n`;
-  }
+  if (isBoosterView) text += `\n💰 ربحك المتوقع: <b>${fmtPrice(+order.booster_profit)}</b>\n`;
 
   const btns: any[][] = [];
-
-  // Client: pay if pending
-  if (order.status === "pending_payment" && order.bot_user_id === botUserId) {
+  if (order.status === "pending_payment" && isClientOwner) {
     btns.push([inlineBtn("💳 تأكيد الدفع", `payment_confirm_${orderId}`)]);
   }
-
-  // Booster actions
-  if (userType === "booster") {
-    if (!order.assigned_booster_id && order.status === "new") {
-      btns.push([inlineBtn("🤝 قبول الطلب", `order_accept_${orderId}`)]);
-    }
-    if (order.assigned_booster_id === botUserId) {
-      if (order.status === "in_progress") {
-        btns.push([inlineBtn("✅ تسليم الطلب", `order_deliver_${orderId}`)]);
-      }
-      if (order.status === "new" || order.status === "in_progress") {
-        btns.push([inlineBtn("📝 إضافة ملاحظة", `order_note_${orderId}`)]);
-      }
-    }
+  if (canClaim) {
+    btns.push([inlineBtn("🤝 قبول الطلب", `order_accept_${orderId}`)]);
   }
-
-  // Client actions
-  if (userType === "client" || order.bot_user_id === botUserId) {
+  if (isAssignedBooster) {
+    if (order.status === "in_progress") btns.push([inlineBtn("✅ تسليم الطلب", `order_deliver_${orderId}`)]);
+    if (order.status === "new" || order.status === "in_progress") btns.push([inlineBtn("📝 إضافة ملاحظة", `order_note_${orderId}`)]);
+  }
+  if (isClientOwner) {
     if (order.status === "new" || order.status === "pending_payment") {
       btns.push([inlineBtn("❌ إلغاء الطلب", `order_cancel_${orderId}`)]);
     }
@@ -1318,16 +1324,19 @@ async function showOrderDetail(chatId: number, msgId: number, orderId: string, b
       btns.push([inlineBtn("⚖️ فتح نزاع", `dispute_order_${orderId}`)]);
     }
   }
-
   btns.push([inlineBtn("🔙 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 // ─── Order Actions (Booster) ───────────────────────────
 async function acceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders").select("status, assigned_booster_id, packages(name, games:game_id(name))").eq("id", orderId).single();
-  if (!order || order.status !== "new" || order.assigned_booster_id) {
-    return editMsg(chatId, msgId, "❌ الطلب غير متاح للقبول.", backBtn("menu_my_orders"));
+  const { data: order } = await supabase.from("orders")
+    .select("status, assigned_booster_id, packages(name, game_id, games:game_id(name))")
+    .eq("id", orderId).maybeSingle();
+  const gameId = relationOne(order?.packages)?.game_id;
+  if (!order || order.status !== "new" || order.assigned_booster_id ||
+      !await isEligibleBoosterForGame(botUserId, gameId)) {
+    return editMsg(chatId, msgId, "❌ الطلب غير متاح لك أو أن حساب المعزز غير موثق أو اللعبة ليست ضمن ألعابك.", backBtn("menu_my_orders"));
   }
 
   await editMsg(chatId, msgId,
@@ -1339,10 +1348,13 @@ async function acceptOrder(chatId: number, msgId: number, orderId: string, botUs
 }
 
 async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: booster } = await supabase.from("bot_users").select("id, is_blocked, user_type").eq("id", botUserId).maybeSingle();
-  const { data: kyc } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).maybeSingle();
-  if (!booster || booster.is_blocked || booster.user_type !== "booster" || kyc?.status !== "approved") {
-    return editMsg(chatId, msgId, "❌ يجب أن يكون حساب المعزز نشطًا وموثقًا لقبول الطلب.", backBtn("menu_my_orders"));
+  const { data: order } = await supabase.from("orders")
+    .select("status, assigned_booster_id, packages(game_id)")
+    .eq("id", orderId).maybeSingle();
+  const gameId = relationOne(order?.packages)?.game_id;
+  if (!order || order.status !== "new" || order.assigned_booster_id ||
+      !await isEligibleBoosterForGame(botUserId, gameId)) {
+    return editMsg(chatId, msgId, "❌ لم يعد الطلب متاحاً لك أو لم تعد مستوفياً لشروط قبوله.", backBtn("menu_my_orders"));
   }
   const { data: accepted, error } = await supabase.from("orders").update({
     assigned_booster_id: botUserId,
@@ -1352,13 +1364,13 @@ async function confirmAcceptOrder(chatId: number, msgId: number, orderId: string
   if (error || !accepted) return editMsg(chatId, msgId, "⚠️ الطلب لم يعد متاحًا للقبول أو تعذر تحديثه. حدّث القائمة.", backBtn("menu_my_orders"));
 
   // Notify client
-  const { data: order } = await supabase.from("orders")
+  const { data: acceptedOrder } = await supabase.from("orders")
     .select("bot_user_id, packages(name)").eq("id", orderId).single();
-  if (order) {
-    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", order.bot_user_id).single();
+  if (acceptedOrder) {
+    const { data: client } = await supabase.from("bot_users").select("telegram_id").eq("id", acceptedOrder.bot_user_id).single();
     if (client?.telegram_id) {
       await send(client.telegram_id,
-        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(order.packages)?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
+        `⚡ <b>تم تعيين معزز لطلبك!</b>\n\n📦 ${relationOne(acceptedOrder.packages)?.name}\n\nالمعزز بدأ العمل على طلبك. سيتم إشعارك عند الانتهاء.`,
         { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders")]] }
       );
     }

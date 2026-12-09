@@ -1062,18 +1062,30 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
 // ─── Payment Confirmation Flow ─────────────────────────
 async function confirmPayment(chatId: number, msgId: number, orderId: string, botUserId: string) {
   const { data: order } = await supabase.from("orders")
-    .select("status, final_price, packages(name, games:game_id(name))")
-    .eq("id", orderId).single();
-  
-  if (!order || order.status !== "pending_payment") {
-    return editMsg(chatId, msgId, "❌ هذا الطلب ليس في حالة انتظار الدفع.", backBtn("menu_my_orders"));
+    .select("bot_user_id, status, final_price, packages(name, games:game_id(name))")
+    .eq("id", orderId)
+    .eq("bot_user_id", botUserId)
+    .maybeSingle();
+
+  if (!order || order.bot_user_id !== botUserId || order.status !== "pending_payment") {
+    return editMsg(chatId, msgId, "❌ لا يمكن تأكيد هذا الطلب أو أنه لم يعد في انتظار الدفع.", backBtn("menu_my_orders"));
   }
 
-  // Update status to "new" (payment claimed, awaiting admin verification)
-  await supabase.from("orders").update({ status: "new" }).eq("id", orderId);
+  // This records the customer's claim only; an administrator must verify the transfer.
+  const { data: updatedOrder, error: updateError } = await supabase.from("orders")
+    .update({ status: "new" })
+    .eq("id", orderId)
+    .eq("bot_user_id", botUserId)
+    .eq("status", "pending_payment")
+    .select("id")
+    .maybeSingle();
+
+  if (updateError || !updatedOrder) {
+    return editMsg(chatId, msgId, "⚠️ تعذر تسجيل إفادتك. حدّث طلباتك وحاول مرة أخرى.", backBtn("menu_my_orders"));
+  }
 
   await editMsg(chatId, msgId,
-    `✅ <b>تم تأكيد الدفع!</b>\n\n` +
+    `✅ <b>تم تسجيل إفادتك بإتمام الدفع</b>\n\n` +
     `📦 ${order.packages?.name || "طلب"}\n` +
     `💰 ${fmtPrice(+order.final_price)}\n\n` +
     `⏳ يقوم الأدمن الآن بالتحقق من الدفع.\n` +
@@ -1089,7 +1101,7 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
 
   await send(ADMIN_TG_ID,
-    `💳 <b>عميل أكد الدفع!</b>\n\n` +
+    `💳 <b>عميل أفاد بإتمام الدفع — بانتظار تحقق الإدارة</b>\n\n` +
     `👤 ${clientName}\n` +
     `📦 ${order.packages?.name || "طلب"}\n` +
     `🎮 ${order.packages?.games?.name || "-"}\n` +
@@ -2831,30 +2843,67 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       ]}
     );
   } else if (state.step === "payment_proof_upload") {
-    // Upload photo to Supabase storage
+    // Re-check ownership and payment state at upload time; callback data/state alone is not authorization.
     const orderId = state.paymentProofOrderId;
+    if (!orderId || state.botUserId !== botUser.id) {
+      await clearPersistedState(chatId);
+      return send(chatId, "❌ تعذر التحقق من ملكية الطلب. ابدأ من قائمة طلباتك.");
+    }
+
+    const { data: ownedOrder } = await supabase.from("orders")
+      .select("id, status")
+      .eq("id", orderId)
+      .eq("bot_user_id", botUser.id)
+      .maybeSingle();
+
+    if (!ownedOrder || ownedOrder.status !== "pending_payment") {
+      await clearPersistedState(chatId);
+      return send(chatId, "❌ هذا الطلب غير تابع لحسابك أو لم يعد في انتظار الدفع.");
+    }
+
     try {
+      const ext = (filePath?.split(".").pop() || "").toLowerCase();
+      const allowedExtensions = ["jpg", "jpeg", "png", "webp"];
+      if (!allowedExtensions.includes(ext)) {
+        return send(chatId, "❌ صيغة الصورة غير مدعومة. أرسل صورة JPG أو PNG أو WEBP.");
+      }
+
       const fileRes = await fetch(fileUrl);
+      if (!fileRes.ok) throw new Error("تعذر تنزيل الصورة من Telegram");
       const fileBlob = await fileRes.arrayBuffer();
-      const ext = filePath?.split(".").pop() || "jpg";
-      const storagePath = `${orderId}/${Date.now()}.${ext}`;
+      if (fileBlob.byteLength > 8 * 1024 * 1024) {
+        return send(chatId, "❌ حجم الصورة أكبر من الحد المسموح (8 ميجابايت).");
+      }
+
+      const mimeType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+      const storagePath = `${orderId}/${crypto.randomUUID()}.${ext}`;
 
       const { error: uploadErr } = await supabase.storage
         .from("payment-proofs")
-        .upload(storagePath, fileBlob, { contentType: `image/${ext}`, upsert: true });
+        .upload(storagePath, fileBlob, { contentType: mimeType, upsert: false });
 
       if (uploadErr) {
         await send(chatId, `❌ فشل رفع الصورة: ${uploadErr.message}`);
         return;
       }
 
-      const { data: publicUrl } = supabase.storage.from("payment-proofs").getPublicUrl(storagePath);
-      
-      // Save proof URL to order
-      await supabase.from("orders").update({ 
-        payment_proof_url: publicUrl.publicUrl, 
-        status: "new" 
-      }).eq("id", orderId);
+      // Store the private object path, never a public URL. Admins create short-lived signed URLs.
+      // Conditional owner + status filter prevents writing a proof to another user's or processed order.
+      const { data: updatedOrder, error: updateError } = await supabase.from("orders").update({
+        payment_proof_url: storagePath,
+        status: "new",
+      })
+        .eq("id", orderId)
+        .eq("bot_user_id", botUser.id)
+        .eq("status", "pending_payment")
+        .select("id")
+        .maybeSingle();
+
+      if (updateError || !updatedOrder) {
+        await supabase.storage.from("payment-proofs").remove([storagePath]);
+        await send(chatId, "⚠️ لم يتم ربط الإيصال بالطلب؛ ربما تمت معالجته بالفعل. أعد فتح طلباتك.");
+        return;
+      }
 
       // Clear state
       delete userStates[chatId];
@@ -3612,7 +3661,23 @@ Deno.serve(async (req) => {
       // ── Payment proof upload ──
       else if (data.startsWith("pp_upload_")) {
         const orderId = data.replace("pp_upload_", "");
-        userStates[chatId] = { ...userStates[chatId], step: "payment_proof_upload", paymentProofOrderId: orderId };
+        const { data: ownedOrder } = await supabase.from("orders")
+          .select("id, status")
+          .eq("id", orderId)
+          .eq("bot_user_id", cbUser.id)
+          .maybeSingle();
+
+        if (!ownedOrder || ownedOrder.status !== "pending_payment") {
+          await editMsg(chatId, msgId, "❌ لا يمكن رفع إثبات لهذا الطلب. تحقق من طلباتك وحالة الدفع.", backBtn("menu_my_orders"));
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        userStates[chatId] = {
+          ...userStates[chatId],
+          step: "payment_proof_upload",
+          paymentProofOrderId: orderId,
+          botUserId: cbUser.id,
+        };
         await saveState(chatId);
         await editMsg(chatId, msgId,
           `📸 <b>إرسال إثبات الدفع</b>\n\n` +

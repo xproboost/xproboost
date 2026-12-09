@@ -86,6 +86,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "catalog", description: "تصفح الألعاب والخدمات والأسعار" },
     { type: 1, name: "menu", description: "فتح القائمة التفاعلية الرئيسية" },
     { type: 1, name: "preferences", description: "عرض وتخصيص اللغة والألعاب ونوع العضوية" },
+    { type: 1, name: "workspace", description: "فتح مساحة العمل الخاصة بنوع عضويتك" },
     { type: 1, name: "setup", description: "تهيئة سيرفر Xpro BOOST", default_member_permissions: "32" },
     { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
   ];
@@ -168,6 +169,7 @@ function mainMenu(locale: "ar" | "en" = "ar") {
       row(button(en ? "🎮 Catalog" : "🎮 الكتالوج", "xpb_catalog", 1), button(en ? "❓ Help" : "❓ المساعدة", "xpb_help")),
       row(button(en ? "🎫 Support ticket" : "🎫 فتح تذكرة دعم", "xpb_ticket", 3), button(en ? "🛠️ Server admin" : "🛠️ إدارة السيرفر", "xpb_admin")),
       row(button(en ? "⚙️ My preferences" : "⚙️ تخصيص تجربتي", "xpb_preferences")),
+      row(button(en ? "🧭 My workspace" : "🧭 مساحة عملي", "xpb_workspace")),
       row(linkButton(en ? "🌐 Open website" : "🌐 فتح الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
@@ -221,6 +223,67 @@ async function getPreferencesMessage(interaction: any) {
   return {
     embeds: [visualCard(isEnglish ? "⚙️ YOUR XPRO PROFILE" : "⚙️ ملفك وإعداداتك", lines.join("\n"), 0x5865f2)],
     components: [row(button(isEnglish ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), button(isEnglish ? "❓ Help" : "❓ المساعدة", "xpb_help"))],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function getWorkspaceMessage(interaction: any) {
+  const guildId = String(interaction.guild_id ?? "");
+  const userId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+  if (!isSnowflake(guildId) || !isSnowflake(userId)) {
+    return { content: "افتح مساحة العمل من داخل سيرفر Xpro BOOST.", flags: EPHEMERAL };
+  }
+  const [roles, channels] = await Promise.all([
+    discordApi("/guilds/" + guildId + "/roles"),
+    discordApi("/guilds/" + guildId + "/channels"),
+  ]);
+  const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map(String) : [];
+  const memberRoles = roles.filter((role: any) => memberRoleIds.includes(String(role.id)));
+  const en = memberRoles.some((role: any) => role.name === "Xpro • English");
+  const accountRoleNames = ["Xpro • Booster", "Xpro • Seller", "Xpro • Customer", "Xpro • Marketer", "Xpro • Partner"];
+  const accountRoles = memberRoles.filter((role: any) => accountRoleNames.includes(String(role.name)));
+  const gameRoles = memberRoles.filter((role: any) => String(role.name).startsWith("Game • "));
+  const lines: string[] = [];
+  const channelLines: string[] = [];
+  const workspaceNames: Record<string, { ar: string; en: string; channel: string; guidanceAr: string; guidanceEn: string }> = {
+    "Xpro • Booster": { ar: "المعزز", en: "Booster", channel: "booster-workbench", guidanceAr: "تابع الألعاب التي تقدم لها التعزيز، وراجع طلباتك وإرشادات تقديم الخدمة من الموقع.", guidanceEn: "Follow the games you boost and manage service requests through the website." },
+    "Xpro • Seller": { ar: "التاجر", en: "Seller", channel: "seller-studio", guidanceAr: "جهّز عروضك ومنتجاتك وتابع نشاط البيع من لوحة حسابك على الموقع.", guidanceEn: "Prepare your offers and manage selling activity from your website dashboard." },
+    "Xpro • Customer": { ar: "العميل", en: "Customer", channel: "customer-lounge", guidanceAr: "اكتشف الألعاب والخدمات، واسأل المجتمع، وتابع طلباتك من الموقع.", guidanceEn: "Discover games and services, talk to the community, and track orders on the website." },
+    "Xpro • Marketer": { ar: "المسوق", en: "Marketer", channel: "marketer-hub", guidanceAr: "راجع أدوات التسويق والإحالات وروابطك من حسابك على الموقع.", guidanceEn: "Manage your marketing and referral activity from your website account." },
+    "Xpro • Partner": { ar: "الشريك", en: "Partner", channel: "partner-lounge", guidanceAr: "تابع مساحة الشراكات والتواصل مع فريق Xpro.", guidanceEn: "Use the partner lounge to coordinate with the Xpro team." },
+  };
+  if (!accountRoles.length) {
+    lines.push(en ? "No account type is assigned yet." : "لم يتم تعيين نوع عضوية لك بعد.");
+    lines.push(en ? "Open My Preferences and update your answers in Channels & Roles → Customize." : "افتح تخصيص تجربتي وعدّل إجاباتك من Channels & Roles ثم Customize.");
+  } else {
+    for (const role of accountRoles) {
+      const spec = workspaceNames[String(role.name)];
+      if (!spec) continue;
+      lines.push("**" + (en ? spec.en : spec.ar) + "**");
+      lines.push(en ? spec.guidanceEn : spec.guidanceAr);
+      const channel = channels.find((item: any) => item.type === 0 && item.name === spec.channel);
+      if (channel) channelLines.push((en ? spec.en : spec.ar) + ": <#" + String(channel.id) + ">");
+    }
+  }
+  if (gameRoles.length) {
+    const gameChannels = gameRoles.map((role: any) => {
+      const gameName = String(role.name).slice("Game • ".length);
+      const channel = channels.find((item: any) => item.type === 0 && item.name.startsWith("game-") && String(item.topic ?? "").includes(gameName));
+      return channel ? "<#" + String(channel.id) + ">" : null;
+    }).filter(Boolean);
+    lines.push("");
+    lines.push((en ? "**Your selected game spaces:** " : "**قنوات الألعاب المختارة:** ") + (gameChannels.length ? gameChannels.join(" • ") : (en ? "No linked channels found. Update Channels & Roles." : "لا توجد قنوات مرتبطة. حدّث اختياراتك من Channels & Roles.")));
+  } else {
+    lines.push("");
+    lines.push(en ? "No game spaces selected yet. Choose games from Channels & Roles → Customize." : "لم تختر ألعاباً بعد. اختر ألعابك من Channels & Roles ثم Customize.");
+  }
+  const description = [en ? "Your personalized Xpro workspace." : "مساحة Xpro المخصصة حسب عضويتك.", "", ...lines, "", ...channelLines].join("\n");
+  return {
+    embeds: [visualCard(en ? "🧭 MY XPRO WORKSPACE" : "🧭 مساحة عملي في XPRO", description.slice(0, 3800), 0x6d5dfc)],
+    components: [
+      row(button(en ? "🎮 Catalog" : "🎮 الكتالوج", "xpb_catalog", 1), button(en ? "⚙️ Preferences" : "⚙️ تخصيص تجربتي", "xpb_preferences")),
+      row(button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), linkButton(en ? "🌐 Website dashboard" : "🌐 لوحة الموقع", SITE_URL)),
+    ],
     allowed_mentions: { parse: [] },
   };
 }
@@ -1152,6 +1215,7 @@ Deno.serve(async (request: Request) => {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
       if (customId === "xpb_preferences") return componentResponse(interaction, await getPreferencesMessage(interaction));
+      if (customId === "xpb_workspace") return componentResponse(interaction, await getWorkspaceMessage(interaction));
       if (customId === "xpb_home") return componentResponse(interaction, mainMenu(await getMemberLocale(interaction)));
       if (customId === "xpb_help") return componentResponse(interaction, helpMenu(await getMemberLocale(interaction)));
       if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage(await getMemberLocale(interaction)));
@@ -1280,6 +1344,7 @@ Deno.serve(async (request: Request) => {
     switch (interaction.data.name) {
       case "menu": return interactionMessage(mainMenu(await getMemberLocale(interaction)));
       case "preferences": return interactionMessage(await getPreferencesMessage(interaction));
+      case "workspace": return interactionMessage(await getWorkspaceMessage(interaction));
       case "help": return interactionMessage(helpMenu(await getMemberLocale(interaction)));
       case "catalog": return interactionMessage(await getCatalogMessage(await getMemberLocale(interaction)));
       case "setup":

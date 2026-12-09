@@ -1577,7 +1577,9 @@ async function showClientWalletDisplay(chatId: number, msgId: number, wallet: an
 
 // ─── Withdraw Request ──────────────────────────────────
 async function startWithdraw(chatId: number, msgId: number, walletId: string, botUserId: string) {
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();
+  // A wallet ID from callback data is not proof of ownership.
+  const { data: wallet } = await supabase.from("wallets").select("*")
+    .eq("id", walletId).eq("bot_user_id", botUserId).maybeSingle();
   if (!wallet || wallet.balance <= 0) {
     return editMsg(chatId, msgId, "❌ لا يوجد رصيد كافٍ للسحب.", backBtn("menu_wallet"));
   }
@@ -1600,8 +1602,9 @@ async function startWithdraw(chatId: number, msgId: number, walletId: string, bo
 }
 
 async function selectWithdrawAmount(chatId: number, msgId: number, walletId: string, amount: number, botUserId: string) {
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();
-  if (!wallet || wallet.balance < amount) {
+  const { data: wallet } = await supabase.from("wallets").select("*")
+    .eq("id", walletId).eq("bot_user_id", botUserId).maybeSingle();
+  if (!wallet || !Number.isFinite(amount) || amount <= 0 || wallet.balance < amount) {
     return editMsg(chatId, msgId, "❌ رصيد غير كافٍ.", backBtn("menu_wallet"));
   }
 
@@ -1643,8 +1646,9 @@ async function submitWithdrawRequest(chatId: number, details: string) {
 
   const { walletId, amount, method, botUserId } = state;
 
-  const { data: wallet } = await supabase.from("wallets").select("*").eq("id", walletId).single();
-  if (!wallet || wallet.balance < amount) {
+  const { data: wallet } = await supabase.from("wallets").select("*")
+    .eq("id", walletId).eq("bot_user_id", botUserId).maybeSingle();
+  if (!wallet || !Number.isFinite(amount) || amount <= 0 || wallet.balance < amount) {
     delete userStates[chatId];
     return send(chatId, "❌ رصيد غير كافٍ أو حدث خطأ.", backBtn("menu_wallet"));
   }

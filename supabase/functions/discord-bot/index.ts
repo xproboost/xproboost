@@ -88,6 +88,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "preferences", description: "عرض وتخصيص اللغة والألعاب ونوع العضوية" },
     { type: 1, name: "workspace", description: "فتح مساحة العمل الخاصة بنوع عضويتك" },
     { type: 1, name: "setup", description: "تهيئة سيرفر Xpro BOOST", default_member_permissions: "32" },
+    { type: 1, name: "audit", description: "مراجعة القنوات والفئات والرتب دون حذف", default_member_permissions: "32" },
     { type: 1, name: "publish", description: "نشر لوحة Xpro BOOST في القناة الحالية", default_member_permissions: "32" },
   ];
   let changed = false;
@@ -1018,6 +1019,76 @@ async function editOriginalInteraction(interaction: any, payload: Record<string,
   });
   if (!response.ok) console.warn("Discord original interaction update failed (" + response.status + ").");
 }
+async function runServerAudit(interaction: any) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    if (!isSnowflake(guildId)) throw new Error("Guild context is missing");
+    const [channels, roles] = await Promise.all([
+      discordApi("/guilds/" + guildId + "/channels"),
+      discordApi("/guilds/" + guildId + "/roles"),
+    ]);
+    const normalizeName = (name: string) => name
+      .replace(/-(?:public|private)(?:-\\d+)?$/i, "")
+      .replace(/-\\d+$/i, "")
+      .normalize("NFKC")
+      .toLowerCase();
+    const groups = new Map<string, any[]>();
+    for (const channel of channels) {
+      const key = String(channel.type) + ":" + normalizeName(String(channel.name ?? ""));
+      const list = groups.get(key) ?? [];
+      list.push(channel);
+      groups.set(key, list);
+    }
+    const duplicates = [...groups.values()].filter((items) => items.length > 1)
+      .sort((a, b) => b.length - a.length)
+      .slice(0, 10);
+    const categories = channels.filter((channel: any) => Number(channel.type) === 4);
+    const emptyCategories = categories.filter((category: any) =>
+      !channels.some((channel: any) => String(channel.parent_id ?? "") === String(category.id))
+    );
+    const elevatedRoles = roles.filter((role: any) => {
+      if (String(role.id) === guildId) return false;
+      const p = BigInt(String(role.permissions ?? "0"));
+      return (p & (8n | 16n | 32n | 268435456n | 536870912n)) !== 0n;
+    }).slice(0, 10);
+    const lines = [
+      "📊 **نتيجة مراجعة سيرفر Xpro BOOST**",
+      "",
+      "• إجمالي القنوات والفئات: **" + channels.length + "**",
+      "• إجمالي الرتب: **" + roles.length + "**",
+      "",
+      "**التكرارات المحتملة:**",
+      ...(duplicates.length
+        ? duplicates.map((items) => "• " + items.map((item: any) => "#" + String(item.name)).join(" / "))
+        : ["• لم يتم العثور على أسماء مكررة وفق نمط الفحص."]),
+      "",
+      "**الفئات الفارغة:**",
+      ...(emptyCategories.length
+        ? emptyCategories.slice(0, 10).map((item: any) => "• " + String(item.name))
+        : ["• لا توجد فئات فارغة."]),
+      "",
+      "**رتب ذات صلاحيات إدارية/إشرافية:**",
+      ...(elevatedRoles.length
+        ? elevatedRoles.map((role: any) => "• " + String(role.name))
+        : ["• لم تظهر رتب بصلاحيات إدارية مرتفعة."]),
+      "",
+      "هذه مراجعة أولية للأسماء والفئات والصلاحيات فقط؛ لا يمكن الجزم بأن قناة أو رتبة غير مستخدمة من الاسم وحده. لم يتم حذف أو تعديل أي شيء."
+    ];
+    await editOriginalInteraction(interaction, {
+      content: lines.join("\\n").slice(0, 1950),
+      components: [row(button("🛠️ لوحة الإدارة", "xpb_admin"), button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch (error) {
+    console.error("Discord server audit failed:", error instanceof Error ? error.message : "unknown error");
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذرت مراجعة السيرفر. تأكد من صلاحيات View Channels وManage Server للبوت ثم أعد /audit.",
+      components: [row(button("🏠 الرئيسية", "xpb_home"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
 async function runServerSetup(interaction: any) {
   let phase = "إنشاء القنوات والرتب الأساسية";
   try {
@@ -1596,6 +1667,11 @@ Deno.serve(async (request: Request) => {
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /setup يعمل داخل سيرفر Discord فقط." });
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
         return interactionMessage(setupPreview());
+      case "audit":
+        if (!interaction.guild_id) return interactionMessage({ content: "أمر /audit يعمل داخل سيرفر Discord فقط." });
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
+        EdgeRuntime.waitUntil(runServerAudit(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
       case "publish":
         if (!interaction.guild_id) return interactionMessage({ content: "أمر /publish يعمل داخل سيرفر Discord فقط." });
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });

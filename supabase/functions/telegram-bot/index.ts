@@ -2375,6 +2375,16 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   const state = userStates[chatId];
   if (!state) return;
 
+  // Never allow a persisted conversation to be continued by another Telegram user.
+  if (state.botUserId && state.botUserId !== botUser.id) {
+    await clearPersistedState(chatId);
+    return send(chatId, "انتهت الجلسة لعدم تطابق صاحب المحادثة. ابدأ من جديد عبر /menu.");
+  }
+  if ((state.step === "admin_send_msg" || state.step === "admin_broadcast") && !await isAdmin(botUser.id)) {
+    await clearPersistedState(chatId);
+    return send(chatId, "🚫 انتهت جلسة الإدارة. هذه الوظيفة متاحة للأدمن فقط.");
+  }
+
   // Chat with admin
   if (state.step === "chat_admin_msg") {
     await sendChatToAdmin(chatId, text);
@@ -2907,6 +2917,14 @@ Deno.serve(async (req) => {
     const message = body.message;
     const callback = body.callback_query;
 
+    // Conversation state is keyed by chat_id in the current schema. Until the
+    // schema is migrated to per-user state keys, only private chats are safe.
+    const updateChat = message?.chat ?? callback?.message?.chat;
+    if (updateChat && updateChat.type !== "private") {
+      if (callback?.id) await answerCb(callback.id, "استخدم البوت في محادثة خاصة لحماية بياناتك.");
+      return new Response("OK", { headers: corsHeaders });
+    }
+
     console.log("Incoming update:", JSON.stringify({ has_message: !!message, has_callback: !!callback, callback_data: callback?.data }));
 
     // Handle /start command
@@ -3058,6 +3076,17 @@ Deno.serve(async (req) => {
 
       await answerCb(callback.id);
       await loadState(chatId);
+      const activeState = userStates[chatId];
+      if (activeState?.botUserId && activeState.botUserId !== cbUser.id) {
+        await clearPersistedState(chatId);
+        await answerCb(callback.id, "انتهت الجلسة. ابدأ من جديد عبر /menu.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+      if ((activeState?.step === "admin_send_msg" || activeState?.step === "admin_broadcast") && !await isAdmin(cbUser.id)) {
+        await clearPersistedState(chatId);
+        await answerCb(callback.id, "🚫 للإدمن فقط");
+        return new Response("OK", { headers: corsHeaders });
+      }
 
       // ── /status actions (admin) ──
       if (data === "status_refresh" || data === "status_reset_webhook") {

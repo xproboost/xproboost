@@ -1660,7 +1660,7 @@ async function runBotHealthCheck(interaction: any) {
     const hierarchyWarnings = targetRoles.filter((role: any) =>
       topRole && Number(role.position ?? 0) >= Number(topRole.position ?? 0)
     ).map((role: any) => role.name);
-    const duplicateGroups = [...new Set(channels.map((channel: any) => Number(channel.type)))]
+    const duplicateGroups = [...new Set<number>(channels.map((channel: any) => Number(channel.type)))]
       .flatMap((type) => groupLogicalDiscordResources(channels, type));
     const duplicateRoleGroups = new Map<string, any[]>();
     for (const role of roles) {

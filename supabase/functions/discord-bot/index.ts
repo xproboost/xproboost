@@ -514,29 +514,45 @@ class DiscordApiError extends Error {
 async function discordApi(path: string, method = "GET", body?: Record<string, unknown>): Promise<any> {
   const token = Deno.env.get("DISCORD_BOT_TOKEN");
   if (!token) throw new Error("Discord bot token is not configured");
-  const response = await fetch(DISCORD_API + path, {
-    method,
-    headers: { Authorization: "Bot " + token, "Content-Type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
+  const maxRateLimitRetries = 2;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(DISCORD_API + path, {
+      method,
+      headers: { Authorization: "Bot " + token, "Content-Type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (response.ok) {
+      if (response.status === 204) return null;
+      return await response.json();
+    }
+
     const raw = await response.text().catch(() => "");
+    let payload: any = null;
     let discordCode = "";
     let discordMessage = response.statusText || "Unknown Discord API error";
     let validationDetails = "";
     try {
-      const payload = JSON.parse(raw);
+      payload = JSON.parse(raw);
       if (payload && typeof payload === "object") {
         if (payload.code !== undefined) discordCode = String(payload.code).slice(0, 32);
         if (typeof payload.message === "string") discordMessage = payload.message.slice(0, 240);
         validationDetails = summarizeDiscordValidationErrors(payload.errors);
       }
     } catch { /* Keep the HTTP status text; never expose raw response bodies. */ }
+
+    // Discord explicitly rejects rate-limited requests with HTTP 429. Retry only
+    // those known rejections; never replay ambiguous network errors or 5xx writes.
+    if (response.status === 429 && attempt < maxRateLimitRetries) {
+      const retryAfter = Number(payload?.retry_after ?? response.headers.get("retry-after"));
+      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.ceil(retryAfter * 1000) : 0;
+      if (delayMs > 0 && delayMs <= 5000) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+    }
     throw new DiscordApiError(response.status, discordCode, discordMessage, method, path, validationDetails);
   }
-  if (response.status === 204) return null;
-  return await response.json();
 }
 async function ensureRole(guildId: string, roles: any[], baseName: string, color: number): Promise<{ id: string; name: string; created: boolean }> {
   const key = normalizeDiscordRoleName(baseName);

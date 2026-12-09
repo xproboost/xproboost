@@ -1445,16 +1445,13 @@ async function runBotHealthCheck(interaction: any) {
   try {
     const guildId = String(interaction.guild_id ?? "");
     if (!isSnowflake(guildId)) throw new Error("Guild context is missing");
-    const [guild, botUser, member, roles, channels] = await Promise.all([
+    const [guild, botUser, roles, channels] = await Promise.all([
       discordApi("/guilds/" + guildId),
       discordApi("/users/@me"),
-      (async () => {
-        const me = await discordApi("/users/@me");
-        return await discordApi("/guilds/" + guildId + "/members/" + String(me.id));
-      })(),
       discordApi("/guilds/" + guildId + "/roles"),
       discordApi("/guilds/" + guildId + "/channels"),
     ]);
+    const member = await discordApi("/guilds/" + guildId + "/members/" + String(botUser.id));
     const memberRoleIds = new Set((Array.isArray(member.roles) ? member.roles : []).map(String));
     const botRoles = roles.filter((role: any) => memberRoleIds.has(String(role.id)));
     const permissionBits = botRoles.reduce((value: bigint, role: any) => value | BigInt(String(role.permissions ?? "0")), 0n);
@@ -1487,6 +1484,40 @@ async function runBotHealthCheck(interaction: any) {
       duplicateRoleGroups.set(key, group);
     }
     const roleDuplicates = [...duplicateRoleGroups.values()].filter((group) => group.length > 1);
+
+    let commandStatus = "تعذر قراءة قائمة الأوامر";
+    const applicationId = Deno.env.get("DISCORD_APPLICATION_ID") ?? "";
+    const botToken = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
+    if (applicationId && botToken) {
+      const headers = { Authorization: "Bot " + botToken };
+      const [globalResponse, guildResponse] = await Promise.all([
+        fetch(DISCORD_API + "/applications/" + applicationId + "/commands", { headers }),
+        fetch(DISCORD_API + "/applications/" + applicationId + "/guilds/" + guildId + "/commands", { headers }),
+      ]);
+      if (globalResponse.ok && guildResponse.ok) {
+        const [globalCommands, guildCommands] = await Promise.all([
+          globalResponse.json() as Promise<Record<string, unknown>[]>,
+          guildResponse.json() as Promise<Record<string, unknown>[]>,
+        ]);
+        const commandNames = [...new Set([...globalCommands, ...guildCommands]
+          .filter((command) => Number(command.type ?? 1) === 1)
+          .map((command) => String(command.name ?? "").trim().toLowerCase())
+          .filter(Boolean))].sort();
+        const handled = new Set(["help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "ticket", "health"]);
+        const unhandled = commandNames.filter((name) => !handled.has(name));
+        const expected = ["help", "catalog", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "health"];
+        const absent = expected.filter((name) => !commandNames.includes(name));
+        commandStatus = [
+          "مسجلة: " + commandNames.length,
+          unhandled.length ? "بلا handler: " + unhandled.map((name) => "/" + name).join(", ") : "كل الأوامر المسجلة لها مسار معروف",
+          absent.length ? "ناقصة: " + absent.map((name) => "/" + name).join(", ") : "الأوامر الأساسية موجودة",
+        ].join("\n");
+      } else {
+        commandStatus = "تعذر قراءة الأوامر من Discord (HTTP " + globalResponse.status + "/" + guildResponse.status + ")";
+      }
+    } else {
+      commandStatus = "يلزم ضبط Application ID وBot Token لمراجعة التسجيل";
+    }
     const fields = [
       { name: "🤖 Bot", value: cleanText(botUser.username ?? botUser.global_name ?? botUser.id, 80), inline: true },
       { name: "🛡️ Server", value: cleanText(guild.name, 80), inline: true },
@@ -1495,10 +1526,11 @@ async function runBotHealthCheck(interaction: any) {
       { name: "⚠️ Missing permissions", value: missing.length ? missing.join(", ") : "None", inline: false },
       { name: "↕️ Role hierarchy", value: hierarchyWarnings.length ? "Move bot role above: " + hierarchyWarnings.join(", ") : "No hierarchy conflict detected.", inline: false },
       { name: "♻️ Duplicate candidates", value: duplicateGroups.length + " channel groups • " + roleDuplicates.length + " role groups", inline: false },
+      { name: "⌨️ Slash commands", value: commandStatus.slice(0, 1000), inline: false },
       { name: "🔐 Configuration", value: [
-        "Application ID: " + (Boolean(Deno.env.get("DISCORD_APPLICATION_ID")) ? "set" : "missing"),
+        "Application ID: " + (Boolean(applicationId) ? "set" : "missing"),
         "Public Key: " + (Boolean(Deno.env.get("DISCORD_PUBLIC_KEY")) ? "set" : "missing"),
-        "Bot Token: " + (Boolean(Deno.env.get("DISCORD_BOT_TOKEN")) ? "set" : "missing"),
+        "Bot Token: " + (Boolean(botToken) ? "set" : "missing"),
       ].join(" • "), inline: false },
     ];
     await editOriginalInteraction(interaction, {

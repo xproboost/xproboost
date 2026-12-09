@@ -1,21 +1,98 @@
-# Discord interactions setup
+# Xpro BOOST Discord Bot — Production
 
-This Edge Function handles Discord slash-command interactions. It verifies every request with Discord's Ed25519 signature before parsing or processing it.
+This Supabase Edge Function handles Discord interactions for the Xpro BOOST Discord application. It validates each request with Discord Ed25519 signatures and a five-minute timestamp window before processing commands or components.
 
 ## Supabase secrets
 
-Set `DISCORD_PUBLIC_KEY` to the **Public Key** shown in Discord Developer Portal → Application → General Information. Supabase Edge Functions provide `SUPABASE_URL` and `SUPABASE_ANON_KEY` automatically.
+Set these under Supabase Dashboard → Edge Functions → Secrets. Never commit or paste secret values into chat:
 
-Do not commit bot tokens or secrets to this repository.
+- `DISCORD_PUBLIC_KEY`: Application Public Key from Discord Developer Portal → General Information.
+- `DISCORD_APPLICATION_ID`: Discord Application ID.
+- `DISCORD_BOT_TOKEN`: Bot token used to register application commands and perform explicitly requested server REST actions.
 
-## Deploy and configure
+Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The Discord function uses the public key and existing RLS policies to read active games and services. It does not use `SUPABASE_SERVICE_ROLE_KEY`.
 
-1. Deploy this function as `discord-bot` with JWT verification disabled. Discord signs requests with Ed25519; it does not send Supabase JWTs.
-2. Set the Discord application's Interactions Endpoint URL to:
+## Discord application configuration
+
+1. Set the Interactions Endpoint URL to:
    `https://<project-ref>.supabase.co/functions/v1/discord-bot`
-3. Create two global application commands in Discord Developer Portal:
-   - `help` — no options
-   - `catalog` — no options
-4. Use Discord's interaction endpoint validation to confirm the PING/PONG handshake succeeds.
+2. Keep Supabase Edge Function JWT verification disabled. Discord does not send Supabase JWTs; this handler verifies Discord's Ed25519 signature itself.
+3. Invite the application with `bot` and `applications.commands` scopes.
+4. Grant the bot only the permissions needed for the enabled controls:
+   - View Channels
+   - Send Messages
+   - Manage Channels
+   - Manage Roles
+   - Moderate Members
+   - Kick Members
+   - Ban Members
+5. Place the bot's role high enough to manage the roles and members it is authorized to manage. Do not grant Administrator as a shortcut.
 
-The `catalog` command reads only active games and services through the public Supabase key and existing public-read RLS policies. It does not expose private user, order, wallet, or payment data.
+## Button-first member experience
+
+The slash commands are fallback entry points:
+
+- `/menu`: open the interactive menu.
+- `/help`: open the help center.
+- `/catalog`: open the game/service catalog.
+- `/setup`: open the safe server setup preview.
+- `/publish`: publish the reusable public panel in the current channel.
+
+After an administrator publishes the public panel, members can use buttons and select menus without typing commands. Their selections open private responses so they do not overwrite the shared public panel.
+
+The menu includes:
+
+- Game → service → details navigation.
+- Rich embed cards with premium/neon colors, icons, and optional HTTPS game artwork from `games.banner_url` or `games.image_url`.
+- Website links and a help center.
+- Private support-ticket creation, with one open ticket per member.
+
+## Admin control panel
+
+The admin dashboard checks permissions again on every interaction:
+
+- Server overview: approximate member count, channels, roles, and open ticket count.
+- Safe server setup preview and explicit confirmation.
+- Channel controls: create a public community channel, create a private staff room, and deny/restore the @everyone send-message permission in the current channel. Roles with explicit send-message allows may still post while @everyone is locked.
+- Role controls: create the non-administrative `Xpro Community` role and assign/remove it for a selected member while preserving the member's other roles.
+- Publish the reusable public menu panel.
+- Member moderation: select a member, then choose 10-minute timeout, kick, or ban. Every moderation action requires a separate confirmation and the matching Discord permission.
+
+## Safe server setup
+
+`/setup` or the admin dashboard creates missing resources only:
+
+- Public `Xpro BOOST` category with `announcements`, `rules`, `catalog`, `general`, and `support`.
+- Private `Staff Area` category with `staff-chat` and `staff-updates`.
+- `Xpro Staff` and `Xpro Support` roles with zero administrative permissions.
+
+New public channels receive explicit @everyone visibility permissions. Newly created `announcements` and `rules` channels are read-only for @everyone and writable by the Xpro Staff role. New staff channels deny @everyone visibility and explicitly allow Xpro Staff.
+
+Existing channels and roles are not deleted, renamed, moved, or edited. Existing staff categories/channels are reused only when their visibility overwrites are safe. Staff roles must be assigned manually; no member is automatically granted a staff role.
+
+## Support tickets
+
+Tickets are private to the requester, the bot, and the configured non-administrative support/staff role. The bot prevents a member from opening a second ticket while their existing ticket remains open. Tickets are not auto-deleted; staff should close them manually after resolving the issue.
+
+## Security boundaries
+
+- Discord requests require valid Ed25519 signatures and fresh timestamps.
+- Catalog reads use the Supabase public key and the existing RLS policies for active games/services.
+- No wallet, withdrawal, payment, order, KYC, or private account data is read or modified.
+- The Discord bot does not create orders or process payments.
+- Moderation and role changes are permission-checked; moderation requires a separate confirmation.
+- Tokens, interaction tokens, signatures, and message contents are not written to application logs.
+
+## Runtime and visual limitations
+
+This is an HTTP interactions endpoint, not a persistent Discord Gateway/WebSocket client. It handles commands, buttons, select menus, and REST operations. It does not monitor ordinary chat messages, detect member-join or voice-state events, or run continuous real-time anti-spam. Those features require a persistent Gateway runtime and a host that supports an always-on process.
+
+Discord does not support a fully custom 3D interface inside bot messages. The bot uses a 3D-inspired premium style through rich embeds, color, icons, and interactive button layouts. Actual image artwork can be added as hosted assets later.
+
+## First test
+
+1. In the server, run `/menu` once.
+2. Click **إدارة السيرفر** → **نشر لوحة البوت** to publish the reusable panel in the current channel.
+3. Open the panel and test the catalog, help, and support-ticket buttons.
+4. As a server manager, open **إدارة السيرفر** to test overview, setup preview, channel tools, role tools, and member moderation.
+5. If a server action returns a permissions error, update the bot role permissions listed above. Do not grant Administrator as a workaround.

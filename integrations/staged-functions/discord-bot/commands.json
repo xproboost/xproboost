@@ -1,0 +1,10 @@
+[
+  {
+    "name": "help",
+    "description": "عرض المساعدة وأوامر XproBOOST"
+  },
+  {
+    "name": "catalog",
+    "description": "عرض الألعاب والخدمات النشطة والأسعار"
+  }
+]

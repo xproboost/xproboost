@@ -956,10 +956,11 @@ async function showPaymentMethodSelection(chatId: number, msgId: number, gameId:
   const { data: methods } = await supabase.from("payment_methods")
     .select("id, name, name_ar, icon, type").eq("is_active", true).order("sort_order");
 
-  if (!methods?.length && walletBalance < orderPrice) {
-    // No payment methods configured and no wallet balance
-    const state = userStates[chatId];
-    return placeSmartOrder(chatId, msgId, gameId, serviceId, botUserId, null);
+  if (!methods?.length) {
+    return editMsg(chatId, msgId,
+      "⚠️ لا توجد وسيلة دفع مفعلة حاليًا. لم يتم إنشاء أي طلب. أبلغ الإدارة بإضافة وسيلة دفع من لوحة التحكم ثم أعد المحاولة.",
+      backBtn("menu_main")
+    );
   }
 
   let text = `💳 <b>اختر طريقة الدفع</b>\n\n`;
@@ -1073,15 +1074,22 @@ async function placeSmartOrder(
   let paymentText = "";
   if (paymentMethodId) {
     const { data: pm } = await supabase.from("payment_methods")
-      .select("name, account_number, account_name, instructions")
+      .select("name, name_ar, icon, details, instructions, instructions_ar")
       .eq("id", paymentMethodId)
       .eq("is_active", true)
       .maybeSingle();
     if (pm) {
-      paymentText = `\n\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name)}</b>`;
-      if (pm.account_number) paymentText += `\n🔢 رقم الحساب: <code>${escapeTelegramHtml(pm.account_number)}</code>`;
-      if (pm.account_name) paymentText += `\n👤 اسم الحساب: ${escapeTelegramHtml(pm.account_name)}`;
-      if (pm.instructions) paymentText += `\n📝 ${escapeTelegramHtml(pm.instructions)}`;
+      paymentText = `\\n\\n💳 <b>طريقة الدفع: ${escapeTelegramHtml(pm.name_ar || pm.name)}</b>`;
+      const details = pm.details && typeof pm.details === "object" && !Array.isArray(pm.details)
+        ? pm.details as Record<string, unknown>
+        : {};
+      for (const [key, value] of Object.entries(details)) {
+        if (typeof value === "string" || typeof value === "number") {
+          paymentText += `\\n📌 ${escapeTelegramHtml(key)}: <code>${escapeTelegramHtml(value)}</code>`;
+        }
+      }
+      const instructions = pm.instructions_ar || pm.instructions;
+      if (instructions) paymentText += `\\n📝 ${escapeTelegramHtml(instructions)}`;
     }
   }
 

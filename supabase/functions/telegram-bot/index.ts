@@ -601,53 +601,66 @@ async function validateCoupon(code: string, orderAmount: number): Promise<{ vali
   return { valid: true, coupon: data, discountAmount };
 }
 
-async function showOrderServices(chatId: number, msgId: number, gameId: string) {
-  console.log(`[showOrderServices] START gameId=${gameId} chatId=${chatId} msgId=${msgId}`);
+async function showOrderServices(chatId: number, msgId: number, gameId: string, requestedPage = 0) {
+  const pageSize = 5;
+  const requested = Math.max(0, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 0));
+  console.log(`[showOrderServices] START gameId=${gameId} page=${requested} chatId=${chatId} msgId=${msgId}`);
   try {
-    const { data: services, error: svcErr } = await supabase.from("services")
-      .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate")
-      .eq("game_id", gameId).eq("is_active", true).order("sort_order");
-    const { data: game, error: gameErr } = await supabase.from("games").select("name").eq("id", gameId).single();
+    const { data: game, error: gameErr } = await supabase.from("games")
+      .select("name").eq("id", gameId).eq("is_active", true).maybeSingle();
+    if (gameErr) throw gameErr;
+    if (!game) return editMsg(chatId, msgId, "❌ اللعبة غير متاحة حالياً.", backBtn("menu_new_order"));
 
-    console.log(`[showOrderServices] services=${services?.length || 0} svcErr=${JSON.stringify(svcErr)} gameErr=${JSON.stringify(gameErr)} game=${game?.name}`);
+    const loadServices = (page: number) => supabase.from("services")
+      .select("id, name, base_price, unit_label, description, service_type, difficulty_multiplier, commission_rate", { count: "exact" })
+      .eq("game_id", gameId).eq("is_active", true).order("sort_order").order("id")
+      .range(page * pageSize, (page + 1) * pageSize - 1);
+    const initial = await loadServices(requested);
+    if (initial.error) throw initial.error;
+    const total = initial.count ?? 0;
+    if (!total) return editMsg(chatId, msgId,
+      `❌ لا توجد خدمات متاحة لـ <b>${game.name || "هذه اللعبة"}</b> حالياً.`,
+      backBtn("menu_new_order"));
 
-    if (!services?.length) {
-      return editMsg(chatId, msgId,
-        `❌ لا توجد خدمات متاحة لـ <b>${game?.name || "هذه اللعبة"}</b> حالياً.`,
-        backBtn("menu_new_order"));
+    const totalPages = Math.ceil(total / pageSize);
+    const page = Math.min(requested, totalPages - 1);
+    let services = initial.data ?? [];
+    if (page !== requested) {
+      const result = await loadServices(page);
+      if (result.error) throw result.error;
+      services = result.data ?? [];
     }
 
-    // Store gameId and services map in state for later use
-    userStates[chatId] = { ...userStates[chatId], orderGameId: gameId, orderGameName: game?.name || "" };
+    userStates[chatId] = { ...userStates[chatId], orderGameId: gameId, orderGameName: game.name || "" };
     await saveState(chatId);
 
     const typeIcons: Record<string, string> = {
       rank_boost: "🏆", win_boost: "⚔️", level_boost: "📈", prestige: "👑",
       trophy_push: "🏅", coaching: "🎓", account_setup: "⚙️"
     };
-
-    let text = `🎮 <b>${game?.name} — اختر الخدمة</b>\n\n`;
+    let text = `🎮 <b>${game.name} — اختر الخدمة</b>\nالصفحة ${page + 1} من ${totalPages} • إجمالي الخدمات: ${total}\n\n`;
     text += `━━━━━━━━━━━━━━━━━━\n`;
-    services.forEach((s) => {
+    services.forEach((s, i) => {
       const icon = typeIcons[s.service_type] || "⚡";
       const qc = getQuantityConfig(s);
-      text += `${icon} <b>${s.name}</b>\n`;
-      text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"}`;
-      text += ` • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
-      if (s.description) text += `   📝 <i>${s.description}</i>\n`;
+      text += `${page * pageSize + i + 1}. ${icon} <b>${s.name}</b>\n`;
+      text += `   💲 ${fmtPrice(+s.base_price, 0)}/${s.unit_label || "وحدة"} • ${fmtNum(qc.min)}-${fmtNum(qc.max)}\n`;
+      if (s.description) text += `   📝 <i>${String(s.description).slice(0, 160)}</i>\n`;
       text += `\n`;
     });
 
-    // Use short callback: os_{serviceId} (max 3+36=39 bytes, under 64 limit)
     const btns = services.map(s => {
       const icon = typeIcons[s.service_type] || "⚡";
-      return [inlineBtn(`${icon} ${s.name} — ${fmtPrice(+s.base_price, 0)}`, `os_${s.id}`)];
+      return [inlineBtn(`${icon} ${String(s.name).slice(0, 35)} — ${fmtPrice(+s.base_price, 0)}`, `os_${s.id}`)];
     });
+    const navigation = [];
+    if (page > 0) navigation.push(inlineBtn("⬅️ السابق", `os_page_${gameId}_${page - 1}`));
+    if (page + 1 < totalPages) navigation.push(inlineBtn("التالي ➡️", `os_page_${gameId}_${page + 1}`));
+    if (navigation.length) btns.push(navigation);
     btns.push([inlineBtn("🔙 الألعاب", "menu_new_order"), inlineBtn("🏠 الرئيسية", "menu_main")]);
 
-    console.log(`[showOrderServices] text length=${text.length}, btns=${btns.length}`);
     const result = await editMsg(chatId, msgId, text, { inline_keyboard: btns });
-    console.log(`[showOrderServices] editMsg result ok=${result?.ok} desc=${result?.description}`);
+    console.log(`[showOrderServices] page=${page + 1}/${totalPages} services=${services.length} ok=${result?.ok}`);
   } catch (err) {
     console.error(`[showOrderServices] EXCEPTION:`, err);
     await send(chatId, "❌ حدث خطأ أثناء تحميل الخدمات. حاول مرة أخرى.");
@@ -3505,6 +3518,15 @@ Deno.serve(async (req) => {
       else if (data.startsWith("game_order_")) { console.log(`[CB] game_order_ detected, data=${data}`); await showOrderServices(chatId, msgId, data.replace("game_order_", "")); }
       // ── Smart order flow (short callbacks to stay under 64-byte Telegram limit) ──
       // os_{serviceId} = select service & show quantity
+      else if (data.startsWith("os_page_")) {
+        const value = data.slice("os_page_".length);
+        const separator = value.lastIndexOf("_");
+        const gameId = value.slice(0, separator);
+        const page = Number(value.slice(separator + 1));
+        if (separator > 0 && Number.isInteger(page) && page >= 0 && page <= 100) {
+          await showOrderServices(chatId, msgId, gameId, page);
+        }
+      }
       else if (data.startsWith("os_")) {
         const serviceId = data.replace("os_", "");
         const state = userStates[chatId];

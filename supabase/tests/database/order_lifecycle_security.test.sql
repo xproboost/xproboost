@@ -1,6 +1,6 @@
 -- Order lifecycle authorization and transition regression tests.
 BEGIN;
-SELECT plan(22);
+SELECT plan(24);
 
 DO $$
 BEGIN
@@ -81,22 +81,34 @@ SELECT throws_ok(
   'client cannot confirm their own payment'
 );
 SELECT throws_ok(
-  $$SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'cancel after proof')$$,
-  'P0001',
+  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'cancel after proof')$,
+  '42501',
   NULL,
-  'order with payment proof cannot be cancelled without refund workflow'
+  'client cannot cancel orders directly'
 );
-SELECT lives_ok(
-  $$SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'customer cancelled before payment')$$,
-  'client can cancel an unpaid order without payment proof'
+SELECT throws_ok(
+  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'customer cancelled before payment')$,
+  '42501',
+  NULL,
+  'client cancellation requires an admin-reviewed workflow'
 );
 RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT throws_ok(
+  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'proof already submitted')$,
+  'P0001',
+  NULL,
+  'admin cannot cancel an order after payment proof is submitted'
+);
 SELECT lives_ok(
-  $$SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000002')$$,
+  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'verified no payment was received')$,
+  'admin can cancel only an unpaid order after review'
+);
+SELECT lives_ok(
+  $SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000002')$,
   'admin can confirm payment after proof is submitted'
 );
 SELECT is(

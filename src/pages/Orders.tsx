@@ -115,15 +115,39 @@ const Orders = () => {
       return;
     }
 
-    const { data, error } = await supabase
+    const { data: candidates, error } = await supabase
       .from("bot_users")
-      .select("id, username, first_name")
+      .select("id, username, first_name, linked_auth_user_id")
       .eq("user_type", "booster")
       .eq("is_blocked", false)
       .in("id", verifiedIds)
       .order("first_name");
-    if (error) toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
-    else setBoosters(data || []);
+    if (error) {
+      toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    const authIds = (candidates || [])
+      .map((booster) => booster.linked_auth_user_id)
+      .filter((userId): userId is string => Boolean(userId));
+    if (!authIds.length) {
+      setBoosters([]);
+      return;
+    }
+
+    const { data: roleRows, error: rolesError } = await supabase
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "booster")
+      .in("user_id", authIds);
+    if (rolesError) {
+      toast({ title: "تعذر التحقق من صلاحيات المعززين", description: rolesError.message, variant: "destructive" });
+      return;
+    }
+    const eligibleAuthIds = new Set((roleRows || []).map((row) => row.user_id));
+    setBoosters((candidates || [])
+      .filter((booster) => booster.linked_auth_user_id && eligibleAuthIds.has(booster.linked_auth_user_id))
+      .map(({ id, username, first_name }) => ({ id, username, first_name })));
   }, []);
 
   const fetchRatings = useCallback(async () => {

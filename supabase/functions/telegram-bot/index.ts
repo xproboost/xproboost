@@ -1750,6 +1750,8 @@ async function placeAuctionBid(chatId: number, msgId: number, auctionId: string,
 }
 
 async function confirmAuctionBid(chatId: number, msgId: number, auctionId: string, amount: number, botUserId: string) {
+  // Bidding is paused until a single database transaction can record the bid and advance the auction atomically.
+  return editMsg(chatId, msgId, "⚠️ المزايدة متوقفة مؤقتًا لحين تفعيل المعالجة الذرية للمزايدات. لم يتم تسجيل أي مزايدة.", backBtn("menu_auctions"));
   const { error } = await supabase.from("auction_bids").insert({ auction_id: auctionId, booster_bot_user_id: botUserId, bid_amount: amount });
   if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("menu_auctions"));
 
@@ -1802,6 +1804,10 @@ async function startNewDispute(chatId: number, msgId: number, botUserId: string)
 }
 
 async function startDisputeForOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
+  const { data: ownedOrder } = await supabase.from("orders").select("id, status").eq("id", orderId).eq("bot_user_id", botUserId).maybeSingle();
+  if (!ownedOrder || !["in_progress", "delivered", "completed"].includes(ownedOrder.status)) {
+    return editMsg(chatId, msgId, "❌ لا يمكن فتح نزاع على هذا الطلب.", backBtn("menu_disputes"));
+  }
   userStates[chatId] = { step: "dispute_reason", orderId, botUserId };
   await saveState(chatId);
   await editMsg(chatId, msgId,
@@ -1814,6 +1820,11 @@ async function submitDispute(chatId: number, reason: string) {
   if (!state || state.step !== "dispute_reason") return;
 
   const { orderId, botUserId } = state;
+  const { data: ownedOrder } = await supabase.from("orders").select("id, status").eq("id", orderId).eq("bot_user_id", botUserId).maybeSingle();
+  if (!ownedOrder || !["in_progress", "delivered", "completed"].includes(ownedOrder.status)) {
+    await clearPersistedState(chatId);
+    return send(chatId, "❌ لا يمكن فتح نزاع على هذا الطلب؛ تحقق من ملكيته وحالته.");
+  }
 
   const { error } = await supabase.from("disputes").insert({
     order_id: orderId,
@@ -2340,10 +2351,13 @@ function showHelp(chatId: number, msgId: number) {
 
 // ─── Submit Rating ─────────────────────────────────────
 async function submitRating(chatId: number, msgId: number | null, orderId: string, ratingValue: number, clientBotUserId: string, comment: string | null) {
+  if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+    return send(chatId, "❌ التقييم يجب أن يكون من 1 إلى 5.");
+  }
   const { data: order } = await supabase.from("orders")
-    .select("assigned_booster_id, bot_user_id").eq("id", orderId).single();
+    .select("assigned_booster_id, bot_user_id, status").eq("id", orderId).eq("bot_user_id", clientBotUserId).maybeSingle();
 
-  if (order && order.assigned_booster_id) {
+  if (order && order.status === "completed" && order.assigned_booster_id) {
     const insertData: any = {
       order_id: orderId,
       booster_bot_user_id: order.assigned_booster_id,
@@ -2458,6 +2472,8 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
   // Custom auction bid
   if (state.step === "auc_custom_amount") {
+    await clearPersistedState(chatId);
+    return send(chatId, "⚠️ المزايدة متوقفة مؤقتًا لحين تفعيل المعالجة الذرية. لم يتم تسجيل أي مزايدة.", backBtn("menu_auctions"));
     const amount = parseFloat(text.trim());
     if (isNaN(amount) || amount <= 0) {
       await send(chatId, "❌ يرجى إرسال رقم صحيح:");
@@ -3627,9 +3643,7 @@ Deno.serve(async (req) => {
         await placeAuctionBid(chatId, msgId, parts[0], parseInt(parts[1]), cbUser.id);
       }
       else if (data.startsWith("auc_custom_")) {
-        userStates[chatId] = { step: "auc_custom_amount", auctionId: data.replace("auc_custom_", ""), botUserId: cbUser.id };
-        await saveState(chatId);
-        await editMsg(chatId, msgId, `✏️ أرسل مبلغ المزايدة:`);
+        await editMsg(chatId, msgId, "⚠️ المزايدة متوقفة مؤقتًا لحين تفعيل المعالجة الذرية.", backBtn("menu_auctions"));
       }
 
       // ── Achievements ──

@@ -871,8 +871,6 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
       const commRate = +service.commission_rate / 100;
       const commission = afterCoupon * commRate;
       price = { ...price, final: afterCoupon, commission, boosterProfit: afterCoupon - commission };
-      // Increment used_count
-      await supabase.from("discount_coupons").update({ used_count: cv.coupon.used_count + 1 }).eq("id", cv.coupon.id);
     }
   }
 
@@ -886,10 +884,8 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
         backBtn(`oc_${serviceId}`)
       );
     }
-    // Deduct from wallet
-    await supabase.from("wallets").update({
-      balance: wallet.balance - price.final
-    }).eq("id", wallet.id);
+    // The balance check here is only a user-friendly pre-check. The RPC locks
+    // the wallet row and performs the authoritative debit with order creation.
     paidFromWallet = true;
   }
 
@@ -916,6 +912,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
 
   const orderData: any = {
     bot_user_id: botUserId,
+    paid_from_wallet: paidFromWallet,
     package_id: pkgId,
     service_id: serviceId,
     status: paidFromWallet ? "new" : "pending_payment", // Auto-approve wallet payments
@@ -928,28 +925,55 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     booster_profit: price.boosterProfit,
     estimated_hours: price.estHours,
     notes: state?.notes || null,
-    coupon_code: couponCode,
+    coupon_code: couponDiscount > 0 ? couponCode : null,
     coupon_discount: couponDiscount,
     payment_method_id: paidFromWallet ? null : (paymentMethodId || null),
   };
   if (referral) orderData.referred_by_bot_user_id = referral.referrer_bot_user_id;
 
-  const { data: order, error } = await supabase.from("orders").insert(orderData).select("id").single();
-  if (error) return editMsg(chatId, msgId, `❌ حدث خطأ: ${error.message}`, backBtn("menu_main"));
-
-  // Track referral earnings
-  if (referral) {
-    const { data: refCode } = await supabase.from("referral_codes")
-      .select("commission_rate").eq("bot_user_id", referral.referrer_bot_user_id).single();
-    const rate = refCode?.commission_rate || 5;
-    const refEarning = price.final * (rate / 100);
-    await supabase.from("referral_earnings").insert({
-      referrer_bot_user_id: referral.referrer_bot_user_id,
-      order_id: order!.id,
-      amount: refEarning,
-      commission_rate: rate,
-      source_type: "order",
+  let order: { id: string } | null = null;
+  if (paidFromWallet) {
+    const requestId = state?.orderRequestId || crypto.randomUUID();
+    userStates[chatId] = { ...state, orderRequestId: requestId };
+    await saveState(chatId);
+    const { data: atomicResult, error: atomicError } = await supabase.rpc("telegram_create_wallet_order", {
+      p_bot_user_id: botUserId,
+      p_idempotency_key: requestId,
+      p_order_data: orderData,
     });
+    if (atomicError || !atomicResult?.order_id) {
+      const message = atomicError?.message || "تعذر تأكيد عملية الدفع";
+      return editMsg(chatId, msgId, `❌ ${message}. لم يتم تأكيد خصم الرصيد.`, backBtn("menu_main"));
+    }
+    order = { id: atomicResult.order_id };
+  } else {
+    const { data: insertedOrder, error } = await supabase.from("orders").insert(orderData).select("id").single();
+    if (error || !insertedOrder) return editMsg(chatId, msgId, `❌ حدث خطأ: ${error?.message || "تعذر إنشاء الطلب"}`, backBtn("menu_main"));
+    order = insertedOrder;
+
+    // Coupon consumption follows successful manual-payment order creation.
+    if (couponDiscount > 0 && couponCode) {
+      const { error: couponUseError } = await supabase.from("discount_coupons")
+        .update({ used_count: (await supabase.from("discount_coupons").select("used_count").eq("code", couponCode).maybeSingle()).data?.used_count + 1 })
+        .eq("code", couponCode);
+      if (couponUseError) console.error("Coupon usage count update failed", couponUseError);
+    }
+
+    // Referral reward for manual-payment orders. Wallet orders create this inside the RPC.
+    if (referral) {
+      const { data: refCode } = await supabase.from("referral_codes")
+        .select("commission_rate").eq("bot_user_id", referral.referrer_bot_user_id).single();
+      const rate = refCode?.commission_rate || 5;
+      const refEarning = price.final * (rate / 100);
+      const { error: referralError } = await supabase.from("referral_earnings").insert({
+        referrer_bot_user_id: referral.referrer_bot_user_id,
+        order_id: order.id,
+        amount: refEarning,
+        commission_rate: rate,
+        source_type: "order",
+      });
+      if (referralError) console.error("Referral earning insert failed", referralError);
+    }
   }
 
   await clearPersistedState(chatId);
@@ -1412,77 +1436,27 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
 }
 
 async function completeOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("status, bot_user_id, assigned_booster_id, booster_profit")
-    .eq("id", orderId)
-    .eq("bot_user_id", botUserId)
-    .single();
-  if (!order || order.status !== "delivered") {
-    return editMsg(chatId, msgId, "❌ هذا الطلب غير متاح لحسابك أو لا يمكن تأكيده الآن.", backBtn("menu_my_orders"));
+  const { data: result, error } = await supabase.rpc("telegram_complete_order", {
+    p_order_id: orderId,
+    p_bot_user_id: botUserId,
+  });
+
+  if (error || !result?.completed) {
+    return editMsg(chatId, msgId, "⚠️ الطلب غير متاح للتأكيد أو تم تأكيده بالفعل. حدّث قائمة طلباتك.", backBtn("menu_my_orders"));
   }
 
-  // Atomically claim delivery confirmation. Only the customer who owns the order
-  // may confirm it, and concurrent/replayed callbacks cannot credit earnings twice.
-  const { data: completedOrder, error: completionError } = await supabase.from("orders")
-    .update({ status: "completed" })
-    .eq("id", orderId)
-    .eq("bot_user_id", botUserId)
-    .eq("status", "delivered")
-    .select("id")
-    .maybeSingle();
-
-  if (completionError || !completedOrder) {
-    return editMsg(chatId, msgId, "⚠️ تم تأكيد الطلب بالفعل أو تعذر تحديثه. حدّث قائمة طلباتك.", backBtn("menu_my_orders"));
-  }
-
-  // Add earnings to booster wallet
-  if (order.assigned_booster_id && order.booster_profit > 0) {
-    const { data: wallet } = await supabase.from("wallets")
-      .select("id, balance, total_earned").eq("bot_user_id", order.assigned_booster_id).single();
-
-    if (wallet) {
-      await supabase.from("wallets").update({
-        balance: wallet.balance + order.booster_profit,
-        total_earned: wallet.total_earned + order.booster_profit,
-      }).eq("id", wallet.id);
-    } else {
-      await supabase.from("wallets").insert({
-        bot_user_id: order.assigned_booster_id,
-        balance: order.booster_profit,
-        total_earned: order.booster_profit,
-      });
-    }
-
-    // Update gamification
-    const { data: gam } = await supabase.from("booster_gamification")
-      .select("*").eq("bot_user_id", order.assigned_booster_id).single();
-    if (gam) {
-      const newXp = gam.xp + 100;
-      const newLevel = Math.floor(newXp / 500) + 1;
-      const badges = ["bronze", "silver", "gold", "diamond"];
-      const badgeIdx = Math.min(Math.floor(newLevel / 5), badges.length - 1);
-      await supabase.from("booster_gamification").update({
-        xp: newXp,
-        monthly_xp: gam.monthly_xp + 100,
-        level: newLevel,
-        badge: badges[badgeIdx],
-        total_orders_completed: gam.total_orders_completed + 1,
-        total_earnings: gam.total_earnings + order.booster_profit,
-        streak_days: gam.streak_days + 1,
-      }).eq("id", gam.id);
-    }
-
-    // Notify booster
-    const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", order.assigned_booster_id).single();
+  // The RPC commits order completion, booster credit, ledger entry, and XP together.
+  if (result.booster_user_id && Number(result.booster_profit) > 0) {
+    const { data: booster } = await supabase.from("bot_users")
+      .select("telegram_id").eq("id", result.booster_user_id).maybeSingle();
     if (booster?.telegram_id) {
       await send(booster.telegram_id,
-        `💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>$${order.booster_profit}</b> لمحفظتك.\n⭐ +100 XP`,
+        `💰 <b>تم تأكيد استلام الطلب!</b>\n\n✅ تمت إضافة <b>${result.booster_profit}</b> لمحفظتك.\n⭐ +100 XP`,
         { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
       );
     }
   }
 
-  // Prompt client to rate
   await editMsg(chatId, msgId,
     `✅ <b>تم تأكيد الاستلام!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
     { inline_keyboard: [
@@ -1508,17 +1482,20 @@ async function cancelOrder(chatId: number, msgId: number, orderId: string) {
 }
 
 async function confirmCancelOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: cancelledOrder, error } = await supabase.from("orders").update({ status: "cancelled" })
-    .eq("id", orderId).eq("bot_user_id", botUserId)
-    .in("status", ["new", "pending_payment"])
-    .select("id").maybeSingle();
+  const { data: result, error } = await supabase.rpc("telegram_cancel_order", {
+    p_order_id: orderId,
+    p_bot_user_id: botUserId,
+  });
 
-  if (error || !cancelledOrder) {
+  if (error || !result?.cancelled) {
     return editMsg(chatId, msgId, "⚠️ لا يمكن إلغاء هذا الطلب؛ تأكد أنه تابع لحسابك وما زال قابلًا للإلغاء.", backBtn("menu_my_orders"));
   }
 
+  const refundMessage = result.refunded
+    ? `\n\n💰 تمت إعادة مبلغ ${result.refund_amount} إلى محفظتك.`
+    : "";
   await editMsg(chatId, msgId,
-    `✅ <b>تم إلغاء الطلب.</b>`,
+    `✅ <b>تم إلغاء الطلب.</b>${refundMessage}`,
     { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
   );
 }
@@ -1623,7 +1600,7 @@ async function selectWithdrawAmount(chatId: number, msgId: number, walletId: str
 async function selectWithdrawMethod(chatId: number, msgId: number, walletId: string, amount: number, method: string, botUserId: string) {
   const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT (TRC20)" };
 
-  userStates[chatId] = { step: "withdraw_details", walletId, amount, method, botUserId };
+  userStates[chatId] = { step: "withdraw_details", walletId, amount, method, botUserId, withdrawRequestId: crypto.randomUUID() };
   await saveState(chatId);
 
   let detailPrompt = "";
@@ -1644,35 +1621,28 @@ async function submitWithdrawRequest(chatId: number, details: string) {
   const state = userStates[chatId];
   if (!state || state.step !== "withdraw_details") return;
 
-  const { walletId, amount, method, botUserId } = state;
-
-  const { data: wallet } = await supabase.from("wallets").select("*")
-    .eq("id", walletId).eq("bot_user_id", botUserId).maybeSingle();
-  if (!wallet || !Number.isFinite(amount) || amount <= 0 || wallet.balance < amount) {
+  const { walletId, amount, method, botUserId, withdrawRequestId } = state;
+  if (!withdrawRequestId || !Number.isFinite(amount) || amount <= 0) {
     delete userStates[chatId];
-    return send(chatId, "❌ رصيد غير كافٍ أو حدث خطأ.", backBtn("menu_wallet"));
+    await clearPersistedState(chatId);
+    return send(chatId, "❌ انتهت صلاحية طلب السحب. ابدأ طلبًا جديدًا من المحفظة.", backBtn("menu_wallet"));
   }
 
-  const { error } = await supabase.from("withdraw_requests").insert({
-    bot_user_id: botUserId,
-    wallet_id: walletId,
-    amount,
-    payment_method: method,
-    payment_details: details.trim(),
-    status: "pending",
+  const { data: result, error } = await supabase.rpc("telegram_create_withdrawal", {
+    p_bot_user_id: botUserId,
+    p_wallet_id: walletId,
+    p_amount: amount,
+    p_method: method,
+    p_details: details.trim(),
+    p_idempotency_key: withdrawRequestId,
   });
 
-  if (error) {
-    delete userStates[chatId];
-    return send(chatId, `❌ خطأ: ${error.message}`, backBtn("menu_wallet"));
+  if (error || !result?.withdraw_request_id) {
+    return send(chatId, `❌ تعذر إنشاء طلب السحب: ${error?.message || "خطأ غير معروف"}`, backBtn("menu_wallet"));
   }
 
-  await supabase.from("wallets").update({
-    balance: wallet.balance - amount,
-    pending_withdrawal: wallet.pending_withdrawal + amount,
-  }).eq("id", walletId);
-
   delete userStates[chatId];
+  await clearPersistedState(chatId);
 
   const methodLabels: Record<string, string> = { vodafone: "فودافون كاش", instapay: "انستاباي", bank: "تحويل بنكي", usdt: "USDT (TRC20)" };
   await send(chatId,

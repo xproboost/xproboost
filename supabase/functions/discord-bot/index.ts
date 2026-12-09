@@ -368,6 +368,7 @@ async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) 
   if (error) throw error;
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
   const page = Math.max(0, Math.min(Number.isInteger(requestedPage) ? requestedPage : 0, totalPages - 1));
+  if (page !== requestedPage) return getCatalogMessage(locale, page);
   const options = (games ?? []).map((game: any) => ({
     label: cleanText(game.name, 100),
     value: String(game.id),
@@ -407,6 +408,7 @@ async function getGameMessage(gameId: string, locale: "ar" | "en" = "ar", reques
   };
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
   const page = Math.max(0, Math.min(Number.isInteger(requestedPage) ? requestedPage : 0, totalPages - 1));
+  if (page !== requestedPage) return getGameMessage(gameId, locale, page);
   const options = (services ?? []).map((service: any) => ({
     label: cleanText(service.name, 100),
     value: String(service.id),

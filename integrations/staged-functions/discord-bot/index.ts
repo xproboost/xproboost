@@ -1401,12 +1401,14 @@ async function runAdminOverview(interaction: any) {
     ]);
     const openTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
     const closedTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket-closed:")).length;
+    const priorityTickets = channels.filter((channel: any) => /^xproboost-ticket:[0-9]{17,20}(?::[0-9]+)?:priority$/.test(String(channel.topic ?? ""))).length;
     await editOriginalInteraction(interaction, {
       embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API.", 0x2980b9, [
         { name: "👥 الأعضاء التقريبي", value: String(guild.approximate_member_count ?? "غير متاح"), inline: true },
         { name: "💬 القنوات", value: String(channels.length), inline: true },
         { name: "🎭 الرتب", value: String(Math.max(0, roles.length - 1)), inline: true },
         { name: "🎫 التذاكر المفتوحة", value: String(openTickets), inline: true },
+        { name: "⭐ تذاكر الأولوية", value: String(priorityTickets), inline: true },
         { name: "🔒 التذاكر المغلقة", value: String(closedTickets), inline: true },
         { name: "🛡️ السيرفر", value: cleanText(guild.name, 100), inline: true },
       ])],

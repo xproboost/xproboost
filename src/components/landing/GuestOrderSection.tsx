@@ -314,6 +314,11 @@ const GuestOrderSection = () => {
     </div>
   );
 
+  const completedPaymentMethod = paymentMethods.find((method) => method.id === selectedPaymentMethod);
+  const paymentDetails = completedPaymentMethod?.details && typeof completedPaymentMethod.details === "object"
+    ? Object.entries(completedPaymentMethod.details as Record<string, unknown>).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== "")
+    : [];
+
   if (orderComplete) {
     return (
       <section id="order" className="relative z-10 max-w-4xl mx-auto px-6 py-20">
@@ -321,7 +326,7 @@ const GuestOrderSection = () => {
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-500/10 border-2 border-green-500/30">
             <CheckCircle className="h-10 w-10 text-green-500" />
           </div>
-          <h3 className="font-display text-3xl font-bold mb-3">تم إنشاء طلبك بنجاح! 🎉</h3>
+          <h3 className="font-display text-3xl font-bold mb-3">تم تسجيل طلبك بنجاح! 🎉</h3>
           {completedOrderId && (
             <div className="mx-auto mb-4 max-w-md">
               <div className="flex items-center justify-between gap-2 rounded-lg bg-secondary/40 border border-primary/20 p-3">
@@ -345,8 +350,34 @@ const GuestOrderSection = () => {
               </div>
             </div>
           )}
+          <div className="mx-auto mb-6 max-w-xl space-y-4 text-right">
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+              <p className="font-semibold text-amber-600">حالة الدفع: بانتظار المراجعة</p>
+              <p className="mt-1 text-sm text-muted-foreground">تم تسجيل الطلب فقط. لا تبدأ عملية التنفيذ إلا بعد مراجعة التحويل وتأكيده من الإدارة.</p>
+            </div>
+            {completedPaymentMethod && (
+              <div className="rounded-xl border border-primary/20 bg-secondary/30 p-4 space-y-3">
+                <div>
+                  <h4 className="font-bold">تعليمات الدفع — {completedPaymentMethod.name_ar || completedPaymentMethod.name}</h4>
+                  {completedPaymentMethod.instructions_ar && (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{completedPaymentMethod.instructions_ar}</p>
+                  )}
+                </div>
+                {paymentDetails.length > 0 && (
+                  <dl className="space-y-2 text-sm">
+                    {paymentDetails.map(([key, value]) => (
+                      <div key={key} className="flex flex-wrap justify-between gap-2 border-t border-border/40 pt-2">
+                        <dt className="text-muted-foreground">{key}</dt>
+                        <dd className="font-medium break-all" dir="auto">{String(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+            )}
+          </div>
           <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-            سيتم التواصل معك قريباً لتأكيد الدفع وبدء التنفيذ.
+            احتفظ برقم الطلب. سيتم التواصل معك لتأكيد الدفع وبدء التنفيذ بعد المراجعة.
             {!user && " سجّل دخولك لتتابع طلبك مباشرة من لوحة التحكم."}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">

@@ -13,3 +13,6 @@ verify_jwt = false
 
 [functions.ai-engine]
 verify_jwt = false
+
+[functions.discord-bot]
+verify_jwt = false

@@ -46,9 +46,7 @@ export const primaryNav: Record<RoleKey, NavItem[]> = {
 
 /** All other items — surfaced through the "More" drawer */
 export const secondaryNav: Record<RoleKey, NavItem[]> = {
-  client: [
-    { label: "المحفظة", icon: Wallet, path: "/client" },
-  ],
+  client: [],
   booster: [
     { label: "المحفظة", icon: Wallet, path: "/booster/wallet" },
     { label: "ألعابي", icon: Gamepad2, path: "/booster/games" },

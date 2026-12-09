@@ -1,5 +1,20 @@
 const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
 
+Deno.test("Telegram game and service lists use bounded database pagination", () => {
+  for (const marker of [
+    'select("id, name", { count: "exact" })',
+    '.range(requested * pageSize, (requested + 1) * pageSize - 1)',
+    'const totalPages = Math.ceil(total / pageSize)',
+    'svc_games_page_${action}_${page - 1}',
+    'svc_page_${gameId}_${page - 1}',
+    '.order("sort_order").order("id")',
+    'إجمالي الألعاب:',
+    'إجمالي الخدمات:',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing Telegram database pagination contract: " + marker);
+  }
+});
+
 Deno.test("Telegram game catalog pagination buttons have matching callback routes", () => {
   const checks = [
     ["game page callback prefix", /svc_games_page_\$\{action\}_/],

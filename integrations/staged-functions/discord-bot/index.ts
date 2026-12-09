@@ -641,6 +641,34 @@ Deno.serve(async (request: Request) => {
       if (customId === "xpb_catalog") return componentResponse(interaction, await getCatalogMessage());
       if (customId === "xpb_game_select" && selectedValue) return componentResponse(interaction, await getGameMessage(selectedValue));
       if (customId === "xpb_service_select" && selectedValue) return componentResponse(interaction, await getServiceMessage(selectedValue));
+      if (customId === "xpb_ticket") {
+        if (!interaction.guild_id) return interactionMessage({ content: "افتح تذكرة الدعم من داخل سيرفر Xpro BOOST." });
+        EdgeRuntime.waitUntil(runCreateSupportTicket(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "لوحة الإدارة متاحة للمشرفين فقط." });
+        return componentResponse(interaction, adminMenu());
+      }
+      if (customId === "xpb_admin_overview") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بعرض لوحة الإدارة." });
+        EdgeRuntime.waitUntil(runAdminOverview(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_setup") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بإعداد السيرفر." });
+        return componentResponse(interaction, setupPreview());
+      }
+      if (customId === "xpb_admin_publish") {
+        if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "غير مصرح لك بنشر لوحة البوت." });
+        EdgeRuntime.waitUntil(runPublishMenu(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      if (customId === "xpb_admin_lock" || customId === "xpb_admin_unlock") {
+        if (!hasPermission(interaction, 16n)) return interactionMessage({ content: "يلزم امتلاك صلاحية Manage Channels لقفل القناة أو فتحها." });
+        EdgeRuntime.waitUntil(runChannelPermissionAction(interaction, customId === "xpb_admin_lock"));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
       if (customId === "xpb_setup_cancel") return updateMessage({ content: "تم إلغاء إعداد السيرفر. لم يتم إجراء أي تغييرات.", components: [], allowed_mentions: { parse: [] } });
       if (customId === "xpb_setup_confirm") {
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) {

@@ -402,3 +402,31 @@ Deno.test("Discord ticket ownership parser distinguishes open, priority, and clo
   const otherOwnerTopic = "xproboost-ticket:123456789012345678";
   if (isOwnedOpenTicket(otherOwnerTopic)) throw new Error("A different member's ticket must not match this owner");
 });
+
+Deno.test("Discord generated moderation and role component IDs fit the 100-character limit", () => {
+  const snowflake = "18446744073709551615";
+  const ids = [
+    "xpb_mod_timeout10:" + snowflake,
+    "xpb_mod_kick:" + snowflake,
+    "xpb_mod_ban:" + snowflake,
+    "xpb_mod_execute:timeout10:" + snowflake,
+    "xpb_mod_execute:kick:" + snowflake,
+    "xpb_mod_execute:ban:" + snowflake,
+    "xpb_role_assign_user:" + snowflake,
+    "xpb_role_action:assign:" + snowflake + ":" + snowflake,
+    "xpb_role_action:remove:" + snowflake + ":" + snowflake,
+  ];
+  const tooLong = ids.filter((id) => id.length > 100);
+  if (tooLong.length) throw new Error("Generated Discord custom_id exceeds 100 characters: " + tooLong.join(", "));
+  for (const marker of [
+    '"xpb_mod_timeout10:" + userId',
+    '"xpb_mod_kick:" + userId',
+    '"xpb_mod_ban:" + userId',
+    '"xpb_mod_execute:" + action + ":" + userId',
+    '"xpb_role_assign_user:" + String(communityRole.id)',
+    '"xpb_role_action:assign:" + roleId + ":" + selectedValue',
+    '"xpb_role_action:remove:" + roleId + ":" + selectedValue',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing generated component ID path: " + marker);
+  }
+});

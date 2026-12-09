@@ -1,6 +1,6 @@
 -- Order lifecycle authorization and transition regression tests.
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 DO $$
 BEGIN
@@ -17,7 +17,8 @@ BEGIN
     ('42000000-0000-4000-8000-000000000001', 'admin'::public.app_role),
     ('42000000-0000-4000-8000-000000000002', 'client'::public.app_role),
     ('42000000-0000-4000-8000-000000000003', 'booster'::public.app_role),
-    ('42000000-0000-4000-8000-000000000004', 'booster'::public.app_role);
+    ('42000000-0000-4000-8000-000000000004', 'booster'::public.app_role)
+  ON CONFLICT (user_id, role) DO NOTHING;
 
   INSERT INTO public.bot_users (id, telegram_id, first_name, user_type, linked_auth_user_id) VALUES
     ('42100000-0000-4000-8000-000000000001', 920000001, 'Order Admin', 'client', '42000000-0000-4000-8000-000000000001'),

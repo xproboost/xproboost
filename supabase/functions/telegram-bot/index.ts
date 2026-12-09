@@ -1723,7 +1723,7 @@ async function showAuctionBid(chatId: number, msgId: number, auctionId: string) 
 
   const minNext = (auction.current_bid || auction.min_bid) + 1;
   await editMsg(chatId, msgId,
-    `🏆 <b>مزايدة</b>\n\n📦 ${auction.orders?.packages?.name || "طلب"}\n🎮 ${auction.orders?.packages?.games?.name || ""}\n💰 الحالية: $${auction.current_bid || 0}\n📌 الحد الأدنى: $${minNext}`,
+    `🏆 <b>مزايدة</b>\n\n📦 ${relationOne(relationOne(auction.orders)?.packages)?.name || "طلب"}\n🎮 ${relationOne(relationOne(relationOne(auction.orders)?.packages)?.games)?.name || ""}\n💰 الحالية: $${auction.current_bid || 0}\n📌 الحد الأدنى: $${minNext}`,
     { inline_keyboard: [
       [inlineBtn(`💰 $${minNext}`, `auc_place_${auctionId}_${minNext}`)],
       [inlineBtn(`💰 $${minNext + 5}`, `auc_place_${auctionId}_${minNext + 5}`)],
@@ -2009,8 +2009,15 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
 }
 
 async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: string, newStatus: string) {
-  const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
-  if (error) return editMsg(chatId, msgId, `❌ خطأ: ${error.message}`, backBtn("adm_orders"));
+  const allowedStatuses = ["new", "in_progress", "delivered", "completed", "cancelled"];
+  if (!allowedStatuses.includes(newStatus)) return editMsg(chatId, msgId, "❌ حالة الطلب غير مسموح بها.", backBtn("adm_orders"));
+  const { data: currentOrder } = await supabase.from("orders").select("status, booster_profit, assigned_booster_id").eq("id", orderId).maybeSingle();
+  if (!currentOrder) return editMsg(chatId, msgId, "❌ الطلب غير موجود.", backBtn("adm_orders"));
+  if (newStatus === "completed" && currentOrder.assigned_booster_id && Number(currentOrder.booster_profit || 0) > 0) {
+    return editMsg(chatId, msgId, "⚠️ إكمال الطلب من لوحة الإدارة متوقف حتى تفعيل تسجيل أرباح المعزز بشكل ذري.", backBtn(`adm_order_${orderId}`));
+  }
+  const { data: changedOrder, error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId).eq("status", currentOrder.status).select("id").maybeSingle();
+  if (error || !changedOrder) return editMsg(chatId, msgId, "⚠️ لم تتغير حالة الطلب؛ ربما تم تحديثه من جهة أخرى.", backBtn("adm_orders"));
 
   // Notify client
   const { data: order } = await supabase.from("orders")
@@ -2076,9 +2083,14 @@ async function adminAssignBooster(chatId: number, msgId: number, orderId: string
 }
 
 async function adminConfirmAssign(chatId: number, msgId: number, orderId: string, boosterId: string) {
-  await supabase.from("orders").update({ assigned_booster_id: boosterId, status: "in_progress" }).eq("id", orderId);
-
-  const { data: booster } = await supabase.from("bot_users").select("telegram_id").eq("id", boosterId).single();
+  const { data: booster } = await supabase.from("bot_users").select("id, telegram_id, is_blocked, user_type").eq("id", boosterId).maybeSingle();
+  const { data: kyc } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", boosterId).maybeSingle();
+  if (!booster || booster.is_blocked || booster.user_type !== "booster" || kyc?.status !== "approved") {
+    return editMsg(chatId, msgId, "❌ لا يمكن تعيين هذا الحساب؛ يجب أن يكون معززًا نشطًا وموثقًا.", backBtn(`adm_order_${orderId}`));
+  }
+  const { data: assigned, error: assignError } = await supabase.from("orders").update({ assigned_booster_id: boosterId, status: "in_progress" })
+    .eq("id", orderId).eq("status", "new").is("assigned_booster_id", null).select("id").maybeSingle();
+  if (assignError || !assigned) return editMsg(chatId, msgId, "⚠️ لم يعد الطلب متاحًا للتعيين.", backBtn(`adm_order_${orderId}`));
   const { data: order } = await supabase.from("orders").select("booster_profit, bot_user_id, packages(name, games:game_id(name))").eq("id", orderId).single();
   if (booster?.telegram_id && order) {
     await send(booster.telegram_id,
@@ -2476,8 +2488,10 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
   // Order note flow (existing order)
   if (state.step === "order_note") {
-    await supabase.from("orders").update({ notes: text.trim() }).eq("id", state.orderId);
+    const { data: noteUpdated } = await supabase.from("orders").update({ notes: text.trim().slice(0, 500) })
+      .eq("id", state.orderId).eq("bot_user_id", botUser.id).select("id").maybeSingle();
     await clearPersistedState(chatId);
+    if (!noteUpdated) return send(chatId, "❌ لم يتم تحديث الملاحظة؛ الطلب غير تابع لحسابك أو لم يعد متاحًا.");
     await send(chatId, `✅ تم إضافة الملاحظة.`, { inline_keyboard: [[inlineBtn("📋 طلباتي", "menu_my_orders"), inlineBtn("🏠 الرئيسية", "menu_main")]] });
     return;
   }

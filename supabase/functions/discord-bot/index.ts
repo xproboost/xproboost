@@ -1379,16 +1379,18 @@ async function runAdminOverview(interaction: any) {
       discordApi("/guilds/" + guildId + "/channels"),
       discordApi("/guilds/" + guildId + "/roles"),
     ]);
-    const tickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
+    const openTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket:")).length;
+    const closedTickets = channels.filter((channel: any) => String(channel.topic ?? "").startsWith("xproboost-ticket-closed:")).length;
     await editOriginalInteraction(interaction, {
       embeds: [visualCard("📊 SERVER OVERVIEW", "ملخص مباشر للسيرفر من Discord API.", 0x2980b9, [
         { name: "👥 الأعضاء التقريبي", value: String(guild.approximate_member_count ?? "غير متاح"), inline: true },
         { name: "💬 القنوات", value: String(channels.length), inline: true },
         { name: "🎭 الرتب", value: String(Math.max(0, roles.length - 1)), inline: true },
-        { name: "🎫 التذاكر المفتوحة", value: String(tickets), inline: true },
+        { name: "🎫 التذاكر المفتوحة", value: String(openTickets), inline: true },
+        { name: "🔒 التذاكر المغلقة", value: String(closedTickets), inline: true },
         { name: "🛡️ السيرفر", value: cleanText(guild.name, 100), inline: true },
       ])],
-      components: [row(button("↩️ لوحة الإدارة", "xpb_admin", 1), button("🏠 الرئيسية", "xpb_home"))],
+      components: [row(button("🔄 تحديث", "xpb_admin_overview", 1), button("🔎 فحص السيرفر", "xpb_admin_audit")), row(button("↩️ لوحة الإدارة", "xpb_admin"), button("🏠 الرئيسية", "xpb_home"))],
       allowed_mentions: { parse: [] },
     });
   } catch {
@@ -1477,6 +1479,19 @@ async function runCreateSupportTicket(interaction: any) {
     ]);
     const existing = channels.find((channel: any) => channel.type === 0 && String(channel.topic ?? "") === "xproboost-ticket:" + userId);
     if (existing) {
+      const recentMessages = await discordApi("/channels/" + existing.id + "/messages?limit=25");
+      const hasCloseControl = recentMessages.some((message: any) =>
+        (message.components ?? []).some((actionRow: any) =>
+          (actionRow.components ?? []).some((component: any) => component.custom_id === "xpb_ticket_close")
+        )
+      );
+      if (!hasCloseControl) {
+        await discordApi("/channels/" + existing.id + "/messages", "POST", {
+          embeds: [visualCard("🎫 SUPPORT TICKET CONTROLS", "يمكنك متابعة المحادثة هنا، وعند الانتهاء أغلق التذكرة من الزر. سيظل سجل المحادثة محفوظاً.", 0x16a085)],
+          components: [row(button("🔒 إغلاق التذكرة", "xpb_ticket_close", 4))],
+          allowed_mentions: { parse: [] },
+        });
+      }
       const url = "https://discord.com/channels/" + guildId + "/" + existing.id;
       await editOriginalInteraction(interaction, {
         content: "🎫 لديك تذكرة مفتوحة بالفعل: <#" + existing.id + ">",

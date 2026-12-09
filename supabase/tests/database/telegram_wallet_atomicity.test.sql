@@ -7,7 +7,7 @@
 
 begin;
 
-select plan(18);
+select plan(24);
 
 select ok(to_regprocedure('public.telegram_create_wallet_order(uuid,uuid,jsonb)') is not null,
   'wallet order RPC exists');
@@ -64,6 +64,38 @@ select ok(
   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orders' and column_name = 'paid_from_wallet')
   and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'wallet_transactions' and column_name = 'idempotency_key'),
   'wallet payment source and ledger idempotency columns exist'
+);
+
+
+select ok(
+  (select p.prosecdef and p.proconfig @> array['search_path=""']
+   from pg_proc p where p.oid = 'public.telegram_create_wallet_order(uuid,uuid,jsonb)'::regprocedure),
+  'wallet order RPC is SECURITY DEFINER with empty search_path'
+);
+select ok(
+  (select p.prosecdef and p.proconfig @> array['search_path=""']
+   from pg_proc p where p.oid = 'public.telegram_create_manual_order(uuid,uuid,jsonb)'::regprocedure),
+  'manual order RPC is SECURITY DEFINER with empty search_path'
+);
+select ok(
+  (select p.prosecdef and p.proconfig @> array['search_path=""']
+   from pg_proc p where p.oid = 'public.telegram_complete_order(uuid,uuid)'::regprocedure),
+  'completion RPC is SECURITY DEFINER with empty search_path'
+);
+select ok(
+  (select p.prosecdef and p.proconfig @> array['search_path=""']
+   from pg_proc p where p.oid = 'public.telegram_create_withdrawal(uuid,uuid,numeric,text,text,uuid)'::regprocedure),
+  'withdrawal creation RPC is SECURITY DEFINER with empty search_path'
+);
+select ok(
+  (select p.prosecdef and p.proconfig @> array['search_path=""']
+   from pg_proc p where p.oid = 'public.telegram_cancel_order(uuid,uuid)'::regprocedure),
+  'cancel RPC is SECURITY DEFINER with empty search_path'
+);
+select ok(
+  (select p.prosecdef and p.proconfig @> array['search_path=""']
+   from pg_proc p where p.oid = 'public.telegram_process_withdrawal(uuid,boolean)'::regprocedure),
+  'withdrawal processing RPC is SECURITY DEFINER with empty search_path'
 );
 
 select * from finish();

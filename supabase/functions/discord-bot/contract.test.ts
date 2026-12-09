@@ -245,7 +245,7 @@ Deno.test("Discord health diagnostics recognize every supported admin command", 
 
 Deno.test("Discord bot health uses inherited everyone and administrator permissions", () => {
   const start = source.indexOf("async function runBotHealthCheck");
-  const end = source.indexOf("\\nasync function runAdminOverview", start);
+  const end = source.indexOf("\nasync function runAdminOverview", start);
   if (start < 0 || end < 0) throw new Error("Bot health handler not found");
   const handler = source.slice(start, end);
   for (const marker of [

@@ -287,7 +287,7 @@ function staffCategoryIsSafe(channel: any, guildId: string, staffRoleId: string)
 }
 async function ensureChannel(guildId: string, channels: any[], spec: {
   name: string; type: number; parent_id?: string; topic?: string; permission_overwrites?: unknown[]; privateForRoleId?: string;
-}): Promise<boolean> {
+}): Promise<{ created: boolean; name: string }> {
   const existing = channels.find((channel) =>
     channel.name === spec.name && channel.type === spec.type &&
     String(channel.parent_id ?? "") === String(spec.parent_id ?? "")
@@ -295,7 +295,7 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   if (existing) {
     const inheritsPrivateCategory = !Array.isArray(existing.permission_overwrites) || existing.permission_overwrites.length === 0;
     const explicitlyPrivate = everyoneCannotView(existing, guildId) && Boolean(spec.privateForRoleId) && roleCanView(existing, String(spec.privateForRoleId));
-    if (!spec.privateForRoleId || inheritsPrivateCategory || explicitlyPrivate) return false;
+    if (!spec.privateForRoleId || inheritsPrivateCategory || explicitlyPrivate) return { created: false, name: String(existing.name) };
   }
   const { privateForRoleId: _privateForRoleId, ...payload } = spec;
   if (existing) {
@@ -309,7 +309,7 @@ async function ensureChannel(guildId: string, channels: any[], spec: {
   }
   const created = await discordApi("/guilds/" + guildId + "/channels", "POST", payload as unknown as Record<string, unknown>);
   channels.push(created);
-  return true;
+  return { created: true, name: String(created.name ?? payload.name) };
 }
 async function provisionServer(guildId: string): Promise<{ created: string[]; existing: string[] }> {
   const [roles, channels] = await Promise.all([
@@ -369,14 +369,14 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
     { name: "support", topic: "الدعم والاستفسارات العامة." },
   ];
   for (const spec of publicChannels) {
-    const wasCreated = await ensureChannel(guildId, channels, {
+    const result = await ensureChannel(guildId, channels, {
       name: spec.name, type: 0, parent_id: String(publicCategory.id), topic: spec.topic,
     });
-    (wasCreated ? created : existing).push("#" + spec.name);
+    (result.created ? created : existing).push("#" + result.name);
   }
 
   for (const name of ["staff-chat", "staff-updates"]) {
-    const wasCreated = await ensureChannel(guildId, channels, {
+    const result = await ensureChannel(guildId, channels, {
       name, type: 0, parent_id: String(staffCategory.id),
       privateForRoleId: staff.id,
       permission_overwrites: [
@@ -384,7 +384,7 @@ async function provisionServer(guildId: string): Promise<{ created: string[]; ex
         { id: staff.id, type: 0, allow: STAFF_CHANNEL_PERMISSIONS, deny: "0" },
       ],
     });
-    (wasCreated ? created : existing).push("#" + name);
+    (result.created ? created : existing).push("#" + result.name);
   }
   return { created, existing };
 }

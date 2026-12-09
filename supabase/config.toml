@@ -1,6 +1,7 @@
-# Both functions disable platform JWT verification because they implement
-# their own endpoint-specific authentication:
+# These Edge Functions disable platform JWT verification because they enforce
+# endpoint-specific authentication inside their handlers:
 # - telegram-bot validates Telegram's webhook secret or a user JWT + database role.
+# - discord-bot validates Discord's Ed25519 signature and a fresh timestamp.
 # - ai-engine validates a user JWT and requires the admin role.
 # Keep the handler-level checks in place whenever verify_jwt is false.
 project_id = "dmwvdyhmcgxzgcxhseur"
@@ -12,4 +13,7 @@ port = 55432
 verify_jwt = false
 
 [functions.ai-engine]
+verify_jwt = false
+
+[functions.discord-bot]
 verify_jwt = false

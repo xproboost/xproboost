@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 
 const DISCORD_SERVER_ID = "1483786269208346644";
 const DISCORD_WIDGET_URL = `https://discord.com/widget?id=${DISCORD_SERVER_ID}&theme=dark`;
-const DISCORD_SERVER_URL = `https://discord.com/channels/${DISCORD_SERVER_ID}`;
+const DISCORD_INVITE_URL = "https://discord.gg/39uvxrnxx8";
 
 const DiscordCommunity = () => (
   <section id="discord-community" className="relative z-10 mx-auto max-w-6xl px-4 py-16 sm:px-6">
@@ -26,12 +26,12 @@ const DiscordCommunity = () => (
             <span className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/50 px-3 py-2"><Gamepad2 className="h-4 w-4 text-[#8b98ff]" /> مجتمع اللاعبين</span>
           </div>
           <Button asChild size="lg" className="bg-[#5865F2] px-7 font-bold text-white hover:bg-[#4752c4]">
-            <a href={DISCORD_SERVER_URL} target="_blank" rel="noopener noreferrer">
-              افتح مجتمع Discord <ExternalLink className="mr-2 h-4 w-4" />
+            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
+              انضم إلى سيرفر Discord <ExternalLink className="mr-2 h-4 w-4" />
             </a>
           </Button>
           <p className="mt-3 text-xs text-muted-foreground">
-            يمكنك الانضمام مباشرة من نافذة Discord إذا كان عرض السيرفر مفعّلًا.
+            رابط الدعوة المباشر لسيرفر Xpro BOOST.
           </p>
         </div>
         <div className="mx-auto w-full max-w-[360px] overflow-hidden rounded-2xl border border-[#5865F2]/30 bg-[#202225] shadow-xl">

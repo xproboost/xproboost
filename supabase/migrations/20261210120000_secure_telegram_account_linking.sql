@@ -140,6 +140,11 @@ BEGIN
         USING ERRCODE = '55000';
     END IF;
 
+    -- Remove the empty temporary Telegram row first so its unique telegram_id
+    -- can be assigned to the existing canonical website row in the same transaction.
+    DELETE FROM public.bot_users
+    WHERE id = v_telegram_bot_user.id;
+
     UPDATE public.bot_users
     SET telegram_id = p_telegram_id,
         username = COALESCE(v_telegram_bot_user.username, username),
@@ -147,9 +152,6 @@ BEGIN
         last_name = COALESCE(v_telegram_bot_user.last_name, last_name),
         updated_at = now()
     WHERE id = v_site_bot_user.id;
-
-    DELETE FROM public.bot_users
-    WHERE id = v_telegram_bot_user.id;
   ELSE
     UPDATE public.bot_users
     SET linked_auth_user_id = v_user_id,

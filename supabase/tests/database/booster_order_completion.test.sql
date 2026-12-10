@@ -79,7 +79,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
 SELECT set_config('app.order_completion_rpc', 'on', true);
 SELECT lives_ok(
-  $UPDATE public.orders SET status='completed' WHERE id='40000000-0000-4000-8000-000000000001'$,
+  'UPDATE public.orders SET status=''completed'' WHERE id=''40000000-0000-4000-8000-000000000001''',
   'authenticated role cannot use the internal completion GUC to bypass row security'
 );
 SELECT set_config('app.order_completion_rpc', 'off', true);

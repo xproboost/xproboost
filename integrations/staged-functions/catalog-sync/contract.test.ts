@@ -83,3 +83,17 @@ Deno.test("Telegram and Discord staged bots both render prices through the share
     throw new Error("Discord must not show a USD-only price");
   }
 });
+
+Deno.test("exchange-rate refresh runs only after each bot authenticates its request", async () => {
+  const telegram = await Deno.readTextFile(new URL("./telegram-bot/index.ts", import.meta.url));
+  const discord = await Deno.readTextFile(new URL("./discord-bot/index.ts", import.meta.url));
+  const telegramHandler = telegram.slice(telegram.indexOf("Deno.serve("));
+  const discordHandler = discord.slice(discord.indexOf("Deno.serve("));
+
+  if (telegramHandler.indexOf("await refreshEgpRate()") < telegramHandler.indexOf("if (!isFromTelegram)")) {
+    throw new Error("Telegram must authenticate webhook/action requests before refreshing the exchange rate");
+  }
+  if (discordHandler.indexOf("await refreshEgpRate()") < discordHandler.indexOf("verifyDiscordRequest(request, rawBody)")) {
+    throw new Error("Discord must verify the interaction signature before refreshing the exchange rate");
+  }
+});

@@ -135,7 +135,7 @@ const GuestOrderSection = () => {
     } catch {
       // Checkout remains usable if browser session storage is unavailable.
     }
-  }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, notes, couponCode, couponData, selectedPaymentMethod, guestName, guestContact, orderRequestId]);
+  }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, notes, couponCode, couponData, selectedPaymentMethod, orderRequestId]);
 
   useEffect(() => {
     Promise.all([
@@ -962,7 +962,7 @@ const GuestOrderSection = () => {
                   </>
                 )}
                 </Button>
-              ) : null)}
+              ))}
             </div>
           )}
         </motion.div>

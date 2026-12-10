@@ -75,22 +75,16 @@ jobs:
             FROM public.wallet_concurrency_test_results;
 
             SELECT count(*) INTO v_requests
-            FROM public.withdraw_requests
-            WHERE request_id IN (
-              md5('xpro-wallet-concurrency-1')::uuid,
-              md5('xpro-wallet-concurrency-2')::uuid
-            );
+            FROM public.withdraw_requests wr
+            JOIN public.wallet_concurrency_test_results result
+              ON result.request_id = wr.request_id;
 
             SELECT count(*) INTO v_reservations
-            FROM private.wallet_ledger_entries
-            WHERE event_type = 'withdrawal_reserved'
-              AND reference_id IN (
-                SELECT id FROM public.withdraw_requests
-                WHERE request_id IN (
-                  md5('xpro-wallet-concurrency-1')::uuid,
-                  md5('xpro-wallet-concurrency-2')::uuid
-                )
-              );
+            FROM private.wallet_ledger_entries le
+            JOIN public.withdraw_requests wr ON wr.id = le.reference_id
+            JOIN public.wallet_concurrency_test_results result
+              ON result.request_id = wr.request_id
+            WHERE le.event_type = 'withdrawal_reserved';
 
             SELECT pending_withdrawal INTO v_pending
             FROM public.wallets w

@@ -1,9 +1,10 @@
-import { createOrder, parseCoupon, ORDER_UNAVAILABLE } from "@/lib/orderApi";
+import { createOrder, parseCoupon, ORDER_UNAVAILABLE, type ParsedCoupon } from "@/lib/orderApi";
 import GameImage from "@/components/GameImage";
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,13 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPaymentIcon } from "@/lib/paymentIcons";
+
+type GameRow = Database["public"]["Tables"]["games"]["Row"];
+type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
+type ModifierRow = Database["public"]["Tables"]["dynamic_modifiers"]["Row"];
+type PublicPaymentMethod = Database["public"]["Functions"]["get_public_payment_methods"]["Returns"][number] & {
+  processing_time_ar?: string | null;
+};
 
 // Validation schemas
 const contactSchema = z.string().trim()
@@ -63,11 +71,11 @@ const GuestOrderSection = () => {
   const { user } = useAuth();
   
   const [step, setStep] = useState(0);
-  const [games, setGames] = useState<any[]>([]);
-  const [services, setServices] = useState<any[]>([]);
+  const [games, setGames] = useState<GameRow[]>([]);
+  const [services, setServices] = useState<ServiceRow[]>([]);
   const [servicesLoading, setServicesLoading] = useState(false);
-  const [modifiers, setModifiers] = useState<any[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
+  const [modifiers, setModifiers] = useState<ModifierRow[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<PublicPaymentMethod[]>([]);
   const [loading, setLoading] = useState(true);
   const [ordering, setOrdering] = useState(false);
   const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
@@ -75,12 +83,12 @@ const GuestOrderSection = () => {
 
   // Selections
   const [selectedGame, setSelectedGame] = useState<string | null>(null);
-  const [selectedService, setSelectedService] = useState<any | null>(null);
+  const [selectedService, setSelectedService] = useState<ServiceRow | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [couponCode, setCouponCode] = useState("");
-  const [couponData, setCouponData] = useState<any>(null);
+  const [couponData, setCouponData] = useState<ParsedCoupon | null>(null);
   const [couponError, setCouponError] = useState("");
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
@@ -104,12 +112,12 @@ const GuestOrderSection = () => {
         if (draft && typeof draft === "object") {
           if (typeof draft.step === "number" && draft.step >= 0 && draft.step <= 3) setStep(draft.step);
           if (typeof draft.selectedGame === "string") setSelectedGame(draft.selectedGame);
-          if (draft.selectedService && typeof draft.selectedService.id === "string") setSelectedService(draft.selectedService);
+          if (draft.selectedService && typeof draft.selectedService.id === "string") setSelectedService(draft.selectedService as ServiceRow);
           if (typeof draft.quantity === "number" && Number.isFinite(draft.quantity)) setQuantity(draft.quantity);
           if (Array.isArray(draft.selectedModifiers)) setSelectedModifiers(draft.selectedModifiers.filter((id: unknown) => typeof id === "string"));
           if (typeof draft.notes === "string") setNotes(draft.notes.slice(0, 500));
           if (typeof draft.couponCode === "string") setCouponCode(draft.couponCode.slice(0, 80));
-          if (draft.couponData && typeof draft.couponData === "object") setCouponData(draft.couponData);
+          if (draft.couponData && typeof draft.couponData === "object") setCouponData(draft.couponData as ParsedCoupon);
           if (typeof draft.selectedPaymentMethod === "string") setSelectedPaymentMethod(draft.selectedPaymentMethod);
           if (typeof draft.orderRequestId === "string") setOrderRequestId(draft.orderRequestId);
         }
@@ -145,7 +153,7 @@ const GuestOrderSection = () => {
     ]).then(([gamesRes, modsRes, pmRes]) => {
       setGames(gamesRes.data || []);
       setModifiers(modsRes.data || []);
-      setPaymentMethods((pmRes.data as any[]) || []);
+      setPaymentMethods(pmRes.data || []);
       setLoading(false);
     });
   }, []);
@@ -185,8 +193,8 @@ const GuestOrderSection = () => {
       setCheckingCoupon(false);
       return;
     }
-    const result = data as any;
-    if (!result.valid) {
+    const result = parseCoupon(data);
+    if (!result?.valid) {
       const reasons: Record<string, string> = {
         not_found: "كود غير صالح",
         expired: "كوبون منتهي",
@@ -210,7 +218,7 @@ const GuestOrderSection = () => {
   const removeCoupon = () => { setCouponData(null); setCouponCode(""); setCouponError(""); };
 
   const groupedServices = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, ServiceRow[]> = {};
     services.forEach(s => {
       const type = s.service_type || "other";
       if (!groups[type]) groups[type] = [];
@@ -298,7 +306,8 @@ const GuestOrderSection = () => {
         title: "✅ تم إنشاء الطلب!",
         description: `${selectedService.name} - ${Number(result.final_price ?? calculatedPrice.final).toFixed(2)}`,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "";
       const knownMessages: Record<string, string> = {
         guest_contact_required: "يرجى إدخال بيانات تواصل صحيحة",
         order_details_required: "اختر الخدمة وطريقة الدفع أولاً",
@@ -316,7 +325,7 @@ const GuestOrderSection = () => {
         account_blocked: "لا يمكن إنشاء طلب لهذا الحساب حالياً",
         idempotency_key_conflict: "تعذر التحقق من إعادة المحاولة. أعد تحميل النموذج",
       };
-      const msg = (error?.message === ORDER_UNAVAILABLE ? ORDER_UNAVAILABLE : knownMessages[error?.message]) || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
+      const msg = (errorMessage === ORDER_UNAVAILABLE ? ORDER_UNAVAILABLE : knownMessages[errorMessage]) || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
       toast({ title: "خطأ", description: msg, variant: "destructive" });
     } finally {
       setOrdering(false);

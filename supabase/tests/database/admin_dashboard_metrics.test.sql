@@ -19,7 +19,7 @@ BEGIN
   ) VALUES
     (v_admin, 'authenticated', 'authenticated', 'dashboard-admin@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
     (v_client, 'authenticated', 'authenticated', 'dashboard-client@example.invalid', '', '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_booster, 'authenticated', 'authenticated', 'dashboard-booster@example.invalid', '', '{}'::jsonb, '{}'::jsonb, now(), now());
+    (v_booster, 'authenticated', 'authenticated', 'dashboard-booster@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
   INSERT INTO public.user_roles (user_id, role)
   VALUES (v_admin, 'admin'::public.app_role)

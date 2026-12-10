@@ -73,10 +73,8 @@ BEGIN
   IF _notes IS NOT NULL AND pg_catalog.length(_notes) > 2000 THEN
     RAISE EXCEPTION 'notes_too_long';
   END IF;
-  IF _auth_uid IS NULL AND (
-    _guest_contact IS NULL OR pg_catalog.length(pg_catalog.btrim(_guest_contact)) < 3
-  ) THEN
-    RAISE EXCEPTION 'guest_contact_required';
+  IF _auth_uid IS NULL THEN
+    RAISE EXCEPTION 'authentication_required';
   END IF;
   IF _guest_name IS NOT NULL AND pg_catalog.length(_guest_name) > 120 THEN
     RAISE EXCEPTION 'guest_name_too_long';
@@ -368,6 +366,11 @@ END;
 $function$
 
 
+
+REVOKE ALL ON FUNCTION public.create_order(uuid, numeric, jsonb, text, uuid, text, text, text, uuid)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_order(uuid, numeric, jsonb, text, uuid, text, text, text, uuid)
+  TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.create_order_from_bot(
   _bot_user_id uuid,

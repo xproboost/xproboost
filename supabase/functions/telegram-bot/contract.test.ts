@@ -284,10 +284,11 @@ Deno.test("Telegram order notes can be changed only by the assigned booster whil
   if (start < 0 || end < 0) throw new Error("Order note message handler not found");
   const handler = source.slice(start, end);
   for (const marker of [
-    '.eq("assigned_booster_id", botUser.id)',
-    '.in("status", ["new", "in_progress"])',
-    '.select("id").maybeSingle()',
-    'if (noteError || !noteUpdated)',
+    'supabase.rpc("update_order_note", {',
+    '_order_id: state.orderId',
+    '_note: note',
+    '_actor_bot_user_id: botUser.id',
+    'if (noteError) return send(',
   ]) {
     if (!handler.includes(marker)) throw new Error("Order note authorization contract missing: " + marker);
   }

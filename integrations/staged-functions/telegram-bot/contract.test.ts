@@ -11,13 +11,14 @@ Deno.test("Telegram KYC images are stored as private object paths, never Telegra
     '.upload(storagePath',
     'crypto.randomUUID()',
     'MAX_KYC_PHOTO_BYTES',
-    'image/jpeg',
-    'image/png',
-    'image/webp',
     'update({ [column]: storagePath })',
     'remove([storagePath])',
   ]) {
     if (!uploader.includes(marker)) throw new Error("Missing private KYC upload contract: " + marker);
+  }
+
+  for (const mime of ['"image/jpeg"', '"image/png"', '"image/webp"']) {
+    if (!source.includes(mime)) throw new Error("Missing allowed KYC image MIME type: " + mime);
   }
 
   if (uploader.includes("id_photo_url: fileUrl") || uploader.includes("selfie_photo_url: fileUrl")) {

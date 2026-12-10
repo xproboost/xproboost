@@ -199,6 +199,7 @@ SELECT is(
   '43300000-0000-4000-8000-000000000001'::uuid,
   'order package is mapped to the exact service rather than the first package in the game'
 );
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT is(
   (public.create_order_from_bot(
     '43100000-0000-4000-8000-000000000001',

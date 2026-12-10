@@ -10,7 +10,7 @@ CREATE POLICY "Admins view all escrow"
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin'::public.app_role));
 
-REVOKE INSERT, UPDATE, DELETE
+REVOKE ALL
   ON TABLE public.escrow_transactions
   FROM PUBLIC, anon, authenticated;
 

@@ -48,8 +48,8 @@ BEGIN
     true
   );
 
-  INSERT INTO public.discount_tiers (id, min_quantity, max_quantity, discount_percentage, is_active, sort_order)
-  VALUES ('43400000-0000-4000-8000-000000000001', 5, 5, 10, true, 999999);
+  INSERT INTO public.discount_tiers (id, name, min_quantity, max_quantity, discount_percentage, is_active, sort_order)
+  VALUES ('43400000-0000-4000-8000-000000000001', 'Order quantity 5', 5, 5, 10, true, 999999);
 
   INSERT INTO public.referral_codes (bot_user_id, code, commission_rate, is_active)
   VALUES ('43100000-0000-4000-8000-000000000002', 'ORDERREF5', 5, true);

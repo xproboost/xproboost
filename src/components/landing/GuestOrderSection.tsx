@@ -194,14 +194,14 @@ const GuestOrderSection = () => {
       return;
     }
     const result = parseCoupon(data);
-    if (!result?.valid) {
+    if (!result || !result.valid) {
       const reasons: Record<string, string> = {
         not_found: "كود غير صالح",
         expired: "كوبون منتهي",
         used_up: "تم استنفاذ الاستخدامات",
-        min_order: `الحد الأدنى للطلب $${result.min_order_amount || 0}`,
+        min_order: `الحد الأدنى للطلب ${result?.min_order_amount || 0}`,
       };
-      setCouponError(reasons[result.reason] || "كود غير صالح");
+      setCouponError(reasons[result?.reason || "not_found"] || "كود غير صالح");
       setCheckingCoupon(false);
       return;
     }

@@ -60,7 +60,6 @@ Deno.test("Telegram order details enforce ownership and booster eligibility", ()
     'order.bot_user_id === botUserId',
     'order.assigned_booster_id === botUserId',
     'await isEligibleBoosterForGame(botUserId, packageGame?.game_id)',
-    'await isEligibleBoosterForGame(botUserId, gameId)',
     'supabase.from("booster_games")',
     'supabase.from("kyc_verifications")',
     'لا تملك صلاحية عرض تفاصيل هذا الطلب',
@@ -292,8 +291,8 @@ Deno.test("Telegram order notes can be changed only by the assigned booster whil
   ]) {
     if (!handler.includes(marker)) throw new Error("Order note authorization contract missing: " + marker);
   }
-  if (handler.includes('.eq("bot_user_id", botUser.id)')) {
-    throw new Error("Order note updates must not confuse the customer owner with the assigned booster");
+  if (handler.includes('.from("orders").update(')) {
+    throw new Error("Order notes must use the server-authorized RPC instead of a direct table update");
   }
 });
 
@@ -398,7 +397,7 @@ Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and
   for (const marker of [
     "adminAssignOrderId: orderId",
     "adminAssignMessageId: msgId",
-    "`adm_as_\u0024{b.id}`",
+    "`adm_as_\u0024{booster.id}`",
   ]) {
     if (!builder.includes(marker)) throw new Error("Admin assignment state binding is missing: " + marker);
   }

@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - security/telegram-mainline-hardening
+      - feat/secure-order-lifecycle-dec2026
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"

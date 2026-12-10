@@ -27,3 +27,15 @@ Deno.test("KYC media resolver derives storage paths from the database, not calle
     throw new Error("KYC media resolver must not accept a raw storage path from the caller");
   }
 });
+
+Deno.test("KYC media signer rejects malformed JSON and restricts browser origins", () => {
+  if (!source.includes("Array.isArray(parsedBody)")) {
+    throw new Error("KYC media signer must reject array and non-object request bodies");
+  }
+  if (!source.includes('new Set(["https://xproboost.vercel.app"])')) {
+    throw new Error("KYC media signer CORS must be restricted to the production site origin");
+  }
+  if (!source.includes('"Cache-Control": "no-store"')) {
+    throw new Error("Signed KYC media responses must not be cached");
+  }
+});

@@ -50,3 +50,6 @@
 
 
 - Updated the catalog-sync candidate with stricter invalid-rate/price tests, a post-authentication exchange-rate refresh contract, explicit staging-promotion instructions, and a documented PR #91 migration dependency. Latest branch head at handoff: `30296b5e17b5fa4c3e448be2b1b3ab912ce5fb0e`.
+
+
+- Added an additional security regression contract proving Telegram uses the public Supabase anon key (not its service-role key) for the public exchange-rate endpoint. The staged suite now reports 8 passed / 0 failed and all three staged Edge Functions type-check successfully on bot implementation commit `baf927262d3f959c3b0c6377c823e24df6883c72`.

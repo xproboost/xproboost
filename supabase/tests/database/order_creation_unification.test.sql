@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(24);
+SELECT plan(25);
 
 DO $$
 BEGIN
@@ -70,6 +70,10 @@ SELECT ok(
 SELECT ok(
   NOT has_function_privilege('anon', 'public.create_order_from_bot(uuid,uuid,numeric,jsonb,text,uuid,text,uuid)', 'EXECUTE'),
   'anonymous users cannot call the Telegram order creation wrapper'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.create_order(uuid,numeric,jsonb,text,uuid,text,text,text,uuid)', 'EXECUTE'),
+  'anonymous users cannot create disconnected guest orders'
 );
 
 SET LOCAL ROLE service_role;

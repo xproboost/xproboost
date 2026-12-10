@@ -57,7 +57,7 @@ BEGIN
   SET assigned_booster_id = '42100000-0000-4000-8000-000000000003'
   WHERE id = '42400000-0000-4000-8000-000000000006';
 END;
-$;
+$$;
 
 INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
 VALUES

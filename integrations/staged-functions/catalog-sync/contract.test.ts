@@ -117,3 +117,13 @@ Deno.test("invalid exchange rates and invalid prices fail safely", async () => {
     throw new Error("Invalid conversion rate must use the established fallback");
   }
 });
+
+Deno.test("Telegram uses only the public Supabase key for the exchange-rate endpoint", async () => {
+  const telegram = await Deno.readTextFile(new URL("./telegram-bot/index.ts", import.meta.url));
+  if (!telegram.includes("loadUsdToEgpRate(SUPABASE_URL, SUPABASE_ANON_KEY)")) {
+    throw new Error("Telegram exchange-rate lookup must use the anon key, not the service-role key");
+  }
+  if (telegram.includes("loadUsdToEgpRate(SUPABASE_URL, SUPABASE_KEY)")) {
+    throw new Error("Telegram must never forward its service-role key to the public exchange-rate endpoint");
+  }
+});

@@ -36,5 +36,5 @@ export function getPublicPaymentDetails(details: Json | null | undefined): Array
       key,
       PUBLIC_PAYMENT_DETAIL_LABELS[key.toLowerCase()],
       String(value),
-    ]);
+    ] as [string, string, string]);
 }

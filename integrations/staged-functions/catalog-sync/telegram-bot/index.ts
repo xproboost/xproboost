@@ -3062,7 +3062,6 @@ async function ensureTelegramCommands() {
 
 // ─── Main Handler ──────────────────────────────────────
 Deno.serve(async (req) => {
-  await refreshEgpRate();
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -3144,6 +3143,8 @@ Deno.serve(async (req) => {
       void ensureWebhook();
       void ensureTelegramCommands();
     }
+
+    await refreshEgpRate();
 
     if (body.action === "set_webhook") {
       const webhookUrl = `${SUPABASE_URL}/functions/v1/telegram-bot`;

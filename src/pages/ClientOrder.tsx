@@ -751,17 +751,7 @@ const ClientOrder = () => {
                     ) : (
                       <div className="space-y-2">
                         {paymentMethods.map((method) => {
-                          const details = method.details && typeof method.details === "object" && !Array.isArray(method.details)
-                            ? method.details as Record<string, unknown>
-                            : {};
-                          const detailLabels: Record<string, string> = {
-                            account_number: "رقم الحساب",
-                            account_name: "اسم الحساب",
-                            wallet_number: "رقم المحفظة",
-                            phone_number: "رقم الهاتف",
-                            bank_name: "البنك",
-                            wallet_provider: "المحفظة",
-                          };
+                          const publicDetails = getPublicPaymentDetails(method.details);
                           return (
                             <label
                               key={method.id}
@@ -784,13 +774,11 @@ const ClientOrder = () => {
                                   {method.type === "online" ? "أونلاين" : "تحويل يدوي"}
                                 </Badge>
                               </div>
-                              {Object.entries(details).filter(([, value]) => typeof value === "string" || typeof value === "number").length > 0 && (
+                              {publicDetails.length > 0 && (
                                 <div className="mt-2 space-y-1 pr-8 text-xs text-muted-foreground">
-                                  {Object.entries(details)
-                                    .filter(([, value]) => typeof value === "string" || typeof value === "number")
-                                    .map(([key, value]) => (
-                                      <p key={key}>{detailLabels[key] || key}: <span className="font-semibold text-foreground">{String(value)}</span></p>
-                                    ))}
+                                  {publicDetails.map(([key, label, value]) => (
+                                    <p key={key}>{label}: <span className="font-semibold text-foreground">{value}</span></p>
+                                  ))}
                                 </div>
                               )}
                               {(method.instructions_ar || method.instructions) && (

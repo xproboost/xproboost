@@ -1,17 +1,32 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useCurrency } from "@/hooks/useCurrency";
+import { toast } from "@/hooks/use-toast";
+import { getPublicPaymentDetails } from "@/lib/paymentMethods";
 import CurrencyToggle from "@/components/CurrencyToggle";
-import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle } from "lucide-react";
+import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle, Upload, type LucideIcon } from "lucide-react";
 import xproLogo from "@/assets/xpro-logo.png";
 
-const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+type ClientOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
+  packages: { name: string; game_id: string; games: { name: string } | null } | null;
+  services: { name: string; unit_label: string | null; pricing_type: string } | null;
+  payment_methods: {
+    name: string;
+    name_ar: string;
+    details: Json;
+    instructions: string | null;
+    instructions_ar: string | null;
+  } | null;
+};
+
+const statusConfig: Record<string, { label: string; color: string; icon: LucideIcon }> = {
   pending_payment: { label: "بانتظار الدفع", color: "bg-orange-500/20 text-orange-400", icon: Clock },
   new: { label: "جديد", color: "bg-blue-500/20 text-blue-400", icon: Clock },
   in_progress: { label: "قيد التنفيذ", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },
@@ -23,33 +38,98 @@ const statusConfig: Record<string, { label: string; color: string; icon: any }> 
 const ClientDashboard = () => {
   const { user, signOut } = useAuth();
   const { format } = useCurrency();
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<ClientOrderRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Database["public"]["Tables"]["profiles"]["Row"] | null>(null);
+  const [uploadingOrderId, setUploadingOrderId] = useState<string | null>(null);
+
+  const fetchOrders = useCallback(async () => {
+    if (!user) return;
+    const { data: botUser, error: botUserError } = await supabase
+      .from("bot_users")
+      .select("id")
+      .eq("linked_auth_user_id", user.id)
+      .maybeSingle();
+    if (botUserError) {
+      toast({ title: "تعذر تحميل الحساب", description: botUserError.message, variant: "destructive" });
+      setOrders([]);
+      return;
+    }
+    if (!botUser) {
+      setOrders([]);
+      return;
+    }
+
+    const { data, error } = await supabase.from("orders")
+      .select("*, packages(name, game_id, games:game_id(name)), services:service_id(name, unit_label, pricing_type), payment_methods(name, name_ar, details, instructions, instructions_ar)")
+      .eq("bot_user_id", botUser.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      toast({ title: "تعذر تحميل الطلبات", description: error.message, variant: "destructive" });
+      setOrders([]);
+      return;
+    }
+    setOrders((data || []) as ClientOrderRow[]);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
 
     const fetchData = async () => {
-      // First get profile
-      const profileRes = await supabase.from("profiles").select("*").eq("user_id", user.id).single();
+      const profileRes = await supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
       setProfile(profileRes.data);
-
-      // Find linked bot_user to filter orders
-      const { data: botUser } = await supabase.from("bot_users").select("id").eq("linked_auth_user_id", user.id).single();
-      
-      if (botUser) {
-        const ordersRes = await supabase.from("orders")
-          .select("*, packages(name, game_id, games:game_id(name)), services:service_id(name, unit_label, pricing_type)")
-          .eq("bot_user_id", botUser.id)
-          .order("created_at", { ascending: false });
-        setOrders(ordersRes.data || []);
-      }
+      await fetchOrders();
       setLoading(false);
     };
 
-    fetchData();
-  }, [user]);
+    void fetchData();
+  }, [user, fetchOrders]);
+
+  const handlePaymentProofUpload = useCallback(async (orderId: string, file: File) => {
+    if (!user || uploadingOrderId) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      toast({ title: "نوع ملف غير مدعوم", description: "ارفع صورة JPG أو PNG أو WEBP فقط.", variant: "destructive" });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "حجم الملف كبير", description: "الحد الأقصى لإثبات الدفع 5 ميجابايت.", variant: "destructive" });
+      return;
+    }
+
+    const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+    const storagePath = `${orderId}/${crypto.randomUUID()}.${extension}`;
+    setUploadingOrderId(orderId);
+    let uploaded = false;
+
+    try {
+      const { error: uploadError } = await supabase.storage
+        .from("payment-proofs")
+        .upload(storagePath, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      uploaded = true;
+
+      const { error: submitError } = await supabase.rpc("submit_order_payment_proof", {
+        _order_id: orderId,
+        _storage_path: storagePath,
+      });
+      if (submitError) throw submitError;
+
+      toast({ title: "تم إرسال إثبات الدفع", description: "طلبك ما زال مخفيًا عن المعززين حتى تراجع الإدارة الدفع." });
+      await fetchOrders();
+    } catch (error: unknown) {
+      if (uploaded) {
+        await supabase.storage.from("payment-proofs").remove([storagePath]).catch(() => undefined);
+      }
+      toast({
+        title: "تعذر إرسال إثبات الدفع",
+        description: error instanceof Error ? error.message : "حدث خطأ غير متوقع. تواصل مع الدعم.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingOrderId(null);
+    }
+  }, [user, uploadingOrderId, fetchOrders]);
 
   const stats = {
     total: orders.length,
@@ -171,28 +251,77 @@ const ClientDashboard = () => {
                       initial={{ opacity: 0, x: 10 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.05 }}
-                      className="flex items-center justify-between rounded-lg border border-border/30 bg-secondary/30 p-4"
+                      className="rounded-lg border border-border/30 bg-secondary/30 p-4 space-y-3"
                     >
-                      <div className="flex items-center gap-3">
-                        <StatusIcon className="h-5 w-5 text-muted-foreground" />
-                        <div>
-                          <p className="font-medium text-sm">
-                            {order.services?.name || order.packages?.name || "طلب"}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {order.packages?.games?.name} • {new Date(order.created_at).toLocaleDateString("ar")}
-                            {order.services?.pricing_type !== "fixed" && order.quantity > 1 && (
-                              <span className="text-primary mr-1">
-                                × {order.quantity} {order.services?.unit_label || ""}
-                              </span>
-                            )}
-                          </p>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <StatusIcon className="h-5 w-5 text-muted-foreground" />
+                          <div>
+                            <p className="font-medium text-sm">
+                              {order.services?.name || order.packages?.name || "طلب"}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {order.packages?.games?.name} • {new Date(order.created_at).toLocaleDateString("ar")}
+                              {order.services?.pricing_type !== "fixed" && order.quantity > 1 && (
+                                <span className="text-primary mr-1">
+                                  × {order.quantity} {order.services?.unit_label || ""}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-display font-bold text-primary">{format(order.final_price)}</span>
+                          <Badge variant="outline" className={status.color}>{status.label}</Badge>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-display font-bold text-primary">{format(order.final_price)}</span>
-                        <Badge variant="outline" className={status.color}>{status.label}</Badge>
-                      </div>
+
+                      {order.status === "pending_payment" && (
+                        <div className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-2">
+                          {order.payment_methods && (
+                            <>
+                              <p className="text-sm font-semibold">
+                                {order.payment_methods.name_ar || order.payment_methods.name}
+                              </p>
+                              {getPublicPaymentDetails(order.payment_methods.details).length > 0 && (
+                                <div className="space-y-1 text-xs text-muted-foreground">
+                                  {getPublicPaymentDetails(order.payment_methods.details).map(([key, label, value]) => (
+                                    <p key={key}>{label}: <span className="font-semibold text-foreground">{value}</span></p>
+                                  ))}
+                                </div>
+                              )}
+                              {(order.payment_methods.instructions_ar || order.payment_methods.instructions) && (
+                                <p className="text-xs text-muted-foreground">
+                                  {order.payment_methods.instructions_ar || order.payment_methods.instructions}
+                                </p>
+                              )}
+                            </>
+                          )}
+                          {order.payment_proof_url ? (
+                            <p className="text-sm text-amber-500">تم إرسال إثبات الدفع — الطلب في انتظار مراجعة الإدارة.</p>
+                          ) : (
+                            <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+                              {uploadingOrderId === order.id ? (
+                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                              ) : (
+                                <Upload className="h-4 w-4" />
+                              )}
+                              {uploadingOrderId === order.id ? "جارٍ الرفع..." : "رفع إثبات الدفع"}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                className="sr-only"
+                                disabled={uploadingOrderId !== null}
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  if (file) void handlePaymentProofUpload(order.id, file);
+                                  event.currentTarget.value = "";
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      )}
                     </motion.div>
                   );
                 })}

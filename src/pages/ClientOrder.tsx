@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,26 +51,44 @@ const STEPS = [
   { label: "التأكيد", icon: ShoppingCart },
 ];
 
+type GameRow = Database["public"]["Tables"]["games"]["Row"];
+type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
+type ModifierRow = Database["public"]["Tables"]["dynamic_modifiers"]["Row"];
+type CouponPreview = {
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  discount_amount: number;
+};
+type CouponValidationResult = CouponPreview & {
+  valid: boolean;
+  reason?: string;
+  min_order_amount?: number;
+};
+
 const ClientOrder = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(0);
-  const [games, setGames] = useState<any[]>([]);
-  const [services, setServices] = useState<any[]>([]);
-  const [modifiers, setModifiers] = useState<any[]>([]);
+  const [games, setGames] = useState<GameRow[]>([]);
+  const [services, setServices] = useState<ServiceRow[]>([]);
+  const [modifiers, setModifiers] = useState<ModifierRow[]>([]);
+  const [discountTiers, setDiscountTiers] = useState<Database["public"]["Tables"]["discount_tiers"]["Row"][]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<Database["public"]["Tables"]["payment_methods"]["Row"][]>([]);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [ordering, setOrdering] = useState(false);
   const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
 
   // Selections
   const [selectedGame, setSelectedGame] = useState<string | null>(null);
-  const [selectedService, setSelectedService] = useState<any | null>(null);
+  const [selectedService, setSelectedService] = useState<ServiceRow | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [couponCode, setCouponCode] = useState("");
-  const [couponData, setCouponData] = useState<any>(null);
+  const [couponData, setCouponData] = useState<CouponPreview | null>(null);
   const [couponError, setCouponError] = useState("");
   const [checkingCoupon, setCheckingCoupon] = useState(false);
 
@@ -96,6 +115,32 @@ const ClientOrder = () => {
     });
   }, []);
 
+  // Load quantity discount tiers once; the database uses the same ordering for checkout.
+  useEffect(() => {
+    supabase.from("discount_tiers")
+      .select("*")
+      .eq("is_active", true)
+      .order("min_quantity", { ascending: false })
+      .order("sort_order", { ascending: false })
+      .order("created_at", { ascending: false })
+      .then(({ data }) => setDiscountTiers(data || []));
+  }, []);
+
+  useEffect(() => {
+    supabase.from("payment_methods")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order")
+      .then(({ data, error }) => {
+        if (error) {
+          toast({ title: "تعذر تحميل وسائل الدفع", description: error.message, variant: "destructive" });
+          setPaymentMethods([]);
+          return;
+        }
+        setPaymentMethods(data || []);
+      });
+  }, []);
+
   // Coupon validation
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -104,7 +149,7 @@ const ClientOrder = () => {
     setCouponData(null);
     const { data, error } = await supabase.rpc("validate_coupon", {
       _code: couponCode.toUpperCase().trim(),
-      _base_amount: calculatedPrice.subtotalBeforeCoupon,
+      _base_amount: calculatedPrice.subtotalAfterQuantityDiscount,
     });
 
     const coupon = parseCoupon(data);
@@ -124,9 +169,27 @@ const ClientOrder = () => {
     setCouponError("");
   };
 
+  const updateQuantity = (nextQuantity: number) => {
+    setQuantity(nextQuantity);
+    if (couponData) {
+      setCouponData(null);
+      setCouponError("تغيّرت الكمية؛ أعد تطبيق الكوبون على السعر الجديد.");
+    }
+  };
+
+  const updateModifier = (modifierId: string, checked: boolean) => {
+    setSelectedModifiers((previous) =>
+      checked ? [...previous, modifierId] : previous.filter((id) => id !== modifierId)
+    );
+    if (couponData) {
+      setCouponData(null);
+      setCouponError("تغيّرت الإضافات؛ أعد تطبيق الكوبون على السعر الجديد.");
+    }
+  };
+
   // Group services by type
   const groupedServices = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, ServiceRow[]> = {};
     services.forEach(s => {
       const type = s.service_type || "other";
       if (!groups[type]) groups[type] = [];
@@ -135,46 +198,56 @@ const ClientOrder = () => {
     return groups;
   }, [services]);
 
-  // Calculate price
+  // Calculate the same price breakdown as the canonical database order function.
   const calculatedPrice = useMemo(() => {
-    if (!selectedService) return { base: 0, modifierTotal: 0, couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0, subtotalBeforeCoupon: 0 };
-    
-    let base = selectedService.base_price;
-    
-    if (selectedService.pricing_type === "perUnit") {
-      base = selectedService.base_price * quantity;
-    } else if (selectedService.pricing_type === "range") {
-      base = selectedService.base_price * quantity;
+    const empty = {
+      base: 0, modifierTotal: 0, quantityDiscountPercentage: 0,
+      quantityDiscountAmount: 0, subtotalAfterQuantityDiscount: 0,
+      couponDiscount: 0, final: 0, commission: 0, boosterProfit: 0,
+    };
+    if (!selectedService) return empty;
+
+    const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+    let rawBase = Number(selectedService.base_price) || 0;
+    if (selectedService.pricing_type === "perUnit" || selectedService.pricing_type === "range") {
+      rawBase *= quantity;
     }
+    const base = roundMoney(rawBase * (Number(selectedService.difficulty_multiplier) || 1));
 
-    // Apply difficulty
-    base *= selectedService.difficulty_multiplier || 1;
+    const modifierPercent = selectedModifiers.reduce((total, modifierId) => {
+      const modifier = modifiers.find((item) => item.id === modifierId);
+      return total + (Number(modifier?.percentage_increase) || 0);
+    }, 0);
+    const modifierTotal = roundMoney(base * (modifierPercent / 100));
+    const subtotalBeforeQuantityDiscount = roundMoney(base + modifierTotal);
 
-    // Apply modifiers
-    let modifierPercent = 0;
-    selectedModifiers.forEach(modId => {
-      const mod = modifiers.find(m => m.id === modId);
-      if (mod) modifierPercent += mod.percentage_increase;
-    });
-    const modifierTotal = base * (modifierPercent / 100);
-    const subtotalBeforeCoupon = base + modifierTotal;
+    const tier = discountTiers.find((item) =>
+      quantity >= item.min_quantity && (item.max_quantity === null || quantity <= item.max_quantity)
+    );
+    const quantityDiscountPercentage = Number(tier?.discount_percentage) || 0;
+    const quantityDiscountAmount = roundMoney(subtotalBeforeQuantityDiscount * (quantityDiscountPercentage / 100));
+    const subtotalAfterQuantityDiscount = Math.max(roundMoney(subtotalBeforeQuantityDiscount - quantityDiscountAmount), 0);
 
-    // Apply coupon
-    let couponDiscount = 0;
-    if (couponData) {
-      couponDiscount = Math.min(Number(couponData.discount_amount) || 0, subtotalBeforeCoupon);
-    }
+    const couponDiscount = roundMoney(Math.min(
+      Number(couponData?.discount_amount) || 0,
+      Math.max(subtotalAfterQuantityDiscount - 5, 0)
+    ));
+    const final = Math.max(roundMoney(subtotalAfterQuantityDiscount - couponDiscount), 5);
+    const commission = roundMoney(final * ((Number(selectedService.commission_rate) || 15) / 100));
+    const boosterProfit = roundMoney(final - commission);
 
-    const final = Math.max(subtotalBeforeCoupon - couponDiscount, 0);
-    const commission = final * ((selectedService.commission_rate || 15) / 100);
-    const boosterProfit = final - commission;
-
-    const r = (n: number) => Math.round(n * 100) / 100;
-    return { base: r(base), modifierTotal: r(modifierTotal), couponDiscount: r(couponDiscount), subtotalBeforeCoupon: r(subtotalBeforeCoupon), final: r(final), commission: r(commission), boosterProfit: r(boosterProfit) };
-  }, [selectedService, quantity, selectedModifiers, modifiers, couponData]);
+    return {
+      base, modifierTotal, quantityDiscountPercentage, quantityDiscountAmount,
+      subtotalAfterQuantityDiscount, couponDiscount, final, commission, boosterProfit,
+    };
+  }, [selectedService, quantity, selectedModifiers, modifiers, discountTiers, couponData]);
 
   const handleOrder = async () => {
     if (!user || !selectedService || !selectedGame) return;
+    if (!selectedPaymentMethodId || !paymentMethods.some((method) => method.id === selectedPaymentMethodId)) {
+      toast({ title: "اختر وسيلة دفع", description: "لا يمكن إنشاء الطلب دون وسيلة دفع مفعلة.", variant: "destructive" });
+      return;
+    }
     setOrdering(true);
     try {
       const { data, error } = await createOrder({
@@ -182,7 +255,7 @@ const ClientOrder = () => {
         _quantity: quantity,
         _selected_modifiers: selectedModifiers,
         _coupon_code: couponData?.code || null,
-        _payment_method_id: null,
+        _payment_method_id: selectedPaymentMethodId,
         _notes: notes || null,
         _guest_name: user.user_metadata?.display_name || user.email?.split("@")[0] || null,
         _guest_contact: null,
@@ -197,8 +270,8 @@ const ClientOrder = () => {
         description: `${selectedService.name} - $${Number(result.final_price ?? calculatedPrice.final).toFixed(2)}`,
       });
       navigate("/client");
-    } catch (error: any) {
-      toast({ title: "خطأ", description: error.message || "تعذر إنشاء الطلب", variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "خطأ", description: error instanceof Error ? error.message : "تعذر إنشاء الطلب", variant: "destructive" });
     } finally {
       setOrdering(false);
     }
@@ -289,6 +362,9 @@ const ClientOrder = () => {
                             setSelectedService(null);
                             setQuantity(1);
                             setSelectedModifiers([]);
+                            setCouponData(null);
+                            setCouponCode("");
+                            setCouponError("");
                           }}
                           className={cn(
                             "rounded-xl border p-4 text-center transition-all duration-200 hover:border-primary/50 hover:scale-[1.02]",
@@ -333,12 +409,16 @@ const ClientOrder = () => {
                           {serviceTypeLabels[type] || type}
                         </h3>
                         <div className="grid gap-2">
-                          {svcs.map((svc: any) => (
+                          {svcs.map((svc) => (
                             <button
                               key={svc.id}
                               onClick={() => {
                                 setSelectedService(svc);
                                 setQuantity(getServiceMinQuantity(svc));
+                                setSelectedModifiers([]);
+                                setCouponData(null);
+                                setCouponCode("");
+                                setCouponError("");
                               }}
                               className={cn(
                                 "w-full flex items-center justify-between rounded-lg border p-4 transition-all duration-200 text-right",
@@ -403,7 +483,7 @@ const ClientOrder = () => {
                     <div className="flex items-center gap-4">
                       <Button
                         variant="outline" size="icon"
-                        onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity - 1))}
+                        onClick={() => updateQuantity(clampServiceQuantity(selectedService, quantity - 1))}
                         disabled={quantity <= getServiceMinQuantity(selectedService)}
                         className="h-10 w-10 shrink-0"
                       >-</Button>
@@ -412,12 +492,12 @@ const ClientOrder = () => {
                         min={getServiceMinQuantity(selectedService)}
                         max={getServiceMaxQuantity(selectedService)}
                         value={quantity}
-                        onChange={(e) => setQuantity(clampServiceQuantity(selectedService, Number(e.target.value)))}
+                        onChange={(e) => updateQuantity(clampServiceQuantity(selectedService, Number(e.target.value)))}
                         className="text-center font-display text-2xl font-bold h-12"
                       />
                       <Button
                         variant="outline" size="icon"
-                        onClick={() => setQuantity(clampServiceQuantity(selectedService, quantity + 1))}
+                        onClick={() => updateQuantity(clampServiceQuantity(selectedService, quantity + 1))}
                         className="h-10 w-10 shrink-0"
                       >+</Button>
                     </div>
@@ -435,7 +515,7 @@ const ClientOrder = () => {
                       <div className="space-y-2">
                         <Slider
                           value={[quantity]}
-                          onValueChange={([v]) => setQuantity(v)}
+                          onValueChange={([v]) => updateQuantity(v)}
                           min={getServiceMinQuantity(selectedService)}
                           max={getServiceMaxQuantity(selectedService)}
                           step={1}
@@ -474,11 +554,7 @@ const ClientOrder = () => {
                         <div className="flex items-center gap-3">
                           <Checkbox
                             checked={selectedModifiers.includes(mod.id)}
-                            onCheckedChange={(checked) => {
-                              setSelectedModifiers(prev =>
-                                checked ? [...prev, mod.id] : prev.filter(id => id !== mod.id)
-                              );
-                            }}
+                            onCheckedChange={(checked) => updateModifier(mod.id, checked === true)}
                           />
                           <div>
                             <p className="font-medium text-sm">{mod.name_ar || mod.name}</p>
@@ -565,9 +641,12 @@ const ClientOrder = () => {
                     </div>
                     <p className="font-display text-2xl font-bold text-primary">${calculatedPrice.final}</p>
                   </div>
-                  {(calculatedPrice.modifierTotal > 0 || calculatedPrice.couponDiscount > 0) && (
+                  {(calculatedPrice.modifierTotal > 0 || calculatedPrice.quantityDiscountAmount > 0 || calculatedPrice.couponDiscount > 0) && (
                     <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                      <p>(الأساسي: ${calculatedPrice.base}{calculatedPrice.modifierTotal > 0 ? ` + الإضافات: $${calculatedPrice.modifierTotal}` : ""})</p>
+                      <p>(الأساسي: ${calculatedPrice.base}{calculatedPrice.modifierTotal > 0 ? ` + الإضافات: ${calculatedPrice.modifierTotal}` : ""})</p>
+                      {calculatedPrice.quantityDiscountAmount > 0 && (
+                        <p className="text-gaming-green">🏷️ خصم الكمية (${calculatedPrice.quantityDiscountPercentage}%): -${calculatedPrice.quantityDiscountAmount}</p>
+                      )}
                       {calculatedPrice.couponDiscount > 0 && (
                         <p className="text-primary">🎟️ خصم الكوبون: -${calculatedPrice.couponDiscount}</p>
                       )}
@@ -639,6 +718,12 @@ const ClientOrder = () => {
                         <span className="font-display font-bold text-yellow-400">+${calculatedPrice.modifierTotal}</span>
                       </div>
                     )}
+                    {calculatedPrice.quantityDiscountAmount > 0 && (
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">خصم الكمية ({calculatedPrice.quantityDiscountPercentage}%)</span>
+                        <span className="font-display font-bold text-gaming-green">-${calculatedPrice.quantityDiscountAmount}</span>
+                      </div>
+                    )}
                     {calculatedPrice.couponDiscount > 0 && (
                       <div className="flex justify-between items-center">
                         <span className="text-sm text-muted-foreground flex items-center gap-1">
@@ -654,9 +739,61 @@ const ClientOrder = () => {
                     </div>
                   </div>
 
+                  <div className="space-y-3 rounded-xl border border-border/50 p-4">
+                    <div>
+                      <h3 className="font-display font-bold">وسيلة الدفع</h3>
+                      <p className="text-xs text-muted-foreground">اختر وسيلة دفع مفعلة قبل إرسال الطلب.</p>
+                    </div>
+                    {paymentMethods.length === 0 ? (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                        لا توجد وسائل دفع مفعلة حاليًا. لن يتم إنشاء طلب حتى تضيف الإدارة وسيلة دفع صحيحة من لوحة التحكم.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {paymentMethods.map((method) => {
+                          const publicDetails = getPublicPaymentDetails(method.details);
+                          return (
+                            <label
+                              key={method.id}
+                              className={cn(
+                                "block cursor-pointer rounded-lg border p-3 transition-colors",
+                                selectedPaymentMethodId === method.id ? "border-primary bg-primary/5" : "border-border/50 hover:border-primary/40"
+                              )}
+                            >
+                              <div className="flex items-center gap-3">
+                                <input
+                                  type="radio"
+                                  name="payment_method"
+                                  checked={selectedPaymentMethodId === method.id}
+                                  onChange={() => setSelectedPaymentMethodId(method.id)}
+                                  className="accent-primary"
+                                />
+                                <span className="text-xl">{method.icon || "💳"}</span>
+                                <span className="font-display font-bold">{method.name_ar || method.name}</span>
+                                <Badge variant="outline" className="mr-auto text-[10px]">
+                                  {method.type === "online" ? "أونلاين" : "تحويل يدوي"}
+                                </Badge>
+                              </div>
+                              {publicDetails.length > 0 && (
+                                <div className="mt-2 space-y-1 pr-8 text-xs text-muted-foreground">
+                                  {publicDetails.map(([key, label, value]) => (
+                                    <p key={key}>{label}: <span className="font-semibold text-foreground">{value}</span></p>
+                                  ))}
+                                </div>
+                              )}
+                              {(method.instructions_ar || method.instructions) && (
+                                <p className="mt-2 pr-8 text-xs text-muted-foreground">{method.instructions_ar || method.instructions}</p>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <Button
                     onClick={handleOrder}
-                    disabled={ordering}
+                    disabled={ordering || !selectedPaymentMethodId || paymentMethods.length === 0}
                     className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
                   >
                     {ordering ? <Loader2 className="animate-spin ml-2" /> : <ShoppingCart className="ml-2 h-5 w-5" />}

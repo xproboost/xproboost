@@ -1,22 +1,23 @@
 import { useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { resolvePrimaryRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, ArrowRight, Gamepad2, User, Megaphone } from "lucide-react";
+import { Loader2, ArrowRight, Gamepad2, User, Megaphone, type LucideIcon } from "lucide-react";
 import { motion } from "framer-motion";
 import xproLogo from "@/assets/xpro-logo.png";
 
 type UserType = "client" | "booster" | "marketer";
 
-const roleConfig: Record<UserType, { label: string; icon: any; color: string; appRole: string }> = {
-  client: { label: "عميل", icon: User, color: "border-blue-500/50 bg-blue-500/10 text-blue-400", appRole: "client" },
-  booster: { label: "معزز", icon: Gamepad2, color: "border-gaming-green/50 bg-gaming-green/10 text-gaming-green", appRole: "booster" },
-  marketer: { label: "مسوّق", icon: Megaphone, color: "border-purple-500/50 bg-purple-500/10 text-purple-400", appRole: "marketer" },
+const roleConfig: Record<UserType, { label: string; icon: LucideIcon; color: string }> = {
+  client: { label: "عميل", icon: User, color: "border-blue-500/50 bg-blue-500/10 text-blue-400" },
+  booster: { label: "معزز", icon: Gamepad2, color: "border-gaming-green/50 bg-gaming-green/10 text-gaming-green" },
+  marketer: { label: "مسوّق", icon: Megaphone, color: "border-purple-500/50 bg-purple-500/10 text-purple-400" },
 };
 
 const Login = () => {
@@ -48,16 +49,22 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      const { data: roleData } = await supabase
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw signInError;
+
+      const { data: userResult, error: userError } = await supabase.auth.getUser();
+      if (userError || !userResult.user) throw userError || new Error("تعذر التحقق من جلسة الدخول.");
+
+      const { data: roleRows, error: rolesError } = await supabase
         .from("user_roles")
         .select("role")
-        .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "")
-        .single();
-      navigateByRole(roleData?.role || "client");
-    } catch (error: any) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+        .eq("user_id", userResult.user.id);
+      if (rolesError) throw rolesError;
+
+      const primaryRole = resolvePrimaryRole((roleRows || []).map((row) => row.role));
+      navigateByRole(primaryRole || "client");
+    } catch (error: unknown) {
+      toast({ title: "خطأ", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -67,8 +74,7 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const appRole = roleConfig[selectedType].appRole;
-      const { data: signUpData, error } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -78,23 +84,18 @@ const Login = () => {
       });
       if (error) throw error;
 
-      if (signUpData.user) {
-        await supabase.from("user_roles").insert({
-          user_id: signUpData.user.id,
-          role: appRole as any,
-        });
-      }
-
       const messages: Record<UserType, string> = {
-        client: "مرحباً بك! يمكنك الآن طلب الخدمات ومتابعة طلباتك.",
-        booster: "مرحباً بك كمعزز! يرجى إكمال التحقق من الهوية عبر البوت على تلجرام.",
-        marketer: "مرحباً بك كمسوّق! ستحصل على رابط وكود إحالة خاص بك.",
+        client: "تم إنشاء حساب العميل. يمكنك الآن طلب الخدمات ومتابعة طلباتك.",
+        booster: "تم إنشاء حسابك الأساسي. صلاحية المعزز لا تُمنح تلقائيًا؛ يلزم تقديم طلب انضمام ومراجعته من الإدارة قبل تفعيلها.",
+        marketer: "تم إنشاء حسابك الأساسي. صلاحية المسوّق ورابط الإحالة لا يتفعّلان إلا بعد اعتماد الإدارة.",
       };
 
+      // The database deliberately grants only the least-privileged client role
+      // on signup. Privileged roles must be granted by the reviewed application flow.
       toast({ title: "تم إنشاء الحساب!", description: messages[selectedType] });
-      navigateByRole(appRole);
-    } catch (error: any) {
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+      navigateByRole("client");
+    } catch (error: unknown) {
+      toast({ title: "خطأ", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setLoading(false);
     }

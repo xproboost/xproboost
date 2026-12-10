@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +12,18 @@ import { UserCheck, Star, Image, Trash2, Loader2, Undo2, RefreshCw } from "lucid
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+
+type OrderRow = Database["public"]["Tables"]["orders"]["Row"];
+type BotUserSummary = Pick<Database["public"]["Tables"]["bot_users"]["Row"], "telegram_id" | "username" | "first_name">;
+type AssignedBoosterSummary = BotUserSummary & Pick<Database["public"]["Tables"]["bot_users"]["Row"], "id">;
+type OrderView = OrderRow & {
+  bot_users: BotUserSummary | null;
+  assigned_booster: AssignedBoosterSummary | null;
+  packages: { name: string; price: number; games: { name: string } | null } | null;
+  payment_methods: { name_ar: string; icon: string | null } | null;
+};
+type BoosterOption = Pick<Database["public"]["Tables"]["bot_users"]["Row"], "id" | "username" | "first_name">;
 
 const statusColors: Record<string, string> = {
   pending_payment: "bg-orange-500/20 text-orange-400",
@@ -34,11 +45,11 @@ const statusLabels: Record<string, string> = {
 
 const Orders = () => {
   const { format } = useCurrency();
-  const [orders, setOrders] = useState<any[]>([]);
-  const [boosters, setBoosters] = useState<any[]>([]);
+  const [orders, setOrders] = useState<OrderView[]>([]);
+  const [boosters, setBoosters] = useState<BoosterOption[]>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
-  const [cancelOrder, setCancelOrder] = useState<any>(null);
+  const [cancelOrder, setCancelOrder] = useState<OrderView | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -47,7 +58,7 @@ const Orders = () => {
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
   const [proofPreviewLoading, setProofPreviewLoading] = useState<string | null>(null);
 
-  const openPaymentProof = async (order: any) => {
+  const openPaymentProof = async (order: Pick<OrderRow, "id" | "payment_proof_url">) => {
     if (!order?.payment_proof_url || proofPreviewLoading) return;
     setProofPreviewLoading(order.id);
     try {
@@ -63,8 +74,8 @@ const Orders = () => {
         .createSignedUrl(objectPath, 300);
       if (error || !data?.signedUrl) throw error || new Error("تعذر إنشاء رابط عرض آمن.");
       setProofPreviewUrl(data.signedUrl);
-    } catch (error: any) {
-      toast({ title: "تعذر عرض الإيصال", description: error?.message || "حدث خطأ غير متوقع.", variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "تعذر عرض الإيصال", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setProofPreviewLoading(null);
     }
@@ -84,15 +95,59 @@ const Orders = () => {
       setLoadError(error.message);
       toast({ title: "تعذر تحميل الطلبات", description: error.message, variant: "destructive" });
     } else {
-      setOrders(data || []);
+      setOrders((data || []) as OrderView[]);
     }
     setLoading(false);
   }, [filter]);
 
   const fetchBoosters = useCallback(async () => {
-    const { data, error } = await supabase.from("bot_users").select("id, username, first_name").eq("is_blocked", false).order("first_name");
-    if (error) toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
-    else setBoosters(data || []);
+    const { data: verifiedRows, error: verificationError } = await supabase
+      .from("kyc_verifications")
+      .select("bot_user_id")
+      .eq("status", "approved");
+    if (verificationError) {
+      toast({ title: "تعذر تحميل المعززين الموثقين", description: verificationError.message, variant: "destructive" });
+      return;
+    }
+    const verifiedIds = (verifiedRows || []).map((row) => row.bot_user_id);
+    if (!verifiedIds.length) {
+      setBoosters([]);
+      return;
+    }
+
+    const { data: candidates, error } = await supabase
+      .from("bot_users")
+      .select("id, username, first_name, linked_auth_user_id")
+      .eq("user_type", "booster")
+      .eq("is_blocked", false)
+      .in("id", verifiedIds)
+      .order("first_name");
+    if (error) {
+      toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
+      return;
+    }
+
+    const authIds = (candidates || [])
+      .map((booster) => booster.linked_auth_user_id)
+      .filter((userId): userId is string => Boolean(userId));
+    if (!authIds.length) {
+      setBoosters([]);
+      return;
+    }
+
+    const { data: roleRows, error: rolesError } = await supabase
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "booster")
+      .in("user_id", authIds);
+    if (rolesError) {
+      toast({ title: "تعذر التحقق من صلاحيات المعززين", description: rolesError.message, variant: "destructive" });
+      return;
+    }
+    const eligibleAuthIds = new Set((roleRows || []).map((row) => row.user_id));
+    setBoosters((candidates || [])
+      .filter((booster) => booster.linked_auth_user_id && eligibleAuthIds.has(booster.linked_auth_user_id))
+      .map(({ id, username, first_name }) => ({ id, username, first_name })));
   }, []);
 
   const fetchRatings = useCallback(async () => {
@@ -102,7 +157,7 @@ const Orders = () => {
       return;
     }
     const map: Record<string, number> = {};
-    (data || []).forEach((r: any) => { map[r.order_id] = r.rating; });
+    (data || []).forEach((rating) => { map[rating.order_id] = rating.rating; });
     setRatings(map);
   }, []);
 
@@ -112,168 +167,140 @@ const Orders = () => {
     void fetchRatings();
   }, [fetchOrders, fetchBoosters, fetchRatings]);
 
-  const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
-    if (busyOrderId) return;
-    setBusyOrderId(orderId);
-    // Get order details for better notification context
-    const { data: orderData } = await supabase
-      .from("orders")
-      .select("*, packages(name, games(name))")
-      .eq("id", orderId)
-      .single();
-
-    const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
-    if (error) {
-      setBusyOrderId(null);
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
+  const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number) => {
+    if (newStatus !== "new") {
+      toast({ title: "انتقال غير مسموح", description: "تأكيد الدفع فقط هو الذي ينقل الطلب من انتظار الدفع إلى الطلبات الجديدة.", variant: "destructive" });
       return;
     }
-    const statusMsg = statusLabels[newStatus] || newStatus;
-    const notifications: Promise<any>[] = [];
-
-    if (clientTelegramId) {
-      // Custom message for payment confirmation
-      let clientMsg = `📦 <b>تحديث طلبك</b>\n\nتم تغيير حالة طلبك إلى: <b>${statusMsg}</b>`;
-      
-      if (orderData?.status === "pending_payment" && newStatus === "new") {
-        clientMsg = `✅ <b>تم تأكيد الدفع!</b>\n\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\nجاري تعيين معزز لطلبك. سنخبرك فور البدء بالعمل! 🚀`;
+    if (busyOrderId) return;
+    setBusyOrderId(orderId);
+    try {
+      const { data: orderData, error: loadError } = await supabase
+        .from("orders")
+        .select("*, packages(name, games(name))")
+        .eq("id", orderId)
+        .single();
+      if (loadError) throw loadError;
+      if (orderData.status !== "pending_payment" || !orderData.payment_proof_url) {
+        throw new Error("لا يمكن تأكيد الدفع قبل رفع إثبات الدفع والتحقق منه.");
       }
-      
-      notifications.push(
-        supabase.functions.invoke("telegram-bot", {
-          body: { action: "notify", telegram_id: clientTelegramId, message: clientMsg },
-        })
-      );
+
+      const { error } = await supabase.rpc("confirm_order_payment", { _order_id: orderId });
+      if (error) throw error;
+
+      if (clientTelegramId) {
+        await supabase.functions.invoke("telegram-bot", {
+          body: {
+            action: "notify",
+            telegram_id: clientTelegramId,
+            message: `✅ <b>تم تأكيد الدفع!</b>\n\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\nتم نشر الطلب بعد مراجعة الإدارة، وسيتم تعيين معزز مؤهل.`,
+          },
+        });
+      }
+
+      toast({ title: "تم تأكيد الدفع", description: "أصبح الطلب متاحًا للتعيين بعد مراجعة إثبات الدفع." });
+      void fetchOrders();
+    } catch (error: unknown) {
+      toast({ title: "تعذر تحديث الطلب", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
+    } finally {
+      setBusyOrderId(null);
     }
-    if (boosterTelegramId) {
-      const boosterMsgs: Record<string, string> = {
-        in_progress: "⚡ <b>طلب جاري!</b>\n\nتم تفعيل الطلب المعيّن إليك. ابدأ العمل الآن!",
-        completed: "✅ <b>تم إكمال الطلب!</b>\n\nتم تأكيد إكمال الطلب بنجاح. أحسنت! 💪",
-        cancelled: "❌ <b>تم إلغاء الطلب</b>\n\nتم إلغاء الطلب المعيّن إليك.",
-      };
-      const msg = boosterMsgs[newStatus] || `📦 تم تحديث حالة الطلب إلى: <b>${statusMsg}</b>`;
-      notifications.push(
-        supabase.functions.invoke("telegram-bot", {
-          body: { action: "notify", telegram_id: boosterTelegramId, message: msg },
-        })
-      );
-    }
-    const notificationResults = await Promise.allSettled(notifications);
-    setBusyOrderId(null);
-    const failedNotifications = notificationResults.filter(r => r.status === "rejected" || (r.status === "fulfilled" && Boolean(r.value?.error))).length;
-    toast({ title: "تم تحديث حالة الطلب", description: failedNotifications ? "تم تحديث الطلب، لكن تعذر إرسال بعض الإشعارات." : "تم تحديث الطلب وإرسال الإشعارات." });
-    void fetchOrders();
   };
 
   const assignBooster = async (orderId: string, boosterId: string) => {
     if (busyOrderId) return;
     setBusyOrderId(orderId);
-    // Get order and booster details for notifications
-    const { data: orderData } = await supabase
-      .from("orders")
-      .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, first_name), packages(name, games(name))")
-      .eq("id", orderId)
-      .single();
+    try {
+      const [{ data: orderData, error: orderError }, { data: boosterData, error: boosterError }] = await Promise.all([
+        supabase
+          .from("orders")
+          .select("*, bot_users!orders_bot_user_id_fkey(telegram_id, first_name), packages(name, games(name))")
+          .eq("id", orderId)
+          .single(),
+        supabase.from("bot_users").select("telegram_id, username, first_name").eq("id", boosterId).single(),
+      ]);
+      if (orderError) throw orderError;
+      if (boosterError) throw boosterError;
 
-    const { data: boosterData } = await supabase
-      .from("bot_users")
-      .select("telegram_id, username, first_name")
-      .eq("id", boosterId)
-      .single();
+      const { error } = await supabase.rpc("admin_assign_order_booster", {
+        _order_id: orderId,
+        _booster_id: boosterId,
+      });
+      if (error) throw error;
 
-    const { error } = await supabase
-      .from("orders")
-      .update({ assigned_booster_id: boosterId, status: "in_progress" })
-      .eq("id", orderId);
-
-    if (error) {
-      setBusyOrderId(null);
-      toast({ title: "خطأ", description: error.message, variant: "destructive" });
-      return;
-    }
-
-    // Send notifications to both client and booster
-    const notifications: Promise<any>[] = [];
-
-    // Notify client about booster assignment
-    if (orderData?.bot_users?.telegram_id) {
       const boosterName = boosterData?.username || boosterData?.first_name || "معزز محترف";
-      notifications.push(
-        supabase.functions.invoke("telegram-bot", {
+      const notifications: Promise<unknown>[] = [];
+      if (orderData?.bot_users?.telegram_id) {
+        notifications.push(supabase.functions.invoke("telegram-bot", {
           body: {
             action: "notify",
             telegram_id: orderData.bot_users.telegram_id,
-            message: `🎯 <b>تم تعيين معزز لطلبك!</b>\n\n👤 المعزز: @${boosterName}\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\n⚡ جاري العمل على طلبك الآن! سنخبرك عند الانتهاء.`,
+            message: `🎯 <b>تم تعيين معزز لطلبك!</b>\n\n👤 المعزز: @${boosterName}\n🎮 اللعبة: ${orderData.packages?.games?.name || "-"}\n📦 الباقة: ${orderData.packages?.name || "-"}\n\nسيبدأ التنفيذ بعد تأكيد المعزز بدء العمل.`,
           },
-        })
-      );
-    }
-
-    // Notify booster about assignment
-    if (boosterData?.telegram_id) {
-      notifications.push(
-        supabase.functions.invoke("telegram-bot", {
+        }));
+      }
+      if (boosterData?.telegram_id) {
+        notifications.push(supabase.functions.invoke("telegram-bot", {
           body: {
             action: "notify",
             telegram_id: boosterData.telegram_id,
-            message: `⚡ <b>طلب جديد معيّن لك!</b>\n\n🎮 اللعبة: ${orderData?.packages?.games?.name || "-"}\n📦 الباقة: ${orderData?.packages?.name || "-"}\n💰 الربح: $${orderData?.booster_profit || 0}\n\n🚀 ابدأ العمل الآن!`,
+            message: `⚡ <b>تم تعيين طلب جديد لك!</b>\n\n🎮 اللعبة: ${orderData?.packages?.games?.name || "-"}\n📦 الباقة: ${orderData?.packages?.name || "-"}\n💰 مستحقك المتوقع: ${orderData?.booster_profit || 0}\n\nافتح طلباتي واضغط "بدء العمل" بعد مراجعة التفاصيل.`,
           },
-        })
-      );
-    }
+        }));
+      }
 
-    const notificationResults = await Promise.allSettled(notifications);
-    setBusyOrderId(null);
-    const failedNotifications = notificationResults.filter(r => r.status === "rejected" || (r.status === "fulfilled" && Boolean(r.value?.error))).length;
-    toast({ title: "تم تعيين المعزز", description: failedNotifications ? "تم التعيين، لكن تعذر إرسال بعض الإشعارات." : "تم التعيين وإرسال الإشعارات." });
-    void fetchOrders();
+      const notificationResults = await Promise.allSettled(notifications);
+      const failedNotifications = notificationResults.filter((result) =>
+        result.status === "rejected" || (result.status === "fulfilled" && Boolean((result.value as { error?: unknown }).error))
+      ).length;
+      toast({
+        title: "تم تعيين المعزز",
+        description: failedNotifications ? "تم التعيين، لكن تعذر إرسال بعض الإشعارات." : "تم التعيين، والطلب ما زال جديدًا حتى يبدأ المعزز التنفيذ.",
+      });
+      void fetchOrders();
+    } catch (error: unknown) {
+      toast({ title: "تعذر تعيين المعزز", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
+    } finally {
+      setBusyOrderId(null);
+    }
   };
 
   const handleCancelOrder = async () => {
     if (!cancelOrder) return;
+    if (cancelOrder.status !== "pending_payment" || cancelOrder.payment_proof_url) {
+      toast({ title: "الإلغاء غير متاح", description: "هذا الإجراء مخصص للطلبات التي لم يُرفع لها إثبات دفع فقط.", variant: "destructive" });
+      return;
+    }
+    if (cancelReason.trim().length < 5) {
+      toast({ title: "سبب الإلغاء مطلوب", description: "اكتب سببًا واضحًا لا يقل عن 5 أحرف.", variant: "destructive" });
+      return;
+    }
+
     setCancelling(true);
     try {
-      // 1. Update order status to cancelled
-      const { error: updateErr } = await supabase.from("orders")
-        .update({ status: "cancelled", notes: cancelOrder.notes ? `${cancelOrder.notes}\n❌ إلغاء: ${cancelReason}` : `❌ إلغاء: ${cancelReason}` })
-        .eq("id", cancelOrder.id);
-      if (updateErr) throw updateErr;
+      const { error } = await supabase.rpc("cancel_unpaid_order", {
+        _order_id: cancelOrder.id,
+        _reason: cancelReason.trim(),
+      });
+      if (error) throw error;
 
-      // 3. Notify client via telegram
       const clientTgId = cancelOrder.bot_users?.telegram_id;
       if (clientTgId) {
-        const refundText = "";
-        const reasonText = cancelReason ? `\n📝 السبب: ${cancelReason}` : "";
         await supabase.functions.invoke("telegram-bot", {
           body: {
             action: "notify",
             telegram_id: clientTgId,
-            message: `❌ <b>تم إلغاء طلبك</b>\n\n📦 ${cancelOrder.packages?.name || "طلب"}\n🎮 ${cancelOrder.packages?.games?.name || "-"}${reasonText}${refundText}\n\nللاستفسار تواصل مع الدعم.`,
+            message: `❌ <b>تم إلغاء طلبك بعد مراجعة الإدارة</b>\n\n📦 ${cancelOrder.packages?.name || "طلب"}\n🎮 ${cancelOrder.packages?.games?.name || "-"}\n📝 السبب: ${cancelReason.trim()}\n\nتم التحقق من عدم وجود إثبات دفع لهذا الطلب.`,
           },
         });
       }
 
-      // 4. Notify booster if assigned
-      const boosterTgId = cancelOrder.assigned_booster?.telegram_id;
-      if (boosterTgId) {
-        await supabase.functions.invoke("telegram-bot", {
-          body: {
-            action: "notify",
-            telegram_id: boosterTgId,
-            message: `❌ <b>تم إلغاء الطلب</b>\n\n📦 ${cancelOrder.packages?.name || "طلب"}\n\nالطلب المعيّن إليك تم إلغاؤه من الإدارة.`,
-          },
-        });
-      }
-
-      toast({
-        title: "تم الإلغاء",
-        description: "تم إلغاء الطلب بدون تعديل رصيد المحفظة.",
-      });
+      toast({ title: "تم إلغاء الطلب", description: "تم إلغاء الطلب غير المدفوع وتسجيل سبب الإلغاء." });
       setCancelOrder(null);
       setCancelReason("");
-      fetchOrders();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      void fetchOrders();
+    } catch (error: unknown) {
+      toast({ title: "تعذر إلغاء الطلب", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setCancelling(false);
     }
@@ -372,8 +399,8 @@ const Orders = () => {
                             <UserCheck className="h-3 w-3 ml-1" />
                             {order.assigned_booster.username || order.assigned_booster.first_name}
                           </Badge>
-                        ) : (
-                          <Select onValueChange={(val) => assignBooster(order.id, val)}>
+                        ) : order.status === "new" ? (
+                          <Select onValueChange={(val) => void assignBooster(order.id, val)} disabled={busyOrderId !== null}>
                             <SelectTrigger className="w-32 h-8 text-xs border-dashed border-primary/30">
                               <SelectValue placeholder="تعيين معزز" />
                             </SelectTrigger>
@@ -385,7 +412,7 @@ const Orders = () => {
                               ))}
                             </SelectContent>
                           </Select>
-                        )}
+                        ) : <span className="text-xs text-muted-foreground">بانتظار تأكيد الدفع</span>}
                       </TableCell>
                       <TableCell>
                         {ratings[order.id] ? (
@@ -406,30 +433,31 @@ const Orders = () => {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1 items-center">
-                          <Select
-                            value={order.status}
-                            disabled={busyOrderId !== null}
-                            onValueChange={(val) => void updateStatus(order.id, val, order.bot_users?.telegram_id, order.assigned_booster?.telegram_id)}
-                          >
-                            <SelectTrigger className="w-28 h-8 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="pending_payment">بانتظار الدفع</SelectItem>
-                              <SelectItem value="new">جديد</SelectItem>
-                              <SelectItem value="in_progress">قيد التنفيذ</SelectItem>
-                              <SelectItem value="delivered">تم التسليم</SelectItem>
-                              <SelectItem value="completed">مكتمل</SelectItem>
-                              <SelectItem value="cancelled">ملغي</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          {order.status !== "cancelled" && (
+                          {order.status === "pending_payment" && order.payment_proof_url ? (
+                            <Button
+                              size="sm"
+                              variant="default"
+                              className="h-8 text-xs"
+                              disabled={busyOrderId !== null}
+                              onClick={() => void updateStatus(order.id, "new", order.bot_users?.telegram_id)}
+                            >
+                              تأكيد الدفع
+                            </Button>
+                          ) : order.status === "pending_payment" ? (
+                            <span className="text-xs text-muted-foreground">بانتظار إثبات الدفع</span>
+                          ) : (
+                            <Badge className={statusColors[order.status] || ""} variant="secondary">
+                              {statusLabels[order.status] || order.status}
+                            </Badge>
+                          )}
+                          {order.status === "pending_payment" && !order.payment_proof_url && (
                             <Button
                               size="sm"
                               variant="ghost"
                               className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                              disabled={busyOrderId !== null}
                               onClick={() => { setCancelOrder(order); setCancelReason(""); }}
-                              title="إلغاء الطلب بدون استرداد"
+                              title="إلغاء طلب غير مدفوع بعد المراجعة"
                             >
                               <Undo2 className="h-4 w-4" />
                             </Button>
@@ -499,19 +527,16 @@ const Orders = () => {
                 <Textarea
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="مثال: العميل طلب بالغلط / تم الاتفاق على الإلغاء..."
+                  placeholder="اكتب سببًا واضحًا وتأكد من عدم استلام أي دفعة..."
                   rows={2}
                 />
               </div>
 
-              <div className="flex items-center gap-3 rounded-lg border border-border/50 p-3">
-                <Switch checked={false} disabled />
-                <div>
-                  <Label className="font-medium text-muted-foreground">الاسترداد للمحفظة غير متاح مؤقتًا</Label>
-                  <p className="text-xs text-muted-foreground">
-                    لن يتم تعديل رصيد المحفظة. سيتم تسجيل إلغاء الطلب فقط.
-                  </p>
-                </div>
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                <p className="font-medium">هذا الإجراء مخصص للطلبات غير المدفوعة فقط.</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  لا يمكن إلغاء طلب له إثبات دفع أو حالة مدفوعة من هذه الشاشة. الاسترداد يحتاج مسارًا ماليًا مستقلًا.
+                </p>
               </div>
             </div>
           )}
@@ -520,9 +545,9 @@ const Orders = () => {
             <Button variant="outline" onClick={() => setCancelOrder(null)} disabled={cancelling}>
               تراجع
             </Button>
-            <Button variant="destructive" onClick={handleCancelOrder} disabled={cancelling}>
+            <Button variant="destructive" onClick={handleCancelOrder} disabled={cancelling || cancelReason.trim().length < 5}>
               {cancelling ? <Loader2 className="h-4 w-4 animate-spin ml-2" /> : <Trash2 className="h-4 w-4 ml-2" />}
-              إلغاء الطلب فقط
+              إلغاء الطلب غير المدفوع
             </Button>
           </DialogFooter>
         </DialogContent>

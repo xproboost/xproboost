@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePrimaryRole, canAccessRole, roleHome } from "./roles";
+import { resolvePrimaryRole, resolveAssignedRoles, canAccessRole, canAccessAnyRole, roleHome } from "./roles";
 
 describe("resolvePrimaryRole", () => {
   it("denies admin routes to every non-admin role and unassigned users", () => {
@@ -26,5 +26,30 @@ describe("resolvePrimaryRole", () => {
 
   it("ignores duplicate roles", () => {
     expect(resolvePrimaryRole(["booster", "booster", "client"])).toBe("booster");
+  });
+});
+
+describe("multi-role access", () => {
+  it("preserves every recognized role in deterministic priority order", () => {
+    expect(resolveAssignedRoles(["client", "booster", "admin", "unknown", "booster"]))
+      .toEqual(["admin", "booster", "client"]);
+  });
+
+  it("allows access when any assigned role matches the route", () => {
+    const roles = resolveAssignedRoles(["client", "booster"]);
+    expect(canAccessAnyRole(roles, ["client"])).toBe(true);
+    expect(canAccessAnyRole(roles, ["admin"])).toBe(false);
+  });
+
+  it("grants the central admin role access to every role workspace", () => {
+    const adminRoles = resolveAssignedRoles(["admin"]);
+    expect(canAccessAnyRole(adminRoles, ["client"])).toBe(true);
+    expect(canAccessAnyRole(adminRoles, ["booster"])).toBe(true);
+    expect(canAccessAnyRole(adminRoles, ["employee"])).toBe(true);
+    expect(canAccessRole("admin", ["marketer"])).toBe(true);
+  });
+
+  it("does not treat an unknown role as an authorization grant", () => {
+    expect(canAccessAnyRole(resolveAssignedRoles(["unknown"]), ["admin", "client"])).toBe(false);
   });
 });

@@ -224,30 +224,38 @@ const BotUsers = () => {
     }
   };
 
-  const deleteUser = async (user: any) => {
+  const archiveUser = async (user: any) => {
     setDeleting(user.id);
     try {
-      // Log before delete since user data will be gone
-      try {
-        await supabase.from("activity_logs" as any).insert({
-          action_type: "user_deleted",
-          target_user_id: user.id,
-          target_username: user.username || user.first_name || "مجهول",
-          performed_by: "Admin",
-          details: `حذف المستخدم ${user.username || user.first_name || "مجهول"} (${user.user_type})`,
-        });
-      } catch {}
-
       const { data, error } = await supabase.functions.invoke("manage-users", {
-        body: { action: "delete_bot_user", bot_user_id: user.id },
+        body: { action: "archive_bot_user", bot_user_id: user.id },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
-      toast({ title: "تم حذف المستخدم", description: `تم حذف ${user.first_name || user.username || "المستخدم"} وجميع بياناته.` });
+      await supabase.from("activity_logs" as any).insert({
+        action_type: "user_archived",
+        target_user_id: user.id,
+        target_username: user.username || user.first_name || "مجهول",
+        performed_by: "Admin",
+        details: `أرشفة وحظر المستخدم ${user.username || user.first_name || "مجهول"} (${user.user_type}) مع الاحتفاظ بالسجلات.`,
+      });
+
+      if (data?.warning) {
+        toast({ title: "تم الحظر مع تنبيه", description: data.warning, variant: "destructive" });
+      } else {
+        toast({
+          title: "تمت أرشفة المستخدم",
+          description: "تم حظر الدخول وتعطيل الإحالات، مع الاحتفاظ بالطلبات والسجلات المالية والتوثيق.",
+        });
+      }
       fetchUsers();
-    } catch (err: any) {
-      toast({ title: "خطأ في الحذف", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({
+        title: "تعذر أرشفة المستخدم",
+        description: err instanceof Error ? err.message : "حدث خطأ غير متوقع",
+        variant: "destructive",
+      });
     } finally {
       setDeleting(null);
     }
@@ -263,7 +271,7 @@ const BotUsers = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold">المستخدمين</h1>
-            <p className="text-muted-foreground">إدارة مستخدمي البوت — تغيير النوع، الحظر، الحذف</p>
+            <p className="text-muted-foreground">إدارة مستخدمي البوت — تغيير النوع، الحظر، الأرشفة</p>
           </div>
           <Input placeholder="بحث..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-64" />
         </div>
@@ -424,23 +432,23 @@ const BotUsers = () => {
                           </Button>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="icon" title="حذف المستخدم" disabled={deleting === user.id}>
+                              <Button variant="ghost" size="icon" title="أرشفة المستخدم" disabled={deleting === user.id}>
                                 {deleting === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive" />}
                               </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent dir="rtl">
                               <AlertDialogHeader>
-                                <AlertDialogTitle>⚠️ تأكيد حذف المستخدم</AlertDialogTitle>
+                                <AlertDialogTitle>⚠️ تأكيد أرشفة المستخدم</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  هل أنت متأكد من حذف <strong>{user.first_name || user.username || "هذا المستخدم"}</strong>؟
+                                  هل تريد أرشفة وحظر <strong>{user.first_name || user.username || "هذا المستخدم"}</strong>؟ لن تُحذف الطلبات أو السجلات المالية أو بيانات التوثيق.
                                   <br /><br />سيتم مسح جميع بياناته بالكامل.
                                   <br /><strong>يمكنه التسجيل من جديد كمستخدم جديد.</strong>
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => deleteUser(user)} className="bg-destructive hover:bg-destructive/90">
-                                  🗑️ حذف نهائي
+                                <AlertDialogAction onClick={() => archiveUser(user)} className="bg-destructive hover:bg-destructive/90">
+                                  أرشفة وحظر المستخدم
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>

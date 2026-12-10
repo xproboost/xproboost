@@ -46,6 +46,8 @@ interface Marketer {
   last_name: string | null;
   username: string | null;
   is_blocked: boolean;
+  linked_auth_user_id: string | null;
+  has_marketer_role: boolean;
   created_at: string;
   referral_code?: {
     id: string;
@@ -94,6 +96,16 @@ const AdminMarketers = () => {
     }
 
     const ids = botUsers.map((u) => u.id);
+    const linkedAuthIds = botUsers
+      .map((u) => u.linked_auth_user_id)
+      .filter((userId): userId is string => Boolean(userId));
+    const { data: marketerRoles, error: rolesError } = linkedAuthIds.length
+      ? await supabase.from("user_roles").select("user_id").eq("role", "marketer").in("user_id", linkedAuthIds)
+      : { data: [], error: null };
+    if (rolesError) {
+      toast({ title: "تعذر التحقق من اعتماد المسوقين", description: rolesError.message, variant: "destructive" });
+    }
+    const approvedMarketerIds = new Set((marketerRoles || []).map((role) => role.user_id));
 
     // Get referral codes
     const { data: codes } = await supabase
@@ -134,6 +146,7 @@ const AdminMarketers = () => {
     const enriched: Marketer[] = botUsers.map((u) => ({
       ...u,
       referral_code: codeMap.get(u.id) || null,
+      has_marketer_role: Boolean(u.linked_auth_user_id && approvedMarketerIds.has(u.linked_auth_user_id)),
       referral_count: refCountMap.get(u.id) || 0,
       total_earnings: earningsMap.get(u.id) || 0,
     }));
@@ -151,7 +164,7 @@ const AdminMarketers = () => {
     setStats({
       totalMarketers: enriched.length,
       activeMarketers: enriched.filter(
-        (m) => m.referral_code?.is_active && !m.is_blocked
+        (m) => m.has_marketer_role && m.referral_code?.is_active && !m.is_blocked
       ).length,
       totalReferrals: totalRefs,
       totalEarnings: totalEarnings,
@@ -163,7 +176,7 @@ const AdminMarketers = () => {
   const openEditDialog = (m: Marketer) => {
     setEditingMarketer(m);
     setEditRate(String(m.referral_code?.commission_rate || 5));
-    setEditActive(m.referral_code?.is_active ?? true);
+    setEditActive(m.has_marketer_role && (m.referral_code?.is_active ?? true));
   };
 
   const saveCommission = async () => {
@@ -173,6 +186,15 @@ const AdminMarketers = () => {
       toast({
         title: "خطأ",
         description: "النسبة يجب أن تكون بين 0 و 100",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (editActive && !editingMarketer.has_marketer_role) {
+      toast({
+        title: "اعتماد المسوق مطلوب",
+        description: "لا يمكن تفعيل كود الإحالة قبل ربط الحساب واعتماد دور المسوق في الصلاحيات المركزية.",
         variant: "destructive",
       });
       return;
@@ -451,7 +473,11 @@ const AdminMarketers = () => {
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-1">
-                            {m.is_blocked ? (
+                            {!m.has_marketer_role ? (
+                              <Badge variant="destructive" className="text-xs">
+                                دور المسوق غير معتمد
+                              </Badge>
+                            ) : m.is_blocked ? (
                               <Badge variant="destructive" className="text-xs">
                                 محظور
                               </Badge>
@@ -566,11 +592,17 @@ const AdminMarketers = () => {
                 </p>
               </div>
 
+              {!editingMarketer.has_marketer_role && (
+                <p className="text-xs text-amber-500">
+                  يجب ربط حساب الموقع واعتماد دور المسوق أولًا قبل تفعيل كود الإحالة.
+                </p>
+              )}
               <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/30">
                 <Label className="text-sm">كود الإحالة نشط</Label>
                 <Switch
                   checked={editActive}
                   onCheckedChange={setEditActive}
+                  disabled={!editingMarketer.has_marketer_role}
                 />
               </div>
             </div>

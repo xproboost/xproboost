@@ -71,18 +71,12 @@ const Auctions = () => {
     setBidsDialog(true);
   };
 
-  const awardBid = async (bid: any) => {
-    if (!selectedAuction) return;
-    const { error } = await supabase.from("auctions").update({
-      status: "awarded",
-      current_bid: bid.bid_amount,
-      winning_booster_id: bid.booster_bot_user_id,
-    }).eq("id", selectedAuction.id);
-    if (error) { toast({ title: "خطأ", description: error.message, variant: "destructive" }); return; }
-    await supabase.from("orders").update({ status: "in_progress", bot_user_id: bid.booster_bot_user_id }).eq("id", selectedAuction.order_id);
-    toast({ title: "تم تعيين المعزز الفائز" });
-    setBidsDialog(false);
-    fetchData();
+  const awardBid = async (_bid: any) => {
+    toast({
+      title: "الاختيار متوقف مؤقتًا",
+      description: "هذه واجهة المزادات القديمة. لا يتم تعيين معزز أو تغيير بيانات الطلب منها؛ استخدم مسار إدارة الطلب الآمن حتى إطلاق سوق العروض الموحد.",
+      variant: "destructive",
+    });
   };
 
   const getTimeLeft = (endsAt: string) => {
@@ -106,12 +100,15 @@ const Auctions = () => {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-600">
+        واجهة المزادات القديمة محفوظة للرجوع إلى السجلات فقط. إنشاء المزادات واختيار الفائز متوقفان لمنع تعديل الطلبات خارج دورة الطلب الموحدة.
+      </div>
+      <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">نظام المزادات</h1>
             <p className="text-muted-foreground">مزادات الطلبات للمعززين</p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4 ml-2" />مزاد جديد</Button>
+          <Button disabled title="المزادات القديمة للعرض فقط"><Plus className="h-4 w-4 ml-2" />المزادات القديمة — للعرض فقط</Button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -243,7 +240,7 @@ const Auctions = () => {
                     <TableCell className="text-sm text-muted-foreground">{b.message || "-"}</TableCell>
                     <TableCell>
                       {selectedAuction?.status === "active" && (
-                        <Button size="sm" onClick={() => awardBid(b)}>تعيين</Button>
+                        <Button size="sm" disabled title="الاختيار متوقف حتى إطلاق سوق العروض الموحد">الاختيار متوقف</Button>
                       )}
                     </TableCell>
                   </TableRow>

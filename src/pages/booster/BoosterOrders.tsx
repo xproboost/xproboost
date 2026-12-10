@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import BoosterLayout from "@/components/BoosterLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,6 +21,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+type BoosterOrderRow = Database["public"]["Functions"]["get_booster_assigned_orders"]["Returns"][number];
+type BoosterOrder = BoosterOrderRow & {
+  packages: { name: string; game_id: string; games: { name: string } };
+  bot_users: { username: string; first_name: string; telegram_id: number };
+};
+
 const statusLabels: Record<string, string> = {
   new: "جديد", in_progress: "قيد التنفيذ", completed: "مكتمل", cancelled: "ملغي",
 };
@@ -31,19 +38,28 @@ const statusColors: Record<string, string> = {
 };
 
 const BoosterOrders = () => {
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<BoosterOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
   const [tab, setTab] = useState("all");
 
   const fetchOrders = async () => {
-    const { data } = await supabase.rpc("get_booster_assigned_orders");
-    const mapped = (data || []).map((o: any) => ({
-      ...o,
-      packages: { name: o.package_name, game_id: o.game_id, games: { name: o.game_name } },
-      bot_users: { username: o.client_username, first_name: o.client_first_name, telegram_id: o.client_telegram_id },
+    const { data, error } = await supabase.rpc("get_booster_assigned_orders");
+    if (error) {
+      toast({ title: "تعذر تحميل الطلبات", description: error.message, variant: "destructive" });
+      setLoading(false);
+      return;
+    }
+    const mapped: BoosterOrder[] = (data || []).map((order) => ({
+      ...order,
+      packages: { name: order.package_name, game_id: order.game_id, games: { name: order.game_name } },
+      bot_users: {
+        username: order.client_username,
+        first_name: order.client_first_name,
+        telegram_id: order.client_telegram_id,
+      },
     }));
-    mapped.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    mapped.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     setOrders(mapped);
     setLoading(false);
   };
@@ -52,44 +68,35 @@ const BoosterOrders = () => {
     fetchOrders();
   }, []);
 
-  const updateOrderStatus = async (order: any, newStatus: string) => {
+  const updateOrderStatus = async (order: BoosterOrder, newStatus: string) => {
     if (newStatus !== "in_progress" || order.status !== "new") {
-      toast({ title: "الإجراء غير متاح", description: "إكمال الطلب وإضافة مستحقات المعزز متوقفان حتى تجهيز العملية المالية الذرية.", variant: "destructive" });
+      toast({ title: "الإجراء غير متاح", description: "بدء العمل فقط متاح للطلب المعيّن لك. الإكمال المالي ينتظر التسوية الذرية.", variant: "destructive" });
       return;
     }
     setUpdating(order.id);
     try {
-      const { error } = await supabase
-        .from("orders")
-        .update({ status: newStatus })
-        .eq("id", order.id);
-
+      const { error } = await supabase.rpc("start_assigned_order", { _order_id: order.id });
       if (error) throw error;
 
-      // Notify client via telegram
       const telegramId = order.bot_users?.telegram_id;
       if (telegramId) {
-        const msgs: Record<string, string> = {
-          in_progress: "⚡ <b>بدأ المعزز العمل على طلبك!</b>\n\n📦 " + (order.packages?.name || "باقة") + "\n🎮 " + (order.packages?.games?.name || "") + "\n\nسيتم إعلامك عند الإكمال.",
-          completed: "✅ <b>تم إكمال طلبك بنجاح!</b>\n\n📦 " + (order.packages?.name || "باقة") + "\n🎮 " + (order.packages?.games?.name || "") + "\n\nشكراً لاستخدام XproBOOST! 🎉",
-        };
-        if (msgs[newStatus]) {
-          await supabase.functions.invoke("telegram-bot", {
-            body: { action: "notify", telegram_id: telegramId, message: msgs[newStatus] },
-          });
-        }
+        await supabase.functions.invoke("telegram-bot", {
+          body: {
+            action: "notify",
+            telegram_id: telegramId,
+            message: `⚡ <b>بدأ المعزز العمل على طلبك!</b>\n\n📦 ${order.packages?.name || "باقة"}\n🎮 ${order.packages?.games?.name || ""}\n\nسيتم إعلامك عند التسليم.`,
+          },
+        });
       }
 
-      toast({ title: "تم التحديث", description: newStatus === "in_progress" ? "تم بدء العمل على الطلب" : "تم إكمال الطلب بنجاح" });
-      fetchOrders();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "تم بدء العمل", description: "تم تسجيل بدء التنفيذ وإشعار العميل." });
+      void fetchOrders();
+    } catch (error: unknown) {
+      toast({ title: "تعذر بدء العمل", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {
       setUpdating(null);
     }
   };
-
-  const filtered = tab === "all" ? orders : orders.filter(o => o.status === tab);
 
   return (
     <BoosterLayout>

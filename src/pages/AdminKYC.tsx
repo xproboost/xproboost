@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getKycSignedMedia, type KycMediaType } from "@/lib/kyc-media";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ const AdminKYC = () => {
   const [adminNotes, setAdminNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoLoading, setPhotoLoading] = useState(false);
   const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
 
   useEffect(() => { loadRecords(); }, []);
@@ -70,8 +72,27 @@ const AdminKYC = () => {
   };
 
   const openReview = (r: KYCRecord) => {
+    setPhotoPreview(null);
     setViewing(r);
     setAdminNotes(r.admin_notes || "");
+  };
+
+  const openPhotoPreview = async (verificationId: string, mediaType: KycMediaType) => {
+    if (photoLoading) return;
+    setPhotoLoading(true);
+    setPhotoPreview(null);
+    try {
+      const signedUrl = await getKycSignedMedia(verificationId, mediaType);
+      setPhotoPreview(signedUrl);
+    } catch {
+      toast({
+        title: "تعذر عرض المستند",
+        description: "لم يتم الحصول على رابط آمن للمستند. لا يتم عرض الروابط القديمة أو العامة.",
+        variant: "destructive",
+      });
+    } finally {
+      setPhotoLoading(false);
+    }
   };
 
   const updateStatus = async (status: "approved" | "rejected") => {
@@ -235,13 +256,13 @@ const AdminKYC = () => {
                         <div className="flex items-center gap-1">
                           {r.id_photo_url ? (
                             <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-primary/10"
-                              onClick={() => setPhotoPreview(r.id_photo_url)} title="صورة الهوية">
+                              onClick={() => void openPhotoPreview(r.id, "id_photo")} disabled={photoLoading} title="عرض آمن لصورة الهوية">
                               <Image className="h-4 w-4 text-blue-400" />
                             </Button>
                           ) : <span className="text-xs text-muted-foreground">❌</span>}
                           {r.selfie_photo_url ? (
                             <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-primary/10"
-                              onClick={() => setPhotoPreview(r.selfie_photo_url)} title="السيلفي">
+                              onClick={() => void openPhotoPreview(r.id, "selfie_photo")} disabled={photoLoading} title="عرض آمن للسيلفي">
                               <Image className="h-4 w-4 text-purple-400" />
                             </Button>
                           ) : <span className="text-xs text-muted-foreground">❌</span>}
@@ -300,13 +321,12 @@ const AdminKYC = () => {
                 <div className="space-y-2">
                   <Label className="text-sm">📸 صورة الهوية</Label>
                   {viewing.id_photo_url ? (
-                    <div className="relative group cursor-pointer rounded-lg overflow-hidden border border-border/50 bg-secondary/30"
-                      onClick={() => setPhotoPreview(viewing.id_photo_url)}>
-                      <img src={viewing.id_photo_url} alt="ID" className="w-full h-40 object-cover" />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <Eye className="h-6 w-6 text-white" />
-                      </div>
-                    </div>
+                    <Button variant="outline" className="h-40 w-full flex-col gap-3"
+                      disabled={photoLoading}
+                      onClick={() => void openPhotoPreview(viewing.id, "id_photo")}>
+                      <Image className="h-7 w-7 text-blue-400" />
+                      {photoLoading ? "جارٍ تجهيز رابط آمن..." : "عرض صورة الهوية"}
+                    </Button>
                   ) : (
                     <div className="h-40 rounded-lg border border-dashed border-border/50 flex items-center justify-center text-muted-foreground text-sm">
                       لم يتم الرفع
@@ -316,13 +336,12 @@ const AdminKYC = () => {
                 <div className="space-y-2">
                   <Label className="text-sm">🤳 السيلفي مع الوثيقة</Label>
                   {viewing.selfie_photo_url ? (
-                    <div className="relative group cursor-pointer rounded-lg overflow-hidden border border-border/50 bg-secondary/30"
-                      onClick={() => setPhotoPreview(viewing.selfie_photo_url)}>
-                      <img src={viewing.selfie_photo_url} alt="Selfie" className="w-full h-40 object-cover" />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <Eye className="h-6 w-6 text-white" />
-                      </div>
-                    </div>
+                    <Button variant="outline" className="h-40 w-full flex-col gap-3"
+                      disabled={photoLoading}
+                      onClick={() => void openPhotoPreview(viewing.id, "selfie_photo")}>
+                      <Image className="h-7 w-7 text-purple-400" />
+                      {photoLoading ? "جارٍ تجهيز رابط آمن..." : "عرض السيلفي"}
+                    </Button>
                   ) : (
                     <div className="h-40 rounded-lg border border-dashed border-border/50 flex items-center justify-center text-muted-foreground text-sm">
                       لم يتم الرفع

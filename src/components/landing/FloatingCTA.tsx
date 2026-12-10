@@ -36,6 +36,7 @@ const FloatingCTA = () => {
                   className="h-12 w-12 rounded-full bg-card border border-border/50 shadow-lg hover:bg-card/80"
                   onClick={scrollToOrder}
                   title="اطلب الآن"
+                  aria-label="بدء طلب جديد"
                 >
                   <ShoppingCart className="h-5 w-5 text-primary" />
                 </Button>
@@ -51,7 +52,7 @@ const FloatingCTA = () => {
                   asChild
                   title="تلجرام"
                 >
-                  <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener">
+                  <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener" aria-label="فتح محادثة Xpro BOOST على Telegram">
                     <MessageCircle className="h-5 w-5 text-primary" />
                   </a>
                 </Button>
@@ -65,6 +66,8 @@ const FloatingCTA = () => {
             size="icon"
             className="h-14 w-14 rounded-full glow-red-intense gradient-gaming shadow-xl"
             onClick={() => setExpanded(!expanded)}
+            aria-label={expanded ? "إغلاق الإجراءات السريعة" : "فتح الإجراءات السريعة"}
+            aria-expanded={expanded}
           >
             {expanded ? (
               <X className="h-6 w-6 text-primary-foreground" />
@@ -89,6 +92,7 @@ const FloatingCTA = () => {
               variant="outline"
               className="h-10 w-10 rounded-full border-border/50 bg-card/80 backdrop-blur-sm"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              aria-label="العودة إلى أعلى الصفحة"
             >
               <ArrowUp className="h-4 w-4" />
             </Button>

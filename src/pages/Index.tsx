@@ -8,6 +8,7 @@ import GamesShowcase from "@/components/landing/GamesShowcase";
 import ScrollProgress from "@/components/landing/ScrollProgress";
 import FloatingCTA from "@/components/landing/FloatingCTA";
 import SectionDivider from "@/components/landing/SectionDivider";
+import "@/components/landing/landing-premium.css";
 
 // Lazy-load below-the-fold sections
 const ServicesOverview = lazy(() => import("@/components/landing/ServicesOverview"));
@@ -24,10 +25,9 @@ const DiscordCommunity = lazy(() => import("@/components/landing/DiscordCommunit
 const CTASection = lazy(() => import("@/components/landing/CTASection"));
 const FooterSection = lazy(() => import("@/components/landing/FooterSection"));
 
-
 const SectionFallback = () => (
-  <div className="h-40 w-full flex items-center justify-center">
-    <div className="h-6 w-6 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+  <div className="flex h-40 w-full items-center justify-center" aria-label="جارٍ تحميل القسم">
+    <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
   </div>
 );
 
@@ -43,21 +43,9 @@ const Index = () => {
     let active = true;
     const loadCatalog = async () => {
       const [gamesResult, servicesResult, serviceCountResult] = await Promise.all([
-        supabase
-          .from("games")
-          .select("id, name, image_url, banner_url")
-          .eq("is_active", true)
-          .order("name"),
-        supabase
-          .from("services")
-          .select("id, name, description, game_id")
-          .eq("is_active", true)
-          .order("sort_order")
-          .limit(6),
-        supabase
-          .from("services")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true),
+        supabase.from("games").select("id, name, image_url, banner_url").eq("is_active", true).order("name"),
+        supabase.from("services").select("id, name, description, game_id").eq("is_active", true).order("sort_order").limit(6),
+        supabase.from("services").select("id", { count: "exact", head: true }).eq("is_active", true),
       ]);
 
       if (!active) return;
@@ -68,11 +56,7 @@ const Index = () => {
         setGameNames(gamesResult.data.map((game) => game.name));
       }
       if (!servicesResult.error && servicesResult.data) {
-        setServicePreviews(
-          servicesResult.data
-            .filter((service) => activeGameIds.has(service.game_id))
-            .slice(0, 6)
-        );
+        setServicePreviews(servicesResult.data.filter((service) => activeGameIds.has(service.game_id)).slice(0, 6));
       }
     };
 
@@ -85,105 +69,45 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background circuit-pattern relative overflow-hidden" dir="rtl">
+    <div className="xpro-landing min-h-screen relative overflow-hidden" dir="rtl">
+      <a href="#main-content" className="xpro-skip-link">تخطّي إلى المحتوى</a>
       <ScrollProgress />
-
-      {/* Ambient effects */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 h-[500px] w-[800px] rounded-full bg-primary/4 blur-[150px] pointer-events-none" />
-      <div className="fixed bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-primary/3 blur-[100px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
-
+      <div className="pointer-events-none fixed -top-40 left-1/2 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-primary/[0.035] blur-[150px]" aria-hidden="true" />
+      <div className="pointer-events-none fixed bottom-0 right-0 h-[300px] w-[300px] rounded-full bg-accent/[0.025] blur-[100px]" aria-hidden="true" />
       <AnnouncementBar />
       <Navbar onScrollToOrder={scrollToOrder} />
 
-      <main>
-        {/* 1. Hero */}
+      <main id="main-content">
         <HeroSection gameNames={gameNames} activeServiceCount={activeServiceCount} onScrollToOrder={scrollToOrder} />
-
         <SectionDivider variant="gradient" />
 
-        {/* 3. What we offer */}
         <Suspense fallback={<SectionFallback />}>
-          <div id="services">
-            <ServicesOverview services={servicePreviews} onScrollToOrder={scrollToOrder} />
-          </div>
+          <div id="services"><ServicesOverview services={servicePreviews} onScrollToOrder={scrollToOrder} /></div>
         </Suspense>
 
-        {/* 4. Browse games */}
         <GamesShowcase gameNames={gameNames} onScrollToOrder={scrollToOrder} />
-
         <SectionDivider variant="dots" />
 
-        {/* 5. How it works */}
-        <Suspense fallback={<SectionFallback />}>
-          <HowItWorks />
-        </Suspense>
-
-        {/* 6. Featured packages */}
-        <Suspense fallback={<SectionFallback />}>
-          <FeaturedPackages />
-        </Suspense>
-
-        {/* 8. Special offers */}
-        <Suspense fallback={<SectionFallback />}>
-          <SpecialOffers onScrollToOrder={scrollToOrder} />
-        </Suspense>
-
+        <Suspense fallback={<SectionFallback />}><HowItWorks /></Suspense>
+        <Suspense fallback={<SectionFallback />}><FeaturedPackages /></Suspense>
+        <Suspense fallback={<SectionFallback />}><SpecialOffers onScrollToOrder={scrollToOrder} /></Suspense>
         <SectionDivider variant="gradient" />
 
-        {/* 9. Primary conversion — guest order */}
         <Suspense fallback={<SectionFallback />}>
-          <div id="order">
-            <GuestOrderSection />
-          </div>
+          <div id="order"><GuestOrderSection /></div>
         </Suspense>
-
-        {/* 9b. Payment methods */}
-        <Suspense fallback={<SectionFallback />}>
-          <PaymentMethodsBar />
-        </Suspense>
-
-        {/* 10. Active catalog prices */}
-        <Suspense fallback={<SectionFallback />}>
-          <PricingComparison />
-        </Suspense>
-
+        <Suspense fallback={<SectionFallback />}><PaymentMethodsBar /></Suspense>
+        <Suspense fallback={<SectionFallback />}><PricingComparison /></Suspense>
 
         <SectionDivider variant="dots" />
-
-        {/* 11. Why us */}
-        <Suspense fallback={<SectionFallback />}>
-          <FeaturesSection />
-        </Suspense>
-
-        {/* 13. Trust */}
-        <Suspense fallback={<SectionFallback />}>
-          <TrustBadges />
-        </Suspense>
-
+        <Suspense fallback={<SectionFallback />}><FeaturesSection /></Suspense>
+        <Suspense fallback={<SectionFallback />}><TrustBadges /></Suspense>
         <SectionDivider variant="gradient" />
-
-        {/* 16. FAQ */}
-        <Suspense fallback={<SectionFallback />}>
-          <FAQSection />
-        </Suspense>
-
+        <Suspense fallback={<SectionFallback />}><FAQSection /></Suspense>
         <SectionDivider variant="dots" />
-
-        {/* Discord community */}
-        <Suspense fallback={<SectionFallback />}>
-          <DiscordCommunity />
-        </Suspense>
-
-        {/* 17. Final CTA */}
-        <Suspense fallback={<SectionFallback />}>
-          <CTASection onScrollToOrder={scrollToOrder} />
-        </Suspense>
-
-        {/* 18. Footer */}
-        <Suspense fallback={<SectionFallback />}>
-          <FooterSection onScrollToOrder={scrollToOrder} />
-        </Suspense>
+        <Suspense fallback={<SectionFallback />}><DiscordCommunity /></Suspense>
+        <Suspense fallback={<SectionFallback />}><CTASection onScrollToOrder={scrollToOrder} /></Suspense>
+        <Suspense fallback={<SectionFallback />}><FooterSection onScrollToOrder={scrollToOrder} /></Suspense>
       </main>
 
       <FloatingCTA />

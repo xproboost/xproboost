@@ -72,20 +72,14 @@ const Marketplace = () => {
     fetchData();
   };
 
-  const handleEscrowAction = async (escrowId: string, action: "released" | "refunded") => {
-    const { error } = await supabase.from("escrow_transactions").update({
-      status: action,
-      admin_resolution: adminNote,
-      ...(action === "released" ? { released_at: new Date().toISOString() } : {}),
-    }).eq("id", escrowId);
-    if (error) { toast({ title: "خطأ", description: error.message, variant: "destructive" }); return; }
-    if (action === "released" && selectedEscrow) {
-      await supabase.from("marketplace_accounts").update({ status: "sold" }).eq("id", selectedEscrow.account_id);
-    }
-    toast({ title: action === "released" ? "تم تحويل المبلغ للبائع" : "تم استرداد المبلغ للمشتري" });
-    setEscrowDialog(false);
-    setAdminNote("");
-    fetchData();
+  const handleEscrowAction = async (_escrowId: string, _action: "released" | "refunded") => {
+    // Escrow settlement must never be a pair of direct browser UPDATEs.
+    // Keep the action blocked until a ledger-backed, idempotent settlement RPC is implemented and tested.
+    toast({
+      title: "تسوية الضمان متوقفة للحماية",
+      description: "لم يتم تحويل أو استرداد أي مبلغ. يلزم مسار تسوية ذري يحدّث الدفتر المالي والحساب ومعاملة الضمان معًا.",
+      variant: "destructive",
+    });
   };
 
   const filtered = filter === "all" ? accounts : accounts.filter(a => a.status === filter);
@@ -272,12 +266,16 @@ const Marketplace = () => {
                 </div>
               </div>
             )}
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-muted-foreground" role="alert">
+              <strong className="block text-destructive">التسوية متوقفة مؤقتًا</strong>
+              لا تستخدم هذه الشاشة لتحويل الأموال أو استردادها. لا يوجد حتى الآن مسار دفتر أستاذ ذري معتمد لهذه المعاملة.
+            </div>
             <DialogFooter className="gap-2">
-              <Button variant="destructive" onClick={() => selectedEscrow && handleEscrowAction(selectedEscrow.id, "refunded")}>
-                استرداد للمشتري
+              <Button variant="destructive" disabled title="التسوية المالية متوقفة للحماية">
+                استرداد للمشتري — متوقف
               </Button>
-              <Button onClick={() => selectedEscrow && handleEscrowAction(selectedEscrow.id, "released")}>
-                تحويل للبائع
+              <Button disabled title="التسوية المالية متوقفة للحماية">
+                تحويل للبائع — متوقف
               </Button>
             </DialogFooter>
           </DialogContent>

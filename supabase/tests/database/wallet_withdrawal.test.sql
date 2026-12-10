@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(27);
+SELECT plan(32);
 
 DO '
 DECLARE
@@ -277,6 +277,92 @@ SELECT throws_ok(
   '55000',
   'wallet ledger entries are append-only',
   'ledger rows cannot be updated'
+);
+
+
+SELECT throws_ok(
+  $test$
+    INSERT INTO private.wallet_ledger_entries (
+      wallet_id, bot_user_id, event_type, amount, reserved_delta,
+      balance_after, reserved_after, reference_type, reference_id, idempotency_key
+    )
+    SELECT w.id, w.bot_user_id, 'withdrawal_reserved', 5, 5,
+           60, 5, 'withdrawal', wr.id, 'invalid-ledger-reserve-amount'
+    FROM public.withdraw_requests wr
+    JOIN public.wallets w ON w.id = wr.wallet_id
+    WHERE wr.request_id = '20000000-0000-4000-8000-000000000001'
+  $test$,
+  '23514',
+  NULL,
+  'reservation ledger event cannot carry a balance debit'
+);
+
+SELECT throws_ok(
+  $test$
+    INSERT INTO private.wallet_ledger_entries (
+      wallet_id, bot_user_id, event_type, amount, reserved_delta,
+      balance_after, reserved_after, reference_type, reference_id, idempotency_key
+    )
+    SELECT w.id, w.bot_user_id, 'withdrawal_reserved', 0, 1,
+           10, 11, 'withdrawal', wr.id, 'invalid-ledger-reserve-snapshot'
+    FROM public.withdraw_requests wr
+    JOIN public.wallets w ON w.id = wr.wallet_id
+    WHERE wr.request_id = '20000000-0000-4000-8000-000000000001'
+  $test$,
+  '23514',
+  NULL,
+  'reserved ledger snapshot cannot exceed gross balance'
+);
+
+SELECT throws_ok(
+  $test$
+    INSERT INTO private.wallet_ledger_entries (
+      wallet_id, bot_user_id, event_type, amount, reserved_delta,
+      balance_after, reserved_after, reference_type, reference_id, idempotency_key
+    )
+    SELECT w.id, w.bot_user_id, 'withdrawal_paid', -5, -4,
+           55, 0, 'withdrawal', wr.id, 'invalid-ledger-paid-delta'
+    FROM public.withdraw_requests wr
+    JOIN public.wallets w ON w.id = wr.wallet_id
+    WHERE wr.request_id = '20000000-0000-4000-8000-000000000001'
+  $test$,
+  '23514',
+  NULL,
+  'paid ledger event must debit balance and reservation by the same amount'
+);
+
+SELECT throws_ok(
+  $test$
+    INSERT INTO private.wallet_ledger_entries (
+      wallet_id, bot_user_id, event_type, amount, reserved_delta,
+      balance_after, reserved_after, reference_type, reference_id, idempotency_key
+    )
+    SELECT w.id, w.bot_user_id, 'withdrawal_released', 0, -1,
+           60, 0, 'unrelated', wr.id, 'invalid-ledger-reference-type'
+    FROM public.withdraw_requests wr
+    JOIN public.wallets w ON w.id = wr.wallet_id
+    WHERE wr.request_id = '20000000-0000-4000-8000-000000000001'
+  $test$,
+  '23514',
+  NULL,
+  'wallet ledger event must reference a withdrawal'
+);
+
+SELECT throws_ok(
+  $test$
+    INSERT INTO private.wallet_ledger_entries (
+      wallet_id, bot_user_id, event_type, amount, reserved_delta,
+      balance_after, reserved_after, reference_type, reference_id, idempotency_key
+    )
+    SELECT w.id, w.bot_user_id, 'withdrawal_released', 0, -1,
+           60, 0, 'withdrawal', wr.id, '   '
+    FROM public.withdraw_requests wr
+    JOIN public.wallets w ON w.id = wr.wallet_id
+    WHERE wr.request_id = '20000000-0000-4000-8000-000000000001'
+  $test$,
+  '23514',
+  NULL,
+  'wallet ledger idempotency key cannot be blank'
 );
 
 SELECT * FROM finish();

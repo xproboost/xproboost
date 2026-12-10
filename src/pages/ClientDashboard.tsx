@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 import { useCurrency } from "@/hooks/useCurrency";
 import { toast } from "@/hooks/use-toast";
 import CurrencyToggle from "@/components/CurrencyToggle";
-import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle, Upload } from "lucide-react";
+import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle, Upload, type LucideIcon } from "lucide-react";
 import xproLogo from "@/assets/xpro-logo.png";
 
 type ClientOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
@@ -25,7 +25,7 @@ type ClientOrderRow = Database["public"]["Tables"]["orders"]["Row"] & {
   } | null;
 };
 
-const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
+const statusConfig: Record<string, { label: string; color: string; icon: LucideIcon }> = {
   pending_payment: { label: "بانتظار الدفع", color: "bg-orange-500/20 text-orange-400", icon: Clock },
   new: { label: "جديد", color: "bg-blue-500/20 text-blue-400", icon: Clock },
   in_progress: { label: "قيد التنفيذ", color: "bg-yellow-500/20 text-yellow-400", icon: Clock },

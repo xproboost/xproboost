@@ -22,7 +22,7 @@
 
 ## Review Focus
 - Non-admin JWTs must not obtain a signed URL, even with a valid verification ID.
-- A caller cannot request a path directly or substitute another user's object path.
+- A caller cannot request a path directly or substitute another user's object path; the resolver is CORS-limited to the production site and disables caching.
 - Missing, expired, malformed, oversized, or non-image Telegram files fail without updating KYC rows.
 - Failed database updates must not leave a newly uploaded object orphaned.
 - Legacy external URLs must never be rendered directly by the Admin KYC UI.
@@ -52,10 +52,10 @@
 
 **Interfaces:**
 - Consumes: Telegram photo file ID, bot-user UUID, and KYC media kind.
-- Produces: `uploadKycPhotoToPrivateStorage(botUserId: string, fileId: string, kind: "id_photo_url" | "selfie_photo_url"): Promise<string>`, returning a private storage path.
+- Produces: `storeKycPhoto(botUserId: string, fileId: string, column: "id_photo_url" | "selfie_photo_url"): Promise<string>`, returning a private storage path.
 
-- [x] **Step 1: Implement the uploader** using Telegram `getFile`, server-side download, size/MIME validation, random object key, and private bucket upload.
-- [x] **Step 2: Persist only the object path** in the matching KYC column; on database update failure remove the just-uploaded object.
+- [x] **Step 1: Implement the uploader** using Telegram `getFile`, server-side download through a sanitized Telegram downloader, size/MIME validation, random object key, and private bucket upload.
+- [x] **Step 2: Persist only the object path** in the matching pending KYC row; on database update failure remove the just-uploaded object.
 - [x] **Step 3: Replace both identity-photo and selfie handlers** with the uploader and remove all direct Telegram URL persistence.
 - [x] **Step 4: Run the staged Telegram Deno tests and type-check.**
 
@@ -72,7 +72,7 @@
 
 - [x] **Step 1: Implement bearer-token verification** with Supabase Auth.
 - [x] **Step 2: Verify the caller's `admin` role** using the existing `user_roles` table.
-- [x] **Step 3: Resolve the requested media path from the verification row** with the service role; reject external URLs, traversal, and paths outside that bot user's folder.
+- [x] **Step 3: Resolve the requested media path from the verification row** with the service role; reject external URLs, traversal, malformed JSON, and paths outside the exact bot-user-scoped image key format.
 - [x] **Step 4: Create a 300-second signed URL** from the private `kyc-documents` bucket.
 - [x] **Step 5: Run signer Deno tests and type-check.**
 

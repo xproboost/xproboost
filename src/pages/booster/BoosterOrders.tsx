@@ -42,6 +42,7 @@ const BoosterOrders = () => {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
   const [tab, setTab] = useState("all");
+  const filtered = orders.filter((order) => tab === "all" || order.status === tab);
 
   const fetchOrders = async () => {
     const { data, error } = await supabase.rpc("get_booster_assigned_orders");

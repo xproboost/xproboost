@@ -1,0 +1,72 @@
+import {
+  FALLBACK_USD_TO_EGP,
+  formatPriceBothCurrencies,
+  loadUsdToEgpRate,
+} from "./shared/currency.ts";
+
+Deno.test("catalog prices are displayed in USD and EGP using one shared rate", () => {
+  const formatted = formatPriceBothCurrencies(2.5, 50);
+  if (formatted !== "$2.50 (125 ج.م)") {
+    throw new Error("Expected both currencies using the supplied exchange rate; received: " + formatted);
+  }
+});
+
+Deno.test("exchange rate is read from the same Supabase function used by the website", async () => {
+  let requestedUrl = "";
+  let authorization = "";
+  const rate = await loadUsdToEgpRate(
+    "https://project.supabase.co/",
+    "public-anon-key",
+    async (input, init) => {
+      requestedUrl = String(input);
+      const headers = new Headers(init?.headers);
+      authorization = headers.get("Authorization") ?? "";
+      return new Response(JSON.stringify({ rate: 52.75 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  );
+
+  if (requestedUrl !== "https://project.supabase.co/functions/v1/exchange-rate") {
+    throw new Error("Bots must use the shared website exchange-rate function");
+  }
+  if (authorization !== "Bearer public-anon-key") {
+    throw new Error("Exchange-rate request must use the configured public Supabase key");
+  }
+  if (rate !== 52.75) throw new Error("Expected live rate 52.75, received " + rate);
+});
+
+Deno.test("exchange rate fails safely to the existing fallback when unavailable", async () => {
+  const rate = await loadUsdToEgpRate(
+    "https://project.supabase.co",
+    "public-anon-key",
+    async () => new Response("upstream unavailable", { status: 503 }),
+  );
+  if (rate !== FALLBACK_USD_TO_EGP) {
+    throw new Error("Expected safe fallback rate " + FALLBACK_USD_TO_EGP + ", received " + rate);
+  }
+});
+
+Deno.test("Telegram and Discord staged bots both render prices through the shared currency helper", async () => {
+  const telegram = await Deno.readTextFile(new URL("./telegram-bot/index.ts", import.meta.url));
+  const discord = await Deno.readTextFile(new URL("./discord-bot/index.ts", import.meta.url));
+
+  for (const [name, source] of [["Telegram", telegram], ["Discord", discord]] as const) {
+    if (!source.includes('from "../shared/currency.ts"')) {
+      throw new Error(name + " does not import the shared currency formatter");
+    }
+    if (!source.includes("formatPriceBothCurrencies")) {
+      throw new Error(name + " does not format prices in both currencies");
+    }
+    if (!source.includes("loadUsdToEgpRate")) {
+      throw new Error(name + " does not load the shared exchange rate");
+    }
+  }
+  if (telegram.includes("const EGP_RATE = 50")) {
+    throw new Error("Telegram must not hardcode the exchange rate");
+  }
+  if (discord.includes('" USD"')) {
+    throw new Error("Discord must not show a USD-only price");
+  }
+});

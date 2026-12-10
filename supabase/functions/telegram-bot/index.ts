@@ -3803,7 +3803,7 @@ const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_us
       else if (data.startsWith("order_accept_confirm_")) { await confirmAcceptOrder(chatId, msgId, data.replace("order_accept_confirm_", ""), cbUser.id); }
       else if (data.startsWith("order_accept_")) { await acceptOrder(chatId, msgId, data.replace("order_accept_", ""), cbUser.id); }
       else if (data.startsWith("order_deliver_confirm_")) { await confirmDeliverOrder(chatId, msgId, data.replace("order_deliver_confirm_", ""), cbUser.id); }
-      else if (data.startsWith("order_deliver_")) { await deliverOrder(chatId, msgId, data.replace("order_deliver_", ""), cbUser.id); }
+      else if (data.startsWith("order_deliver_")) { await confirmDeliverOrder(chatId, msgId, data.replace("order_deliver_", ""), cbUser.id); }
       else if (data.startsWith("order_complete_")) { await completeOrder(chatId, msgId, data.replace("order_complete_", ""), cbUser.id); }
       else if (data.startsWith("order_cancel_confirm_")) { await confirmCancelOrder(chatId, msgId, data.replace("order_cancel_confirm_", ""), cbUser.id); }
       else if (data.startsWith("order_cancel_")) { await cancelOrder(chatId, msgId, data.replace("order_cancel_", "")); }

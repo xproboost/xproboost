@@ -99,8 +99,8 @@
 
 - [x] **Step 1: Document the private-media flow and staged deployment order.**
 - [x] **Step 2: Record that the live KYC table was empty at inspection and no legacy media migration was required at that time.**
-- [ ] **Step 3: Run all staged Deno checks, web tests, typecheck, lint, and build; inspect the complete diff for secrets and unrelated changes.**
-- [ ] **Step 4: Keep the PR Draft and stop before deployment, secret rotation, database changes, or merge.**
+- [x] **Step 3: Run all staged Deno checks, web tests, typecheck, lint, and build; inspect the complete diff for secrets and unrelated changes.**
+- [x] **Step 4: Keep the PR Draft and stop before deployment, secret rotation, database changes, or merge.**
 
 ## Verification Commands
 - `deno check integrations/staged-functions/telegram-bot/index.ts`

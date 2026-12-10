@@ -10,3 +10,11 @@
 - Existing application source, Supabase schema/data, bot secrets, and production deployments were not changed by this memory setup.
 
 - Opened draft [PR #90](https://github.com/xproboost/xproboost/pull/90) and linked it to Linear [XPR-9](https://linear.app/x-pro-boost/issue/XPR-9/tthbyt-thakrh-almshrwa-wmrajah-msaad-albrmjh-wci).
+
+## 2026-12-10 — Landing and private KYC follow-up
+
+- Opened [PR #92](https://github.com/xproboost/xproboost/pull/92) for the premium red/obsidian responsive landing page. Latest observed Vite Build, CodeQL, and Dependency Audit passed; visual QA remains blocked by Vercel Authentication.
+- Opened [PR #94](https://github.com/xproboost/xproboost/pull/94), stacked on PR #88, for private KYC media handling. Telegram stores private object paths only; the staged admin signer issues five-minute signed URLs; Admin KYC no longer renders raw database fields.
+- Edge workflow #326 and Xpro BOOST Quality Gate #55 passed for the KYC branch. Vercel preview check was blocked by build-rate limit.
+- Confirmed the private `kyc-documents` bucket exists and `kyc_verifications` contained zero rows at inspection time.
+- Added progress evidence to Linear XPR-5. No production schema, storage policy, Edge Function, secret, webhook, or data change was made; both feature PRs remain Draft.

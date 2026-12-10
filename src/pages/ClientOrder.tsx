@@ -1,4 +1,5 @@
 import { createOrder, parseCoupon, ORDER_UNAVAILABLE } from "@/lib/orderApi";
+import { getPublicPaymentDetails } from "@/lib/paymentMethods";
 import GameImage from "@/components/GameImage";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
@@ -153,13 +154,25 @@ const ClientOrder = () => {
     });
 
     const coupon = parseCoupon(data);
-    if (error || !coupon?.valid) {
+    if (
+      error
+      || !coupon?.valid
+      || !coupon.code
+      || !coupon.discount_type
+      || typeof coupon.discount_value !== "number"
+      || typeof coupon.discount_amount !== "number"
+    ) {
       const message = coupon?.reason === "min_order" ? "قيمة الطلب أقل من الحد الأدنى للكوبون" : "كود غير صالح أو منتهي أو مستنفد";
       setCouponError(message);
       setCheckingCoupon(false);
       return;
     }
-    setCouponData(coupon);
+    setCouponData({
+      code: coupon.code,
+      discount_type: coupon.discount_type,
+      discount_value: coupon.discount_value,
+      discount_amount: coupon.discount_amount,
+    });
     setCheckingCoupon(false);
   };
 

@@ -110,8 +110,6 @@ const GuestOrderSection = () => {
           if (typeof draft.couponCode === "string") setCouponCode(draft.couponCode.slice(0, 80));
           if (draft.couponData && typeof draft.couponData === "object") setCouponData(draft.couponData);
           if (typeof draft.selectedPaymentMethod === "string") setSelectedPaymentMethod(draft.selectedPaymentMethod);
-          if (typeof draft.guestName === "string") setGuestName(draft.guestName.slice(0, 60));
-          if (typeof draft.guestContact === "string") setGuestContact(draft.guestContact.slice(0, 100));
           if (typeof draft.orderRequestId === "string") setOrderRequestId(draft.orderRequestId);
         }
       }
@@ -128,10 +126,14 @@ const GuestOrderSection = () => {
       sessionStorage.removeItem("xproboost_order_draft");
       return;
     }
-    sessionStorage.setItem("xproboost_order_draft", JSON.stringify({
-      step, selectedGame, selectedService, quantity, selectedModifiers, notes,
-      couponCode, couponData, selectedPaymentMethod, guestName, guestContact, orderRequestId,
-    }));
+    try {
+      sessionStorage.setItem("xproboost_order_draft", JSON.stringify({
+        step, selectedGame, selectedService, quantity, selectedModifiers, notes,
+        couponCode, couponData, selectedPaymentMethod, orderRequestId,
+      }));
+    } catch {
+      // Checkout remains usable if browser session storage is unavailable.
+    }
   }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, notes, couponCode, couponData, selectedPaymentMethod, guestName, guestContact, orderRequestId]);
 
   useEffect(() => {

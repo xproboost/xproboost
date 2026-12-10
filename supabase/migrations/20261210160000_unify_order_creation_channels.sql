@@ -398,6 +398,10 @@ SET search_path = ''
 AS $$
 DECLARE
   v_user_id uuid;
+  v_original_claim_sub text;
+  v_original_claim_role text;
+  v_original_claims text;
+  v_result jsonb;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'service_role_required' USING ERRCODE = '42501';
@@ -414,11 +418,16 @@ BEGIN
     RAISE EXCEPTION 'site_account_link_required';
   END IF;
 
-  -- Run the existing canonical order creator in the linked user's identity context.
+  -- Preserve the trusted caller context: the canonical creator needs the linked
+  -- customer's identity, but a service-role RPC may be retried in the same transaction.
+  v_original_claim_sub := pg_catalog.current_setting('request.jwt.claim.sub', true);
+  v_original_claim_role := pg_catalog.current_setting('request.jwt.claim.role', true);
+  v_original_claims := pg_catalog.current_setting('request.jwt.claims', true);
+
   PERFORM pg_catalog.set_config('request.jwt.claim.sub', v_user_id::text, true);
   PERFORM pg_catalog.set_config('request.jwt.claim.role', 'authenticated', true);
 
-  RETURN public.create_order(
+  v_result := public.create_order(
     _service_id,
     _quantity,
     COALESCE(_selected_modifiers, '[]'::jsonb),
@@ -429,6 +438,12 @@ BEGIN
     NULL,
     _request_id
   );
+
+  PERFORM pg_catalog.set_config('request.jwt.claim.sub', COALESCE(v_original_claim_sub, ''), true);
+  PERFORM pg_catalog.set_config('request.jwt.claim.role', COALESCE(v_original_claim_role, ''), true);
+  PERFORM pg_catalog.set_config('request.jwt.claims', COALESCE(v_original_claims, ''), true);
+
+  RETURN v_result;
 END;
 $$;
 

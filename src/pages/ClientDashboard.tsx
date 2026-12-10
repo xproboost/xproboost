@@ -101,6 +101,7 @@ const ClientDashboard = () => {
     const storagePath = `${orderId}/${crypto.randomUUID()}.${extension}`;
     setUploadingOrderId(orderId);
     let uploaded = false;
+    let proofSubmissionAttempted = false;
 
     try {
       const { error: uploadError } = await supabase.storage
@@ -109,6 +110,7 @@ const ClientDashboard = () => {
       if (uploadError) throw uploadError;
       uploaded = true;
 
+      proofSubmissionAttempted = true;
       const { error: submitError } = await supabase.rpc("submit_order_payment_proof", {
         _order_id: orderId,
         _storage_path: storagePath,
@@ -118,12 +120,36 @@ const ClientDashboard = () => {
       toast({ title: "تم إرسال إثبات الدفع", description: "طلبك ما زال مخفيًا عن المعززين حتى تراجع الإدارة الدفع." });
       await fetchOrders();
     } catch (error: unknown) {
-      if (uploaded) {
+      let proofWasSaved = false;
+      if (uploaded && proofSubmissionAttempted) {
+        // A transport error can happen after Postgres committed the RPC. Verify before cleanup.
+        const { data: orderState, error: verificationError } = await supabase
+          .from("orders")
+          .select("payment_proof_url")
+          .eq("id", orderId)
+          .maybeSingle();
+        proofWasSaved = !verificationError && orderState?.payment_proof_url === storagePath;
+
+        // Delete only after a successful read proves this upload was not attached.
+        if (!verificationError && orderState && !proofWasSaved) {
+          await supabase.storage.from("payment-proofs").remove([storagePath]).catch(() => undefined);
+        }
+      } else if (uploaded) {
+        // The RPC was never attempted, so the uploaded object cannot be referenced by this request.
         await supabase.storage.from("payment-proofs").remove([storagePath]).catch(() => undefined);
       }
+
+      if (proofWasSaved) {
+        toast({ title: "تم إرسال إثبات الدفع", description: "تم التحقق من حفظ الإيصال. طلبك في انتظار مراجعة الإدارة." });
+        await fetchOrders();
+        return;
+      }
+
       toast({
-        title: "تعذر إرسال إثبات الدفع",
-        description: error instanceof Error ? error.message : "حدث خطأ غير متوقع. تواصل مع الدعم.",
+        title: uploaded && proofSubmissionAttempted ? "تعذر تأكيد نتيجة الإرسال" : "تعذر إرسال إثبات الدفع",
+        description: uploaded && proofSubmissionAttempted
+          ? "لم نتمكن من التأكد من حالة الإيصال. احتفظنا بالملف احتياطيًا؛ راجع طلباتك قبل إعادة الإرسال."
+          : error instanceof Error ? error.message : "حدث خطأ غير متوقع. تواصل مع الدعم.",
         variant: "destructive",
       });
     } finally {

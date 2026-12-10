@@ -96,10 +96,15 @@ AS $$
   LEFT JOIN public.games AS g ON g.id = p.game_id
   LEFT JOIN public.bot_users AS bu ON bu.id = o.bot_user_id
   WHERE private.user_has_role(auth.uid(), 'admin'::public.app_role)
-     OR o.assigned_booster_id IN (
-       SELECT own.id
-       FROM public.bot_users AS own
-       WHERE own.linked_auth_user_id = auth.uid()
+     OR (
+       private.user_has_role(auth.uid(), 'booster'::public.app_role)
+       AND o.assigned_booster_id IN (
+         SELECT own.id
+         FROM public.bot_users AS own
+         WHERE own.linked_auth_user_id = auth.uid()
+           AND own.user_type = 'booster'
+           AND own.is_blocked = false
+       )
      );
 $$;
 

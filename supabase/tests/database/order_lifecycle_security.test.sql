@@ -51,11 +51,17 @@ BEGIN
     ('42400000-0000-4000-8000-000000000004', '42100000-0000-4000-8000-000000000002', '42300000-0000-4000-8000-000000000001', 'new', 100, 80, '42400000-0000-4000-8000-000000000004/proof.jpg'),
     ('42400000-0000-4000-8000-000000000005', '42100000-0000-4000-8000-000000000002', '42300000-0000-4000-8000-000000000001', 'pending_payment', 100, 80, NULL),
     ('42400000-0000-4000-8000-000000000006', '42100000-0000-4000-8000-000000000002', '42300000-0000-4000-8000-000000000001', 'delivered', 100, 80, '42400000-0000-4000-8000-000000000006/proof.jpg'),
-    ('42400000-0000-4000-8000-000000000007', '42100000-0000-4000-8000-000000000005', '42300000-0000-4000-8000-000000000001', 'pending_payment', 100, 80, NULL);
+    ('42400000-0000-4000-8000-000000000007', '42100000-0000-4000-8000-000000000005', '42300000-0000-4000-8000-000000000001', 'pending_payment', 100, 80, NULL),
+    ('42400000-0000-4000-8000-000000000008', '42100000-0000-4000-8000-000000000002', '42300000-0000-4000-8000-000000000001', 'new', 100, 80, NULL);
 
   UPDATE public.orders
   SET assigned_booster_id = '42100000-0000-4000-8000-000000000003'
   WHERE id = '42400000-0000-4000-8000-000000000006';
+
+  -- Simulate a legacy/misassigned row: a client profile must not read booster work.
+  UPDATE public.orders
+  SET assigned_booster_id = '42100000-0000-4000-8000-000000000002'
+  WHERE id = '42400000-0000-4000-8000-000000000008';
 END;
 $$;
 
@@ -76,6 +82,11 @@ SELECT ok(NOT has_function_privilege('anon', 'public.confirm_order_payment(uuid,
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT is(
+  (SELECT count(*)::integer FROM public.get_booster_assigned_orders() WHERE id = '42400000-0000-4000-8000-000000000008'),
+  0,
+  'client role cannot read orders assigned to a client profile'
+);
 SELECT lives_ok(
   $INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
     VALUES ('payment-proofs', '42400000-0000-4000-8000-000000000005/proof.png',

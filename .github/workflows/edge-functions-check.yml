@@ -66,5 +66,8 @@ jobs:
       - name: Test staged Telegram private KYC media contract
         run: deno test --allow-read=integrations/staged-functions/telegram-bot/index.ts integrations/staged-functions/telegram-bot/contract.test.ts
 
+      - name: Type-check staged KYC media resolver
+        run: deno check integrations/staged-functions/kyc-media/index.ts
+
       - name: Test staged KYC media authorization contract
         run: deno test --allow-read=integrations/staged-functions/kyc-media/index.ts integrations/staged-functions/kyc-media/contract.test.ts

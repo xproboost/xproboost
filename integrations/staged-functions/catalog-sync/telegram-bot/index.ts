@@ -9,13 +9,14 @@ const corsHeaders = {
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let egpRate = 50;
 let exchangeRateUpdatedAt = 0;
 async function refreshEgpRate(): Promise<void> {
   if (Date.now() - exchangeRateUpdatedAt < 30 * 60 * 1000) return;
-  egpRate = await loadUsdToEgpRate(SUPABASE_URL, SUPABASE_KEY);
+  egpRate = await loadUsdToEgpRate(SUPABASE_URL, SUPABASE_ANON_KEY);
   exchangeRateUpdatedAt = Date.now();
 }
 
@@ -3116,7 +3117,7 @@ Deno.serve(async (req) => {
       let allowed = isInternalCall;
       if (!allowed && authHeader?.startsWith("Bearer ")) {
         const token = authHeader.slice("Bearer ".length);
-        const authClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!);
+        const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         const { data: ud, error: authError } = await authClient.auth.getUser(token);
         if (!authError && ud?.user) {
           const checks = await Promise.all([

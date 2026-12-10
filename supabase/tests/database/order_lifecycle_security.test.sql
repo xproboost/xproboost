@@ -88,23 +88,23 @@ SELECT is(
   'client role cannot read orders assigned to a client profile'
 );
 SELECT lives_ok(
-  $INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
+  $$INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
     VALUES ('payment-proofs', '42400000-0000-4000-8000-000000000005/proof.png',
       '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002',
-      '{"mimetype":"image/png","size":1024}'::jsonb)$,
+      '{"mimetype":"image/png","size":1024}'::jsonb)$$,
   'client can upload proof only into their own pending order folder'
 );
 SELECT throws_ok(
-  $INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
+  $$INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
     VALUES ('payment-proofs', '42400000-0000-4000-8000-000000000007/proof.png',
       '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002',
-      '{"mimetype":"image/png","size":1024}'::jsonb)$,
+      '{"mimetype":"image/png","size":1024}'::jsonb)$$,
   '42501',
   NULL,
   'client cannot upload proof into another customers order folder'
 );
 SELECT lives_ok(
-  $SELECT public.submit_order_payment_proof('42400000-0000-4000-8000-000000000005', '42400000-0000-4000-8000-000000000005/proof.png')$,
+  $$SELECT public.submit_order_payment_proof('42400000-0000-4000-8000-000000000005', '42400000-0000-4000-8000-000000000005/proof.png')$$,
   'client can attach the uploaded proof through the ownership-checked RPC'
 );
 SELECT is(
@@ -119,13 +119,13 @@ SELECT throws_ok(
   'client cannot confirm their own payment'
 );
 SELECT throws_ok(
-  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'cancel after proof')$,
+  $$SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'cancel after proof')$$,
   '42501',
   NULL,
   'client cannot cancel orders directly'
 );
 SELECT throws_ok(
-  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'customer cancelled before payment')$,
+  $$SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'customer cancelled before payment')$$,
   '42501',
   NULL,
   'client cancellation requires an admin-reviewed workflow'
@@ -136,17 +136,17 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT throws_ok(
-  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'proof already submitted')$,
+  $$SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000002', 'proof already submitted')$$,
   'P0001',
   NULL,
   'admin cannot cancel an order after payment proof is submitted'
 );
 SELECT lives_ok(
-  $SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'verified no payment was received')$,
+  $$SELECT public.cancel_unpaid_order('42400000-0000-4000-8000-000000000001', 'verified no payment was received')$$,
   'admin can cancel only an unpaid order after review'
 );
 SELECT lives_ok(
-  $SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000002')$,
+  $$SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000002')$$,
   'admin can confirm payment after proof is submitted'
 );
 SELECT is(
@@ -169,7 +169,7 @@ SELECT is(
   'assignment does not start work automatically'
 );
 SELECT throws_ok(
-  $SELECT public.admin_assign_order_booster('42400000-0000-4000-8000-000000000004', '42100000-0000-4000-8000-000000000004')$,
+  $$SELECT public.admin_assign_order_booster('42400000-0000-4000-8000-000000000004', '42100000-0000-4000-8000-000000000004')$$,
   'P0001',
   NULL,
   'unverified booster cannot be assigned'
@@ -179,7 +179,7 @@ RESET ROLE;
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT lives_ok(
-  $SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000005', '42100000-0000-4000-8000-000000000001')$,
+  $$SELECT public.confirm_order_payment('42400000-0000-4000-8000-000000000005', '42100000-0000-4000-8000-000000000001')$$,
   'Telegram service role can confirm payment using the linked admin bot identity'
 );
 SELECT is(

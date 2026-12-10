@@ -242,7 +242,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '43000000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT lives_ok(
-  $SELECT public.confirm_order_receipt(current_setting('test.order_id')::uuid)$,
+  'SELECT public.confirm_order_receipt(current_setting(''test.order_id'')::uuid)',
   'client completion records the order as completed'
 );
 RESET ROLE;

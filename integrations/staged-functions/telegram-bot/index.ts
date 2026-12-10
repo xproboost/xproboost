@@ -2851,6 +2851,47 @@ const KYC_IMAGE_EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
 };
 
+async function downloadTelegramImage(
+  filePath: string,
+  maxBytes: number,
+): Promise<{ bytes: Uint8Array; mimeType: string; extension: string }> {
+  if (!filePath || filePath.split("/").some((segment) => segment === "..")
+    || !/^[A-Za-z0-9_./-]+$/.test(filePath)) {
+    throw new Error("تعذر التحقق من ملف الصورة.");
+  }
+
+  const telegramFileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`;
+  let response: Response;
+  try {
+    response = await fetch(telegramFileUrl, { signal: AbortSignal.timeout(15000) });
+  } catch {
+    // Never forward a fetch exception: runtimes may include the tokenized URL in its message.
+    throw new Error("تعذر تنزيل الصورة من Telegram.");
+  }
+  if (!response.ok) throw new Error("تعذر تنزيل الصورة من Telegram.");
+
+  const mimeType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const extension = KYC_IMAGE_EXTENSIONS[mimeType];
+  if (!extension) throw new Error("صيغة الصورة غير مدعومة. أرسل JPG أو PNG أو WEBP.");
+
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > maxBytes) {
+    throw new Error(`حجم الصورة أكبر من الحد المسموح (${Math.floor(maxBytes / 1024 / 1024)} ميجابايت).`);
+  }
+
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    throw new Error("تعذر تنزيل الصورة من Telegram.");
+  }
+  if (!bytes.byteLength || bytes.byteLength > maxBytes) {
+    throw new Error(`حجم الصورة أكبر من الحد المسموح (${Math.floor(maxBytes / 1024 / 1024)} ميجابايت).`);
+  }
+
+  return { bytes, mimeType, extension };
+}
+
 async function storeKycPhoto(
   botUserId: string,
   fileId: string,
@@ -2872,26 +2913,9 @@ async function storeKycPhoto(
     throw new Error("حجم الصورة أكبر من الحد المسموح (10 ميجابايت).");
   }
 
-  const telegramFileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`;
-  const response = await fetch(telegramFileUrl, { signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error("تعذر تنزيل الصورة من Telegram.");
-
-  const mimeType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  const extension = KYC_IMAGE_EXTENSIONS[mimeType];
-  if (!extension) throw new Error("صيغة الصورة غير مدعومة. أرسل JPG أو PNG أو WEBP.");
-
-  const contentLength = Number(response.headers.get("content-length") || 0);
-  if (contentLength > MAX_KYC_PHOTO_BYTES) {
-    throw new Error("حجم الصورة أكبر من الحد المسموح (10 ميجابايت).");
-  }
-
-  const imageBytes = new Uint8Array(await response.arrayBuffer());
-  if (!imageBytes.byteLength || imageBytes.byteLength > MAX_KYC_PHOTO_BYTES) {
-    throw new Error("حجم الصورة غير صالح أو أكبر من الحد المسموح.");
-  }
-
+  const { bytes: imageBytes, mimeType } = await downloadTelegramImage(filePath, MAX_KYC_PHOTO_BYTES);
   const mediaKind = column === "id_photo_url" ? "identity" : "selfie";
-  const storagePath = `${botUserId}/kyc/${mediaKind}-${crypto.randomUUID()}.${extension}`;
+  const storagePath = `${botUserId}/kyc/${mediaKind}-${crypto.randomUUID()}.${KYC_IMAGE_EXTENSIONS[mimeType]}`;
   const { error: uploadError } = await supabase.storage
     .from("kyc-documents")
     .upload(storagePath, imageBytes, { contentType: mimeType, upsert: false });
@@ -2902,6 +2926,7 @@ async function storeKycPhoto(
     .from("kyc_verifications")
     .update({ [column]: storagePath })
     .eq("bot_user_id", botUserId)
+    .eq("status", "pending")
     .select("id")
     .maybeSingle();
 
@@ -2964,10 +2989,7 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
     );
   } else if (state.step === "payment_proof_upload") {
     const fileInfo = await tg("getFile", { file_id: fileId });
-    const filePath = fileInfo.result?.file_path;
-    const paymentFileUrl = typeof filePath === "string" && filePath
-      ? `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`
-      : null;
+    const filePath = fileInfo?.result?.file_path;
     // Re-check ownership and payment state at upload time; callback data/state alone is not authorization.
     const orderId = state.paymentProofOrderId;
     if (!orderId || state.botUserId !== botUser.id) {
@@ -2987,21 +3009,10 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
     }
 
     try {
-      const ext = (filePath?.split(".").pop() || "").toLowerCase();
-      const allowedExtensions = ["jpg", "jpeg", "png", "webp"];
-      if (!allowedExtensions.includes(ext)) {
-        return send(chatId, "❌ صيغة الصورة غير مدعومة. أرسل صورة JPG أو PNG أو WEBP.");
+      if (!fileInfo?.ok || typeof filePath !== "string" || !filePath) {
+        throw new Error("تعذر التحقق من ملف إثبات الدفع.");
       }
-
-      if (!paymentFileUrl || !fileInfo?.ok) throw new Error("تعذر التحقق من ملف إثبات الدفع.");
-      const fileRes = await fetch(paymentFileUrl, { signal: AbortSignal.timeout(15000) });
-      if (!fileRes.ok) throw new Error("تعذر تنزيل الصورة من Telegram");
-      const fileBlob = await fileRes.arrayBuffer();
-      if (fileBlob.byteLength > 8 * 1024 * 1024) {
-        return send(chatId, "❌ حجم الصورة أكبر من الحد المسموح (8 ميجابايت).");
-      }
-
-      const mimeType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+      const { bytes: fileBlob, mimeType, extension: ext } = await downloadTelegramImage(filePath, 8 * 1024 * 1024);
       const storagePath = `${orderId}/${crypto.randomUUID()}.${ext}`;
 
       const { error: uploadErr } = await supabase.storage

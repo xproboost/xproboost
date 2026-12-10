@@ -38,3 +38,12 @@
 4. PR #92 needs an authorized visual QA route; do not bypass Vercel protection or publish a public preview merely to pass review.
 5. PR #94 must be compared against the new main after PR #88 squash merge. Verify the diff contains only intended KYC changes, then run all required CI and review the signer/uploader/admin authorization path. Do not deploy until explicitly approved.
 6. After those gates, continue the worker application/review workflow and the atomic order/payment/ledger work. Keep all production migrations, Edge Function deployments, webhooks, secrets, and live payment actions behind explicit approval.
+
+
+## Live execution order — 2026-12-10 after PR #90 merge
+
+1. Keep production unchanged. Main HEAD `a768ea37359c0b239015b9dd3657f9373f0fcb11` has all five post-merge workflows green.
+2. Rebase/rebuild PR #91 against current main without dropping the secure order/payment changes. Re-run TypeScript, lint, unit tests, Vite build, local Supabase migrations/pgTAP/concurrency, CodeQL, and Telegram/Discord contracts. Do not merge while the branch is behind or checks are missing/failing.
+3. Rebuild PR #94 on current main with only its KYC-specific delta. Confirm private bucket handling, JWT + admin-only signer, short-lived signed URLs, safe Telegram upload, and no direct rendering of database paths. Re-run CI and real authorization tests before any production release.
+4. Rebase PR #92 onto current main and complete desktop/mobile visual QA through an authorized preview. Do not bypass Vercel authentication or change the Vercel plan without approval.
+5. After the feature PRs are independently verified and merged, continue the worker application/review workflow across website, Discord, and Telegram, then complete atomic ledger/refund/escrow controls. Keep production migrations, Edge Functions, secrets, webhooks, and financial actions behind explicit approval.

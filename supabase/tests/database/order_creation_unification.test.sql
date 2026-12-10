@@ -60,8 +60,8 @@ END;
 $$;
 
 SELECT throws_ok(
-  $INSERT INTO public.referral_codes (bot_user_id, code, commission_rate, is_active)
-    VALUES ('43100000-0000-4000-8000-000000000003', 'UNAPPROVED1', 5, true)$,
+  $$INSERT INTO public.referral_codes (bot_user_id, code, commission_rate, is_active)
+    VALUES ('43100000-0000-4000-8000-000000000003', 'UNAPPROVED1', 5, true)$$,
   'P0001',
   NULL,
   'unlinked or unapproved Telegram user cannot activate a referral code'
@@ -87,7 +87,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '43000000-0000-4000-8000-000000000003', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT throws_ok(
-  $SELECT public.create_order(
+  $$SELECT public.create_order(
     '43300000-0000-4000-8000-000000000001',
     5,
     '[]'::jsonb,
@@ -97,7 +97,7 @@ SELECT throws_ok(
     NULL,
     NULL,
     '43500000-0000-4000-8000-000000000004'
-  )$,
+  )$$,
   'P0001',
   NULL,
   'booster-only accounts cannot create client orders without the client role'
@@ -122,7 +122,7 @@ SELECT throws_ok(
   'unlinked Telegram-only user cannot create a website order'
 );
 SELECT throws_ok(
-  $SELECT public.create_order_from_bot(
+  $$SELECT public.create_order_from_bot(
     '43100000-0000-4000-8000-000000000001',
     '43300000-0000-4000-8000-000000000001',
     5,
@@ -131,13 +131,13 @@ SELECT throws_ok(
     NULL,
     NULL,
     '43500000-0000-4000-8000-000000000002'
-  )$,
+  )$$,
   'P0001',
   NULL,
   'linked Telegram user cannot create an order without a payment method'
 );
 SELECT lives_ok(
-  $SELECT public.create_order_from_bot(
+  $$SELECT public.create_order_from_bot(
     '43100000-0000-4000-8000-000000000001',
     '43300000-0000-4000-8000-000000000001',
     5,
@@ -146,7 +146,7 @@ SELECT lives_ok(
     '43600000-0000-4000-8000-000000000001',
     NULL,
     '43500000-0000-4000-8000-000000000001'
-  )$,
+  )$$,
   'Telegram order is created through the shared server-side order function'
 );
 SELECT is(

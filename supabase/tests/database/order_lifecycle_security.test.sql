@@ -1,6 +1,6 @@
 -- Order lifecycle authorization and transition regression tests.
 BEGIN;
-SELECT plan(28);
+SELECT plan(29);
 
 DO $$
 BEGIN

@@ -76,7 +76,7 @@ Deno.test("Telegram and Discord staged bots both render prices through the share
       throw new Error(name + " does not load the shared exchange rate");
     }
   }
-  if (telegram.includes("const EGP_RATE = 50")) {
+  if (telegram.includes("EGP_RATE")) {
     throw new Error("Telegram must not hardcode the exchange rate");
   }
   if (discord.includes('" USD"')) {

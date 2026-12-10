@@ -87,7 +87,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 ## 2026-12-10 — Live catalog and price parity candidate (PR #96)
 
 - Current main at the start of this task: `b7e8e59b0136a525fd1ffa01c26da9968b6feb76`.
-- Staged implementation branch: `feat/live-catalog-sync-dec2026`; latest branch head: `30296b5e17b5fa4c3e448be2b1b3ab912ce5fb0e`. The bot implementation commit is `620fc4691d819f4b237ba941403f6c42266266fb`; later commits added additional contract coverage and deployment documentation.
+- Staged implementation branch: `feat/live-catalog-sync-dec2026`; latest bot implementation commit: `baf927262d3f959c3b0c6377c823e24df6883c72`. Later documentation updates advance the branch head without changing bot code.
 - Draft PR: [#96 — Unify live catalog pricing across Discord and Telegram](https://github.com/xproboost/xproboost/pull/96).
 - Live Supabase counts at inspection: 12 games, 0 services, 0 packages, 0 payment methods. No prices or services were seeded.
 - Live Edge Functions: Telegram v2 (last updated 2026-12-09 15:59 UTC), Discord v14 (last updated 2026-12-09 15:53 UTC). Their deployed source is older than current main. The repository's current main bot handlers query `public.games` and `public.services` directly on each catalog interaction; changes therefore appear on the next catalog open/refresh, not by rewriting already-rendered messages.
@@ -99,3 +99,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 
 - PR #96 latest-head verification: Deno contract tests and Deno type-check passed; Vite Build, Dependency Security Audit, and Project Memory Validation passed. CodeQL was still running at the last refresh; Xpro BOOST Quality Gate failed on the same pre-existing TypeScript RPC/type errors listed above.
 - PR #91 remains Draft and is not mergeable against current main: its base SHA is `c71599b1119db9a06becd93f26c285481bb5f97f`, while current main is `b7e8e59b0136a525fd1ffa01c26da9968b6feb76`. It must be rebased/reconciled and re-reviewed before it can unblock the Telegram challenge RPC dependency.
+
+
+- Latest staged verification on bot implementation commit `baf927262d3f959c3b0c6377c823e24df6883c72`: 8 Deno contract tests passed, Deno type-check passed, Vite Build passed, Dependency Security Audit passed, and Project Memory Validation passed. CodeQL was still running at the last refresh. Xpro BOOST Quality Gate failed again on the same five TypeScript errors in TelegramLink and wallet RPC result typing.
+- Security refinement: Telegram now calls the public `exchange-rate` endpoint with `SUPABASE_ANON_KEY`; the service-role key remains confined to the Telegram Edge Function's existing server-side data operations.

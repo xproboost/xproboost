@@ -419,10 +419,10 @@ Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and
     if (!route.includes(marker)) throw new Error("Admin assignment stale-button guard is missing: " + marker);
   }
 
-  const statusBuilderStart = source.indexOf("const statusCodes: Record<string, string>");
-  const statusBuilderEnd = source.indexOf("\n  }", statusBuilderStart);
+  const statusBuilderStart = source.indexOf("const statusByCode: Record<string, string>");
+  const statusBuilderEnd = source.indexOf("\n        };", statusBuilderStart);
   const statusBuilder = source.slice(statusBuilderStart, statusBuilderEnd);
-  for (const marker of ['new: "n"', 'in_progress: "p"', 'delivered: "d"', 'completed: "c"', 'cancelled: "x"']) {
+  for (const marker of ['n: "new"', 'p: "in_progress"', 'd: "delivered"', 'c: "completed"', 'x: "cancelled"']) {
     if (!statusBuilder.includes(marker)) throw new Error("Compact order status code is missing: " + marker);
   }
   if (!source.includes('data.startsWith("adm_order_status_")')) {

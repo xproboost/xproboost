@@ -48,6 +48,19 @@ Deno.test("exchange rate fails safely to the existing fallback when unavailable"
   }
 });
 
+Deno.test("Telegram and Discord always read the active game and service catalog from Supabase", async () => {
+  const telegram = await Deno.readTextFile(new URL("./telegram-bot/index.ts", import.meta.url));
+  const discord = await Deno.readTextFile(new URL("./discord-bot/index.ts", import.meta.url));
+  for (const [name, source] of [["Telegram", telegram], ["Discord", discord]] as const) {
+    if (!source.includes('supabase.from("games")') || !source.includes('supabase.from("services")')) {
+      throw new Error(name + " must read games and services from the shared Supabase catalog");
+    }
+    if (!source.includes('.eq("is_active", true)')) {
+      throw new Error(name + " must exclude inactive catalog records");
+    }
+  }
+});
+
 Deno.test("Telegram and Discord staged bots both render prices through the shared currency helper", async () => {
   const telegram = await Deno.readTextFile(new URL("./telegram-bot/index.ts", import.meta.url));
   const discord = await Deno.readTextFile(new URL("./discord-bot/index.ts", import.meta.url));

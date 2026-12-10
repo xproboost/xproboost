@@ -153,3 +153,110 @@
 .xpro-nav-shell button:hover { transform: translateY(-1px); }
 .xpro-landing :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
 @media (max-width: 767px) { .xpro-nav-inner { min-height: 64px; } }
+
+
+/* Cinematic red / obsidian finish with restrained 3D depth. */
+@keyframes xpro-console-drift {
+  0%, 100% { transform: perspective(1400px) rotateX(1deg) rotateY(-1.5deg) translate3d(0, 0, 0); }
+  50% { transform: perspective(1400px) rotateX(0deg) rotateY(1.5deg) translate3d(0, -8px, 0); }
+}
+@keyframes xpro-red-breathe {
+  0%, 100% { opacity: .42; filter: blur(62px); }
+  50% { opacity: .78; filter: blur(78px); }
+}
+@keyframes xpro-sheen-pass {
+  0%, 55% { transform: translateX(145%) skewX(-18deg); opacity: 0; }
+  68% { opacity: .42; }
+  82%, 100% { transform: translateX(-145%) skewX(-18deg); opacity: 0; }
+}
+.xpro-landing {
+  background-color: hsl(240 10% 4%);
+  background-image:
+    radial-gradient(ellipse at 78% 4%, hsl(0 92% 52% / .13), transparent 34rem),
+    radial-gradient(ellipse at 8% 48%, hsl(353 78% 43% / .08), transparent 30rem),
+    linear-gradient(180deg, hsl(240 10% 4%), hsl(240 11% 6%) 58%, hsl(240 10% 4%));
+}
+.xpro-landing .xpro-hero {
+  background:
+    radial-gradient(ellipse at 72% 48%, hsl(0 90% 52% / .10), transparent 42rem),
+    linear-gradient(180deg, transparent, hsl(240 10% 4% / .82));
+}
+.xpro-hero-orbit { box-shadow: 0 0 45px hsl(0 90% 52% / .08), inset 0 0 35px hsl(0 90% 52% / .035); }
+.xpro-hero-title span {
+  background-image: linear-gradient(100deg, hsl(0 100% 72%), hsl(0 92% 54%) 48%, hsl(353 82% 38%));
+  filter: drop-shadow(0 8px 24px hsl(0 92% 52% / .28));
+}
+.xpro-primary-cta {
+  background-image: linear-gradient(115deg, hsl(0 92% 57%), hsl(353 82% 39%));
+  box-shadow: 0 18px 48px -20px hsl(0 92% 52% / .9), inset 0 1px hsl(0 0% 100% / .34), inset 0 -3px 8px hsl(0 0% 0% / .22);
+}
+.xpro-primary-cta:hover { box-shadow: 0 22px 58px -18px hsl(0 92% 52% / .95), inset 0 1px hsl(0 0% 100% / .38); }
+.xpro-hero-visual-glow { background: hsl(0 92% 50% / .22); animation: xpro-red-breathe 7s ease-in-out infinite; }
+.xpro-hero-console {
+  border-color: hsl(0 0% 100% / .17);
+  background:
+    radial-gradient(ellipse at 50% 0%, hsl(0 92% 52% / .18), transparent 54%),
+    linear-gradient(145deg, hsl(240 10% 10%), hsl(240 12% 4%) 68%);
+  box-shadow: 0 42px 120px -42px rgb(0 0 0 / .95), 0 0 0 1px hsl(0 92% 52% / .12), 0 0 58px hsl(0 92% 52% / .09), inset 0 1px rgb(255 255 255 / .14);
+  transform-style: preserve-3d;
+}
+.xpro-hero-console::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -20%;
+  bottom: -20%;
+  left: -45%;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, hsl(0 0% 100% / .12), hsl(0 92% 62% / .10), transparent);
+  filter: blur(8px);
+  animation: xpro-sheen-pass 9s ease-in-out infinite;
+}
+.xpro-hero-console-bg { filter: saturate(.72) contrast(1.12); }
+.xpro-hero-console-overlay {
+  background:
+    radial-gradient(ellipse at 78% 16%, hsl(0 92% 52% / .22), transparent 42%),
+    linear-gradient(145deg, rgb(8 8 14 / .28), rgb(8 8 14 / .72) 48%, rgb(8 8 14 / .97));
+}
+.xpro-console-mark {
+  border-color: hsl(0 92% 58% / .55);
+  color: hsl(0 100% 70%);
+  background: linear-gradient(145deg, hsl(0 92% 52% / .24), hsl(0 92% 52% / .07));
+  box-shadow: 0 0 22px hsl(0 92% 52% / .18), inset 0 1px hsl(0 0% 100% / .14);
+}
+.xpro-game-tile {
+  background: linear-gradient(145deg, rgb(24 20 23 / .82), rgb(8 8 12 / .76));
+  box-shadow: inset 0 1px rgb(255 255 255 / .07), 0 10px 24px -18px #000;
+}
+.xpro-game-tile:hover {
+  border-color: hsl(0 92% 58% / .72);
+  box-shadow: 0 12px 30px -18px hsl(0 92% 52% / .55), inset 0 1px hsl(0 0% 100% / .10);
+  transform: perspective(700px) translateY(-4px) rotateX(2deg);
+}
+.xpro-nav-shell { background: hsl(240 10% 4% / .84); }
+.xpro-nav-shell.is-scrolled {
+  border-color: hsl(0 92% 52% / .20);
+  background: hsl(240 10% 4% / .94);
+  box-shadow: 0 14px 42px -24px hsl(0 92% 52% / .20);
+}
+.xpro-landing .bento,
+.xpro-landing .glass-card {
+  border-color: hsl(0 0% 100% / .075);
+  background-color: hsl(240 9% 8% / .88);
+  box-shadow: 0 20px 65px -48px #000, inset 0 1px hsl(0 0% 100% / .035);
+}
+.xpro-landing section:not(.xpro-hero) [class*="rounded-2xl"][class*="border"]:hover {
+  border-color: hsl(0 92% 52% / .38);
+  box-shadow: 0 16px 38px -28px hsl(0 92% 52% / .22);
+}
+@media (min-width: 1024px) {
+  .xpro-hero-console { animation: xpro-console-drift 11s ease-in-out infinite; }
+}
+@media (max-width: 767px) {
+  .xpro-hero-console { transform: none; animation: none; }
+  .xpro-hero-visual-glow { animation-duration: 9s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xpro-hero-console, .xpro-hero-visual-glow, .xpro-hero-console::after { animation: none !important; }
+}

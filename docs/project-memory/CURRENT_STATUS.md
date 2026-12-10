@@ -82,3 +82,16 @@ These changes are staged on separate branches and are not part of `main` or prod
 - PR #92 remains Draft/open; its four-file landing redesign has green original CI but is behind current main and still lacks visual QA because Vercel preview is protected by authentication.
 - PR #94 was retargeted to main after PR #88 merged. Its compare shows 83 commits ahead and 1 behind from the old merge base, with 31 changed files including inherited PR #88 changes. Do not merge this branch until it is rebuilt/rebased so the diff contains only KYC-specific changes, then re-run CI and review authorization tests.
 - No Supabase production migration, Edge Function deployment, webhook change, secret rotation, or production data mutation has been performed. The mainline CI is green; production release remains separate.
+
+
+## 2026-12-10 — Live catalog and price parity candidate (PR #96)
+
+- Current main at the start of this task: `b7e8e59b0136a525fd1ffa01c26da9968b6feb76`.
+- Staged implementation branch: `feat/live-catalog-sync-dec2026`; current reviewed candidate commit: `620fc4691d819f4b237ba941403f6c42266266fb` (subsequent documentation-only updates may advance the branch).
+- Draft PR: [#96 — Unify live catalog pricing across Discord and Telegram](https://github.com/xproboost/xproboost/pull/96).
+- Live Supabase counts at inspection: 12 games, 0 services, 0 packages, 0 payment methods. No prices or services were seeded.
+- Live Edge Functions: Telegram v2 (last updated 2026-12-09 15:59 UTC), Discord v14 (last updated 2026-12-09 15:53 UTC). Their deployed source is older than current main. The repository's current main bot handlers query `public.games` and `public.services` directly on each catalog interaction; changes therefore appear on the next catalog open/refresh, not by rewriting already-rendered messages.
+- The website calls an `exchange-rate` Edge Function, but that function was not present in the live deployed function list. The website currently falls back to 50 EGP/USD. Telegram's current code hardcoded 50; Discord displayed USD only.
+- PR #96 stages copies of current main bot sources plus a shared USD/EGP formatter and a rate endpoint under `integrations/staged-functions/catalog-sync/`. It does not modify `supabase/functions`, production schema, secrets, webhooks, or deployed functions.
+- Verification on candidate commit `620fc4691d819f4b237ba941403f6c42266266fb`: staged Deno contract tests and Deno type-check passed; Vite Build, Dependency Security Audit, Project Memory Validation, and CodeQL passed. Xpro BOOST Quality Gate failed at TypeScript checks on pre-existing RPC/type mismatches in `TelegramLink.tsx`, `WalletPage.tsx`, and `booster/BoosterWallet.tsx`.
+- Deployment blocker: candidate Telegram source calls `consume_telegram_link_challenge`; the live database does not expose the Telegram challenge RPCs yet. Reconcile with PR #91 and verify its migrations in isolated staging before deploying this candidate. No production deployment or migration was performed.

@@ -18,11 +18,11 @@ BEGIN
       'instapay',
       'concurrency-test-account'
     );
-    INSERT INTO public.wallet_concurrency_test_results(client_id, outcome)
-    VALUES (v_client_id, 'accepted');
+    INSERT INTO public.wallet_concurrency_test_results(client_id, request_id, outcome)
+    VALUES (v_client_id, v_request_id, 'accepted');
   EXCEPTION WHEN SQLSTATE '22023' THEN
-    INSERT INTO public.wallet_concurrency_test_results(client_id, outcome)
-    VALUES (v_client_id, 'insufficient_balance');
+    INSERT INTO public.wallet_concurrency_test_results(client_id, request_id, outcome)
+    VALUES (v_client_id, v_request_id, 'insufficient_balance');
   END;
 END
 $concurrency$;

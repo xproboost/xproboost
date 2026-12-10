@@ -1,0 +1,33 @@
+name: Xpro BOOST Staged Catalog Sync Tests
+
+on:
+  push:
+    branches: ["feat/live-catalog-sync-dec2026"]
+    paths:
+      - "integrations/staged-functions/catalog-sync/**"
+      - ".github/workflows/catalog-sync-staging.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "integrations/staged-functions/catalog-sync/**"
+      - ".github/workflows/catalog-sync-staging.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  staged-catalog-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run staged catalog synchronization contracts
+        run: deno test --allow-read integrations/staged-functions/catalog-sync
+      - name: Type-check staged Edge Functions
+        run: |
+          deno check integrations/staged-functions/catalog-sync/exchange-rate/index.ts
+          deno check integrations/staged-functions/catalog-sync/telegram-bot/index.ts
+          deno check integrations/staged-functions/catalog-sync/discord-bot/index.ts

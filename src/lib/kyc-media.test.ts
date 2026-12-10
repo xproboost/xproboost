@@ -45,6 +45,17 @@ describe("getKycSignedMedia", () => {
     await expect(getKycSignedMedia(verificationId, "selfie_photo")).rejects.toThrow();
   });
 
+  it("rejects signed URLs from a different Supabase project", async () => {
+    invokeMock.mockResolvedValue({
+      data: {
+        signedUrl: "https://another-project.supabase.co/storage/v1/object/sign/kyc-documents/user/kyc/identity.jpg?token=test",
+        expiresIn: 300,
+      },
+      error: null,
+    });
+    await expect(getKycSignedMedia(verificationId, "id_photo")).rejects.toThrow();
+  });
+
   it("does not expose raw backend errors to the UI", async () => {
     invokeMock.mockResolvedValue({ data: null, error: new Error("sensitive backend detail") });
     await expect(getKycSignedMedia(verificationId, "id_photo"))

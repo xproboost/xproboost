@@ -87,7 +87,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 ## 2026-12-10 — Live catalog and price parity candidate (PR #96)
 
 - Current main at the start of this task: `b7e8e59b0136a525fd1ffa01c26da9968b6feb76`.
-- Staged implementation branch: `feat/live-catalog-sync-dec2026`; current reviewed candidate commit: `620fc4691d819f4b237ba941403f6c42266266fb` (subsequent documentation-only updates may advance the branch).
+- Staged implementation branch: `feat/live-catalog-sync-dec2026`; latest branch head: `30296b5e17b5fa4c3e448be2b1b3ab912ce5fb0e`. The bot implementation commit is `620fc4691d819f4b237ba941403f6c42266266fb`; later commits added additional contract coverage and deployment documentation.
 - Draft PR: [#96 — Unify live catalog pricing across Discord and Telegram](https://github.com/xproboost/xproboost/pull/96).
 - Live Supabase counts at inspection: 12 games, 0 services, 0 packages, 0 payment methods. No prices or services were seeded.
 - Live Edge Functions: Telegram v2 (last updated 2026-12-09 15:59 UTC), Discord v14 (last updated 2026-12-09 15:53 UTC). Their deployed source is older than current main. The repository's current main bot handlers query `public.games` and `public.services` directly on each catalog interaction; changes therefore appear on the next catalog open/refresh, not by rewriting already-rendered messages.
@@ -95,3 +95,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 - PR #96 stages copies of current main bot sources plus a shared USD/EGP formatter and a rate endpoint under `integrations/staged-functions/catalog-sync/`. It does not modify `supabase/functions`, production schema, secrets, webhooks, or deployed functions.
 - Verification on candidate commit `620fc4691d819f4b237ba941403f6c42266266fb`: staged Deno contract tests and Deno type-check passed; Vite Build, Dependency Security Audit, Project Memory Validation, and CodeQL passed. Xpro BOOST Quality Gate failed at TypeScript checks on pre-existing RPC/type mismatches in `TelegramLink.tsx`, `WalletPage.tsx`, and `booster/BoosterWallet.tsx`.
 - Deployment blocker: candidate Telegram source calls `consume_telegram_link_challenge`; the live database does not expose the Telegram challenge RPCs yet. Reconcile with PR #91 and verify its migrations in isolated staging before deploying this candidate. No production deployment or migration was performed.
+
+
+- PR #96 latest-head verification: Deno contract tests and Deno type-check passed; Vite Build, Dependency Security Audit, and Project Memory Validation passed. CodeQL was still running at the last refresh; Xpro BOOST Quality Gate failed on the same pre-existing TypeScript RPC/type errors listed above.
+- PR #91 remains Draft and is not mergeable against current main: its base SHA is `c71599b1119db9a06becd93f26c285481bb5f97f`, while current main is `b7e8e59b0136a525fd1ffa01c26da9968b6feb76`. It must be rebased/reconciled and re-reviewed before it can unblock the Telegram challenge RPC dependency.

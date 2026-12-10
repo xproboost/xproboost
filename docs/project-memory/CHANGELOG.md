@@ -18,3 +18,11 @@
 - Edge workflow #326 and Xpro BOOST Quality Gate #55 passed for the KYC branch. Vercel preview check was blocked by build-rate limit.
 - Confirmed the private `kyc-documents` bucket exists and `kyc_verifications` contained zero rows at inspection time.
 - Added progress evidence to Linear XPR-5. No production schema, storage policy, Edge Function, secret, webhook, or data change was made; both feature PRs remain Draft.
+
+
+## 2026-12-10 — PR #88 merged and mainline verification
+
+- PR #88 was squash-merged into `main`; resulting commit: `2cba50e39b5a189e522353f7095c296e91e19b87`.
+- Post-merge Quality Gate, Vite Build, Dependency Security Audit, and Telegram/Discord Edge Function Checks passed. Supabase Local Database Tests and CodeQL were still running at the latest recorded refresh.
+- Reordered remaining work: complete mainline CI; refresh PR #90 memory snapshot; debug PR #91 CI failures; complete visual QA for #92; carefully rebase and re-review staged private KYC PR #94.
+- No production database migration, live Edge Function deployment, webhook change, secret rotation, or production data mutation was performed.

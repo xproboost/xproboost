@@ -19,3 +19,16 @@ This directory is a release candidate copied from the current `main` Edge Functi
 5. Confirm no service-role key is exposed to browser clients. Telegram continues to use its existing server-only service-role key; Discord continues to use the anon key with public catalog RLS.
 
 No production function, secret, webhook, database schema, or customer data was changed by creating this candidate.
+
+
+## Production compatibility gate
+
+The candidate is copied from the current repository `main` sources, while the currently deployed Telegram and Discord functions are older versions (Telegram v2, Discord v14; both last updated 2026-12-09). This is an upgrade candidate, not a minimal patch against the deployed files. A full behavior diff and staging smoke test are required before deployment.
+
+The current `main` Telegram flow calls `consume_telegram_link_challenge`. The live production database does not currently expose the Telegram challenge RPCs; those are part of the separate secure order/account-link migration work tracked by PR #91. Therefore **do not deploy this Telegram candidate until that migration is reviewed, applied in an isolated staging environment, and verified**.
+
+At the time this candidate was prepared, the live database contained 12 games, 0 services, 0 packages, and 0 active payment methods. The website's `exchange-rate` invocation also has no corresponding deployed Edge Function yet, so the live website currently falls back to 50 EGP/USD. This candidate adds the missing endpoint but does not deploy it or create catalog/payment data.
+
+## Synchronization behavior
+
+Game and service records are fetched from Supabase on each catalog render, selection, and refresh interaction. A website edit is visible the next time a user opens or refreshes the corresponding bot catalog. Existing already-rendered messages are not proactively edited in place; implementing push updates to old messages would require a separate registry of published message IDs and a carefully scoped notification workflow.

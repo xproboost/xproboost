@@ -17,7 +17,7 @@ Deno.test("exchange rate is read from the same Supabase function used by the web
   const rate = await loadUsdToEgpRate(
     "https://project.supabase.co/",
     "public-anon-key",
-    async (input, init) => {
+    async (input: string | URL | Request, init?: RequestInit) => {
       requestedUrl = String(input);
       const headers = new Headers(init?.headers);
       authorization = headers.get("Authorization") ?? "";

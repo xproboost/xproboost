@@ -101,7 +101,7 @@ AS $$
        FROM public.bot_users AS own
        WHERE own.linked_auth_user_id = auth.uid()
      );
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.get_booster_assigned_orders() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_booster_assigned_orders() TO authenticated, service_role;

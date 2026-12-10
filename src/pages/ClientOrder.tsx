@@ -51,14 +51,29 @@ const STEPS = [
   { label: "التأكيد", icon: ShoppingCart },
 ];
 
+type GameRow = Database["public"]["Tables"]["games"]["Row"];
+type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
+type ModifierRow = Database["public"]["Tables"]["dynamic_modifiers"]["Row"];
+type CouponPreview = {
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  discount_amount: number;
+};
+type CouponValidationResult = CouponPreview & {
+  valid: boolean;
+  reason?: string;
+  min_order_amount?: number;
+};
+
 const ClientOrder = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState(0);
-  const [games, setGames] = useState<any[]>([]);
-  const [services, setServices] = useState<any[]>([]);
-  const [modifiers, setModifiers] = useState<any[]>([]);
+  const [games, setGames] = useState<GameRow[]>([]);
+  const [services, setServices] = useState<ServiceRow[]>([]);
+  const [modifiers, setModifiers] = useState<ModifierRow[]>([]);
   const [discountTiers, setDiscountTiers] = useState<Database["public"]["Tables"]["discount_tiers"]["Row"][]>([]);
   const [paymentMethods, setPaymentMethods] = useState<Database["public"]["Tables"]["payment_methods"]["Row"][]>([]);
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>("");
@@ -68,12 +83,12 @@ const ClientOrder = () => {
 
   // Selections
   const [selectedGame, setSelectedGame] = useState<string | null>(null);
-  const [selectedService, setSelectedService] = useState<any | null>(null);
+  const [selectedService, setSelectedService] = useState<ServiceRow | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [couponCode, setCouponCode] = useState("");
-  const [couponData, setCouponData] = useState<any>(null);
+  const [couponData, setCouponData] = useState<CouponPreview | null>(null);
   const [couponError, setCouponError] = useState("");
   const [checkingCoupon, setCheckingCoupon] = useState(false);
 
@@ -174,7 +189,7 @@ const ClientOrder = () => {
 
   // Group services by type
   const groupedServices = useMemo(() => {
-    const groups: Record<string, any[]> = {};
+    const groups: Record<string, ServiceRow[]> = {};
     services.forEach(s => {
       const type = s.service_type || "other";
       if (!groups[type]) groups[type] = [];
@@ -394,7 +409,7 @@ const ClientOrder = () => {
                           {serviceTypeLabels[type] || type}
                         </h3>
                         <div className="grid gap-2">
-                          {svcs.map((svc: any) => (
+                          {svcs.map((svc) => (
                             <button
                               key={svc.id}
                               onClick={() => {

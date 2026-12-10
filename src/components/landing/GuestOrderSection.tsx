@@ -115,7 +115,6 @@ const GuestOrderSection = () => {
           if (draft.selectedService && typeof draft.selectedService.id === "string") setSelectedService(draft.selectedService as ServiceRow);
           if (typeof draft.quantity === "number" && Number.isFinite(draft.quantity)) setQuantity(draft.quantity);
           if (Array.isArray(draft.selectedModifiers)) setSelectedModifiers(draft.selectedModifiers.filter((id: unknown) => typeof id === "string"));
-          if (typeof draft.notes === "string") setNotes(draft.notes.slice(0, 500));
           if (typeof draft.couponCode === "string") setCouponCode(draft.couponCode.slice(0, 80));
           if (draft.couponData && typeof draft.couponData === "object") setCouponData(draft.couponData as ParsedCoupon);
           if (typeof draft.selectedPaymentMethod === "string") setSelectedPaymentMethod(draft.selectedPaymentMethod);
@@ -137,13 +136,13 @@ const GuestOrderSection = () => {
     }
     try {
       sessionStorage.setItem("xproboost_order_draft", JSON.stringify({
-        step, selectedGame, selectedService, quantity, selectedModifiers, notes,
+        step, selectedGame, selectedService, quantity, selectedModifiers,
         couponCode, couponData, selectedPaymentMethod, orderRequestId,
       }));
     } catch {
       // Checkout remains usable if browser session storage is unavailable.
     }
-  }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, notes, couponCode, couponData, selectedPaymentMethod, orderRequestId]);
+  }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, couponCode, couponData, selectedPaymentMethod, orderRequestId]);
 
   useEffect(() => {
     Promise.all([

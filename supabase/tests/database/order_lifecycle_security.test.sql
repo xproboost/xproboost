@@ -88,17 +88,17 @@ SELECT is(
   'client role cannot read orders assigned to a client profile'
 );
 SELECT lives_ok(
-  $$INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
-    VALUES ('payment-proofs', '42400000-0000-4000-8000-000000000005/proof.png',
-      '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002',
-      '{"mimetype":"image/png","size":1024}'::jsonb)$$,
+  'INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
+    VALUES (''payment-proofs'', ''42400000-0000-4000-8000-000000000005/proof.png'',
+      ''42000000-0000-4000-8000-000000000002'', ''42000000-0000-4000-8000-000000000002'',
+      ''{"mimetype":"image/png","size":1024}''::jsonb)',
   'client can upload proof only into their own pending order folder'
 );
 SELECT throws_ok(
-  $$INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
-    VALUES ('payment-proofs', '42400000-0000-4000-8000-000000000007/proof.png',
-      '42000000-0000-4000-8000-000000000002', '42000000-0000-4000-8000-000000000002',
-      '{"mimetype":"image/png","size":1024}'::jsonb)$$,
+  'INSERT INTO storage.objects (bucket_id, name, owner, owner_id, metadata)
+    VALUES (''payment-proofs'', ''42400000-0000-4000-8000-000000000007/proof.png'',
+      ''42000000-0000-4000-8000-000000000002'', ''42000000-0000-4000-8000-000000000002'',
+      ''{"mimetype":"image/png","size":1024}''::jsonb)',
   '42501',
   NULL,
   'client cannot upload proof into another customers order folder'

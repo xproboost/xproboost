@@ -198,13 +198,11 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `تم إنشاء كود الإحالة الخاص بك:\n` +
       `📋 الكود: <code>${code}</code>\n` +
       `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\n` +
-      `🌐 رابط الموقع: https://xproboost.lovable.app/login?ref=${code}\n\n` +
+      `🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\n\n` +
       `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
-      `هل تريد ربط حسابك بالموقع؟ أرسل الإيميل المسجل به:`,
-      { inline_keyboard: [[inlineBtn("⏭️ تخطي الربط", "skip_link")]] }
+      `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
+      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
     );
-    userStates[chatId] = { step: "link_email", botUserId };
-    await saveState(chatId);
   } else {
     // Client
     await editMsg(
@@ -214,11 +212,9 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `📦 طلب تعزيز جديد\n` +
       `📋 متابعة طلباتك\n` +
       `💬 التواصل مع فريق الدعم\n\n` +
-      `هل تريد ربط حسابك بالموقع؟ أرسل الإيميل المسجل به:`,
-      { inline_keyboard: [[inlineBtn("⏭️ تخطي", "skip_link"), inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
+      `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
+      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
     );
-    userStates[chatId] = { step: "link_email", botUserId };
-    await saveState(chatId);
   }
 }
 
@@ -228,6 +224,43 @@ async function isAdmin(botUserId: string): Promise<boolean> {
   if (!bu?.linked_auth_user_id) return false;
   const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
   return !!role;
+}
+
+
+
+// Deliver operational alerts only to Telegram accounts linked to current
+// administrator roles in the central identity store. No static Telegram IDs.
+async function sendToAdmins(message: string, keyboard?: any): Promise<number> {
+  const { data: adminRoles, error: rolesError } = await supabase
+    .from("user_roles")
+    .select("user_id")
+    .eq("role", "admin");
+
+  if (rolesError || !adminRoles?.length) {
+    console.error("Admin notification skipped: no administrator roles could be loaded.");
+    return 0;
+  }
+
+  const adminUserIds = [...new Set(adminRoles.map((row: any) => row.user_id).filter(Boolean))];
+  if (!adminUserIds.length) return 0;
+
+  const { data: adminBotUsers, error: botUsersError } = await supabase
+    .from("bot_users")
+    .select("telegram_id")
+    .in("linked_auth_user_id", adminUserIds)
+    .eq("is_blocked", false)
+    .not("telegram_id", "is", null);
+
+  if (botUsersError || !adminBotUsers?.length) {
+    console.warn("Admin notification skipped: no active linked Telegram administrator accounts.");
+    return 0;
+  }
+
+  const telegramIds = [...new Set(adminBotUsers.map((row: any) => Number(row.telegram_id))
+    .filter((id: number) => Number.isSafeInteger(id) && id > 0))];
+
+  const results = await Promise.all(telegramIds.map((telegramId) => send(telegramId, message, keyboard)));
+  return results.filter((result: any) => result?.ok === true).length;
 }
 
 // ─── ROLE-SPECIFIC Main Menus ──────────────────────────
@@ -1062,11 +1095,10 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
     });
 
     // Notify admin
-    const ADMIN_TG_ID = 6995704837;
-    const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
     const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
     
-    await send(ADMIN_TG_ID,
+    await sendToAdmins(
       `💰 <b>طلب جديد مدفوع من المحفظة!</b>\n\n` +
       `👤 العميل: ${clientName}\n` +
       `🎮 ${gameName} → ${service.name}\n` +
@@ -1126,11 +1158,10 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   });
 
   // Notify admin about new order
-  const ADMIN_TG_ID = 6995704837;
-  const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
   const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
   
-  await send(ADMIN_TG_ID,
+  await sendToAdmins(
     `🔔 <b>طلب جديد بانتظار الدفع!</b>\n\n` +
     `👤 العميل: ${clientName}\n` +
     `🎮 ${gameName} → ${service.name}\n` +
@@ -1179,11 +1210,10 @@ async function confirmPayment(chatId: number, msgId: number, orderId: string, bo
   );
 
   // Notify admin
-  const ADMIN_TG_ID = 6995704837;
-  const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUserId).single();
   const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
 
-  await send(ADMIN_TG_ID,
+  await sendToAdmins(
     `💳 <b>عميل أفاد بإتمام الدفع — بانتظار تحقق الإدارة</b>\n\n` +
     `👤 ${clientName}\n` +
     `📦 ${relationOne(order.packages)?.name || "طلب"}\n` +
@@ -1236,9 +1266,7 @@ async function sendChatToAdmin(chatId: number, text: string) {
     return send(chatId, "❌ تعذر التحقق من حسابك. ابدأ المحادثة من جديد عبر /start.");
   }
   const userName = escapeTelegramHtml(bu.username ? `@${bu.username}` : bu.first_name || "عميل");
-
-  const ADMIN_TG_ID = 6995704837;
-  await send(ADMIN_TG_ID,
+await sendToAdmins(
     `💬 <b>رسالة من عميل</b>\n\n` +
     `👤 ${userName}\n` +
     `🆔 <code>${bu?.telegram_id}</code>\n\n` +
@@ -2805,40 +2833,13 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       ]}
     );
   } else if (state.step === "link_email") {
-    const email = text.trim().toLowerCase();
-    let linkedUserId: string | null = null;
-    
-    // Search in auth users via admin API
-    const { data: authUsers } = await supabase.auth.admin.listUsers({ perPage: 1000 });
-    if (authUsers?.users) {
-      const found = authUsers.users.find(u => u.email?.toLowerCase() === email);
-      if (found) linkedUserId = found.id;
-    }
-    
-    // Fallback: search profiles by display_name matching email
-    if (!linkedUserId) {
-      const { data: profiles } = await supabase.from("profiles").select("user_id, display_name").ilike("display_name", email);
-      if (profiles?.length) linkedUserId = profiles[0].user_id;
-    }
-    
-    if (linkedUserId) {
-      await supabase.from("bot_users").update({ linked_auth_user_id: linkedUserId }).eq("id", state.botUserId);
-      await clearPersistedState(chatId);
-      
-      // Re-fetch current user type
-      const { data: currentBu } = await supabase.from("bot_users").select("user_type").eq("id", state.botUserId).single();
-      const userType = currentBu?.user_type || botUser.user_type || "client";
-      
-      await send(chatId, 
-        `✅ <b>تم ربط حسابك بالموقع بنجاح!</b>\n\nالآن يمكنك رؤية طلباتك ومحادثاتك من الموقع أيضاً.`, 
-        getMenuKeyboard(userType)
-      );
-    } else {
-      await clearPersistedState(chatId);
-      await send(chatId, `⚠️ لم يتم العثور على حساب بهذا الإيميل.\n\nتأكد من التسجيل أولاً في الموقع:\n🌐 https://xproboost.lovable.app/login`,
-        { inline_keyboard: [[inlineBtn("🔄 محاولة أخرى", "settings_link"), inlineBtn("⏭️ تخطي", "skip_link")]] }
-      );
-    }
+    // Legacy persisted email-link states are deliberately not accepted:
+    // an email address is not proof of ownership of a site account.
+    await clearPersistedState(chatId);
+    await send(chatId,
+      "🔐 لأمان حسابك، تم إيقاف الربط باستخدام البريد الإلكتروني. سجّل الدخول إلى الموقع وأنشئ رابط ربط مؤقتًا من صفحة ربط Telegram.",
+      { inline_keyboard: [[{ text: "🔗 فتح صفحة الربط الآمن", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+    );
   }
   if (userStates[chatId]) await saveState(chatId);
 }
@@ -2956,8 +2957,7 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       );
 
       // Notify admin with proof
-      const ADMIN_TG_ID = 6995704837;
-      const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUser.id).single();
+const { data: clientBu } = await supabase.from("bot_users").select("first_name, username").eq("id", botUser.id).single();
       const clientName = clientBu?.username ? `@${clientBu.username}` : clientBu?.first_name || "عميل";
       const { data: ord } = await supabase.from("orders").select("final_price, packages(name, games:game_id(name))").eq("id", orderId).single();
 
@@ -2966,9 +2966,9 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
         .createSignedUrl(storagePath, 300);
       if (signedProofError || !signedProof?.signedUrl) {
         console.error("Could not create temporary payment proof URL:", signedProofError);
-        await send(ADMIN_TG_ID, `⚠️ وصل إثبات الدفع للطلب ${orderId.slice(0, 8)} لكن تعذر إنشاء رابط مؤقت. افتح الطلب من لوحة الإدارة.`);
+        await sendToAdmins( `⚠️ وصل إثبات الدفع للطلب ${orderId.slice(0, 8)} لكن تعذر إنشاء رابط مؤقت. افتح الطلب من لوحة الإدارة.`);
       } else {
-      await send(ADMIN_TG_ID,
+      await sendToAdmins(
         `💳 <b>إثبات دفع جديد!</b>\n\n` +
         `👤 ${clientName}\n` +
         `📦 ${relationOne(ord?.packages)?.name || "طلب"}\n` +
@@ -3218,6 +3218,48 @@ Deno.serve(async (req) => {
       }
 
       const startParam = message.text.split(" ")[1];
+      if (startParam?.startsWith("link_")) {
+        const token = startParam.slice("link_".length);
+        const { data: linkedUserId, error: linkError } = await supabase.rpc("consume_telegram_link_challenge", {
+          p_token: token,
+          p_telegram_id: message.from.id,
+        });
+
+        if (linkError || !linkedUserId) {
+          const messageText = linkError?.message?.includes("telegram_profile_requires_reconciliation")
+            ? "⚠️ حساب Telegram يحتوي على بيانات سابقة مرتبطة به. لم يتم حذف أو نقل أي سجل؛ يلزم مراجعة الدعم قبل إتمام الربط."
+            : "⚠️ رابط الربط غير صالح أو منتهي أو مستخدم من قبل. أنشئ رابطًا جديدًا من حسابك على الموقع.";
+          await send(message.chat.id, messageText,
+            { inline_keyboard: [[{ text: "🔐 إنشاء رابط جديد", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("💬 الدعم", "menu_chat")]] }
+          );
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        await clearPersistedState(message.chat.id);
+        const { data: linkedBotUser } = await supabase.from("bot_users")
+          .select("id, user_type, is_blocked")
+          .eq("telegram_id", message.from.id)
+          .maybeSingle();
+
+        if (!linkedBotUser || linkedBotUser.is_blocked) {
+          await send(message.chat.id, "❌ تعذر إكمال الربط. تواصل مع الدعم.");
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        const linkedUserType = linkedBotUser.user_type === "pending" ? "client" : (linkedBotUser.user_type || "client");
+        if (linkedBotUser.user_type === "pending") {
+          const { error: userTypeError } = await supabase.from("bot_users")
+            .update({ user_type: linkedUserType })
+            .eq("id", linkedBotUser.id);
+          if (userTypeError) {
+            console.error("Telegram link succeeded but default bot profile type could not be initialized.");
+          }
+        }
+
+        await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", linkedUserType, linkedBotUser.id);
+        return new Response("OK", { headers: corsHeaders });
+      }
+
       if (startParam?.startsWith("ref_")) {
         const refCode = startParam.replace("ref_", "");
         const { data: referrerCode } = await supabase.from("referral_codes").select("bot_user_id").eq("code", refCode).eq("is_active", true).single();
@@ -3624,11 +3666,10 @@ Deno.serve(async (req) => {
       }
       else if (data === "kyc_submit_final") {
         await clearPersistedState(chatId);
-        const ADMIN_TG_ID = 6995704837;
-        const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();
+const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_user:bot_user_id(first_name, username, telegram_id)").eq("bot_user_id", cbUser.id).single();
         const userName = kyc?.bot_user?.username ? `@${kyc.bot_user.username}` : kyc?.bot_user?.first_name || "معزز جديد";
         
-        await send(ADMIN_TG_ID,
+        await sendToAdmins(
           `🔔 <b>طلب تحقق جديد (KYC)</b>\n\n` +
           `👤 المعزز: <b>${userName}</b>\n` +
           `🆔 Telegram: <code>${kyc?.bot_user?.telegram_id}</code>\n` +
@@ -3966,9 +4007,10 @@ Deno.serve(async (req) => {
       // ── Settings ──
       else if (data === "menu_settings") { await showSettings(chatId, msgId, cbUser.id, cbUser.user_type || "client"); }
       else if (data === "settings_link") {
-        userStates[chatId] = { step: "link_email", botUserId: cbUser.id };
-        await saveState(chatId);
-        await editMsg(chatId, msgId, `🔗 <b>ربط الحساب</b>\n\nأرسل الإيميل المسجل به في الموقع:`);
+        await editMsg(chatId, msgId,
+          `🔗 <b>ربط الحساب بالموقع</b>\n\nلأمان حسابك، لا ترسل بريدك إلى البوت. افتح صفحة الربط وأنت مسجل الدخول، ثم استخدم الرابط المؤقت هنا:`,
+          { inline_keyboard: [[{ text: "🔐 فتح صفحة الربط الآمن", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
+        );
       }
       else if (data === "settings_become_seller") { await becomeSeller(chatId, msgId, cbUser.id); }
       else if (data === "settings_change_type") {
@@ -4017,9 +4059,8 @@ Deno.serve(async (req) => {
       }
       else if (data === "settings_contact_admin_type") {
         const { data: bu } = await supabase.from("bot_users").select("username, first_name, user_type, telegram_id").eq("id", cbUser.id).single();
-        const ADMIN_TG_ID = 6995704837;
-        const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
-        await send(ADMIN_TG_ID,
+const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
+        await sendToAdmins(
           `📩 <b>طلب تغيير نوع حساب</b>\n\n👤 المستخدم: ${userName}\n🆔 Telegram: <code>${bu?.telegram_id}</code>\n📌 النوع الحالي: ${bu?.user_type}\n\nالمستخدم استنفد محاولاته ويطلب تغيير النوع.`
         );
         await editMsg(chatId, msgId,

@@ -39,10 +39,10 @@
 **Interfaces:**
 - Produces test contracts for the staged Telegram uploader and admin media signer.
 
-- [ ] **Step 1: Write failing Telegram upload contract tests** asserting private bucket upload, random scoped object paths, 10 MiB limit, MIME allowlist, and path-only persistence.
-- [ ] **Step 2: Write failing signer contract tests** asserting JWT validation, admin-role check, verification-row lookup, bot-user path scoping, and 300-second signed URLs.
-- [ ] **Step 3: Extend CI triggers and steps** to type-check and test staged Telegram and KYC media functions.
-- [ ] **Step 4: Run the staged Deno tests** and confirm they fail because the implementation is not present.
+- [x] **Step 1: Write failing Telegram upload contract tests** asserting private bucket upload, random scoped object paths, 10 MiB limit, MIME allowlist, and path-only persistence.
+- [x] **Step 2: Write failing signer contract tests** asserting JWT validation, admin-role check, verification-row lookup, bot-user path scoping, and 300-second signed URLs.
+- [x] **Step 3: Extend CI triggers and steps** to type-check and test staged Telegram and KYC media functions.
+- [x] **Step 4: Run the staged Deno tests** and confirm they fail because the implementation is not present.
 
 ### Task 2: Secure Telegram KYC photo upload
 
@@ -54,10 +54,10 @@
 - Consumes: Telegram photo file ID, bot-user UUID, and KYC media kind.
 - Produces: `uploadKycPhotoToPrivateStorage(botUserId: string, fileId: string, kind: "id_photo_url" | "selfie_photo_url"): Promise<string>`, returning a private storage path.
 
-- [ ] **Step 1: Implement the uploader** using Telegram `getFile`, server-side download, size/MIME validation, random object key, and private bucket upload.
-- [ ] **Step 2: Persist only the object path** in the matching KYC column; on database update failure remove the just-uploaded object.
-- [ ] **Step 3: Replace both identity-photo and selfie handlers** with the uploader and remove all direct Telegram URL persistence.
-- [ ] **Step 4: Run the staged Telegram Deno tests and type-check.**
+- [x] **Step 1: Implement the uploader** using Telegram `getFile`, server-side download, size/MIME validation, random object key, and private bucket upload.
+- [x] **Step 2: Persist only the object path** in the matching KYC column; on database update failure remove the just-uploaded object.
+- [x] **Step 3: Replace both identity-photo and selfie handlers** with the uploader and remove all direct Telegram URL persistence.
+- [x] **Step 4: Run the staged Telegram Deno tests and type-check.**
 
 ### Task 3: Add admin-only signed media resolver
 
@@ -70,11 +70,11 @@
 - Success response: `{ signedUrl: string, expiresIn: 300 }`.
 - Errors: 401 unauthenticated, 403 non-admin, 404 missing record/media, 400 malformed input.
 
-- [ ] **Step 1: Implement bearer-token verification** with Supabase Auth.
-- [ ] **Step 2: Verify the caller's `admin` role** using the existing `user_roles` table.
-- [ ] **Step 3: Resolve the requested media path from the verification row** with the service role; reject external URLs, traversal, and paths outside that bot user's folder.
-- [ ] **Step 4: Create a 300-second signed URL** from the private `kyc-documents` bucket.
-- [ ] **Step 5: Run signer Deno tests and type-check.**
+- [x] **Step 1: Implement bearer-token verification** with Supabase Auth.
+- [x] **Step 2: Verify the caller's `admin` role** using the existing `user_roles` table.
+- [x] **Step 3: Resolve the requested media path from the verification row** with the service role; reject external URLs, traversal, and paths outside that bot user's folder.
+- [x] **Step 4: Create a 300-second signed URL** from the private `kyc-documents` bucket.
+- [x] **Step 5: Run signer Deno tests and type-check.**
 
 ### Task 4: Update Admin KYC media viewing
 
@@ -86,10 +86,10 @@
 **Interfaces:**
 - `getKycSignedMedia(verificationId: string, mediaType: "id_photo" | "selfie_photo"): Promise<string>`.
 
-- [ ] **Step 1: Write failing tests** for media-type validation, missing signed URL, and rejection of non-HTTPS results.
-- [ ] **Step 2: Implement the typed Edge Function client helper.**
-- [ ] **Step 3: Replace direct `img.src` usage and raw URL previews** with an on-demand signed-URL request; show a safe error for legacy external URLs.
-- [ ] **Step 4: Run the focused Vitest test, full web tests, typecheck, lint on changed files, and production build.**
+- [x] **Step 1: Write failing tests** for media-type validation, missing signed URL, and rejection of non-HTTPS results.
+- [x] **Step 2: Implement the typed Edge Function client helper.**
+- [x] **Step 3: Replace direct `img.src` usage and raw URL previews** with an on-demand signed-URL request; show a safe error for legacy external URLs.
+- [x] **Step 4: Run the focused Vitest test, full web tests, typecheck, lint on changed files, and production build.**
 
 ### Task 5: Final verification and handoff
 
@@ -97,8 +97,8 @@
 - Modify: `docs/SECURITY_AUDIT_FINDINGS_AR.md`
 - Modify: `integrations/staged-functions/README.md`
 
-- [ ] **Step 1: Document the private-media flow and staged deployment order.**
-- [ ] **Step 2: Record that the live KYC table was empty at inspection and no legacy media migration was required at that time.**
+- [x] **Step 1: Document the private-media flow and staged deployment order.**
+- [x] **Step 2: Record that the live KYC table was empty at inspection and no legacy media migration was required at that time.**
 - [ ] **Step 3: Run all staged Deno checks, web tests, typecheck, lint, and build; inspect the complete diff for secrets and unrelated changes.**
 - [ ] **Step 4: Keep the PR Draft and stop before deployment, secret rotation, database changes, or merge.**
 

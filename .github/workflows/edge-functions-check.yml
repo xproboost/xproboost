@@ -1,5 +1,5 @@
 name: Telegram and Discord Edge Function Checks
-# Branch-local validation is enabled for secure order lifecycle changes.
+# Branch-local validation is enabled for secure order lifecycle changes and payment-proof recovery.
 
 on:
   push:

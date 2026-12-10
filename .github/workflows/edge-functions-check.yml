@@ -11,6 +11,7 @@ on:
       - "supabase/functions/discord-bot/**"
       - "integrations/staged-functions/discord-bot/**"
       - "integrations/staged-functions/telegram-bot/**"
+      - "integrations/staged-functions/kyc-media/**"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
   pull_request:
@@ -64,3 +65,6 @@ jobs:
 
       - name: Test staged Telegram private KYC media contract
         run: deno test --allow-read=integrations/staged-functions/telegram-bot/index.ts integrations/staged-functions/telegram-bot/contract.test.ts
+
+      - name: Test staged KYC media authorization contract
+        run: deno test --allow-read=integrations/staged-functions/kyc-media/index.ts integrations/staged-functions/kyc-media/contract.test.ts

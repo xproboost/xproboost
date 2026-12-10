@@ -2835,9 +2835,27 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       });
 
       if (updateError) {
-        await supabase.storage.from("payment-proofs").remove([storagePath]);
-        await send(chatId, "⚠️ لم يتم ربط الإيصال بالطلب؛ ربما تمت معالجته بالفعل. أعد فتح طلباتك.");
-        return;
+        // The RPC may have committed even if its response was lost. Never delete before verification.
+        const { data: proofState, error: verificationError } = await supabase
+          .from("orders")
+          .select("payment_proof_url")
+          .eq("id", orderId)
+          .maybeSingle();
+
+        if (verificationError || !proofState) {
+          console.error("[payment-proof] Could not verify RPC outcome; retaining uploaded object.");
+          await send(chatId, "⚠️ تم رفع الإيصال لكن تعذر التأكد من ربطه بالطلب. احتفظنا بالملف؛ افتح «طلباتي» للتحقق قبل إعادة الإرسال.");
+          return;
+        }
+
+        if (proofState.payment_proof_url !== storagePath) {
+          await supabase.storage.from("payment-proofs").remove([storagePath]);
+          await send(chatId, "⚠️ لم يتم ربط الإيصال بالطلب. أعد فتح طلباتك للتحقق من الحالة.");
+          return;
+        }
+
+        // The order already references this exact upload; continue as a successful submission.
+        console.warn("[payment-proof] RPC returned an error after the proof was committed; recovered by read-back.");
       }
 
       // Clear state

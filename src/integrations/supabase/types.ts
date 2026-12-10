@@ -1430,6 +1430,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_order_completion: {
+        Args: {
+          _actor_bot_user_id: string
+          _order_id: string
+          _request_id: string
+        }
+        Returns: {
+          already_processed: boolean
+          amount: number
+          balance_after?: number
+          ledger_entry_id?: string
+          order_id: string
+          status: string
+        }
+      }
       create_telegram_link_challenge: {
         Args: Record<PropertyKey, never>
         Returns: string

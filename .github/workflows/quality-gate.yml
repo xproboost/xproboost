@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: ["main"]
   push:
-    branches: ["main", "ci/supabase-local-database-tests"]
+    branches: ["main", "ci/supabase-local-database-tests", "feat/secure-order-lifecycle-dec2026"]
 
 permissions:
   contents: read

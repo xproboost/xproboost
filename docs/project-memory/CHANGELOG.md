@@ -47,3 +47,6 @@
 - Vite Build, Dependency Security Audit, Project Memory Validation, and CodeQL passed for that candidate. Xpro BOOST Quality Gate remains blocked by existing TypeScript RPC/type mismatches in TelegramLink and wallet pages.
 - Production inventory confirmed 12 games, 0 services, 0 packages, and 0 payment methods. The exchange-rate function is not deployed; deployed Telegram v2 and Discord v14 sources are older than repository main.
 - No live database schema/data, Edge Function deployment, secret, webhook, or production setting was changed. PR #96 remains Draft pending the PR #91 backend dependencies, typecheck repair, compatibility review, and owner-approved release sequence.
+
+
+- Updated the catalog-sync candidate with stricter invalid-rate/price tests, a post-authentication exchange-rate refresh contract, explicit staging-promotion instructions, and a documented PR #91 migration dependency. Latest branch head at handoff: `30296b5e17b5fa4c3e448be2b1b3ab912ce5fb0e`.

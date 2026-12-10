@@ -1580,35 +1580,58 @@ async function confirmDeliverOrder(chatId: number, msgId: number, orderId: strin
 }
 
 async function completeOrder(chatId: number, msgId: number, orderId: string, botUserId: string) {
-  const { data: order } = await supabase.from("orders")
-    .select("status, assigned_booster_id, booster_profit").eq("id", orderId).eq("bot_user_id", botUserId).maybeSingle();
-  if (!order || order.status !== "delivered") {
-    return editMsg(chatId, msgId, "❌ لا يمكن تأكيد الطلب في هذه الحالة.", backBtn("menu_my_orders"));
+  const { data: settlement, error } = await supabase.rpc("confirm_order_completion", {
+    _order_id: orderId,
+    _request_id: crypto.randomUUID(),
+    _actor_bot_user_id: botUserId,
+  });
+
+  if (error) {
+    console.error("Atomic order completion failed:", error.message);
+    return editMsg(chatId, msgId,
+      "❌ تعذر تأكيد الاستلام أو تسجيل مستحقات المعزز. لم يتم إكمال الطلب، يرجى التواصل مع الدعم.",
+      backBtn("menu_my_orders")
+    );
   }
 
-  // Do not complete a booster-paid order while the wallet credit is non-atomic.
-  // This avoids marking the order complete without a durable, exactly-once earnings entry.
-  if (order.assigned_booster_id && order.booster_profit > 0) {
-    return editMsg(chatId, msgId, "⚠️ تأكيد إكمال هذا الطلب متوقف مؤقتًا لحماية مستحقات المعزز. سيعود بعد تفعيل تسجيل الأرباح الذري.", backBtn("menu_my_orders"));
+  const { data: order } = await supabase
+    .from("orders")
+    .select("assigned_booster_id, packages(name)")
+    .eq("id", orderId)
+    .single();
+
+  if (order?.assigned_booster_id && !settlement?.already_processed) {
+    const { data: booster } = await supabase
+      .from("bot_users")
+      .select("telegram_id")
+      .eq("id", order.assigned_booster_id)
+      .single();
+
+    if (booster?.telegram_id) {
+      const amount = Number(settlement?.amount || 0);
+      await send(booster.telegram_id,
+        \`💰 <b>تم تأكيد استلام الطلب!</b>\\n\\n✅ تمت إضافة <b>$\${amount.toFixed(2)}</b> لمحفظتك.\\n⭐ +100 XP\`,
+        { inline_keyboard: [[inlineBtn("💰 محفظتي", "menu_wallet"), inlineBtn("🏠 الرئيسية", "menu_main")]] }
+      );
+    }
   }
 
-  const { data: completed, error: completeError } = await supabase.from("orders").update({ status: "completed" })
-    .eq("id", orderId).eq("bot_user_id", botUserId).eq("status", "delivered").select("id").maybeSingle();
-  if (completeError || !completed) return editMsg(chatId, msgId, "⚠️ تعذر تأكيد الاستلام؛ حدّث الطلب وحاول مرة أخرى.", backBtn("menu_my_orders"));
-
-  // Prompt client to rate
   await editMsg(chatId, msgId,
-    `✅ <b>تم تأكيد الاستلام!</b>\n\nشكراً لاستخدامك XproBOOST.\n\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>`,
-    { inline_keyboard: [
-      [
-        inlineBtn("⭐ 1", `rate_${orderId}_1`),
-        inlineBtn("⭐ 2", `rate_${orderId}_2`),
-        inlineBtn("⭐ 3", `rate_${orderId}_3`),
-        inlineBtn("⭐ 4", `rate_${orderId}_4`),
-        inlineBtn("⭐ 5", `rate_${orderId}_5`),
-      ],
-      [inlineBtn("⏭️ تخطي", "menu_main")],
-    ]}
+    settlement?.already_processed
+      ? \`✅ <b>تم تأكيد استلام هذا الطلب مسبقاً.</b>\\n\\nشكراً لاستخدامك XproBOOST.\`
+      : \`✅ <b>تم تأكيد الاستلام وتسجيل مستحقات المعزز بنجاح!</b>\\n\\nشكراً لاستخدامك XproBOOST.\\n\\n⭐ <b>كيف تقيّم خدمة المعزز؟</b>\`,
+    settlement?.already_processed
+      ? { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }
+      : { inline_keyboard: [
+          [
+            inlineBtn("⭐ 1", \`rate_\${orderId}_1\`),
+            inlineBtn("⭐ 2", \`rate_\${orderId}_2\`),
+            inlineBtn("⭐ 3", \`rate_\${orderId}_3\`),
+            inlineBtn("⭐ 4", \`rate_\${orderId}_4\`),
+            inlineBtn("⭐ 5", \`rate_\${orderId}_5\`),
+          ],
+          [inlineBtn("⏭️ تخطي", "menu_main")],
+        ]}
   );
 }
 
@@ -2176,8 +2199,7 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
   if (order.status !== "completed" && order.status !== "cancelled") {
     const statusOptions: { label: string; value: string }[] = [];
     if (order.status !== "in_progress") statusOptions.push({ label: "⏳ قيد التنفيذ", value: "in_progress" });
-    if (order.status !== "delivered") statusOptions.push({ label: "📬 تسليم", value: "delivered" });
-    statusOptions.push({ label: "✅ مكتمل", value: "completed" });
+    text += "\n\nℹ️ التسليم وتأكيد الاستلام يتمان عبر حساب المعزز والعميل لضمان تسجيل المستحقات تلقائياً.\n";
     statusOptions.push({ label: "❌ إلغاء", value: "cancelled" });
     const statusCodes: Record<string, string> = {
       new: "n", in_progress: "p", delivered: "d", completed: "c", cancelled: "x",
@@ -2194,6 +2216,12 @@ async function adminOrderDetail(chatId: number, msgId: number, orderId: string) 
 }
 
 async function adminChangeOrderStatus(chatId: number, msgId: number, orderId: string, newStatus: string) {
+  if (newStatus === "completed" || newStatus === "delivered") {
+    return editMsg(chatId, msgId,
+      "⚠️ لا يمكن للإدارة تجاوز مراحل التسليم أو الإكمال. المعزز يسلّم الطلب والعميل يؤكد الاستلام عبر المسار المالي الذري.",
+      backBtn(`adm_order_${orderId}`)
+    );
+  }
   const allowedStatuses = ["new", "in_progress", "delivered", "completed", "cancelled"];
   if (!allowedStatuses.includes(newStatus)) return editMsg(chatId, msgId, "❌ حالة الطلب غير مسموح بها.", backBtn("adm_orders"));
   const { data: currentOrder } = await supabase.from("orders").select("status, booster_profit, assigned_booster_id").eq("id", orderId).maybeSingle();

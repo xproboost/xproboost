@@ -414,7 +414,7 @@ Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and
     "pending?.adminAssignMessageId",
     "pendingMessageId !== msgId",
     "delete pending.adminAssignOrderId",
-    "await adminConfirmAssign(chatId, msgId, orderId, boosterId)",
+    "await adminConfirmAssign(chatId, msgId, orderId, boosterId, cbUser.id)",
   ]) {
     if (!route.includes(marker)) throw new Error("Admin assignment stale-button guard is missing: " + marker);
   }
@@ -455,5 +455,25 @@ Deno.test("Telegram dynamic rating and auction callbacks stay within 64 bytes", 
   }
   if (source.includes('`auc_confirm_${auctionId}_${amount}`')) {
     throw new Error("New auction confirmation buttons must not embed the amount in callback_data");
+  }
+});
+
+
+Deno.test("Telegram payment proof RPC ambiguity is verified before storage cleanup", () => {
+  const proofStart = source.indexOf('const { error: updateError } = await supabase.rpc("submit_order_payment_proof"');
+  const proofEnd = source.indexOf("// Clear state", proofStart);
+  if (proofStart < 0 || proofEnd < 0) throw new Error("Telegram payment proof submission block is missing");
+  const proofRoute = source.slice(proofStart, proofEnd);
+  const verification = proofRoute.indexOf('.select("payment_proof_url")');
+  const cleanup = proofRoute.indexOf('remove([storagePath])');
+  if (verification < 0 || cleanup < 0 || verification > cleanup) {
+    throw new Error("Payment proof storage cleanup must follow a successful order read-back");
+  }
+  for (const marker of [
+    "if (verificationError || !proofState)",
+    "proofState.payment_proof_url !== storagePath",
+    "RPC returned an error after the proof was committed",
+  ]) {
+    if (!proofRoute.includes(marker)) throw new Error("Payment proof recovery guard is missing: " + marker);
   }
 });

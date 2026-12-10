@@ -1078,7 +1078,7 @@ async function placeSmartOrder(chatId: number, msgId: number, gameId: string, se
   await clearPersistedState(chatId);
 
   const gameName = game?.name || "";
-  const egpPrice = Math.round(price.final * EGP_RATE);
+  const egpPrice = Math.round(price.final * egpRate);
 
   // Different message for wallet payments
   if (paidFromWallet) {

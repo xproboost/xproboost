@@ -41,6 +41,14 @@ describe("multi-role access", () => {
     expect(canAccessAnyRole(roles, ["admin"])).toBe(false);
   });
 
+  it("grants the central admin role access to every role workspace", () => {
+    const adminRoles = resolveAssignedRoles(["admin"]);
+    expect(canAccessAnyRole(adminRoles, ["client"])).toBe(true);
+    expect(canAccessAnyRole(adminRoles, ["booster"])).toBe(true);
+    expect(canAccessAnyRole(adminRoles, ["employee"])).toBe(true);
+    expect(canAccessRole("admin", ["marketer"])).toBe(true);
+  });
+
   it("does not treat an unknown role as an authorization grant", () => {
     expect(canAccessAnyRole(resolveAssignedRoles(["unknown"]), ["admin", "client"])).toBe(false);
   });

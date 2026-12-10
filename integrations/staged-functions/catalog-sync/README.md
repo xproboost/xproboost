@@ -12,11 +12,14 @@ This directory is a release candidate copied from the current `main` Edge Functi
 
 ## Candidate deployment order (requires owner approval)
 
-1. Deploy `exchange-rate/index.ts` as the `exchange-rate` function.
-2. Deploy `telegram-bot/index.ts` with its existing Telegram secrets preserved.
-3. Deploy `discord-bot/index.ts` with its existing Discord secrets preserved.
-4. Verify website rate retrieval, Telegram `/catalog` and order service selection, Discord `/catalog` and service selection, and that a service price/game activation edit in the website is reflected on the next catalog refresh.
-5. Confirm no service-role key is exposed to browser clients. Telegram continues to use its existing server-only service-role key; Discord continues to use the anon key with public catalog RLS.
+1. Complete the production compatibility gate below and validate the required PR #91 migrations in isolated staging.
+2. With explicit owner approval, promote the reviewed candidate files into the corresponding `supabase/functions/<function-name>/` directories. Preserve existing configuration and dependencies; do not copy the candidate over live files before this review.
+3. Deploy `exchange-rate` first with JWT verification enabled (the website and bots call it using the Supabase public key).
+4. Deploy `telegram-bot` and `discord-bot` with JWT verification disabled only because Telegram webhook-secret validation and Discord Ed25519 signature verification are performed inside the handlers. Preserve their existing server-side secrets.
+5. Verify website rate retrieval, Telegram `/catalog` and order service selection, Discord `/catalog` and service selection, and that a service price/game activation edit in the website is reflected on the next catalog refresh.
+6. Confirm no service-role key is exposed to browser clients. Telegram continues to use its existing server-only service-role key; Discord continues to use the anon key with public catalog RLS.
+
+EGP is a display conversion only. Catalog prices and order calculations remain in the existing USD base currency; this change does not convert or mutate stored order/payment amounts.
 
 No production function, secret, webhook, database schema, or customer data was changed by creating this candidate.
 

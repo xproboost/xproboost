@@ -2,7 +2,7 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(5);
+SELECT plan(8);
 
 SELECT ok(
   has_table_privilege('authenticated', 'public.escrow_transactions', 'SELECT'),
@@ -39,6 +39,22 @@ SELECT ok(
       AND policyname = 'Admins manage escrow'
   ),
   'admins retain read-only escrow visibility without a broad write policy'
+);
+
+
+SELECT ok(
+  NOT has_table_privilege('authenticated', 'public.escrow_transactions', 'TRUNCATE'),
+  'authenticated users cannot truncate escrow rows'
+);
+
+SELECT ok(
+  NOT has_table_privilege('authenticated', 'public.escrow_transactions', 'REFERENCES'),
+  'authenticated users cannot create foreign-key references to escrow rows'
+);
+
+SELECT ok(
+  NOT has_table_privilege('authenticated', 'public.escrow_transactions', 'TRIGGER'),
+  'authenticated users cannot create escrow triggers'
 );
 
 SELECT * FROM finish();

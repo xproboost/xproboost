@@ -1,7 +1,7 @@
 -- Admin dashboard aggregate authorization and accuracy regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(15);
+SELECT plan(18);
 
 DO $$
 DECLARE
@@ -79,6 +79,8 @@ SELECT is((public.get_admin_dashboard_metrics()->>'in_progress_orders')::integer
 SELECT is((public.get_admin_dashboard_metrics()->>'today_orders')::integer, 2, 'today order count uses Cairo business-day boundaries');
 SELECT is((public.get_admin_dashboard_metrics()->>'today_revenue')::numeric, 30::numeric, 'today revenue is aggregated in the database');
 SELECT is((public.get_admin_dashboard_metrics()->>'month_revenue')::numeric, 60::numeric, 'month revenue includes all current-month orders');
+SELECT is((public.get_admin_dashboard_metrics()->>'month_commission')::numeric, 6::numeric, 'month commission is aggregated in the database');
+SELECT is((public.get_admin_dashboard_metrics()->>'month_booster_payout')::numeric, 30::numeric, 'month booster payout is aggregated in the database');
 SELECT is(jsonb_array_length(public.get_admin_dashboard_metrics()->'daily'), 7, 'daily chart always returns seven Cairo-local day buckets');
 SELECT is(jsonb_array_length(public.get_admin_dashboard_metrics()->'recent_orders'), 3, 'recent order summaries are returned with joined labels');
 RESET ROLE;

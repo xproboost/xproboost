@@ -13,6 +13,14 @@
 - Do not grant worker/booster/admin roles automatically from onboarding or user-selected fields. Require the approved server-side review flow.
 - Preserve ownership checks and authorization checks separately; authentication alone is not authorization.
 
+## KYC media hardening
+
+- Store KYC images only in the existing private `kyc-documents` bucket; persist an object path, never a Telegram file URL or bot token.
+- Download Telegram media only inside the trusted Edge Function. Never log tokenized Telegram URLs or forward raw fetch exceptions to users.
+- Admin image access must verify the user's JWT and the `admin` role server-side, derive the object path from the KYC row, and issue a short-lived signed URL (300 seconds).
+- Never render `id_photo_url` or `selfie_photo_url` database values directly as `img.src`; never make the KYC bucket public.
+- The staged KYC media implementation is not production-ready until the signer, Telegram uploader, and Admin KYC UI are deployed in the documented order and real admin/non-admin access tests pass.
+
 ## Supabase and database
 
 - Use the existing Supabase project as the single source of truth.

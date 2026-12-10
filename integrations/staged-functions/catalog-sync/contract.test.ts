@@ -97,3 +97,23 @@ Deno.test("exchange-rate refresh runs only after each bot authenticates its requ
     throw new Error("Discord must verify the interaction signature before refreshing the exchange rate");
   }
 });
+
+Deno.test("invalid exchange rates and invalid prices fail safely", async () => {
+  const rate = await loadUsdToEgpRate(
+    "https://invalid-rate.supabase.co",
+    "public-anon-key",
+    async () => new Response(JSON.stringify({ rate: "not-a-number" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+  if (rate !== FALLBACK_USD_TO_EGP) {
+    throw new Error("Invalid exchange-rate payload must use the fallback");
+  }
+  if (formatPriceBothCurrencies(-1, 55) !== "السعر عند الطلب") {
+    throw new Error("Negative prices must not be rendered as customer-facing prices");
+  }
+  if (formatPriceBothCurrencies(1, 0) !== "$1.00 (50 ج.م)") {
+    throw new Error("Invalid conversion rate must use the established fallback");
+  }
+});

@@ -2115,7 +2115,6 @@ function componentResponse(interaction: any, payload: Record<string, unknown>) {
 }
 
 Deno.serve(async (request: Request) => {
-  await refreshEgpRate();
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) return json({ error: "Content-Type must be application/json" }, 415);
   const declaredLength = Number(request.headers.get("content-length") || 0);
@@ -2131,6 +2130,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Invalid JSON" }, 400);
   }
   if (interaction.type === 1) return json({ type: 1 });
+  await refreshEgpRate();
 
   try {
     if (interaction.type === 3) {

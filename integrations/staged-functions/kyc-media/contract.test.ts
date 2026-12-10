@@ -20,8 +20,11 @@ Deno.test("KYC media resolver derives storage paths from the database, not calle
   if (!source.includes("record.bot_user_id")) {
     throw new Error("KYC media path must be scoped to the verification's bot user");
   }
-  if (!source.includes('startsWith(`${record.bot_user_id}/kyc/`)')) {
+  if (!source.includes('startsWith(record.bot_user_id + "/kyc/")')) {
     throw new Error("KYC media path must stay inside the bot user's private KYC folder");
+  }
+  if (!source.includes("KYC_OBJECT_PATH_PATTERN.test(storagePath)")) {
+    throw new Error("KYC object path must match the exact bot-user-scoped image key format");
   }
   if (/body\.path|payload\.path/.test(source)) {
     throw new Error("KYC media resolver must not accept a raw storage path from the caller");

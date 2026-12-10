@@ -4,8 +4,8 @@
 
 ## حالة الإنتاج المعروفة — 9 ديسمبر 2026
 
-- Discord Edge Function: `discord-bot` — ACTIVE v10.
-- Telegram Edge Function: `telegram-bot` — ACTIVE v1.
+- Discord Edge Function: `discord-bot` — ACTIVE v14 (latest observed in Supabase on 10 Dec 2026).
+- Telegram Edge Function: `telegram-bot` — ACTIVE v2 (latest observed in Supabase on 10 Dec 2026).
 - Discord source of truth: `supabase/functions/discord-bot/index.ts`.
 - Telegram production source يجب جلبه من Supabase أو من commit موثوق قبل استبداله بالنسخة المرحلية.
 
@@ -15,7 +15,9 @@
 - الأسرار المطلوبة محفوظة في Supabase Secrets، ولا ترسل قيمها في المحادثات أو Git.
 - تحقق من `TELEGRAM_BOT_TOKEN` و`TELEGRAM_WEBHOOK_SECRET` داخل لوحة Supabase دون كشف القيم.
 - بعض إجراءات السحب والموافقة/الرفض متوقفة احترازيًا لحماية الأرصدة. لا تُفعّلها قبل مراجعة ledger وعمليات الحجز الذرية واختبارات السباق.
-- لا تفعّل جمع وثائق KYC قبل مراجعة التخزين والاحتفاظ والوصول وإشعار الخصوصية.
+- تدفق KYC المنشور تاريخيًا كان يحفظ Telegram file URL يحتوي على رمز البوت؛ تم اكتشاف ذلك قبل وجود سجلات فعلية. كان جدول `kyc_verifications` فارغًا عند الفحص (0 records).
+- الفرع `feat/kyc-private-media-20261210` يحتوي نسخة Telegram مرحلية محدثة، تحفظ الصور في bucket `kyc-documents` الخاص وتخزن object path فقط، إضافة إلى `kyc-media` signer للأدمن بروابط مؤقتة 300 ثانية. لم يتم نشر أي من التغييرات.
+- ترتيب الإطلاق بعد الموافقة: نشر `kyc-media` أولًا، ثم نسخة Telegram المرحلية، ثم واجهة Admin KYC. لا تُفعّل جمع الوثائق قبل اكتمال هذا الترتيب واختبار الأدمن وغير الأدمن.
 
 ## Discord
 

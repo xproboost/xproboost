@@ -5,10 +5,16 @@ on:
     branches:
       - main
       - security/telegram-mainline-hardening
+      - feat/kyc-private-media-20261210
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
       - "integrations/staged-functions/discord-bot/**"
+      - "integrations/staged-functions/telegram-bot/**"
+      - "integrations/staged-functions/kyc-media/**"
+      - "src/lib/kyc-media.ts"
+      - "src/lib/kyc-media.test.ts"
+      - "src/pages/AdminKYC.tsx"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
   pull_request:
@@ -18,9 +24,13 @@ on:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
       - "integrations/staged-functions/discord-bot/**"
+      - "integrations/staged-functions/telegram-bot/**"
+      - "integrations/staged-functions/kyc-media/**"
+      - "src/lib/kyc-media.ts"
+      - "src/lib/kyc-media.test.ts"
+      - "src/pages/AdminKYC.tsx"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
-
 permissions:
   contents: read
 
@@ -56,3 +66,31 @@ jobs:
 
       - name: Type-check staged Discord bot
         run: deno check integrations/staged-functions/discord-bot/index.ts
+
+      - name: Type-check staged Telegram bot
+        run: deno check integrations/staged-functions/telegram-bot/index.ts
+
+      - name: Test staged Telegram private KYC media contract
+        run: deno test --allow-read=integrations/staged-functions/telegram-bot/index.ts integrations/staged-functions/telegram-bot/contract.test.ts
+
+      - name: Type-check staged KYC media resolver
+        run: deno check integrations/staged-functions/kyc-media/index.ts
+
+      - name: Test staged KYC media authorization contract
+        run: deno test --allow-read=integrations/staged-functions/kyc-media/index.ts integrations/staged-functions/kyc-media/contract.test.ts
+
+  web-kyc-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run KYC media client regression tests
+        run: npm test -- --run src/lib/kyc-media.test.ts

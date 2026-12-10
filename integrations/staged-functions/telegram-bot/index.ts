@@ -2844,19 +2844,96 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   if (userStates[chatId]) await saveState(chatId);
 }
 
+const MAX_KYC_PHOTO_BYTES = 10 * 1024 * 1024;
+const KYC_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+async function storeKycPhoto(
+  botUserId: string,
+  fileId: string,
+  column: "id_photo_url" | "selfie_photo_url",
+): Promise<string> {
+  if (!/^[0-9a-f-]{36}$/i.test(botUserId) || !fileId) {
+    throw new Error("بيانات الصورة غير صالحة.");
+  }
+
+  const fileInfo = await tg("getFile", { file_id: fileId });
+  const filePath = fileInfo?.result?.file_path;
+  const declaredSize = Number(fileInfo?.result?.file_size ?? 0);
+  if (!fileInfo?.ok || typeof filePath !== "string" || !filePath
+    || filePath.split("/").some((segment: string) => segment === "..")
+    || !/^[A-Za-z0-9_./-]+$/.test(filePath)) {
+    throw new Error("تعذر التحقق من ملف الصورة.");
+  }
+  if (declaredSize > MAX_KYC_PHOTO_BYTES) {
+    throw new Error("حجم الصورة أكبر من الحد المسموح (10 ميجابايت).");
+  }
+
+  const telegramFileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`;
+  const response = await fetch(telegramFileUrl, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error("تعذر تنزيل الصورة من Telegram.");
+
+  const mimeType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const extension = KYC_IMAGE_EXTENSIONS[mimeType];
+  if (!extension) throw new Error("صيغة الصورة غير مدعومة. أرسل JPG أو PNG أو WEBP.");
+
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > MAX_KYC_PHOTO_BYTES) {
+    throw new Error("حجم الصورة أكبر من الحد المسموح (10 ميجابايت).");
+  }
+
+  const imageBytes = new Uint8Array(await response.arrayBuffer());
+  if (!imageBytes.byteLength || imageBytes.byteLength > MAX_KYC_PHOTO_BYTES) {
+    throw new Error("حجم الصورة غير صالح أو أكبر من الحد المسموح.");
+  }
+
+  const mediaKind = column === "id_photo_url" ? "identity" : "selfie";
+  const storagePath = `${botUserId}/kyc/${mediaKind}-${crypto.randomUUID()}.${extension}`;
+  const { error: uploadError } = await supabase.storage
+    .from("kyc-documents")
+    .upload(storagePath, imageBytes, { contentType: mimeType, upsert: false });
+
+  if (uploadError) throw new Error("تعذر حفظ الصورة في التخزين الخاص.");
+
+  const { data: updatedRecord, error: updateError } = await supabase
+    .from("kyc_verifications")
+    .update({ [column]: storagePath })
+    .eq("bot_user_id", botUserId)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError || !updatedRecord) {
+    await supabase.storage.from("kyc-documents").remove([storagePath]);
+    throw new Error("تعذر ربط الصورة بطلب التحقق.");
+  }
+
+  return storagePath;
+}
+
 // ─── Handle photo messages (KYC photos) ────────────────
 async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
   await loadState(chatId);
   const state = userStates[chatId];
   if (!state) return;
 
-  const fileId = photo[photo.length - 1].file_id;
-  const fileInfo = await tg("getFile", { file_id: fileId });
-  const filePath = fileInfo.result?.file_path;
-  const fileUrl = `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`;
+  const fileId = photo[photo.length - 1]?.file_id;
+  if (!fileId || state.botUserId !== botUser.id) {
+    await clearPersistedState(chatId);
+    await send(chatId, "❌ تعذر التحقق من حسابك أو ملف الصورة. ابدأ من جديد.");
+    return;
+  }
 
   if (state.step === "kyc_id_photo") {
-    await supabase.from("kyc_verifications").update({ id_photo_url: fileUrl }).eq("bot_user_id", state.botUserId);
+    try {
+      await storeKycPhoto(state.botUserId, fileId, "id_photo_url");
+    } catch (error) {
+      console.error("KYC identity image storage failed:", error instanceof Error ? error.name : "unknown");
+      await send(chatId, error instanceof Error ? error.message : "تعذر حفظ صورة الهوية. حاول مرة أخرى.");
+      return;
+    }
     userStates[chatId] = { ...state, step: "kyc_id_photo_confirm" };
     await saveState(chatId);
     await send(chatId,
@@ -2868,7 +2945,13 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       ]}
     );
   } else if (state.step === "kyc_selfie") {
-    await supabase.from("kyc_verifications").update({ selfie_photo_url: fileUrl }).eq("bot_user_id", state.botUserId);
+    try {
+      await storeKycPhoto(state.botUserId, fileId, "selfie_photo_url");
+    } catch (error) {
+      console.error("KYC selfie image storage failed:", error instanceof Error ? error.name : "unknown");
+      await send(chatId, error instanceof Error ? error.message : "تعذر حفظ السيلفي. حاول مرة أخرى.");
+      return;
+    }
     userStates[chatId] = { ...state, step: "kyc_selfie_confirm" };
     await saveState(chatId);
     await send(chatId,
@@ -2880,6 +2963,11 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
       ]}
     );
   } else if (state.step === "payment_proof_upload") {
+    const fileInfo = await tg("getFile", { file_id: fileId });
+    const filePath = fileInfo.result?.file_path;
+    const paymentFileUrl = typeof filePath === "string" && filePath
+      ? `https://api.telegram.org/file/bot${BOT_TOKEN}/${filePath}`
+      : null;
     // Re-check ownership and payment state at upload time; callback data/state alone is not authorization.
     const orderId = state.paymentProofOrderId;
     if (!orderId || state.botUserId !== botUser.id) {
@@ -2905,7 +2993,8 @@ async function handlePhotoMessage(chatId: number, photo: any, botUser: any) {
         return send(chatId, "❌ صيغة الصورة غير مدعومة. أرسل صورة JPG أو PNG أو WEBP.");
       }
 
-      const fileRes = await fetch(fileUrl);
+      if (!paymentFileUrl || !fileInfo?.ok) throw new Error("تعذر التحقق من ملف إثبات الدفع.");
+      const fileRes = await fetch(paymentFileUrl, { signal: AbortSignal.timeout(15000) });
       if (!fileRes.ok) throw new Error("تعذر تنزيل الصورة من Telegram");
       const fileBlob = await fileRes.arrayBuffer();
       if (fileBlob.byteLength > 8 * 1024 * 1024) {

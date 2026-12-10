@@ -1083,9 +1083,32 @@ async function placeSmartOrder(
       const details = pm.details && typeof pm.details === "object" && !Array.isArray(pm.details)
         ? pm.details as Record<string, unknown>
         : {};
+      const publicLabels: Record<string, string> = {
+        account_number: "رقم الحساب",
+        account_name: "اسم الحساب",
+        bank_name: "البنك",
+        wallet_number: "رقم المحفظة",
+        phone_number: "رقم الهاتف",
+        wallet_provider: "المحفظة",
+        iban: "IBAN",
+        swift: "SWIFT",
+        branch: "الفرع",
+        address: "العنوان",
+        merchant_id: "معرّف التاجر",
+        merchant_reference: "مرجع التاجر",
+        reference: "الرقم المرجعي",
+        payment_link: "رابط الدفع",
+        qr_code_url: "رابط QR",
+        receiver_name: "اسم المستلم",
+        receiver_phone: "هاتف المستلم",
+        cash_code: "كود الدفع النقدي",
+        cash_agent: "وكيل الدفع",
+        service_name: "الخدمة",
+      };
       for (const [key, value] of Object.entries(details)) {
-        if (typeof value === "string" || typeof value === "number") {
-          paymentText += `\n📌 ${escapeTelegramHtml(key)}: <code>${escapeTelegramHtml(value)}</code>`;
+        const label = publicLabels[key.toLowerCase()];
+        if (label && (typeof value === "string" || typeof value === "number")) {
+          paymentText += `\n📌 ${label}: <code>${escapeTelegramHtml(value)}</code>`;
         }
       }
       const instructions = pm.instructions_ar || pm.instructions;

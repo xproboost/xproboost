@@ -76,6 +76,10 @@ BEGIN
   IF _auth_uid IS NULL THEN
     RAISE EXCEPTION 'authentication_required';
   END IF;
+  IF NOT private.user_has_role(_auth_uid, 'client'::public.app_role)
+     AND NOT private.user_has_role(_auth_uid, 'admin'::public.app_role) THEN
+    RAISE EXCEPTION 'client_role_required';
+  END IF;
   IF _guest_name IS NOT NULL AND pg_catalog.length(_guest_name) > 120 THEN
     RAISE EXCEPTION 'guest_name_too_long';
   END IF;

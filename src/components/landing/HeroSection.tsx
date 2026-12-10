@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import {
   ArrowLeft, ShieldCheck, Zap, Headphones, Send, Sparkles, Gamepad2,
-  CheckCircle2, ChevronDown, ArrowUpLeft, CircleDot,
+  CheckCircle2, ChevronDown, ArrowUpLeft, CircleDot, Crosshair,
 } from "lucide-react";
 import { getGameIconResponsive } from "@/lib/gameImages";
 import heroBg from "@/assets/sections/hero-bg.jpg";
@@ -18,12 +18,13 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
     document.getElementById("games-showcase")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
-    <section className="xpro-hero relative isolate overflow-hidden px-4 pb-16 pt-8 sm:px-6 sm:pb-24 sm:pt-12 lg:pt-16">
+    <section className="xpro-hero relative isolate overflow-hidden px-4 pb-20 pt-8 sm:px-6 sm:pb-24 sm:pt-12 lg:pt-16">
       <div className="xpro-hero-orbit xpro-hero-orbit--one" aria-hidden="true" />
       <div className="xpro-hero-orbit xpro-hero-orbit--two" aria-hidden="true" />
       <div className="xpro-hero-grid" aria-hidden="true" />
+      <div className="xpro-hero-scanline" aria-hidden="true" />
 
-      <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.02fr_.98fr] lg:gap-14">
+      <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1.02fr_.98fr] lg:gap-14">
         <div className="order-2 text-center lg:order-1 lg:text-right">
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="xpro-eyebrow mx-auto mb-6 lg:mx-0">
             <span className="xpro-eyebrow-dot"><CircleDot className="h-3.5 w-3.5" /></span>
@@ -31,7 +32,7 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
             <span className="xpro-eyebrow-tag">XPRO / BOOST</span>
           </motion.div>
 
-          <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06, duration: 0.55 }} className="xpro-hero-title mx-auto mb-6 max-w-3xl lg:mx-0">
+          <motion.h1 initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06, duration: 0.6 }} className="xpro-hero-title mx-auto mb-6 max-w-3xl lg:mx-0">
             العب بمستواك.
             <br />
             <span>واترك الترقية علينا.</span>
@@ -65,16 +66,20 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
           </motion.dl>
         </div>
 
-        <motion.div initial={{ opacity: 0, scale: 0.96, y: 18 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.65, ease: [0.22, 1, 0.36, 1] }} className="relative order-1 mx-auto w-full max-w-[640px] lg:order-2">
+        <motion.div initial={{ opacity: 0, scale: 0.94, y: 22 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.75, ease: [0.22, 1, 0.36, 1] }} className="xpro-hero-stage relative order-1 mx-auto w-full max-w-[650px] lg:order-2">
           <div className="xpro-hero-visual-glow" aria-hidden="true" />
+          <div className="xpro-stage-orbit xpro-stage-orbit--outer" aria-hidden="true" />
+          <div className="xpro-stage-orbit xpro-stage-orbit--inner" aria-hidden="true" />
+
           <div className="xpro-hero-console">
             <img src={heroBg} alt="" aria-hidden="true" fetchPriority="high" decoding="async" className="xpro-hero-console-bg" />
             <div className="xpro-hero-console-overlay" />
+            <div className="xpro-console-noise" aria-hidden="true" />
             <div className="relative z-10 flex h-full min-h-[390px] flex-col p-4 sm:min-h-[530px] sm:p-7">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className="xpro-console-mark"><Gamepad2 className="h-4 w-4" /></span>
-                  <div><p className="text-xs font-black tracking-wide text-white">XPRO BOOST</p><p className="text-[10px] text-white/55">GAMING SERVICES HUB</p></div>
+                  <div><p className="text-xs font-black tracking-wide text-white">XPRO BOOST</p><p className="text-[10px] tracking-[.2em] text-white/50">GAMING SERVICES HUB</p></div>
                 </div>
                 <span className="xpro-console-status"><span className="xpro-live-dot" /> الكتالوج النشط</span>
               </div>
@@ -82,7 +87,7 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
               <div className="mt-auto">
                 <div className="mb-4 flex items-end justify-between gap-3">
                   <div><p className="mb-2 text-xs font-bold text-primary sm:text-sm">اكتشف الخدمات المناسبة لك</p><h2 className="font-display text-3xl font-black text-white sm:text-5xl">اختر ساحة اللعب</h2></div>
-                  <div className="hidden rounded-2xl border border-white/15 bg-black/30 p-3 text-white/90 backdrop-blur-md sm:block"><Sparkles className="h-7 w-7" /></div>
+                  <div className="hidden rounded-2xl border border-white/15 bg-black/30 p-3 text-white/90 backdrop-blur-md sm:block"><Crosshair className="h-7 w-7" /></div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
@@ -106,11 +111,12 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
             </div>
           </div>
 
-          <div className="xpro-floating-note hidden sm:flex">
+          <motion.div animate={{ y: [0, -9, 0], rotate: [0, 1.5, 0] }} transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }} className="xpro-floating-note hidden sm:flex">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5" /></span>
             <div><p className="text-xs font-black text-foreground">تجربة منظمة</p><p className="mt-1 text-[10px] text-muted-foreground">من اختيار الخدمة إلى متابعة الطلب</p></div>
-          </div>
+          </motion.div>
           <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener noreferrer" className="xpro-hero-telegram"><Send className="h-4 w-4" /> افتح بوت Telegram</a>
+          <div className="xpro-stage-caption" aria-hidden="true"><span>01 / DISCOVER</span><span>BUILT FOR YOUR NEXT LEVEL</span></div>
         </motion.div>
       </div>
     </section>

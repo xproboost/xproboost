@@ -336,10 +336,12 @@ BEGIN
     RAISE EXCEPTION 'order_not_in_progress';
   END IF;
 
+  PERFORM set_config('app.order_lifecycle_rpc', 'on', true);
   UPDATE public.orders
   SET status = 'delivered',
       updated_at = now()
   WHERE id = _order_id;
+  PERFORM set_config('app.order_lifecycle_rpc', 'off', true);
 
   RETURN jsonb_build_object('order_id', _order_id, 'status', 'delivered', 'already_processed', false);
 END;
@@ -387,12 +389,12 @@ BEGIN
 
   -- This owner-checked RPC may complete only orders with no booster payout.
   -- Permit its validated transition through the lifecycle trigger.
-  PERFORM set_config('app.order_completion_rpc', 'on', true);
+  PERFORM set_config('app.order_lifecycle_rpc', 'on', true);
   UPDATE public.orders
   SET status = 'completed',
       updated_at = now()
   WHERE id = _order_id;
-  PERFORM set_config('app.order_completion_rpc', 'off', true);
+  PERFORM set_config('app.order_lifecycle_rpc', 'off', true);
 
   RETURN jsonb_build_object('order_id', _order_id, 'status', 'completed', 'already_processed', false);
 END;
@@ -508,10 +510,12 @@ BEGIN
     RAISE EXCEPTION 'payment_proof_already_submitted';
   END IF;
 
+  PERFORM set_config('app.order_lifecycle_rpc', 'on', true);
   UPDATE public.orders
   SET payment_proof_url = _storage_path,
       updated_at = now()
   WHERE id = _order_id;
+  PERFORM set_config('app.order_lifecycle_rpc', 'off', true);
 
   RETURN jsonb_build_object('order_id', _order_id, 'status', 'pending_payment', 'already_processed', false);
 END;
@@ -554,10 +558,12 @@ BEGIN
     RAISE EXCEPTION 'assigned_open_order_not_found' USING ERRCODE = '42501';
   END IF;
 
+  PERFORM set_config('app.order_lifecycle_rpc', 'on', true);
   UPDATE public.orders
   SET notes = NULLIF(btrim(_note), ''),
       updated_at = now()
   WHERE id = _order_id;
+  PERFORM set_config('app.order_lifecycle_rpc', 'off', true);
 
   RETURN jsonb_build_object('order_id', _order_id, 'status', v_order.status, 'already_processed', false);
 END;

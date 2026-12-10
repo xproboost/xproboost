@@ -7,7 +7,8 @@ Deno.test("Telegram KYC images are stored as private object paths, never Telegra
   const uploader = source.slice(uploaderStart, uploaderEnd);
 
   for (const marker of [
-    'supabase.storage.from("kyc-documents").upload',
+    '.from("kyc-documents")',
+    '.upload(storagePath',
     'crypto.randomUUID()',
     'MAX_KYC_PHOTO_BYTES',
     'image/jpeg',

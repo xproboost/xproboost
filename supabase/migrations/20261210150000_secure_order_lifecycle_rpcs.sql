@@ -385,10 +385,14 @@ BEGIN
     RAISE EXCEPTION 'atomic_booster_settlement_required';
   END IF;
 
+  -- This owner-checked RPC may complete only orders with no booster payout.
+  -- Permit its validated transition through the lifecycle trigger.
+  PERFORM set_config('app.order_completion_rpc', 'on', true);
   UPDATE public.orders
   SET status = 'completed',
       updated_at = now()
   WHERE id = _order_id;
+  PERFORM set_config('app.order_completion_rpc', 'off', true);
 
   RETURN jsonb_build_object('order_id', _order_id, 'status', 'completed', 'already_processed', false);
 END;

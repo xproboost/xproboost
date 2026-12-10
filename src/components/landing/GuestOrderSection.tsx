@@ -206,6 +206,8 @@ const GuestOrderSection = () => {
       return;
     }
     setCouponData({
+      valid: true,
+      reason: "valid",
       code: result.code,
       discount_type: result.discount_type,
       discount_value: Number(result.discount_value),

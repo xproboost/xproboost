@@ -109,7 +109,7 @@ const BotUsers = () => {
       toast({ title: "تم إصلاح Telegram", description: "تم التحقق من ربط Webhook بنجاح." });
     } catch (err: unknown) {
       setTelegramWebhookState("error");
-      setTelegramWebhookError(err?.message || "تعذر إصلاح اتصال Telegram.");
+      setTelegramWebhookError(errorMessage(err, "تعذر إصلاح اتصال Telegram."));
       toast({ title: "تعذر إصلاح Telegram", description: errorMessage(err, "راجع إعدادات البوت."), variant: "destructive" });
     } finally {
       setTelegramWebhookBusy(false);
@@ -217,7 +217,7 @@ const BotUsers = () => {
       toast({ title: "تم التغيير", description: `تم تغيير نوع ${user.first_name || user.username} إلى ${label}` });
       fetchUsers();
     } catch (err: unknown) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "خطأ", description: errorMessage(err, "حدث خطأ غير متوقع."), variant: "destructive" });
     } finally {
       setChangingType(null);
     }
@@ -239,7 +239,7 @@ const BotUsers = () => {
       toast({ title: "تم إعادة التعيين", description: `تم إعادة محاولات تغيير النوع لـ ${user.first_name || user.username}` });
       fetchUsers();
     } catch (err: unknown) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+      toast({ title: "خطأ", description: errorMessage(err, "حدث خطأ غير متوقع."), variant: "destructive" });
     }
   };
 

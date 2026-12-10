@@ -212,7 +212,7 @@ SELECT lives_ok(
 SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT throws_ok(
-  $SELECT public.confirm_order_receipt('42400000-0000-4000-8000-000000000006')$,
+  'SELECT public.confirm_order_receipt(''42400000-0000-4000-8000-000000000006'')',
   'P0001',
   NULL,
   'client cannot complete an order with unsettled booster earnings'

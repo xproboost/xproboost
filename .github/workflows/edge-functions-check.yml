@@ -24,9 +24,13 @@ on:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
       - "integrations/staged-functions/discord-bot/**"
+      - "integrations/staged-functions/telegram-bot/**"
+      - "integrations/staged-functions/kyc-media/**"
+      - "src/lib/kyc-media.ts"
+      - "src/lib/kyc-media.test.ts"
+      - "src/pages/AdminKYC.tsx"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
-
 permissions:
   contents: read
 

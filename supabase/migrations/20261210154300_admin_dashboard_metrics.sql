@@ -47,6 +47,7 @@ BEGIN
       coalesce(sum(commission_amount), 0)::numeric AS today_commission
     FROM public.orders
     WHERE created_at >= v_today_start
+      AND created_at < (v_today_local + interval '1 day') AT TIME ZONE 'Africa/Cairo'
   ),
   month_stats AS (
     SELECT
@@ -55,6 +56,7 @@ BEGIN
       coalesce(sum(booster_profit), 0)::numeric AS month_booster_payout
     FROM public.orders
     WHERE created_at >= v_month_start
+      AND created_at < (date_trunc('month', v_now_local) + interval '1 month') AT TIME ZONE 'Africa/Cairo'
   ),
   day_series AS (
     SELECT generate_series(
@@ -70,6 +72,7 @@ BEGIN
       coalesce(sum(o.final_price), 0)::numeric AS revenue
     FROM public.orders AS o
     WHERE o.created_at >= v_week_start
+      AND o.created_at < (v_today_local + interval '1 day') AT TIME ZONE 'Africa/Cairo'
     GROUP BY (o.created_at AT TIME ZONE 'Africa/Cairo')::date
   ),
   daily_json AS (

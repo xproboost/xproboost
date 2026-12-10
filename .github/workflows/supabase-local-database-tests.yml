@@ -7,7 +7,7 @@ on:
       - "supabase/**"
       - ".github/workflows/supabase-local-database-tests.yml"
   push:
-    branches: ["main", "ci/supabase-local-database-tests", "feat/secure-order-lifecycle-dec2026"]
+    branches: ["main", "ci/supabase-local-database-tests", "feat/secure-order-lifecycle-dec2026", "integration/secure-order-lifecycle-main-sync"]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-local-database-tests.yml"
@@ -36,6 +36,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client postgresql-contrib
 
+      - name: Isolate Supabase project and database port
+        shell: bash
+        run: |
+          DB_PORT=$((61000 + (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT * 17) % 3000))
+          echo "SUPABASE_DB_PORT=$DB_PORT" >> "$GITHUB_ENV"
+          sed -i "s/^project_id = .*/project_id = \"xproboost-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"/" supabase/config.toml
+
       - name: Start isolated local Supabase
         run: supabase start
 
@@ -49,14 +56,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SUPABASE_DB_PORT}/postgres" \
             -v ON_ERROR_STOP=1 -f supabase/benchmarks/concurrency/wallet_withdrawal_setup.sql
 
       - name: Run two simultaneous withdrawal requests
         env:
           PGPASSWORD: postgres
         run: |
-          pgbench -n -h 127.0.0.1 -p 55432 -U postgres -d postgres \
+          pgbench -n -h 127.0.0.1 -p "$SUPABASE_DB_PORT" -U postgres -d postgres \
             -c 2 -j 2 -t 1 \
             -f supabase/benchmarks/concurrency/wallet_withdrawal_race.sql
 
@@ -64,7 +71,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55432/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SUPABASE_DB_PORT}/postgres" \
             -v ON_ERROR_STOP=1 <<'SQL'
           DO $verify$
           DECLARE

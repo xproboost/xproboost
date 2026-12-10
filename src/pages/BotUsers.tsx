@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,9 +20,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { MessageSquare, Trash2, Loader2, ShieldCheck, ShieldX, RotateCcw, Activity, RefreshCw } from "lucide-react";
+import { MessageSquare, Loader2, ShieldCheck, ShieldX, RotateCcw, Activity, RefreshCw } from "lucide-react";
 
 const userTypeLabels: Record<string, string> = {
   admin: "أدمن",
@@ -33,31 +33,40 @@ const userTypeLabels: Record<string, string> = {
   pending: "معلّق",
 };
 
+type BotUser = Database["public"]["Tables"]["bot_users"]["Row"];
+type TelegramWebhookInfo = { url?: string; last_error_message?: string; pending_update_count?: number };
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
 const BotUsers = () => {
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<BotUser[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [messageDialog, setMessageDialog] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [selectedUser, setSelectedUser] = useState<BotUser | null>(null);
   const [message, setMessage] = useState("");
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [sendingMessage, setSendingMessage] = useState(false);
   const [blocking, setBlocking] = useState<string | null>(null);
   const [changingType, setChangingType] = useState<string | null>(null);
-  const [adminConfirm, setAdminConfirm] = useState<{ user: any; type: string } | null>(null);
+  const [adminConfirm, setAdminConfirm] = useState<{ user: BotUser; type: string } | null>(null);
   const expectedTelegramWebhookUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-bot`;
-  const [telegramWebhookInfo, setTelegramWebhookInfo] = useState<any>(null);
+  const [telegramWebhookInfo, setTelegramWebhookInfo] = useState<TelegramWebhookInfo | null>(null);
   const [telegramWebhookState, setTelegramWebhookState] = useState<"checking" | "connected" | "needs-repair" | "error">("checking");
   const [telegramWebhookBusy, setTelegramWebhookBusy] = useState(false);
   const [telegramWebhookError, setTelegramWebhookError] = useState("");
 
-  const fetchUsers = async () => {
-    const { data } = await supabase
-      .from("bot_users")
-      .select("*")
-      .order("created_at", { ascending: false });
-    setUsers(data || []);
-  };
+  const fetchUsers = useCallback(async () => {
+    setUsersLoading(true);
+    const { data, error } = await supabase.from("bot_users").select("*").order("created_at", { ascending: false });
+    if (error) {
+      toast({ title: "تعذر تحميل مستخدمي البوت", description: error.message, variant: "destructive" });
+      setUsersLoading(false);
+      return;
+    }
+    setUsers(data ?? []);
+    setUsersLoading(false);
+  }, []);
 
-  const readTelegramWebhook = async () => {
+  const readTelegramWebhook = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("telegram-bot", {
       body: { action: "get_webhook_info" },
     });
@@ -69,23 +78,23 @@ const BotUsers = () => {
     setTelegramWebhookState(connected ? "connected" : "needs-repair");
     setTelegramWebhookError(info.last_error_message || (connected ? "" : "عنوان Webhook غير مطابق لإعدادات Xpro BOOST."));
     return connected;
-  };
+  }, [expectedTelegramWebhookUrl]);
 
-  const checkTelegramWebhook = async () => {
+  const checkTelegramWebhook = useCallback(async () => {
     setTelegramWebhookBusy(true);
     setTelegramWebhookState("checking");
     setTelegramWebhookError("");
     try {
       await readTelegramWebhook();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTelegramWebhookState("error");
-      setTelegramWebhookError(err?.message || "تعذر فحص اتصال Telegram.");
+      setTelegramWebhookError(errorMessage(err, "تعذر فحص اتصال Telegram."));
     } finally {
       setTelegramWebhookBusy(false);
     }
-  };
+  }, [readTelegramWebhook]);
 
-  const repairTelegramWebhook = async () => {
+  const repairTelegramWebhook = useCallback(async () => {
     setTelegramWebhookBusy(true);
     setTelegramWebhookState("checking");
     setTelegramWebhookError("");
@@ -98,31 +107,41 @@ const BotUsers = () => {
       const connected = await readTelegramWebhook();
       if (!connected) throw new Error("تم إرسال طلب الإصلاح لكن التحقق النهائي لم ينجح.");
       toast({ title: "تم إصلاح Telegram", description: "تم التحقق من ربط Webhook بنجاح." });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setTelegramWebhookState("error");
-      setTelegramWebhookError(err?.message || "تعذر إصلاح اتصال Telegram.");
-      toast({ title: "تعذر إصلاح Telegram", description: err?.message || "راجع إعدادات البوت.", variant: "destructive" });
+      setTelegramWebhookError(errorMessage(err, "تعذر إصلاح اتصال Telegram."));
+      toast({ title: "تعذر إصلاح Telegram", description: errorMessage(err, "راجع إعدادات البوت."), variant: "destructive" });
     } finally {
       setTelegramWebhookBusy(false);
     }
-  };
+  }, [readTelegramWebhook]);
 
   useEffect(() => {
-    fetchUsers();
-    checkTelegramWebhook();
-  }, []);
+    void fetchUsers();
+    void checkTelegramWebhook();
+  }, [fetchUsers, checkTelegramWebhook]);
 
   const sendMessage = async () => {
-    if (!selectedUser || !message) return;
-    await supabase.functions.invoke("telegram-bot", {
-      body: { action: "notify", telegram_id: selectedUser.telegram_id, message },
-    });
-    toast({ title: "تم الإرسال" });
-    setMessageDialog(false);
-    setMessage("");
+    const trimmedMessage = message.trim();
+    if (!selectedUser || !trimmedMessage || sendingMessage) return;
+    setSendingMessage(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("telegram-bot", {
+        body: { action: "notify", telegram_id: selectedUser.telegram_id, message: trimmedMessage },
+      });
+      if (error) throw error;
+      if (data?.ok === false) throw new Error(data?.description || "تعذر إرسال الرسالة.");
+      toast({ title: "تم إرسال الرسالة" });
+      setMessageDialog(false);
+      setMessage("");
+    } catch (error: unknown) {
+      toast({ title: "فشل إرسال الرسالة", description: errorMessage(error, "حدث خطأ غير متوقع."), variant: "destructive" });
+    } finally {
+      setSendingMessage(false);
+    }
   };
 
-  const toggleBlock = async (user: any) => {
+  const toggleBlock = async (user: BotUser) => {
     setBlocking(user.id);
     try {
       const newState = !user.is_blocked;
@@ -142,28 +161,30 @@ const BotUsers = () => {
       // Log block/unblock activity
       await (async () => {
         try {
-          await supabase.from("activity_logs" as any).insert({
+          await supabase.from("activity_logs").insert({
             action_type: newState ? "user_blocked" : "user_unblocked",
             target_user_id: user.id,
             target_username: user.username || user.first_name || "مجهول",
             performed_by: "Admin",
             details: newState ? "تم حظر المستخدم" : "تم رفع الحظر عن المستخدم",
           });
-        } catch {}
+        } catch (logError: unknown) {
+          toast({ title: "تم تحديث حالة المستخدم لكن تعذر تسجيل النشاط", description: errorMessage(logError, "تعذر حفظ سجل النشاط."), variant: "destructive" });
+        }
       })();
 
       toast({ title: newState ? "تم حظر المستخدم" : "تم رفع الحظر" });
       fetchUsers();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "خطأ", description: errorMessage(err, "حدث خطأ غير متوقع."), variant: "destructive" });
     } finally {
       setBlocking(null);
     }
   };
 
-  const logActivity = async (actionType: string, user: any, oldValue?: string, newValue?: string, details?: string) => {
+  const logActivity = async (actionType: string, user: BotUser, oldValue?: string, newValue?: string, details?: string) => {
     try {
-      await supabase.from("activity_logs" as any).insert({
+      await supabase.from("activity_logs").insert({
         action_type: actionType,
         target_user_id: user.id,
         target_username: user.username || user.first_name || "مجهول",
@@ -172,10 +193,12 @@ const BotUsers = () => {
         performed_by: "Admin",
         details: details || null,
       });
-    } catch {}
+    } catch (logError: unknown) {
+      toast({ title: "تعذر تسجيل النشاط", description: errorMessage(logError, "تعذر حفظ سجل النشاط."), variant: "destructive" });
+    }
   };
 
-  const changeUserType = async (user: any, newType: string) => {
+  const changeUserType = async (user: BotUser, newType: string) => {
     setChangingType(user.id);
     try {
       const oldType = user.user_type;
@@ -197,14 +220,14 @@ const BotUsers = () => {
 
       toast({ title: "تم التغيير", description: `تم تغيير نوع ${user.first_name || user.username} إلى ${label}` });
       fetchUsers();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "خطأ", description: errorMessage(err, "حدث خطأ غير متوقع."), variant: "destructive" });
     } finally {
       setChangingType(null);
     }
   };
 
-  const resetTypeChanges = async (user: any) => {
+  const resetTypeChanges = async (user: BotUser) => {
     try {
       const { error } = await supabase.from("bot_users").update({ type_changes_count: 0 }).eq("id", user.id);
       if (error) throw error;
@@ -219,47 +242,11 @@ const BotUsers = () => {
 
       toast({ title: "تم إعادة التعيين", description: `تم إعادة محاولات تغيير النوع لـ ${user.first_name || user.username}` });
       fetchUsers();
-    } catch (err: any) {
-      toast({ title: "خطأ", description: err.message, variant: "destructive" });
-    }
-  };
-
-  const archiveUser = async (user: any) => {
-    setDeleting(user.id);
-    try {
-      const { data, error } = await supabase.functions.invoke("manage-users", {
-        body: { action: "archive_bot_user", bot_user_id: user.id },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      await supabase.from("activity_logs" as any).insert({
-        action_type: "user_archived",
-        target_user_id: user.id,
-        target_username: user.username || user.first_name || "مجهول",
-        performed_by: "Admin",
-        details: `أرشفة وحظر المستخدم ${user.username || user.first_name || "مجهول"} (${user.user_type}) مع الاحتفاظ بالسجلات.`,
-      });
-
-      if (data?.warning) {
-        toast({ title: "تم الحظر مع تنبيه", description: data.warning, variant: "destructive" });
-      } else {
-        toast({
-          title: "تمت أرشفة المستخدم",
-          description: "تم حظر الدخول وتعطيل الإحالات، مع الاحتفاظ بالطلبات والسجلات المالية والتوثيق.",
-        });
-      }
-      fetchUsers();
     } catch (err: unknown) {
-      toast({
-        title: "تعذر أرشفة المستخدم",
-        description: err instanceof Error ? err.message : "حدث خطأ غير متوقع",
-        variant: "destructive",
-      });
-    } finally {
-      setDeleting(null);
+      toast({ title: "خطأ", description: errorMessage(err, "حدث خطأ غير متوقع."), variant: "destructive" });
     }
   };
+
 
   const filtered = users.filter((u) =>
     (u.username || u.first_name || "").toLowerCase().includes(search.toLowerCase())
@@ -271,7 +258,7 @@ const BotUsers = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold">المستخدمين</h1>
-            <p className="text-muted-foreground">إدارة مستخدمي البوت — تغيير النوع، الحظر، الأرشفة</p>
+            <p className="text-muted-foreground">إدارة مستخدمي البوت — تغيير النوع والحظر مع الاحتفاظ بسجل المستخدمين</p>
           </div>
           <Input placeholder="بحث..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-64" />
         </div>
@@ -359,7 +346,9 @@ const BotUsers = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.length === 0 ? (
+                {usersLoading ? (
+                  <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /><span className="mt-2 block">جار تحميل المستخدمين...</span></TableCell></TableRow>
+                ) : filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       لا يوجد مستخدمين
@@ -430,29 +419,7 @@ const BotUsers = () => {
                           <Button variant="ghost" size="icon" title={user.is_blocked ? "رفع الحظر" : "حظر"} onClick={() => toggleBlock(user)} disabled={blocking === user.id}>
                             {blocking === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : user.is_blocked ? <ShieldCheck className="h-4 w-4 text-gaming-green" /> : <ShieldX className="h-4 w-4 text-destructive" />}
                           </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="icon" title="أرشفة المستخدم" disabled={deleting === user.id}>
-                                {deleting === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4 text-destructive" />}
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent dir="rtl">
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>⚠️ تأكيد أرشفة المستخدم</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  هل تريد أرشفة وحظر <strong>{user.first_name || user.username || "هذا المستخدم"}</strong>؟ لن تُحذف الطلبات أو السجلات المالية أو بيانات التوثيق.
-                                  <br /><br />سيتم مسح جميع بياناته بالكامل.
-                                  <br /><strong>يمكنه التسجيل من جديد كمستخدم جديد.</strong>
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>إلغاء</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => archiveUser(user)} className="bg-destructive hover:bg-destructive/90">
-                                  أرشفة وحظر المستخدم
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+
                         </div>
                       </TableCell>
                     </TableRow>
@@ -470,7 +437,7 @@ const BotUsers = () => {
             </DialogHeader>
             <div className="space-y-4">
               <Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="اكتب رسالتك..." rows={4} />
-              <Button onClick={sendMessage} className="w-full">إرسال</Button>
+              <Button onClick={sendMessage} className="w-full" disabled={sendingMessage || !message.trim()}>{sendingMessage ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : null}إرسال</Button>
             </div>
           </DialogContent>
         </Dialog>

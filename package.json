@@ -12,7 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty false",
-    "lint:changed": "eslint src/App.tsx src/contexts/AuthContext.tsx src/lib/roles.ts src/lib/roles.test.ts src/pages/TelegramLink.tsx src/pages/Login.tsx src/integrations/supabase/types.ts src/pages/Orders.tsx src/pages/booster/BoosterOrders.tsx src/pages/AdminMarketers.tsx src/pages/ClientOrder.tsx src/pages/ClientDashboard.tsx src/components/landing/GuestOrderSection.tsx src/lib/orderApi.ts src/lib/paymentMethods.ts src/lib/paymentMethods.test.ts src/pages/PaymentMethods.tsx"
+    "lint:changed": "eslint src/App.tsx src/contexts/AuthContext.tsx src/lib/roles.ts src/lib/roles.test.ts src/pages/TelegramLink.tsx src/pages/Login.tsx src/integrations/supabase/types.ts src/pages/Orders.tsx src/pages/booster/BoosterOrders.tsx src/pages/AdminMarketers.tsx src/pages/ClientOrder.tsx src/pages/ClientDashboard.tsx src/components/landing/GuestOrderSection.tsx src/lib/orderApi.ts src/lib/paymentMethods.ts src/lib/paymentMethods.test.ts src/pages/PaymentMethods.tsx src/pages/BotUsers.tsx"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

@@ -19,11 +19,11 @@ export function resolvePrimaryRole(roles: readonly (string | null | undefined)[]
 }
 
 export function canAccessRole(role: AppRole | null, allowed: readonly string[]): boolean {
-  return role !== null && (role === "admin" || allowed.includes(role));
+  return role !== null && allowed.includes(role);
 }
 
 export function canAccessAnyRole(roles: readonly AppRole[], allowed: readonly string[]): boolean {
-  return roles.includes("admin") || roles.some((role) => allowed.includes(role));
+  return roles.some((role) => allowed.includes(role));
 }
 export function roleHome(role: AppRole | null): string {
   const paths: Record<AppRole, string> = { admin: "/dashboard", client: "/client", booster: "/booster", employee: "/employee", marketer: "/marketer", seller: "/" };

@@ -209,8 +209,10 @@ SELECT lives_ok(
   $$SELECT public.mark_order_delivered('42400000-0000-4000-8000-000000000003')$$,
   'assigned booster can mark the order delivered'
 );
+SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT throws_ok(
-  $$SELECT public.confirm_order_receipt('42400000-0000-4000-8000-000000000006')$$,
+  $SELECT public.confirm_order_receipt('42400000-0000-4000-8000-000000000006')$,
   'P0001',
   NULL,
   'client cannot complete an order with unsettled booster earnings'

@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Store, Eye, CheckCircle, XCircle, DollarSign, ShieldCheck, AlertTriangle, Star } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,7 +46,6 @@ const Marketplace = () => {
   const [editItem, setEditItem] = useState<any>(null);
   const [escrowDialog, setEscrowDialog] = useState(false);
   const [selectedEscrow, setSelectedEscrow] = useState<any>(null);
-  const [adminNote, setAdminNote] = useState("");
   const { toast } = useToast();
 
   const fetchData = async () => {
@@ -70,16 +68,6 @@ const Marketplace = () => {
     if (error) { toast({ title: "خطأ", description: error.message, variant: "destructive" }); return; }
     toast({ title: "تم التحديث" });
     fetchData();
-  };
-
-  const handleEscrowAction = async (_escrowId: string, _action: "released" | "refunded") => {
-    // Escrow settlement must never be a pair of direct browser UPDATEs.
-    // Keep the action blocked until a ledger-backed, idempotent settlement RPC is implemented and tested.
-    toast({
-      title: "تسوية الضمان متوقفة للحماية",
-      description: "لم يتم تحويل أو استرداد أي مبلغ. يلزم مسار تسوية ذري يحدّث الدفتر المالي والحساب ومعاملة الضمان معًا.",
-      variant: "destructive",
-    });
   };
 
   const filtered = filter === "all" ? accounts : accounts.filter(a => a.status === filter);
@@ -259,10 +247,6 @@ const Marketplace = () => {
                 </div>
                 <div>
                   <span>صافي البائع: <strong className="text-green-400">{format(Number(selectedEscrow.seller_payout))}</strong></span>
-                </div>
-                <div>
-                  <Label>ملاحظة الأدمن</Label>
-                  <Textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="ملاحظة اختيارية..." />
                 </div>
               </div>
             )}

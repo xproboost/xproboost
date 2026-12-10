@@ -3720,8 +3720,10 @@ const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_us
         if (gameId && serviceId) await placeSmartOrder(chatId, msgId, gameId, serviceId, cbUser.id, methodId);
       }
       // ── Payment proof upload ──
-      else if (data.startsWith("pp_upload_")) {
-        const orderId = data.replace("pp_upload_", "");
+      else if (data.startsWith("pp_upload_") || data.startsWith("payment_proof_start_")) {
+        const orderId = data.startsWith("payment_proof_start_")
+          ? data.replace("payment_proof_start_", "")
+          : data.replace("pp_upload_", "");
         const { data: ownedOrder } = await supabase.from("orders")
           .select("id, status")
           .eq("id", orderId)

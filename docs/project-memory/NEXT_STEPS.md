@@ -47,3 +47,14 @@
 3. Rebuild PR #94 on current main with only its KYC-specific delta. Confirm private bucket handling, JWT + admin-only signer, short-lived signed URLs, safe Telegram upload, and no direct rendering of database paths. Re-run CI and real authorization tests before any production release.
 4. Rebase PR #92 onto current main and complete desktop/mobile visual QA through an authorized preview. Do not bypass Vercel authentication or change the Vercel plan without approval.
 5. After the feature PRs are independently verified and merged, continue the worker application/review workflow across website, Discord, and Telegram, then complete atomic ledger/refund/escrow controls. Keep production migrations, Edge Functions, secrets, webhooks, and financial actions behind explicit approval.
+
+
+## Immediate queue — catalog parity and release blockers (2026-12-10)
+
+1. Review and safely reconcile PR #91 (secure order lifecycle, withdrawal RPCs, Telegram account-link RPCs) against current main; verify migrations and RLS in isolated staging before any production application.
+2. Resolve the current mainline TypeScript Quality Gate failures without adding type declarations for RPCs that do not exist in the target database.
+3. Complete a full compatibility review of the staged catalog-sync bot candidate against the deployed Telegram v2 and Discord v14 functions; verify all mainline RPC and secret dependencies.
+4. Deploy the shared `exchange-rate` function, then the staged Telegram/Discord candidates, only after the required backend migrations and owner approval. Preserve current secrets and webhook configuration.
+5. Populate real games/services/packages/prices and payment methods only from owner-approved business data; production currently has 12 games and no services, packages, or payment methods.
+6. Run end-to-end checks: edit a game/service/price in the admin website, reopen/refresh Telegram and Discord catalogs, confirm identical USD/EGP values, and verify new/inactive records are reflected correctly.
+7. If the requirement includes updating already-open bot messages without user refresh, design a separate publication registry and event-driven message update workflow; current handlers fetch fresh database data on each interaction.

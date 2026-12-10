@@ -36,3 +36,14 @@
 - PR #94 was retargeted to main for inspection; the compare revealed inherited PR #88 changes due the squash-merge ancestry. It must be rebuilt to a KYC-only diff before merge consideration.
 - PR #92 remains blocked on visual QA because the Vercel preview requires authentication.
 - No production migrations, Edge Function deployments, webhook/secret changes, or production data changes were made.
+
+
+## 2026-12-10 — Live catalog and price parity candidate
+
+- Opened draft [PR #96](https://github.com/xproboost/xproboost/pull/96) on branch `feat/live-catalog-sync-dec2026`.
+- Added staged candidate sources under `integrations/staged-functions/catalog-sync/`: current-main Telegram and Discord handlers, Discord resource identity dependency, shared USD/EGP formatter, and an exchange-rate Edge Function candidate.
+- Added Deno contract tests for shared price formatting, database-driven active games/services, fallback exchange rate, and authenticating bot requests before refreshing rates.
+- Red/green evidence: the contract suite first failed on missing helper, then detected a stale Telegram hardcoded rate reference and pre-authentication rate refresh; after fixes, the staged contract tests and Deno type-check passed on candidate commit `620fc4691d819f4b237ba941403f6c42266266fb`.
+- Vite Build, Dependency Security Audit, Project Memory Validation, and CodeQL passed for that candidate. Xpro BOOST Quality Gate remains blocked by existing TypeScript RPC/type mismatches in TelegramLink and wallet pages.
+- Production inventory confirmed 12 games, 0 services, 0 packages, and 0 payment methods. The exchange-rate function is not deployed; deployed Telegram v2 and Discord v14 sources are older than repository main.
+- No live database schema/data, Edge Function deployment, secret, webhook, or production setting was changed. PR #96 remains Draft pending the PR #91 backend dependencies, typecheck repair, compatibility review, and owner-approved release sequence.

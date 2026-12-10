@@ -242,14 +242,6 @@ BEGIN
   _coupon_discount := LEAST(_coupon_discount, GREATEST(_subtotal - 5, 0));
   _final_price := GREATEST(pg_catalog.round(_subtotal - _coupon_discount, 2), 5);
   _commission_rate := COALESCE(_service.commission_rate, 15);
-  IF _referrer_bot_user_id IS NOT NULL THEN
-    IF _referral_rate < 0 THEN
-      RAISE EXCEPTION 'invalid_referral_commission_rate';
-    END IF;
-    -- Referral payouts are funded from the platform commission, never the booster share.
-    _referral_rate := LEAST(_referral_rate, _commission_rate);
-    _referral_commission_amount := pg_catalog.round(_final_price * (_referral_rate / 100.0), 2);
-  END IF;
   _commission_amount := pg_catalog.round(_final_price * (_commission_rate / 100.0), 2);
   _booster_profit := pg_catalog.round(_final_price - _commission_amount, 2);
 
@@ -309,6 +301,19 @@ BEGIN
   WHERE r.referred_bot_user_id = _bot_user_id
   ORDER BY r.created_at DESC
   LIMIT 1;
+
+  -- Resolve the referral only after the customer's canonical bot profile exists.
+  -- Snapshot the capped rate and amount before inserting the order.
+  IF _referrer_bot_user_id IS NOT NULL THEN
+    IF COALESCE(_referral_rate, 0) < 0 THEN
+      RAISE EXCEPTION 'invalid_referral_commission_rate';
+    END IF;
+    _referral_rate := LEAST(COALESCE(_referral_rate, 0), _commission_rate);
+    _referral_commission_amount := pg_catalog.round(_final_price * (_referral_rate / 100.0), 2);
+  ELSE
+    _referral_rate := 0;
+    _referral_commission_amount := 0;
+  END IF;
 
   SELECT p.id, p.is_active
   INTO _package_id, _package_is_active

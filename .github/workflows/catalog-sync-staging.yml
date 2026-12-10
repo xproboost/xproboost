@@ -26,3 +26,8 @@ jobs:
           deno-version: v2.x
       - name: Run staged catalog synchronization contracts
         run: deno test --allow-read integrations/staged-functions/catalog-sync
+      - name: Type-check staged Edge Functions
+        run: |
+          deno check integrations/staged-functions/catalog-sync/exchange-rate/index.ts
+          deno check integrations/staged-functions/catalog-sync/telegram-bot/index.ts
+          deno check integrations/staged-functions/catalog-sync/discord-bot/index.ts

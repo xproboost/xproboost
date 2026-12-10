@@ -28,3 +28,13 @@
 - [ ] Inspect the full diff for unrelated changes, secret leakage, data exposure, and accidental workflow/deployment triggers.
 - [ ] Record exact commit SHA, PR URL, CI run IDs/results, and remaining risks.
 - [ ] Stop before merge, deployment, production migration, live financial action, or secret rotation unless the owner explicitly authorizes that action.
+
+
+## Live execution order — 2026-12-10 (supersedes earlier queue above)
+
+1. Finish post-merge CI on `main` commit `2cba50e39b5a189e522353f7095c296e91e19b87`; investigate any failed database or CodeQL job before advancing.
+2. Refresh PR #90 against the new main commit and correct all stale project-memory statements. Keep it Draft until its updated branch CI passes and the complete diff is reviewed.
+3. PR #91 is blocked by failed quality/database/edge checks. Debug failures from job logs, repair with regression tests, and rerun CI; do not merge while any required check fails.
+4. PR #92 needs an authorized visual QA route; do not bypass Vercel protection or publish a public preview merely to pass review.
+5. PR #94 must be compared against the new main after PR #88 squash merge. Verify the diff contains only intended KYC changes, then run all required CI and review the signer/uploader/admin authorization path. Do not deploy until explicitly approved.
+6. After those gates, continue the worker application/review workflow and the atomic order/payment/ledger work. Keep all production migrations, Edge Function deployments, webhooks, secrets, and live payment actions behind explicit approval.

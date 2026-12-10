@@ -58,3 +58,6 @@
 5. Populate real games/services/packages/prices and payment methods only from owner-approved business data; production currently has 12 games and no services, packages, or payment methods.
 6. Run end-to-end checks: edit a game/service/price in the admin website, reopen/refresh Telegram and Discord catalogs, confirm identical USD/EGP values, and verify new/inactive records are reflected correctly.
 7. If the requirement includes updating already-open bot messages without user refresh, design a separate publication registry and event-driven message update workflow; current handlers fetch fresh database data on each interaction.
+
+
+- PR #91 is currently Draft, based on stale main SHA `c71599b1119db9a06becd93f26c285481bb5f97f`, and GitHub reports it as not mergeable. Do not apply its migrations or deploy dependent Telegram code until its branch is reconciled with current main, the migration/test diff is reviewed, and staging verification succeeds.

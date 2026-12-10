@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -54,7 +54,7 @@ const BotUsers = () => {
   const [telegramWebhookBusy, setTelegramWebhookBusy] = useState(false);
   const [telegramWebhookError, setTelegramWebhookError] = useState("");
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setUsersLoading(true);
     const { data, error } = await supabase.from("bot_users").select("*").order("created_at", { ascending: false });
     if (error) {
@@ -64,9 +64,9 @@ const BotUsers = () => {
     }
     setUsers(data ?? []);
     setUsersLoading(false);
-  };
+  }, []);
 
-  const readTelegramWebhook = async () => {
+  const readTelegramWebhook = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("telegram-bot", {
       body: { action: "get_webhook_info" },
     });
@@ -78,9 +78,9 @@ const BotUsers = () => {
     setTelegramWebhookState(connected ? "connected" : "needs-repair");
     setTelegramWebhookError(info.last_error_message || (connected ? "" : "عنوان Webhook غير مطابق لإعدادات Xpro BOOST."));
     return connected;
-  };
+  }, [expectedTelegramWebhookUrl]);
 
-  const checkTelegramWebhook = async () => {
+  const checkTelegramWebhook = useCallback(async () => {
     setTelegramWebhookBusy(true);
     setTelegramWebhookState("checking");
     setTelegramWebhookError("");
@@ -92,9 +92,9 @@ const BotUsers = () => {
     } finally {
       setTelegramWebhookBusy(false);
     }
-  };
+  }, [readTelegramWebhook]);
 
-  const repairTelegramWebhook = async () => {
+  const repairTelegramWebhook = useCallback(async () => {
     setTelegramWebhookBusy(true);
     setTelegramWebhookState("checking");
     setTelegramWebhookError("");
@@ -114,12 +114,12 @@ const BotUsers = () => {
     } finally {
       setTelegramWebhookBusy(false);
     }
-  };
+  }, [readTelegramWebhook]);
 
   useEffect(() => {
-    fetchUsers();
-    checkTelegramWebhook();
-  }, []);
+    void fetchUsers();
+    void checkTelegramWebhook();
+  }, [fetchUsers, checkTelegramWebhook]);
 
   const sendMessage = async () => {
     const trimmedMessage = message.trim();
@@ -168,7 +168,9 @@ const BotUsers = () => {
             performed_by: "Admin",
             details: newState ? "تم حظر المستخدم" : "تم رفع الحظر عن المستخدم",
           });
-        } catch {}
+        } catch (logError: unknown) {
+          toast({ title: "تم تحديث حالة المستخدم لكن تعذر تسجيل النشاط", description: errorMessage(logError, "تعذر حفظ سجل النشاط."), variant: "destructive" });
+        }
       })();
 
       toast({ title: newState ? "تم حظر المستخدم" : "تم رفع الحظر" });
@@ -191,7 +193,9 @@ const BotUsers = () => {
         performed_by: "Admin",
         details: details || null,
       });
-    } catch {}
+    } catch (logError: unknown) {
+      toast({ title: "تعذر تسجيل النشاط", description: errorMessage(logError, "تعذر حفظ سجل النشاط."), variant: "destructive" });
+    }
   };
 
   const changeUserType = async (user: BotUser, newType: string) => {

@@ -128,3 +128,28 @@
 @media (prefers-reduced-motion: reduce) {
   .xpro-primary-cta, .xpro-secondary-cta, .xpro-game-tile, .xpro-game-arrow { transition: none !important; }
 }
+
+/* Navigation and keyboard-access improvements */
+.xpro-skip-link {
+  position: fixed; top: 8px; right: 8px; z-index: 100; transform: translateY(-160%);
+  padding: 10px 14px; border-radius: 12px; color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary)); font-size: 13px; font-weight: 800;
+}
+.xpro-skip-link:focus { transform: translateY(0); }
+.xpro-nav-shell {
+  border-color: hsl(var(--foreground) / .07);
+  background: hsl(var(--background) / .78);
+  box-shadow: 0 12px 38px -32px rgb(0 0 0 / .8);
+  backdrop-filter: blur(22px) saturate(145%);
+}
+.xpro-nav-shell.is-scrolled {
+  border-color: hsl(var(--primary) / .16);
+  background: hsl(var(--background) / .91);
+  box-shadow: 0 14px 38px -24px hsl(var(--primary) / .22);
+}
+.xpro-nav-inner { min-height: 76px; }
+.xpro-nav-shell .font-display { letter-spacing: -.015em; }
+.xpro-nav-shell button { transition: background-color .2s ease, color .2s ease, transform .2s ease; }
+.xpro-nav-shell button:hover { transform: translateY(-1px); }
+.xpro-landing :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
+@media (max-width: 767px) { .xpro-nav-inner { min-height: 64px; } }

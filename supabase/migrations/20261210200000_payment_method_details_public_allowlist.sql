@@ -9,8 +9,8 @@ AS $$
   SELECT pg_catalog.jsonb_typeof(COALESCE(_details, '{}'::jsonb)) = 'object'
      AND NOT EXISTS (
        SELECT 1
-       FROM pg_catalog.jsonb_object_keys(COALESCE(_details, '{}'::jsonb)) AS detail_key
-       WHERE detail_key NOT IN (
+       FROM pg_catalog.jsonb_object_keys(COALESCE(_details, '{}'::jsonb)) AS keys(detail_key)
+       WHERE keys.detail_key NOT IN (
          'account_number',
          'account_name',
          'bank_name',

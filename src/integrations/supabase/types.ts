@@ -1437,7 +1437,11 @@ export type Database = {
           _request_id: string
         }
         Returns: Json
-      },
+      }
+      create_telegram_link_challenge: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1507,6 +1511,33 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      process_withdrawal: {
+        Args: {
+          _admin_note?: string | null
+          _decision: string
+          _withdrawal_id: string
+        }
+        Returns: {
+          already_processed: boolean
+          status: string
+          withdrawal_id: string
+        }
+      }
+      request_withdrawal: {
+        Args: {
+          _amount: number
+          _payment_details: string
+          _payment_method: string
+          _request_id: string
+        }
+        Returns: {
+          already_processed: boolean
+          amount: number
+          request_id: string
+          status: string
+          withdrawal_id: string
+        }
       }
       validate_coupon: {
         Args: { _base_amount: number; _code: string }

@@ -65,6 +65,7 @@ const GuestOrderSection = () => {
   const [step, setStep] = useState(0);
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
   const [modifiers, setModifiers] = useState<any[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -150,9 +151,23 @@ const GuestOrderSection = () => {
   }, []);
 
   useEffect(() => {
-    if (!selectedGame) { setServices([]); return; }
+    if (!selectedGame) {
+      setServices([]);
+      setServicesLoading(false);
+      return;
+    }
+    let active = true;
+    setServicesLoading(true);
     supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order")
-      .then(({ data }) => setServices(data || []));
+      .then(({ data, error }) => {
+        if (!active) return;
+        setServices(data || []);
+        setServicesLoading(false);
+        if (error) {
+          toast({ title: "تعذر تحميل الخدمات", description: "حاول تحديث الصفحة أو تواصل مع الدعم.", variant: "destructive" });
+        }
+      });
+    return () => { active = false; };
   }, [selectedGame]);
 
   const applyCoupon = async () => {
@@ -509,6 +524,11 @@ const GuestOrderSection = () => {
           {step === 0 && (
             <div className="max-w-4xl mx-auto">
               <h3 className="font-display text-xl font-bold mb-6 text-center">اختر اللعبة</h3>
+              {games.length === 0 ? (
+                <div className="glass-card rounded-xl border border-amber-500/20 p-6 text-center text-sm text-muted-foreground">
+                  لا توجد ألعاب مفعّلة حاليًا. يرجى مراجعة الإدارة.
+                </div>
+              ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 {games.map(game => {
                   const img = getGameImage(game.name);
@@ -540,6 +560,7 @@ const GuestOrderSection = () => {
                   );
                 })}
               </div>
+              )}
             </div>
           )}
 
@@ -555,7 +576,15 @@ const GuestOrderSection = () => {
                 </h3>
               </div>
 
-              {Object.entries(groupedServices).map(([type, svcs]) => (
+              {servicesLoading ? (
+                <div className="flex justify-center py-12"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
+              ) : services.length === 0 ? (
+                <div className="glass-card rounded-xl border border-amber-500/20 p-6 text-center">
+                  <p className="font-semibold">لا توجد خدمات مفعّلة لهذه اللعبة حاليًا.</p>
+                  <p className="mt-2 text-sm text-muted-foreground">لن يتم إنشاء طلب أو تحصيل أي مبلغ. يرجى التواصل مع الدعم أو العودة لاحقًا.</p>
+                </div>
+              ) : (
+              Object.entries(groupedServices).map(([type, svcs]) => (
                 <div key={type} className="mb-6">
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-lg">{serviceTypeIcons[type] || "📦"}</span>
@@ -596,7 +625,8 @@ const GuestOrderSection = () => {
                     ))}
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           )}
 
@@ -839,7 +869,12 @@ const GuestOrderSection = () => {
               </div>
 
               {/* Payment methods — visual radio cards */}
-              {paymentMethods.length > 0 && (
+              {paymentMethods.length === 0 ? (
+                <div className="glass-card rounded-xl border border-amber-500/20 p-5 text-center">
+                  <p className="font-semibold">الدفع غير متاح حاليًا</p>
+                  <p className="mt-2 text-sm text-muted-foreground">لا توجد وسائل دفع مفعّلة. لن تتمكن من إرسال الطلب حتى تضيف الإدارة وسيلة دفع معتمدة.</p>
+                </div>
+              ) : (
                 <div className="glass-card rounded-2xl p-5 border-glow">
                   <h4 className="font-display font-bold mb-4 flex items-center gap-2">
                     <CreditCard className="h-4 w-4 text-primary" />
@@ -898,7 +933,7 @@ const GuestOrderSection = () => {
 
 
               {/* Submit */}
-              {!user ? (
+              {paymentMethods.length > 0 && (!user ? (
                 <Button asChild className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming" size="lg">
                   <Link to="/login?tab=login&next=%2F">
                     <LogIn className="h-5 w-5 ml-2" />
@@ -927,7 +962,7 @@ const GuestOrderSection = () => {
                   </>
                 )}
                 </Button>
-              )}
+              ) : null)}
             </div>
           )}
         </motion.div>

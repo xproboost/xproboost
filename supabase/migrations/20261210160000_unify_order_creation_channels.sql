@@ -18,7 +18,7 @@ CREATE OR REPLACE FUNCTION public.create_order(_service_id uuid, _quantity numer
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$
+AS $function$;
 DECLARE
   _auth_uid uuid := auth.uid();
   _request uuid := _request_id;

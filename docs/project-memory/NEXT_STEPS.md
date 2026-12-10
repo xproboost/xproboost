@@ -2,16 +2,21 @@
 
 > Ordered execution queue. Refresh current PRs, branches, CI, and Linear before starting each item.
 
-## Engineering and release safety
+## Immediate staged work
 
-1. Complete the review of [PR #88](https://github.com/xproboost/xproboost/pull/88): refresh its head/base, inspect the full diff and review threads, verify CI, and resolve outstanding findings. Keep merge as a separate owner-approved action. Track in [XPR-2](https://linear.app/x-pro-boost/issue/XPR-2).
-2. Investigate the failed mainline Supabase Local Database Tests run recorded in `CURRENT_STATUS.md`; reproduce locally/CI and document root cause before changing production.
-3. Finish secure unified order lifecycle, customer payment confirmation, booster offers/claiming, and idempotent cross-channel synchronization. Track in [XPR-3](https://linear.app/x-pro-boost/issue/XPR-3).
-4. Design and test the append-only financial ledger, atomic wallet/withdrawal operations, reconciliation, and settlement concurrency. Track in [XPR-4](https://linear.app/x-pro-boost/issue/XPR-4).
-5. Complete worker application, private identity/evidence handling, and admin review/approval without automatic role elevation. Track in [XPR-5](https://linear.app/x-pro-boost/issue/XPR-5).
-6. Complete Discord and Telegram interactive controls while preserving existing command names/callback compatibility; stage backend function changes under `integrations/staged-functions/`. Track in [XPR-6](https://linear.app/x-pro-boost/issue/XPR-6).
-7. Audit Supabase RLS, grants, SECURITY DEFINER functions, and storage access with regression tests. Track in [XPR-7](https://linear.app/x-pro-boost/issue/XPR-7).
-8. Configure privacy-safe PostHog monitoring only after masking/redaction is verified; exclude KYC, credentials, payment data, and game-account evidence. Track in [XPR-8](https://linear.app/x-pro-boost/issue/XPR-8).
+1. Complete review of [PR #88](https://github.com/xproboost/xproboost/pull/88): refresh head/base, inspect full diff and review threads, verify CI, and resolve outstanding findings. Merge remains a separate owner-approved action. Track in [XPR-2](https://linear.app/x-pro-boost/issue/XPR-2).
+2. Complete visual QA for [PR #92](https://github.com/xproboost/xproboost/pull/92) at desktop and mobile widths. The Vercel deployment build passed, but the preview currently redirects to Vercel Authentication. Do not create a public share link or change Vercel plan without owner approval.
+3. After PR #88 is merged by the owner, retarget [PR #94](https://github.com/xproboost/xproboost/pull/94) to main and review the stacked diff again. If approved, deploy in this order: `kyc-media` signer, staged Telegram bot, then Admin KYC UI. Verify admin receives a signed URL and a normal authenticated user receives 403. Do not deploy while PR #94 remains Draft.
+4. Complete the actual worker application lifecycle across website, Discord, and Telegram: application intake, selected games, required game-account evidence, private ID/selfie evidence, application status, admin review, rejection/resubmission, audit history, and role grant only after approval. Track in [XPR-5](https://linear.app/x-pro-boost/issue/XPR-5/astkmal-tqdym-alamlyn-walthqq-mn-alhwyh-wmrajah-alidarh). The KYC media PR alone does not complete this workflow.
+
+## Platform integrity and backend
+
+5. Investigate the failed mainline Supabase Local Database Tests run recorded in `CURRENT_STATUS.md`; reproduce and document root cause before any production change.
+6. Finish the secure unified order lifecycle: customer payment confirmation, booster offers/claiming, assignment, work start, delivery, review, cancellation, and idempotent synchronization across all channels. Use trusted atomic server-side transitions only. Track in [XPR-3](https://linear.app/x-pro-boost/issue/XPR-3).
+7. Design and test the append-only financial ledger, atomic wallet/withdrawal operations, reconciliation, refunds, and settlement concurrency. Track in [XPR-4](https://linear.app/x-pro-boost/issue/XPR-4).
+8. Complete Discord and Telegram interactive controls while preserving existing command names and callback compatibility. Fix duplicate channel/category creation, command registration drift, and button state handling. Stage backend function changes under `integrations/staged-functions/`. Track in [XPR-6](https://linear.app/x-pro-boost/issue/XPR-6).
+9. Audit Supabase RLS, grants, SECURITY DEFINER functions, and storage access with regression tests. Do not change production grants by name alone. Track in [XPR-7](https://linear.app/x-pro-boost/issue/XPR-7).
+10. Configure privacy-safe PostHog monitoring only after masking/redaction is verified; exclude KYC, credentials, payment data, and game-account evidence. Track in [XPR-8](https://linear.app/x-pro-boost/issue/XPR-8).
 
 ## Per-task completion gate
 

@@ -84,7 +84,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
   SELECT
     o.id, o.status, o.notes, o.created_at, o.updated_at,
     o.service_id, o.package_id, o.bot_user_id, o.quantity, o.selected_modifiers,

@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(23);
+SELECT plan(24);
 
 DO $$
 BEGIN
@@ -121,6 +121,11 @@ SELECT is(
   (SELECT o.status FROM public.orders o JOIN public.order_request_idempotency i ON i.order_id = o.id WHERE i.request_id = '43500000-0000-4000-8000-000000000001'),
   'pending_payment',
   'Telegram-created order remains hidden in pending_payment'
+);
+SELECT is(
+  (SELECT o.payment_method_id FROM public.orders o JOIN public.order_request_idempotency i ON i.order_id = o.id WHERE i.request_id = '43500000-0000-4000-8000-000000000001'),
+  '43600000-0000-4000-8000-000000000001'::uuid,
+  'the selected payment method is snapshotted on the shared order'
 );
 SELECT is(
   (SELECT o.quantity_discount_percentage FROM public.orders o JOIN public.order_request_idempotency i ON i.order_id = o.id WHERE i.request_id = '43500000-0000-4000-8000-000000000001'),

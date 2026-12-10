@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(25);
+SELECT plan(26);
 
 DO $$
 BEGIN
@@ -9,10 +9,17 @@ BEGIN
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at
   ) VALUES
     ('43000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'order-create-client@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
-    ('43000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'order-create-referrer@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+    ('43000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'order-create-referrer@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+    ('43000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'order-create-booster@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
   INSERT INTO public.user_roles (user_id, role)
   VALUES ('43000000-0000-4000-8000-000000000002', 'marketer'::public.app_role)
+  ON CONFLICT (user_id, role) DO NOTHING;
+  DELETE FROM public.user_roles
+  WHERE user_id = '43000000-0000-4000-8000-000000000003'
+    AND role = 'client'::public.app_role;
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES ('43000000-0000-4000-8000-000000000003', 'booster'::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
 
   INSERT INTO public.bot_users (id, telegram_id, first_name, user_type, linked_auth_user_id) VALUES
@@ -75,6 +82,27 @@ SELECT ok(
   NOT has_function_privilege('anon', 'public.create_order(uuid,numeric,jsonb,text,uuid,text,text,text,uuid)', 'EXECUTE'),
   'anonymous users cannot create disconnected guest orders'
 );
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '43000000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+SELECT throws_ok(
+  $SELECT public.create_order(
+    '43300000-0000-4000-8000-000000000001',
+    5,
+    '[]'::jsonb,
+    NULL,
+    '43600000-0000-4000-8000-000000000001',
+    NULL,
+    NULL,
+    NULL,
+    '43500000-0000-4000-8000-000000000004'
+  )$,
+  'P0001',
+  NULL,
+  'booster-only accounts cannot create client orders without the client role'
+);
+RESET ROLE;
 
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', true);

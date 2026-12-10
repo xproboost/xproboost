@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useCurrency } from "@/hooks/useCurrency";
 import { toast } from "@/hooks/use-toast";
+import { getPublicPaymentDetails } from "@/lib/paymentMethods";
 import CurrencyToggle from "@/components/CurrencyToggle";
 import { ShoppingCart, Clock, CheckCircle, XCircle, LogOut, Gamepad2, ArrowLeft, MessageCircle, Upload, type LucideIcon } from "lucide-react";
 import xproLogo from "@/assets/xpro-logo.png";
@@ -282,13 +283,11 @@ const ClientDashboard = () => {
                               <p className="text-sm font-semibold">
                                 {order.payment_methods.name_ar || order.payment_methods.name}
                               </p>
-                              {order.payment_methods.details && typeof order.payment_methods.details === "object" && !Array.isArray(order.payment_methods.details) && (
+                              {getPublicPaymentDetails(order.payment_methods.details).length > 0 && (
                                 <div className="space-y-1 text-xs text-muted-foreground">
-                                  {Object.entries(order.payment_methods.details as Record<string, unknown>)
-                                    .filter(([, value]) => typeof value === "string" || typeof value === "number")
-                                    .map(([key, value]) => (
-                                      <p key={key}>{key}: <span className="font-semibold text-foreground">{String(value)}</span></p>
-                                    ))}
+                                  {getPublicPaymentDetails(order.payment_methods.details).map(([key, label, value]) => (
+                                    <p key={key}>{label}: <span className="font-semibold text-foreground">{value}</span></p>
+                                  ))}
                                 </div>
                               )}
                               {(order.payment_methods.instructions_ar || order.payment_methods.instructions) && (

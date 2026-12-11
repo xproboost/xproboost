@@ -17,7 +17,18 @@ const userStates: Record<number, any> = {};
 
 async function loadState(chatId: number): Promise<any> {
   if (userStates[chatId]) return userStates[chatId];
-  const { data } = await supabase.from("bot_user_states").select("state").eq("chat_id", chatId).single();
+
+  const { data, error } = await supabase
+    .from("bot_user_states")
+    .select("state")
+    .eq("chat_id", chatId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Unable to load Telegram conversation state:", error.message);
+    throw new Error("Unable to load Telegram conversation state");
+  }
+
   if (data?.state && Object.keys(data.state).length > 0) {
     userStates[chatId] = data.state;
     return data.state;
@@ -27,17 +38,25 @@ async function loadState(chatId: number): Promise<any> {
 
 async function saveState(chatId: number): Promise<void> {
   const state = userStates[chatId];
-  if (state) {
-    await supabase.from("bot_user_states").upsert(
-      { chat_id: chatId, state, updated_at: new Date().toISOString() },
-      { onConflict: "chat_id" }
-    );
+  if (!state) return;
+
+  const { error } = await supabase.from("bot_user_states").upsert(
+    { chat_id: chatId, state, updated_at: new Date().toISOString() },
+    { onConflict: "chat_id" }
+  );
+  if (error) {
+    console.error("Unable to persist Telegram conversation state:", error.message);
+    throw new Error("Unable to persist Telegram conversation state");
   }
 }
 
 async function clearPersistedState(chatId: number): Promise<void> {
+  const { error } = await supabase.from("bot_user_states").delete().eq("chat_id", chatId);
+  if (error) {
+    console.error("Unable to clear Telegram conversation state:", error.message);
+    throw new Error("Unable to clear Telegram conversation state");
+  }
   delete userStates[chatId];
-  await supabase.from("bot_user_states").delete().eq("chat_id", chatId);
 }
 
 // ─── Helpers ───────────────────────────────────────────
@@ -122,15 +141,19 @@ function backBtn(target: string) {
 
 // ─── Ensure user exists ────────────────────────────────
 async function ensureUser(from: any) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("bot_users")
     .select("id, is_blocked, user_type")
     .eq("telegram_id", from.id)
-    .single();
+    .maybeSingle();
 
+  if (error) {
+    console.error("Unable to look up Telegram user:", error.message);
+    throw new Error("Unable to load Telegram user");
+  }
   if (data) return data;
 
-  const { data: newUser } = await supabase
+  const { data: newUser, error: insertError } = await supabase
     .from("bot_users")
     .insert({
       telegram_id: from.id,
@@ -142,7 +165,25 @@ async function ensureUser(from: any) {
     .select("id, is_blocked, user_type")
     .single();
 
-  return newUser;
+  if (!insertError && newUser) return newUser;
+
+  // Another webhook invocation may have created the same Telegram identity
+  // between the lookup and insert. Re-read once; never continue with a null user.
+  const { data: concurrentUser, error: recoveryError } = await supabase
+    .from("bot_users")
+    .select("id, is_blocked, user_type")
+    .eq("telegram_id", from.id)
+    .maybeSingle();
+
+  if (recoveryError || !concurrentUser) {
+    console.error("Unable to create or recover Telegram user:", {
+      insertError: insertError?.message ?? null,
+      recoveryError: recoveryError?.message ?? null,
+    });
+    throw new Error("Unable to create or load Telegram user");
+  }
+
+  return concurrentUser;
 }
 
 // ─── Registration Flow ─────────────────────────────────
@@ -165,7 +206,17 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
   if (!["booster", "client", "marketer"].includes(userType)) {
     return editMsg(chatId, msgId, "❌ نوع الحساب غير صالح.", backBtn("menu_main"));
   }
-  await supabase.from("bot_users").update({ user_type: userType }).eq("id", botUserId);
+  const { data: updatedUser, error: updateError } = await supabase
+    .from("bot_users")
+    .update({ user_type: userType })
+    .eq("id", botUserId)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError || !updatedUser) {
+    console.error("Unable to update Telegram account type:", updateError?.message ?? "user not found");
+    throw new Error("Unable to update Telegram account type");
+  }
 
   if (userType === "booster") {
     await editMsg(

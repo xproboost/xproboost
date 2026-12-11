@@ -82,3 +82,18 @@ These changes are staged on separate branches and are not part of `main` or prod
 - PR #92 remains Draft/open; its four-file landing redesign has green original CI but is behind current main and still lacks visual QA because Vercel preview is protected by authentication.
 - PR #94 was retargeted to main after PR #88 merged. Its compare shows 83 commits ahead and 1 behind from the old merge base, with 31 changed files including inherited PR #88 changes. Do not merge this branch until it is rebuilt/rebased so the diff contains only KYC-specific changes, then re-run CI and review authorization tests.
 - No Supabase production migration, Edge Function deployment, webhook change, secret rotation, or production data mutation has been performed. The mainline CI is green; production release remains separate.
+
+
+## Experience-first website and bot preview — 2026-12-12
+
+- Main baseline for this work: `9f66d752a22ca0c51b086dd0bbe0a0359092fbfc`.
+- Draft PR: [#131](https://github.com/xproboost/xproboost/pull/131), branch `feat/experience-first-site-bots-20261212`.
+- Added design brief and implementation plan under `docs/superpowers/`.
+- Added a local-only shared bot navigation model and seven unit tests in `src/lib/experiencePreview.ts` and `src/lib/experiencePreview.test.ts`.
+- Added responsive review page `/preview/experience` with website, Telegram, and Discord modes in `src/pages/ExperiencePreview.tsx`; registered the route in `src/App.tsx`.
+- The website preview creates only a local draft. Bot preview buttons only update local React state. No Supabase, Telegram Bot API, or Discord API calls are made by this route.
+- Added the new preview files to the repository's `lint:changed` quality-gate script and recorded the phase in `roadmap.md`.
+- Test-first evidence: initial PR CI failed TypeScript because the model module was intentionally not present yet (run 48894815224). After implementation, the first behavior run found a test fixture starting outside the catalog; the fixture was corrected.
+- On code commit `5eb19ca7813f3ae1f54e28d480e84470d7731fa5`, Xpro BOOST Quality Gate and Vite Build passed; npm audit, Project Memory Validation, and CodeQL passed. A later documentation-only commit is undergoing its own CI refresh.
+- Vercel produced a Ready preview at [the branch preview](https://xproboost-git-feat-experience-first-c37e18-xproboosts-projects.vercel.app/preview/experience). Automated visual inspection was not completed because the connected browser service reported insufficient credits; manual owner review is still required.
+- No production landing-page behavior, active bot Edge Function, database schema/data, secrets, webhook, payment, or live customer flow was changed. PR #131 remains Draft and unmerged.

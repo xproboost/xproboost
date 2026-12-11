@@ -36,3 +36,14 @@
 - PR #94 was retargeted to main for inspection; the compare revealed inherited PR #88 changes due the squash-merge ancestry. It must be rebuilt to a KYC-only diff before merge consideration.
 - PR #92 remains blocked on visual QA because the Vercel preview requires authentication.
 - No production migrations, Edge Function deployments, webhook/secret changes, or production data changes were made.
+
+
+## 2026-12-12 — Experience-first website and bot preview
+
+- Opened Draft [PR #131](https://github.com/xproboost/xproboost/pull/131) from `feat/experience-first-site-bots-20261212`.
+- Added a design brief and implementation plan for a local-only preview before database integration.
+- Added shared sample games/services, a pure bot navigation reducer, and unit tests for menu, catalog, selection, back, home, and local draft transitions.
+- Added responsive `/preview/experience` with website, Telegram, and Discord simulation modes.
+- Updated the quality-gate lint target and roadmap. No active bot function, Supabase object/data, production deployment, secret, webhook, or live order/payment path was changed.
+- On code commit `5eb19ca7813f3ae1f54e28d480e84470d7731fa5`, Xpro BOOST Quality Gate and Vite Build passed; npm audit, Project Memory Validation, and CodeQL passed. Latest documentation-only commit CI was pending at the time of this entry.
+- Vercel preview build reached Ready; visual owner approval remains outstanding.

@@ -47,3 +47,14 @@
 3. Rebuild PR #94 on current main with only its KYC-specific delta. Confirm private bucket handling, JWT + admin-only signer, short-lived signed URLs, safe Telegram upload, and no direct rendering of database paths. Re-run CI and real authorization tests before any production release.
 4. Rebase PR #92 onto current main and complete desktop/mobile visual QA through an authorized preview. Do not bypass Vercel authentication or change the Vercel plan without approval.
 5. After the feature PRs are independently verified and merged, continue the worker application/review workflow across website, Discord, and Telegram, then complete atomic ledger/refund/escrow controls. Keep production migrations, Edge Functions, secrets, webhooks, and financial actions behind explicit approval.
+
+
+## Experience-first review — 12 Dec 2026
+
+1. Review [PR #131](https://github.com/xproboost/xproboost/pull/131) and open the [experience preview](https://xproboost-git-feat-experience-first-c37e18-xproboosts-projects.vercel.app/preview/experience) on mobile and desktop.
+2. Exercise the website game/service selection and local draft confirmation; verify the notice that no order is submitted.
+3. Exercise Telegram and Discord menu, catalog, game, service, back, home, help, orders, account, support, and local draft paths.
+4. Capture owner feedback and revise the UI/labels/flows before moving to real bot handlers.
+5. After UI approval, port approved interactions into `integrations/staged-functions/` and run Telegram/Discord contract tests. Keep active `supabase/functions/` untouched until a separate explicit release approval.
+6. Only after the website and bot behavior are approved, begin the database/auth/RLS/order/payment integration phase. Reconcile the work with PR #91 blockers before any database integration.
+7. Keep PR #131 Draft until the latest CI is green and the owner approves the preview. Do not merge, deploy production, apply migrations, or modify secrets/webhooks as part of this phase.

@@ -555,3 +555,30 @@ Deno.test("Telegram marketer registration preserves existing referral codes acro
     throw new Error("Marketer registration must reuse existing referral codes and use secure randomness for new codes");
   }
 });
+
+
+Deno.test("Telegram administrator checks distinguish lookup failures from missing roles", () => {
+  const start = source.indexOf("async function isAdmin");
+  const end = source.indexOf("\\n}", start) + 2;
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "error: botUserError",
+    "if (botUserError)",
+    "error: roleError",
+    "if (roleError)",
+    ".maybeSingle()",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Administrator verification guard missing: " + marker);
+  }
+});
+
+Deno.test("Telegram booster menu does not treat KYC database errors as missing verification", () => {
+  const start = source.indexOf("async function getBoosterKycStatus");
+  const end = source.indexOf("\\n}", start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes("const { data, error }") ||
+      !handler.includes("if (error)") ||
+      !handler.includes('throw new Error("Unable to load booster KYC status")')) {
+    throw new Error("KYC status database failures must be surfaced instead of reported as missing KYC");
+  }
+});

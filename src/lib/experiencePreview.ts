@@ -66,6 +66,7 @@ export type BotPreviewState = {
   selectedGameId: string | null;
   selectedServiceId: string | null;
   draftId: string | null;
+  playerTag: string;
   history: ExperienceScreen[];
 };
 
@@ -77,6 +78,7 @@ export type BotPreviewAction =
   | { type: "OPEN_SUPPORT" }
   | { type: "SELECT_GAME"; gameId: string }
   | { type: "SELECT_SERVICE"; serviceId: string }
+  | { type: "SET_PLAYER_TAG"; value: string }
   | { type: "CREATE_DRAFT" }
   | { type: "BACK" }
   | { type: "HOME" };
@@ -87,6 +89,7 @@ export function createInitialBotPreviewState(): BotPreviewState {
     selectedGameId: null,
     selectedServiceId: null,
     draftId: null,
+    playerTag: "",
     history: [],
   };
 }
@@ -121,6 +124,7 @@ export function reduceBotPreview(
         selectedGameId: game.id,
         selectedServiceId: null,
         draftId: null,
+        playerTag: "",
       });
     }
     case "SELECT_SERVICE": {
@@ -130,12 +134,16 @@ export function reduceBotPreview(
       return navigate(state, "service", {
         selectedServiceId: service.id,
         draftId: null,
+        playerTag: "",
       });
     }
+    case "SET_PLAYER_TAG":
+      if (state.screen !== "service") return state;
+      return { ...state, playerTag: action.value.slice(0, 80) };
     case "CREATE_DRAFT": {
       const game = previewGames.find((item) => item.id === state.selectedGameId);
       const service = game?.services.find((item) => item.id === state.selectedServiceId);
-      if (!game || !service || state.screen !== "service") return state;
+      if (!game || !service || state.screen !== "service" || state.playerTag.trim().length < 2) return state;
       return navigate(state, "draft", {
         draftId: `DEMO-${game.id}-${service.id}`,
       });

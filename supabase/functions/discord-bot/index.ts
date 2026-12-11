@@ -101,6 +101,20 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "support", description: "فتح تذكرة دعم خاصة بفريق Xpro BOOST" },
     { type: 1, name: "health", description: "فحص اتصال البوت وصلاحياته في السيرفر", default_member_permissions: "32" },
     { type: 1, name: "organize", description: "معاينة ترتيب القنوات ونقل المؤهل منها بعد التأكيد", default_member_permissions: "32" },
+    { type: 1, name: "admin", description: "فتح لوحة تحكم مشرفي Xpro BOOST", default_member_permissions: "32" },
+    { type: 1, name: "stats", description: "عرض إحصائيات سيرفر Xpro BOOST", default_member_permissions: "32" },
+    { type: 1, name: "vip", description: "تعيين أو سحب رتبة VIP من عضو", default_member_permissions: "268435456", options: [
+      { type: 6, name: "member", description: "العضو المستهدف", required: true },
+      { type: 3, name: "action", description: "الإجراء المطلوب", required: true, choices: [
+        { name: "منح VIP", value: "grant" }, { name: "سحب VIP", value: "revoke" },
+      ] },
+    ] },
+    { type: 1, name: "unban", description: "رفع الحظر عن مستخدم باستخدام Discord ID", default_member_permissions: "4", options: [
+      { type: 3, name: "user_id", description: "Discord User ID", required: true, min_length: 17, max_length: 20 },
+    ] },
+    { type: 1, name: "announce", description: "إرسال إعلان رسمي إلى قناة الإعلانات", default_member_permissions: "32", options: [
+      { type: 3, name: "message", description: "نص الإعلان", required: true, min_length: 3, max_length: 1800 },
+    ] },
   ];
   for (const command of required) {
     if (!commands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
@@ -1421,6 +1435,17 @@ function isSnowflake(value: string): boolean {
   return /^\d{17,20}$/.test(value);
 }
 
+function getCommandOption(interaction: any, name: string): any {
+  const options = Array.isArray(interaction.data?.options) ? interaction.data.options : [];
+  return options.find((option: any) => option?.name === name)?.value;
+}
+function getCommandUserId(interaction: any, name: string): string {
+  const value = getCommandOption(interaction, name);
+  if (typeof value === "string" && isSnowflake(value)) return value;
+  if (typeof value === "number" && Number.isSafeInteger(value) && isSnowflake(String(value))) return String(value);
+  return "";
+}
+
 function moderationMenu() {
   return {
     embeds: [visualCard("👥 MEMBER CONTROL", "اختر العضو من القائمة، ثم اختر الإجراء. كل إجراء يحتاج تأكيدًا منفصلًا قبل التنفيذ.", 0xc0392b)],
@@ -1583,6 +1608,92 @@ async function runRoleMembershipAction(interaction: any, action: "assign" | "rem
     });
   }
 }
+async function runVipRoleAction(interaction: any, action: "assign" | "remove", userId: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    if (!isSnowflake(guildId) || !isSnowflake(userId)) throw new Error("Invalid guild or member ID");
+    if (!hasPermission(interaction, 268435456n)) throw new Error("Missing Manage Roles");
+    const roles = await discordApi("/guilds/" + guildId + "/roles");
+    const matches = roles.filter((role: any) => {
+      const normalized = normalizeDiscordRoleName(role.name);
+      return normalized === "vip" || normalized === "xprovip";
+    });
+    if (matches.length !== 1) {
+      throw new Error(matches.length ? "Multiple VIP roles found; resolve the role conflict first." : "No VIP role found. Create one named VIP or Xpro VIP first.");
+    }
+    const role = matches[0];
+    const permissions = BigInt(String(role.permissions ?? "0"));
+    if (role.managed || (permissions & (8n | 16n | 32n | 4n | 268435456n | 536870912n)) !== 0n) {
+      throw new Error("The VIP role is managed or has elevated permissions; refusing to change membership.");
+    }
+    await runRoleMembershipAction(interaction, action, String(role.id), userId);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Unknown error";
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر تنفيذ أمر VIP بأمان: " + detail,
+      components: [row(button("↩️ لوحة الإدارة", "xpb_admin"))],
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+async function runUnbanMember(interaction: any, userId: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    if (!isSnowflake(guildId) || !isSnowflake(userId)) throw new Error("Invalid guild or user ID");
+    if (!hasPermission(interaction, 4n)) throw new Error("Missing Ban Members");
+    await discordApi("/guilds/" + guildId + "/bans/" + userId, "DELETE");
+    await editOriginalInteraction(interaction, {
+      embeds: [visualCard("✅ UNBAN COMPLETE", "تم رفع الحظر عن المستخدم بنجاح. يمكنه الآن محاولة الانضمام إلى السيرفر مجدداً.", 0x27ae60, [
+        { name: "Discord User ID", value: userId },
+      ])],
+      allowed_mentions: { parse: [] },
+    });
+  } catch (error) {
+    const detail = error instanceof DiscordApiError
+      ? "Discord HTTP " + error.status + " — " + error.message
+      : error instanceof Error ? error.message : "Unknown error";
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر رفع الحظر: " + detail,
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
+async function runAnnouncement(interaction: any, messageText: string) {
+  try {
+    const guildId = String(interaction.guild_id ?? "");
+    if (!isSnowflake(guildId) || !hasServerManagementPermission(interaction)) throw new Error("Missing server management permission");
+    const message = String(messageText ?? "").replace(/\\r/g, "").trim().slice(0, 1800);
+    if (message.length < 3) throw new Error("Announcement text is too short");
+    const channels = await discordApi("/guilds/" + guildId + "/channels");
+    const candidates = channels.filter((channel: any) =>
+      (Number(channel.type) === 0 || Number(channel.type) === 5) &&
+      (/announcements/i.test(String(channel.name ?? "")) || String(channel.name ?? "").includes("الإعلانات"))
+    );
+    const exact = candidates.filter((channel: any) => normalizeDiscordResourceName(channel.name) === "announcements");
+    const target = exact.length === 1 ? exact[0] : candidates.length === 1 ? candidates[0] : null;
+    if (!target) throw new Error(candidates.length ? "More than one announcement channel found; resolve the channel choice." : "No announcements channel found. Run /setup first.");
+    const posted = await discordApi("/channels/" + String(target.id) + "/messages", "POST", {
+      embeds: [visualCard("📢 XPRO BOOST • إعلان رسمي", message, 0x6d5dfc)],
+      allowed_mentions: { parse: [] },
+    });
+    await editOriginalInteraction(interaction, {
+      content: "✅ تم نشر الإعلان في <#" + String(target.id) + ">.",
+      components: [row(linkButton("فتح الإعلان", "https://discord.com/channels/" + guildId + "/" + String(target.id) + "/" + String(posted.id)))],
+      allowed_mentions: { parse: [] },
+    });
+  } catch (error) {
+    const detail = error instanceof DiscordApiError
+      ? "Discord HTTP " + error.status + " — " + error.message
+      : error instanceof Error ? error.message : "Unknown error";
+    await editOriginalInteraction(interaction, {
+      content: "⚠️ تعذر نشر الإعلان: " + detail,
+      allowed_mentions: { parse: [] },
+    });
+  }
+}
+
 async function runCreateCommunityRole(interaction: any) {
   try {
     const guildId = String(interaction.guild_id ?? "");
@@ -2400,6 +2511,35 @@ Deno.serve(async (request: Request) => {
         if (!hasServerManagementPermission(interaction)) return interactionMessage({ content: "هذا الأمر مخصص لمن لديه صلاحية Manage Server أو Administrator." });
         EdgeRuntime.waitUntil(runPublishMenu(interaction));
         return json({ type: 5, data: { flags: EPHEMERAL } });
+      case "admin":
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /admin متاح لمشرفي السيرفر فقط." });
+        return interactionMessage(adminMenu());
+      case "stats":
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /stats متاح لمشرفي السيرفر فقط." });
+        EdgeRuntime.waitUntil(runAdminOverview(interaction));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      case "vip": {
+        if (!interaction.guild_id || !hasPermission(interaction, 268435456n)) return interactionMessage({ content: "أمر /vip يتطلب صلاحية Manage Roles." });
+        const userId = getCommandUserId(interaction, "member");
+        const action = getCommandOption(interaction, "action");
+        if (!userId || (action !== "grant" && action !== "revoke")) return interactionMessage({ content: "بيانات أمر /vip غير صالحة." });
+        EdgeRuntime.waitUntil(runVipRoleAction(interaction, action === "grant" ? "assign" : "remove", userId));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      case "unban": {
+        if (!interaction.guild_id || !hasPermission(interaction, 4n)) return interactionMessage({ content: "أمر /unban يتطلب صلاحية Ban Members." });
+        const userId = String(getCommandOption(interaction, "user_id") ?? "").trim();
+        if (!isSnowflake(userId)) return interactionMessage({ content: "أدخل Discord User ID صحيحاً (17–20 رقمًا)." });
+        EdgeRuntime.waitUntil(runUnbanMember(interaction, userId));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      case "announce": {
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /announce متاح لمشرفي السيرفر فقط." });
+        const messageText = String(getCommandOption(interaction, "message") ?? "");
+        if (messageText.trim().length < 3) return interactionMessage({ content: "اكتب نص إعلان لا يقل عن 3 أحرف." });
+        EdgeRuntime.waitUntil(runAnnouncement(interaction, messageText));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
       default: return interactionMessage({ content: "الأمر غير معروف. استخدم /menu لفتح القائمة." });
     }
   } catch (error) {

@@ -685,3 +685,17 @@ Deno.test("Telegram price preview uses database pricing defaults and cent roundi
     if (!handler.includes(marker)) throw new Error("Canonical price preview behavior missing: " + marker);
   }
 });
+
+
+Deno.test("Telegram order summary removes expired or invalid coupons before confirmation", () => {
+  const start = source.indexOf("async function showOrderSummary");
+  const end = source.indexOf('\nasync function ', start + 1);
+  const handler = source.slice(start, end);
+  const invalid = handler.indexOf("if (!cv.valid)");
+  const clear = handler.indexOf("couponCode: undefined");
+  const persist = handler.indexOf("await saveState(chatId)", clear);
+  const confirm = handler.indexOf("هل تؤكد الطلب");
+  if (invalid < 0 || clear < invalid || persist < clear || confirm < persist) {
+    throw new Error("Invalid coupon state must be cleared and persisted before order confirmation is shown");
+  }
+});

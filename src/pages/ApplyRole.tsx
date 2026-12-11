@@ -488,8 +488,8 @@ const ApplyRole = () => {
                         return (
                           <div key={game.id} className="space-y-3 rounded-lg border border-border/60 p-3">
                             <div className="flex items-center gap-2">
-                              <Checkbox checked={selected} onCheckedChange={(checked) => toggleGame(game.id, checked === true)} id={\`game-\${game.id}\`} />
-                              <Label htmlFor={\`game-\${game.id}\`} className="font-medium">{game.name}</Label>
+                              <Checkbox checked={selected} onCheckedChange={(checked) => toggleGame(game.id, checked === true)} id={`game-${game.id}`} />
+                              <Label htmlFor={`game-${game.id}`} className="font-medium">{game.name}</Label>
                             </div>
                             {selected && (
                               <div className="grid gap-2">

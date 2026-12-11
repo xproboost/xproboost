@@ -624,7 +624,9 @@ Deno.test("server setup publishes one persistent welcome panel without duplicate
   const block = source.slice(start, end);
   for (const marker of [
     'messages.some((message: any)',
-    'embed.title === "✨ WELCOME TO XPRO BOOST"',
+    'embed.footer?.text === "XPRO BOOST • WELCOME PANEL • V1"',
+    '"/channels/" + channelId + "/messages?limit=100"',
+    'welcomeEmbed.footer = { text: "XPRO BOOST • WELCOME PANEL • V1" }',
     'if (exists) return',
     '"/channels/" + channelId + "/messages", "POST"',
     'allowed_mentions: { parse: [] }',

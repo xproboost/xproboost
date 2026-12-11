@@ -23,7 +23,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const required = new Set(
     [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
-  const legacyCommands = ["audit", "catalog", "help", "menu", "preferences", "publish", "setup", "workspace"];
+  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "menu", "preferences", "publish", "search", "setup", "stats", "unban", "vip", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
   if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
   const switchStart = source.indexOf("switch (interaction.data.name)");
@@ -595,5 +595,24 @@ Deno.test("command synchronization updates stale legacy option schemas while pre
     "dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition))",
   ]) {
     if (!block.includes(marker)) throw new Error("Command reconciliation contract missing: " + marker);
+  }
+});
+
+
+Deno.test("admin search routes only to authenticated website orders or users pages", () => {
+  const start = source.indexOf('case "search":');
+  const end = source.indexOf("\n      default:", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'hasServerManagementPermission(interaction)',
+    'scope !== "orders" && scope !== "users"',
+    'scope === "orders" ? "/dashboard/orders" : "/dashboard/users"',
+    '"?search=" + encodeURIComponent(query)',
+    'linkButton("فتح نتائج البحث الآمنة", searchUrl)',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Admin search safety contract missing: " + marker);
+  }
+  if (block.includes('supabase.from("orders")') || block.includes('supabase.from("bot_users")')) {
+    throw new Error("Discord search must not return private customer/order data directly.");
   }
 });

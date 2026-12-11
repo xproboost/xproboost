@@ -50,10 +50,11 @@ const filters: { key: FilterKey; label: string; icon?: React.ReactNode }[] = [
 
 interface GamesShowcaseProps {
   gameNames: string[];
+  catalogRevision: number;
   onScrollToOrder: () => void;
 }
 
-const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
+const GamesShowcase = ({ gameNames, catalogRevision, onScrollToOrder }: GamesShowcaseProps) => {
   const { format } = useCurrency();
   const [gamesData, setGamesData] = useState<GameWithServices[]>([]);
   const [query, setQuery] = useState("");
@@ -93,7 +94,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
       }
     };
     fetchGamesWithServices();
-  }, [gameNames]);
+  }, [gameNames, catalogRevision]);
 
   const filteredGames = useMemo(() => {
     let g = gamesData;
@@ -130,7 +131,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-3">
-          <Sparkles className="h-3 w-3" /> {gamesData.length} لعبة متاحة
+          <Sparkles className="h-3 w-3" /> {gamesData.filter((game) => game.serviceCount > 0).length} لعبة بخدمات مفعّلة
         </div>
         <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mb-3">
           الألعاب <span className="text-primary text-glow">المدعومة</span>

@@ -8,6 +8,8 @@ on:
       - security/telegram-mainline-hardening
       - feat/secure-order-lifecycle-dec2026
       - integration/full-order-lifecycle-live-catalog-dec2026
+      - integration/secure-order-lifecycle-main-sync
+      - fix/telegram-state-persistence-dec2026
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
@@ -17,6 +19,7 @@ on:
   pull_request:
     branches:
       - main
+      - integration/secure-order-lifecycle-main-sync
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"

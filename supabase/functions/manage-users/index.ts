@@ -5,105 +5,127 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed" }, 405);
+  }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse({ error: "Server configuration is incomplete" }, 500);
+    }
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    // Verify the caller is authenticated
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return jsonResponse({ error: "Unauthorized" }, 401);
+    }
+    const token = authHeader.slice("Bearer ".length);
+    const { data: authData, error: authError } = await supabase.auth.getUser(token);
+    const caller = authData?.user;
+    if (authError || !caller) {
+      return jsonResponse({ error: "Invalid token" }, 401);
     }
 
-    const token = authHeader.replace("Bearer ", "");
-    const { data: { user: caller } } = await supabase.auth.getUser(token);
-    if (!caller) {
-      return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers: corsHeaders });
-    }
-
-    // Check if caller is admin
-    const { data: roleData } = await supabase
+    // Filter by admin role before maybeSingle: users may legitimately hold multiple roles.
+    const { data: adminRole, error: roleError } = await supabase
       .from("user_roles")
-      .select("role")
+      .select("id")
       .eq("user_id", caller.id)
-      .single();
-
-    if (roleData?.role !== "admin") {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError) {
+      return jsonResponse({ error: "Unable to verify administrator permissions" }, 500);
+    }
+    if (!adminRole) {
+      return jsonResponse({ error: "Forbidden" }, 403);
     }
 
-    const { action, bot_user_id } = await req.json();
-
-    if (action === "delete_bot_user" && bot_user_id) {
-      // Preserve financial/audit history. Users with wallets, withdrawals, orders, or escrow
-      // must be archived/blocked rather than hard-deleted until a dedicated archival workflow exists.
-      const [walletRes, withdrawalRes, clientOrderRes, boosterOrderRes, escrowBuyerRes, escrowSellerRes] = await Promise.all([
-        supabase.from("wallets").select("id").eq("bot_user_id", bot_user_id).limit(1).maybeSingle(),
-        supabase.from("withdraw_requests").select("id").eq("bot_user_id", bot_user_id).limit(1).maybeSingle(),
-        supabase.from("orders").select("id").eq("bot_user_id", bot_user_id).limit(1).maybeSingle(),
-        supabase.from("orders").select("id").eq("assigned_booster_id", bot_user_id).limit(1).maybeSingle(),
-        supabase.from("escrow_transactions").select("id").eq("buyer_bot_user_id", bot_user_id).limit(1).maybeSingle(),
-        supabase.from("escrow_transactions").select("id").eq("seller_bot_user_id", bot_user_id).limit(1).maybeSingle(),
-      ]);
-      const financialCheckError = [walletRes, withdrawalRes, clientOrderRes, boosterOrderRes, escrowBuyerRes, escrowSellerRes]
-        .find((result) => result.error)?.error;
-      if (financialCheckError) {
-        return new Response(JSON.stringify({ error: "تعذر التحقق من السجل المالي؛ لم يتم حذف المستخدم." }), { status: 500, headers: corsHeaders });
-      }
-      if (walletRes.data || withdrawalRes.data || clientOrderRes.data || boosterOrderRes.data || escrowBuyerRes.data || escrowSellerRes.data) {
-        return new Response(JSON.stringify({
-          error: "لا يمكن حذف هذا المستخدم نهائيًا لوجود سجل مالي أو طلبات مرتبطة به. استخدم الحظر/الأرشفة للحفاظ على سجل المعاملات.",
-          code: "FINANCIAL_HISTORY_REQUIRES_ARCHIVAL",
-        }), { status: 409, headers: corsHeaders });
-      }
-
-      // Delete non-financial related data only after the financial-history guard passes.
-      await supabase.from("referral_earnings").delete().eq("referrer_bot_user_id", bot_user_id);
-      await supabase.from("referrals").delete().eq("referrer_bot_user_id", bot_user_id);
-      await supabase.from("referrals").delete().eq("referred_bot_user_id", bot_user_id);
-      await supabase.from("referral_codes").delete().eq("bot_user_id", bot_user_id);
-      await supabase.from("kyc_verifications").delete().eq("bot_user_id", bot_user_id);
-      await supabase.from("booster_games").delete().eq("bot_user_id", bot_user_id);
-      await supabase.from("auction_bids").delete().eq("booster_bot_user_id", bot_user_id);
-      await supabase.from("disputes").delete().eq("reporter_bot_user_id", bot_user_id);
-      await supabase.from("withdraw_requests").delete().eq("bot_user_id", bot_user_id);
-      await supabase.from("wallets").delete().eq("bot_user_id", bot_user_id);
-      await supabase.from("booster_gamification").delete().eq("bot_user_id", bot_user_id);
-      
-      // Handle escrow (buyer or seller)
-      await supabase.from("escrow_transactions").delete().eq("buyer_bot_user_id", bot_user_id);
-      await supabase.from("escrow_transactions").delete().eq("seller_bot_user_id", bot_user_id);
-      
-      // Unassign from orders, then delete orders they placed
-      await supabase.from("orders").update({ assigned_booster_id: null }).eq("assigned_booster_id", bot_user_id);
-      await supabase.from("orders").delete().eq("bot_user_id", bot_user_id);
-      
-      // Marketplace
-      await supabase.from("marketplace_accounts").delete().eq("seller_bot_user_id", bot_user_id);
-      await supabase.from("marketplace_accounts").update({ buyer_bot_user_id: null }).eq("buyer_bot_user_id", bot_user_id);
-      
-      // Auctions
-      await supabase.from("auctions").update({ winning_booster_id: null }).eq("winning_booster_id", bot_user_id);
-      
-      // Finally delete the bot user
-      const { error } = await supabase.from("bot_users").delete().eq("id", bot_user_id);
-      
-      if (error) {
-        return new Response(JSON.stringify({ error: error.message }), { status: 400, headers: corsHeaders });
-      }
-
-      return new Response(JSON.stringify({ ok: true, message: "User deleted successfully" }), { headers: corsHeaders });
+    const body = await req.json().catch(() => null);
+    const action = body?.action;
+    const botUserId = body?.bot_user_id;
+    if (typeof botUserId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(botUserId)) {
+      return jsonResponse({ error: "Invalid bot user id" }, 400);
     }
 
-    return new Response(JSON.stringify({ error: "Invalid action" }), { status: 400, headers: corsHeaders });
-  } catch (err) {
-    console.error("Error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), { status: 500, headers: corsHeaders });
+    if (action === "delete_bot_user") {
+      return jsonResponse({
+        error: "Hard deletion is disabled to protect orders, KYC, wallet and audit history. Use archive_bot_user instead.",
+        code: "HARD_DELETE_DISABLED",
+      }, 409);
+    }
+
+    if (action !== "archive_bot_user") {
+      return jsonResponse({ error: "Invalid action" }, 400);
+    }
+
+    const { data: target, error: targetError } = await supabase
+      .from("bot_users")
+      .select("id, telegram_id, linked_auth_user_id, is_blocked")
+      .eq("id", botUserId)
+      .maybeSingle();
+    if (targetError) {
+      return jsonResponse({ error: "Unable to load target user" }, 500);
+    }
+    if (!target) {
+      return jsonResponse({ error: "User not found" }, 404);
+    }
+
+    if (target.linked_auth_user_id) {
+      const { data: targetAdminRole, error: targetRoleError } = await supabase
+        .from("user_roles")
+        .select("id")
+        .eq("user_id", target.linked_auth_user_id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (targetRoleError) {
+        return jsonResponse({ error: "Unable to verify target user permissions" }, 500);
+      }
+      if (targetAdminRole) {
+        return jsonResponse({ error: "Administrator Telegram identities cannot be archived from user management." }, 409);
+      }
+    }
+
+    const { error: blockError } = await supabase
+      .from("bot_users")
+      .update({ is_blocked: true, updated_at: new Date().toISOString() })
+      .eq("id", botUserId);
+    if (blockError) {
+      return jsonResponse({ error: "Unable to archive user" }, 500);
+    }
+
+    const [referralResult, stateResult] = await Promise.all([
+      supabase.from("referral_codes").update({ is_active: false }).eq("bot_user_id", botUserId),
+      supabase.from("bot_user_states").delete().eq("chat_id", target.telegram_id),
+    ]);
+    if (referralResult.error || stateResult.error) {
+      // The account is already blocked. Return partial status explicitly; never roll back or delete history.
+      return jsonResponse({
+        ok: true,
+        archived: true,
+        warning: "The user is blocked, but referral deactivation or temporary state cleanup needs retry.",
+      }, 207);
+    }
+
+    return jsonResponse({
+      ok: true,
+      archived: true,
+      message: "تمت أرشفة المستخدم وحظر دخوله. جميع الطلبات والسجلات المالية والتوثيق وسجل التدقيق محفوظة.",
+    });
+  } catch (error) {
+    console.error("manage-users failed:", error instanceof Error ? error.name : "unknown");
+    return jsonResponse({ error: "Unexpected server error" }, 500);
   }
 });

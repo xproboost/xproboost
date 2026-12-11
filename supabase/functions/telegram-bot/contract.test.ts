@@ -60,7 +60,6 @@ Deno.test("Telegram order details enforce ownership and booster eligibility", ()
     'order.bot_user_id === botUserId',
     'order.assigned_booster_id === botUserId',
     'await isEligibleBoosterForGame(botUserId, packageGame?.game_id)',
-    'await isEligibleBoosterForGame(botUserId, gameId)',
     'supabase.from("booster_games")',
     'supabase.from("kyc_verifications")',
     'لا تملك صلاحية عرض تفاصيل هذا الطلب',
@@ -285,15 +284,16 @@ Deno.test("Telegram order notes can be changed only by the assigned booster whil
   if (start < 0 || end < 0) throw new Error("Order note message handler not found");
   const handler = source.slice(start, end);
   for (const marker of [
-    '.eq("assigned_booster_id", botUser.id)',
-    '.in("status", ["new", "in_progress"])',
-    '.select("id").maybeSingle()',
-    'if (noteError || !noteUpdated)',
+    'supabase.rpc("update_order_note", {',
+    '_order_id: state.orderId',
+    '_note: note',
+    '_actor_bot_user_id: botUser.id',
+    'if (noteError) return send(',
   ]) {
     if (!handler.includes(marker)) throw new Error("Order note authorization contract missing: " + marker);
   }
-  if (handler.includes('.eq("bot_user_id", botUser.id)')) {
-    throw new Error("Order note updates must not confuse the customer owner with the assigned booster");
+  if (handler.includes('.from("orders").update(')) {
+    throw new Error("Order notes must use the server-authorized RPC instead of a direct table update");
   }
 });
 
@@ -398,7 +398,7 @@ Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and
   for (const marker of [
     "adminAssignOrderId: orderId",
     "adminAssignMessageId: msgId",
-    "`adm_as_\u0024{b.id}`",
+    "`adm_as_\u0024{booster.id}`",
   ]) {
     if (!builder.includes(marker)) throw new Error("Admin assignment state binding is missing: " + marker);
   }
@@ -414,15 +414,15 @@ Deno.test("Telegram admin assignment and status buttons stay within 64 bytes and
     "pending?.adminAssignMessageId",
     "pendingMessageId !== msgId",
     "delete pending.adminAssignOrderId",
-    "await adminConfirmAssign(chatId, msgId, orderId, boosterId)",
+    "await adminConfirmAssign(chatId, msgId, orderId, boosterId, cbUser.id)",
   ]) {
     if (!route.includes(marker)) throw new Error("Admin assignment stale-button guard is missing: " + marker);
   }
 
-  const statusBuilderStart = source.indexOf("const statusCodes: Record<string, string>");
-  const statusBuilderEnd = source.indexOf("\n  }", statusBuilderStart);
+  const statusBuilderStart = source.indexOf("const statusByCode: Record<string, string>");
+  const statusBuilderEnd = source.indexOf("\n        };", statusBuilderStart);
   const statusBuilder = source.slice(statusBuilderStart, statusBuilderEnd);
-  for (const marker of ['new: "n"', 'in_progress: "p"', 'delivered: "d"', 'completed: "c"', 'cancelled: "x"']) {
+  for (const marker of ['n: "new"', 'p: "in_progress"', 'd: "delivered"', 'c: "completed"', 'x: "cancelled"']) {
     if (!statusBuilder.includes(marker)) throw new Error("Compact order status code is missing: " + marker);
   }
   if (!source.includes('data.startsWith("adm_order_status_")')) {
@@ -455,5 +455,291 @@ Deno.test("Telegram dynamic rating and auction callbacks stay within 64 bytes", 
   }
   if (source.includes('`auc_confirm_${auctionId}_${amount}`')) {
     throw new Error("New auction confirmation buttons must not embed the amount in callback_data");
+  }
+});
+
+
+Deno.test("Telegram payment proof RPC ambiguity is verified before storage cleanup", () => {
+  const proofStart = source.indexOf('const { error: updateError } = await supabase.rpc("submit_order_payment_proof"');
+  const proofEnd = source.indexOf("// Clear state", proofStart);
+  if (proofStart < 0 || proofEnd < 0) throw new Error("Telegram payment proof submission block is missing");
+  const proofRoute = source.slice(proofStart, proofEnd);
+  const verification = proofRoute.indexOf('.select("payment_proof_url")');
+  const cleanup = proofRoute.indexOf('remove([storagePath])');
+  if (verification < 0 || cleanup < 0 || verification > cleanup) {
+    throw new Error("Payment proof storage cleanup must follow a successful order read-back");
+  }
+  for (const marker of [
+    "if (verificationError || !proofState)",
+    "proofState.payment_proof_url !== storagePath",
+    "RPC returned an error after the proof was committed",
+  ]) {
+    if (!proofRoute.includes(marker)) throw new Error("Payment proof recovery guard is missing: " + marker);
+  }
+});
+
+
+
+Deno.test("Telegram conversation state reads fail closed when persistence is unavailable", () => {
+  const start = source.indexOf("async function loadState");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes(".maybeSingle()") || !handler.includes("if (error)") ||
+      !handler.includes('throw new Error("Unable to load Telegram conversation state")')) {
+    throw new Error("Conversation state reads must distinguish an empty state from a database failure");
+  }
+});
+
+Deno.test("Telegram conversation state writes and clears verify database results", () => {
+  const saveStart = source.indexOf("async function saveState");
+  const saveEnd = source.indexOf('\n}', saveStart) + 2;
+  const clearStart = source.indexOf("async function clearPersistedState");
+  const clearEnd = source.indexOf('\n}', clearStart) + 2;
+  const save = source.slice(saveStart, saveEnd);
+  const clear = source.slice(clearStart, clearEnd);
+  if (!save.includes("const { error }") || !save.includes("if (error)") ||
+      !save.includes("Unable to persist Telegram conversation state")) {
+    throw new Error("Conversation state upserts must report persistence failures");
+  }
+  if (!clear.includes("const { error }") || !clear.includes("if (error)") ||
+      clear.indexOf("delete userStates[chatId]") < clear.indexOf("if (error)")) {
+    throw new Error("In-memory conversation state must be cleared only after persisted deletion succeeds");
+  }
+});
+
+Deno.test("Telegram user creation never continues after an unverified lookup or insert", () => {
+  const start = source.indexOf("async function ensureUser");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  for (const marker of [".maybeSingle()", "if (error)", "error: insertError", "error: recoveryError", "if (recoveryError || !concurrentUser)", "return concurrentUser"]) {
+    if (!handler.includes(marker)) throw new Error("Telegram user creation reliability guard missing: " + marker);
+  }
+});
+
+Deno.test("Telegram account onboarding stops when the account type update fails", () => {
+  const start = source.indexOf("async function setUserType");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  const update = handler.indexOf("const { data: updatedUser, error: updateError }");
+  const guard = handler.indexOf("if (updateError || !updatedUser)");
+  const onboarding = handler.indexOf('if (userType === "booster")');
+  if (update < 0 || guard < 0 || onboarding < 0 || !(update < guard && guard < onboarding)) {
+    throw new Error("Telegram onboarding must not continue after a failed account type update");
+  }
+});
+
+
+Deno.test("Telegram marketer onboarding fails closed when identity or approval lookups fail", () => {
+  const start = source.indexOf('} else if (userType === "marketer")');
+  const end = source.indexOf('  } else {\n    // Client', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "error: linkedBotUserError",
+    "if (linkedBotUserError || !linkedBotUser)",
+    "error: marketerRoleError",
+    "if (marketerRoleError)",
+    "error: existingReferralError",
+    "if (existingReferralError)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Marketer onboarding reliability guard missing: " + marker);
+  }
+});
+
+Deno.test("Telegram marketer registration preserves existing referral codes across retries", () => {
+  const start = source.indexOf('} else if (userType === "marketer")');
+  const end = source.indexOf('  } else {\n    // Client', start);
+  const handler = source.slice(start, end);
+  if (!handler.includes('.select("code")') ||
+      !handler.includes("const code = existingReferral?.code ||") ||
+      !handler.includes("crypto.randomUUID()")) {
+    throw new Error("Marketer registration must reuse existing referral codes and use secure randomness for new codes");
+  }
+});
+
+
+Deno.test("Telegram administrator checks distinguish lookup failures from missing roles", () => {
+  const start = source.indexOf("async function isAdmin");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "error: botUserError",
+    "if (botUserError)",
+    "error: roleError",
+    "if (roleError)",
+    ".maybeSingle()",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Administrator verification guard missing: " + marker);
+  }
+});
+
+Deno.test("Telegram booster menu does not treat KYC database errors as missing verification", () => {
+  const start = source.indexOf("async function getBoosterKycStatus");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes("const { data, error }") ||
+      !handler.includes("if (error)") ||
+      !handler.includes('throw new Error("Unable to load booster KYC status")')) {
+    throw new Error("KYC status database failures must be surfaced instead of reported as missing KYC");
+  }
+});
+
+
+Deno.test("Telegram site links use configurable public site URL", () => {
+  if (!source.includes('Deno.env.get("PUBLIC_SITE_URL")')) {
+    throw new Error("Telegram bot must read PUBLIC_SITE_URL for portable site links");
+  }
+  const hardcodedLinks = source.split("\n").filter((line) =>
+    line.includes("https://xproboost.vercel.app") && !line.includes('Deno.env.get("PUBLIC_SITE_URL")')
+  );
+  if (hardcodedLinks.length) throw new Error("Telegram links still hardcode the temporary Vercel host");
+  for (const marker of ["${SITE_URL}/account/link-telegram", "${SITE_URL}/login?ref="]) {
+    if (!source.includes(marker)) throw new Error("Telegram configurable site link missing: " + marker);
+  }
+});
+
+
+Deno.test("Telegram order creation submits the same selected modifiers shown in the order summary", () => {
+  const summaryStart = source.indexOf("async function showOrderSummary");
+  const summaryEnd = source.indexOf('\nasync function ', summaryStart + 1);
+  const orderStart = source.indexOf("async function placeSmartOrder");
+  const orderEnd = source.indexOf('\nasync function ', orderStart + 1);
+  const summary = source.slice(summaryStart, summaryEnd);
+  const order = source.slice(orderStart, orderEnd);
+  if (!summary.includes("state?.selectedModifiers") ||
+      !order.includes("Array.isArray(state.selectedModifiers)") ||
+      !order.includes("_selected_modifiers: selectedModifiers") ||
+      order.includes("state.modifiers")) {
+    throw new Error("Telegram order creation must send the selected modifiers from the persisted order state");
+  }
+});
+
+
+Deno.test("Telegram quantity discount preview mirrors the canonical pricing tier query", () => {
+  const start = source.indexOf("async function getDiscountForQuantity");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes("const { data, error }") ||
+      !handler.includes("if (error)") ||
+      handler.includes(".limit(10)")) {
+    throw new Error("Quantity discount preview must report query failures and must not truncate eligible tiers");
+  }
+});
+
+Deno.test("Telegram coupon validation distinguishes database failures from invalid codes", () => {
+  const start = source.indexOf("async function validateCoupon");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes(".maybeSingle()") ||
+      !handler.includes("if (error)") ||
+      !handler.includes("تعذر التحقق من الكوبون الآن")) {
+    throw new Error("Coupon lookup outages must not be presented as invalid coupon codes");
+  }
+});
+
+Deno.test("Telegram order previews fail closed when service, modifier, or discount data is unavailable", () => {
+  for (const name of ["showOrderQuantity", "showOrderModifiers", "showOrderSummary"]) {
+    const start = source.indexOf("async function " + name);
+    const end = source.indexOf('\nasync function ', start + 1);
+    const handler = source.slice(start, end);
+    if (!handler.includes("error:") || !handler.includes("تعذر")) {
+      throw new Error(name + " must handle database query failures without showing an unverified price");
+    }
+  }
+});
+
+Deno.test("Telegram coupon preview uses the canonical minimum-order floor", () => {
+  if (!source.includes("const preCouponTotal = Math.max(roundCurrency(subtotal - discountAmt), 0)") ||
+      !source.includes("price.preCouponTotal - 5")) {
+    throw new Error("Telegram coupon preview must cap discounts at the same minimum order value as the database RPC");
+  }
+});
+
+
+Deno.test("Telegram quantity picker respects fixed, per-unit, range, and database price bounds", () => {
+  const configStart = source.indexOf("function getQuantityConfig");
+  const configEnd = source.indexOf('\nfunction fmtNum', configStart);
+  const config = source.slice(configStart, configEnd);
+  const pricingStart = source.indexOf("function calcPrice");
+  const pricingEnd = source.indexOf('\nasync function getDiscountForQuantity', pricingStart);
+  const pricing = source.slice(pricingStart, pricingEnd);
+  for (const marker of ['pricingType === "fixed"', 'pricingType !== "perUnit" && pricingType !== "range"', "Math.ceil(minPrice / basePrice)", "Math.floor(maxPrice / basePrice)", "maxPrice === null ? 100 : 100000"]) {
+    if (!config.includes(marker)) throw new Error("Quantity bounds missing: " + marker);
+  }
+  if (!pricing.includes('service.pricing_type === "fixed" ? +service.base_price : +service.base_price * qty')) {
+    throw new Error("Fixed-price services must not multiply their base price by quantity");
+  }
+});
+
+
+Deno.test("Telegram price preview uses database pricing defaults and cent rounding", () => {
+  const start = source.indexOf("function calcPrice");
+  const end = source.indexOf('\nasync function getDiscountForQuantity', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "Number(service.difficulty_multiplier ?? 1)",
+    "Number(service.commission_rate ?? 15)",
+    "roundCurrency(base + modAmt)",
+    "roundCurrency(subtotal * (discountPct / 100))",
+    "Math.max(preCouponTotal, 5)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Canonical price preview behavior missing: " + marker);
+  }
+});
+
+
+Deno.test("Telegram order summary removes expired or invalid coupons before confirmation", () => {
+  const start = source.indexOf("async function showOrderSummary");
+  const end = source.indexOf('\nasync function ', start + 1);
+  const handler = source.slice(start, end);
+  const invalid = handler.indexOf("if (!cv.valid)");
+  const clear = handler.indexOf("couponCode: undefined");
+  const persist = handler.indexOf("await saveState(chatId)", clear);
+  const confirm = handler.indexOf("هل تؤكد الطلب");
+  if (invalid < 0 || clear < invalid || persist < clear || confirm < persist) {
+    throw new Error("Invalid coupon state must be cleared and persisted before order confirmation is shown");
+  }
+});
+
+
+Deno.test("Telegram coupon preview rounds the final total rather than prematurely rounding the discount", () => {
+  const start = source.indexOf("async function validateCoupon");
+  const end = source.indexOf('\nasync function showOrderServices', start);
+  const handler = source.slice(start, end);
+  const summaryStart = source.indexOf("async function showOrderSummary");
+  const summaryEnd = source.indexOf('\nasync function ', summaryStart + 1);
+  const summary = source.slice(summaryStart, summaryEnd);
+  if (!handler.includes("discountAmount = orderAmount *") ||
+      !summary.includes("roundCurrency(price.preCouponTotal - couponDiscount)")) {
+    throw new Error("Coupon preview rounding must match the database's final-total rounding semantics");
+  }
+});
+
+
+Deno.test("Telegram quantity step labels fixed prices separately from per-unit prices", () => {
+  const start = source.indexOf("async function showOrderQuantity");
+  const end = source.indexOf('\nasync function ', start + 1);
+  const handler = source.slice(start, end);
+  if (!handler.includes('service.pricing_type === "fixed" ? "السعر الثابت" : "سعر الوحدة"') ||
+      !handler.includes("unitSuffix")) {
+    throw new Error("Fixed-price services must not be presented as per-unit pricing");
+  }
+});
+
+
+Deno.test("Telegram custom quantity accepts whole numbers only and normalizes Arabic digits", () => {
+  const start = source.indexOf('if (state.step === "order_custom_qty")');
+  const end = source.indexOf('\n  }', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "normalizedQuantity",
+    "/^\\d+$/.test(normalizedQuantity)",
+    'replace(/[٠-٩]/g',
+    'replace(/[۰-۹]/g',
+    "Number.isSafeInteger(num)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Strict custom quantity validation missing: " + marker);
+  }
+  if (source.includes("parseInt(text.trim())")) {
+    throw new Error("Custom quantity must not silently truncate decimals or trailing characters");
   }
 });

@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Store, Eye, CheckCircle, XCircle, DollarSign, ShieldCheck, AlertTriangle, Star } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,7 +46,6 @@ const Marketplace = () => {
   const [editItem, setEditItem] = useState<any>(null);
   const [escrowDialog, setEscrowDialog] = useState(false);
   const [selectedEscrow, setSelectedEscrow] = useState<any>(null);
-  const [adminNote, setAdminNote] = useState("");
   const { toast } = useToast();
 
   const fetchData = async () => {
@@ -69,22 +67,6 @@ const Marketplace = () => {
     const { error } = await supabase.from("marketplace_accounts").update({ status }).eq("id", id);
     if (error) { toast({ title: "خطأ", description: error.message, variant: "destructive" }); return; }
     toast({ title: "تم التحديث" });
-    fetchData();
-  };
-
-  const handleEscrowAction = async (escrowId: string, action: "released" | "refunded") => {
-    const { error } = await supabase.from("escrow_transactions").update({
-      status: action,
-      admin_resolution: adminNote,
-      ...(action === "released" ? { released_at: new Date().toISOString() } : {}),
-    }).eq("id", escrowId);
-    if (error) { toast({ title: "خطأ", description: error.message, variant: "destructive" }); return; }
-    if (action === "released" && selectedEscrow) {
-      await supabase.from("marketplace_accounts").update({ status: "sold" }).eq("id", selectedEscrow.account_id);
-    }
-    toast({ title: action === "released" ? "تم تحويل المبلغ للبائع" : "تم استرداد المبلغ للمشتري" });
-    setEscrowDialog(false);
-    setAdminNote("");
     fetchData();
   };
 
@@ -266,18 +248,18 @@ const Marketplace = () => {
                 <div>
                   <span>صافي البائع: <strong className="text-green-400">{format(Number(selectedEscrow.seller_payout))}</strong></span>
                 </div>
-                <div>
-                  <Label>ملاحظة الأدمن</Label>
-                  <Textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="ملاحظة اختيارية..." />
-                </div>
               </div>
             )}
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-muted-foreground" role="alert">
+              <strong className="block text-destructive">التسوية متوقفة مؤقتًا</strong>
+              لا تستخدم هذه الشاشة لتحويل الأموال أو استردادها. لا يوجد حتى الآن مسار دفتر أستاذ ذري معتمد لهذه المعاملة.
+            </div>
             <DialogFooter className="gap-2">
-              <Button variant="destructive" onClick={() => selectedEscrow && handleEscrowAction(selectedEscrow.id, "refunded")}>
-                استرداد للمشتري
+              <Button variant="destructive" disabled title="التسوية المالية متوقفة للحماية">
+                استرداد للمشتري — متوقف
               </Button>
-              <Button onClick={() => selectedEscrow && handleEscrowAction(selectedEscrow.id, "released")}>
-                تحويل للبائع
+              <Button disabled title="التسوية المالية متوقفة للحماية">
+                تحويل للبائع — متوقف
               </Button>
             </DialogFooter>
           </DialogContent>

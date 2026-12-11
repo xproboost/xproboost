@@ -59,7 +59,9 @@ const STEPS = [
   { label: "الدفع", icon: ShoppingCart },
 ];
 
-const GuestOrderSection = () => {
+interface GuestOrderSectionProps { catalogRevision: number; }
+
+const GuestOrderSection = ({ catalogRevision }: GuestOrderSectionProps) => {
   const { user } = useAuth();
   
   const [step, setStep] = useState(0);
@@ -94,10 +96,54 @@ const GuestOrderSection = () => {
   const [errors, setErrors] = useState<{ contact?: string; name?: string; notes?: string }>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+
+  // Keep non-sensitive order selections while the customer signs in.
+  useEffect(() => {
+    try {
+      const rawDraft = sessionStorage.getItem("xproboost_order_draft");
+      if (rawDraft) {
+        const draft = JSON.parse(rawDraft);
+        if (draft && typeof draft === "object") {
+          if (typeof draft.step === "number" && draft.step >= 0 && draft.step <= 3) setStep(draft.step);
+          if (typeof draft.selectedGame === "string") setSelectedGame(draft.selectedGame);
+          if (draft.selectedService && typeof draft.selectedService.id === "string") setSelectedService(draft.selectedService);
+          if (typeof draft.quantity === "number" && Number.isFinite(draft.quantity)) setQuantity(draft.quantity);
+          if (Array.isArray(draft.selectedModifiers)) setSelectedModifiers(draft.selectedModifiers.filter((id: unknown) => typeof id === "string"));
+          if (typeof draft.couponCode === "string") setCouponCode(draft.couponCode.slice(0, 80));
+          if (draft.couponData && typeof draft.couponData === "object") setCouponData(draft.couponData);
+          if (typeof draft.selectedPaymentMethod === "string") setSelectedPaymentMethod(draft.selectedPaymentMethod);
+          if (typeof draft.orderRequestId === "string") setOrderRequestId(draft.orderRequestId);
+        }
+      }
+    } catch {
+      sessionStorage.removeItem("xproboost_order_draft");
+    } finally {
+      setDraftReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    if (orderComplete) {
+      sessionStorage.removeItem("xproboost_order_draft");
+      return;
+    }
+    try {
+      sessionStorage.setItem("xproboost_order_draft", JSON.stringify({
+        step, selectedGame, selectedService, quantity, selectedModifiers,
+        couponCode, couponData, selectedPaymentMethod, orderRequestId,
+      }));
+    } catch {
+      // Checkout remains usable if browser session storage is unavailable.
+    }
+  }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, couponCode, couponData, selectedPaymentMethod, orderRequestId]);
 
   useEffect(() => {
     let active = true;
     const loadOrderCatalog = async () => {
+      setLoading(true);
+      setCatalogError(false);
       try {
         const [gamesRes, serviceGamesRes, modsRes, pmRes] = await Promise.all([
           supabase.from("games").select("*").eq("is_active", true).order("name"),
@@ -107,7 +153,7 @@ const GuestOrderSection = () => {
         ]);
 
         if (!active) return;
-        if (gamesRes.error || serviceGamesRes.error || pmRes.error) {
+        if (gamesRes.error || serviceGamesRes.error || modsRes.error || pmRes.error) {
           setCatalogError(true);
           setLoading(false);
           return;
@@ -115,7 +161,9 @@ const GuestOrderSection = () => {
 
         const serviceGameIds = new Set((serviceGamesRes.data || []).map((service) => service.game_id));
         setGames((gamesRes.data || []).filter((game) => serviceGameIds.has(game.id)));
-        setModifiers(modsRes.data || []);
+        const nextModifiers = modsRes.data || [];
+        setModifiers(nextModifiers);
+        setSelectedModifiers((current) => current.filter((id) => nextModifiers.some((modifier) => modifier.id === id)));
         setPaymentMethods((pmRes.data as any[]) || []);
       } catch {
         if (active) setCatalogError(true);
@@ -126,7 +174,7 @@ const GuestOrderSection = () => {
 
     void loadOrderCatalog();
     return () => { active = false; };
-  }, []);
+  }, [catalogRevision]);
 
   useEffect(() => {
     let active = true;
@@ -144,7 +192,46 @@ const GuestOrderSection = () => {
       }
     })();
     return () => { active = false; };
-  }, [selectedGame]);
+  }, [selectedGame, catalogRevision]);
+
+  useEffect(() => {
+    if (serviceLoading || !selectedService) return;
+    const refreshedService = services.find((service) => service.id === selectedService.id);
+    if (!refreshedService) {
+      setSelectedService(null);
+      setSelectedModifiers([]);
+      setCouponData(null);
+      setCouponCode("");
+      return;
+    }
+    const pricingChanged =
+      refreshedService.base_price !== selectedService.base_price ||
+      refreshedService.difficulty_multiplier !== selectedService.difficulty_multiplier ||
+      refreshedService.commission_rate !== selectedService.commission_rate;
+
+    if (refreshedService !== selectedService) {
+      setSelectedService(refreshedService);
+    }
+    if (pricingChanged) setCouponData(null);
+  }, [services, serviceLoading, selectedService]);
+
+  useEffect(() => {
+    if (selectedPaymentMethod && !paymentMethods.some((method) => method.id === selectedPaymentMethod)) {
+      setSelectedPaymentMethod(null);
+    }
+  }, [paymentMethods, selectedPaymentMethod]);
+
+  useEffect(() => {
+    if (loading || !selectedGame) return;
+    if (!games.some((game) => game.id === selectedGame)) {
+      setSelectedGame(null);
+      setSelectedService(null);
+      setSelectedModifiers([]);
+      setCouponData(null);
+      setCouponCode("");
+      setStep(0);
+    }
+  }, [games, loading, selectedGame]);
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -231,8 +318,10 @@ const GuestOrderSection = () => {
         const r = nameSchema.safeParse(guestName);
         if (!r.success) e.name = r.error.issues[0].message;
       }
-      const r = contactSchema.safeParse(guestContact);
-      if (!r.success) e.contact = r.error.issues[0].message;
+      if (guestContact) {
+        const r = contactSchema.safeParse(guestContact);
+        if (!r.success) e.contact = r.error.issues[0].message;
+      }
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -240,6 +329,13 @@ const GuestOrderSection = () => {
 
   const handleOrder = async () => {
     setConfirmOpen(false);
+    if (!user) {
+      toast({
+        title: "سجّل الدخول أولاً",
+        description: "تم حفظ اختياراتك مؤقتًا على هذا الجهاز. سجّل الدخول لإتمام الطلب بأمان.",
+      });
+      return;
+    }
     setOrdering(true);
     try {
       if (!selectedService || !selectedPaymentMethod) {
@@ -325,7 +421,7 @@ const GuestOrderSection = () => {
       if (quantity < 1) return false;
       if (notes && !notesSchema.safeParse(notes).success) return false;
       if (!user) {
-        if (!contactSchema.safeParse(guestContact).success) return false;
+        if (guestContact && !contactSchema.safeParse(guestContact).success) return false;
         if (guestName && !nameSchema.safeParse(guestName).success) return false;
       }
       return true;
@@ -473,7 +569,7 @@ const GuestOrderSection = () => {
           اطلب <span className="text-primary text-glow">الآن</span>
         </h2>
         <p className="text-muted-foreground text-lg max-w-xl mx-auto">
-          اختر لعبتك والخدمة المطلوبة وابدأ فوراً — بدون تسجيل دخول!
+          اختر لعبتك والخدمة المطلوبة، ثم سجّل الدخول لتأكيد طلبك بأمان.
         </p>
       </motion.div>
 

@@ -77,12 +77,14 @@ SELECT ok(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
-SELECT set_config('app.order_completion_rpc', 'on', true);
-SELECT lives_ok(
+SELECT set_config('app.order_lifecycle_rpc', 'on', true);
+SELECT throws_ok(
   'UPDATE public.orders SET status=''completed'' WHERE id=''40000000-0000-4000-8000-000000000001''',
-  'authenticated role cannot use the internal completion GUC to bypass row security'
+  '42501',
+  NULL,
+  'authenticated role cannot use the internal completion GUC or write directly to orders'
 );
-SELECT set_config('app.order_completion_rpc', 'off', true);
+SELECT set_config('app.order_lifecycle_rpc', 'off', true);
 RESET ROLE;
 SELECT is(
   (SELECT status FROM public.orders WHERE id='40000000-0000-4000-8000-000000000001'),

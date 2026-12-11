@@ -67,11 +67,25 @@ const PaymentMethods = () => {
     setOpen(true);
   };
 
+  const publicDetailKeys = new Set([
+    "account_number", "account_name", "bank_name", "wallet_number", "phone_number",
+    "wallet_provider", "iban", "swift", "branch", "address", "merchant_id",
+    "merchant_reference", "reference", "payment_link", "qr_code_url", "receiver_name",
+    "receiver_phone", "cash_code", "cash_agent", "service_name",
+  ]);
+
   const parseDetails = (text: string): Record<string, string> => {
     const obj: Record<string, string> = {};
     text.split("\n").filter(Boolean).forEach(line => {
       const idx = line.indexOf(":");
-      if (idx > 0) obj[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+      if (idx > 0) {
+        const key = line.slice(0, idx).trim().toLowerCase();
+        const value = line.slice(idx + 1).trim();
+        if (!publicDetailKeys.has(key)) {
+          throw new Error(`حقل غير مسموح: ${key}. استخدم حقول الدفع العامة المعتمدة فقط.`);
+        }
+        if (value) obj[key] = value;
+      }
     });
     return obj;
   };
@@ -81,10 +95,17 @@ const PaymentMethods = () => {
       toast({ title: "خطأ", description: "الاسم مطلوب", variant: "destructive" });
       return;
     }
+    let publicDetails: Record<string, string>;
+    try {
+      publicDetails = parseDetails(form.details_text);
+    } catch (error) {
+      toast({ title: "تفاصيل دفع غير صالحة", description: error instanceof Error ? error.message : "راجع الحقول المدخلة.", variant: "destructive" });
+      return;
+    }
     setSaving(true);
     const payload = {
       name: form.name, name_ar: form.name_ar, type: form.type, icon: form.icon,
-      details: parseDetails(form.details_text),
+      details: publicDetails,
       instructions_ar: form.instructions_ar || null,
       is_active: form.is_active, sort_order: form.sort_order,
     };
@@ -177,7 +198,11 @@ const PaymentMethods = () => {
                 <div>
                   <Label>تفاصيل الدفع (سطر لكل حقل: المفتاح: القيمة)</Label>
                   <Textarea value={form.details_text} onChange={e => setForm({ ...form, details_text: e.target.value })}
-                    placeholder={"phone: 01XXXXXXXXX\nemail: pay@example.com"} rows={3} />
+                    placeholder={"account_number: 123456789\naccount_name: Xpro BOOST\nbank_name: اسم البنك"} rows={3} />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    هذه البيانات تظهر للعملاء. استخدم بيانات التحويل العامة فقط؛ لا تضع كلمات مرور أو مفاتيح API أو Tokens هنا.
+                    الحقول المسموحة: account_number, account_name, bank_name, wallet_number, phone_number, wallet_provider, IBAN, SWIFT, branch, address, merchant_id, merchant_reference, reference, payment_link, qr_code_url, receiver_name, receiver_phone, cash_code, cash_agent, service_name.
+                  </p>
                 </div>
                 <div>
                   <Label>تعليمات للعميل (عربي)</Label>

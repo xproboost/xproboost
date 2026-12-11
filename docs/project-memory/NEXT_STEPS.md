@@ -47,3 +47,35 @@
 3. Rebuild PR #94 on current main with only its KYC-specific delta. Confirm private bucket handling, JWT + admin-only signer, short-lived signed URLs, safe Telegram upload, and no direct rendering of database paths. Re-run CI and real authorization tests before any production release.
 4. Rebase PR #92 onto current main and complete desktop/mobile visual QA through an authorized preview. Do not bypass Vercel authentication or change the Vercel plan without approval.
 5. After the feature PRs are independently verified and merged, continue the worker application/review workflow across website, Discord, and Telegram, then complete atomic ledger/refund/escrow controls. Keep production migrations, Edge Functions, secrets, webhooks, and financial actions behind explicit approval.
+
+
+## Current execution queue — 2026-12-11
+
+1. Obtain authorized Supabase connector access to the actual production project configured by Vercel. Do not run production migrations against the development project `dmwvdyhmcgxzgcxhseur`.
+2. Back up and inspect production migration history, tables/data, Auth/storage settings, and Security Advisor. Prepare rollback steps, then apply the reviewed order lifecycle + catalog migrations in exact order and verify the catalog revision trigger and RPC permissions.
+3. Resolve Vercel's HTTP 402 deployment quota (100 deployments/day; retry window 24 hours) or wait for quota reset. Deploy exact PR #103 head to a development-backed preview, then perform desktop/mobile visual QA and end-to-end checkout without placing real orders.
+4. Verify live catalog changes propagate from admin to website and to Telegram/Discord using the canonical catalog contract. Do not fabricate missing catalog items, prices, packages, or payment methods.
+5. After production database verification, all CI green, visual QA, and bot contract tests: merge PR #103 to main, confirm the Vercel production alias, and verify homepage, login, order creation, payment proof, order lifecycle, wallet, and booster settlement.
+
+
+## Corrected execution queue — 2026-12-11
+
+1. Refresh all seven CI checks for the latest PR #103 integration head `881db6e91f5ae835718da015e5c502e47ab3467b`. Preserve the green results from the independently merged PRs, but do not assume the new integration head is green until its own checks complete.
+2. Continue the Telegram order-flow audit. Fix preview/data consistency issues: quantity-discount lookup errors and pagination parity with the canonical SQL pricing function; inactive/missing service and modifier handling; coupon validation error reporting and minimum-price rounding parity. Ensure the Telegram preview never silently omits a discount or modifier that the canonical order RPC will apply.
+3. Verify the complete catalog contract across admin, website, Telegram, and Discord: games, services, modifiers, packages, payment methods, prices, activation/deactivation, and error/retry behavior. The bots should read current catalog data rather than duplicate hardcoded prices.
+4. Complete admin user management using authenticated server-side actions, explicit partial-failure reporting/retry, and audit records. Verify the existing `manage-users` function is actually connected to the interface; do not claim archive/deactivation is complete until the full UI-to-database path is tested.
+5. Finish role application intake and admin review, including private evidence storage, approval/rejection, resubmission, and role grants only after approval.
+6. Continue security review of order lifecycle, wallet ledger, withdrawal, escrow, payment proof, marketplace, referral, and bot identity paths. Keep unsafe financial actions disabled until their atomic RPCs, idempotency, authorization, and concurrency tests are complete.
+7. Track and reduce full-repository lint/type debt without hiding it behind changed-files-only checks. Add meaningful behavior tests, not only source-text assertions, wherever practical.
+8. Maintain deployment portability. Keep the final host/domain undecided until the product is complete; then configure `PUBLIC_SITE_URL` and host-specific environment settings for the selected provider.
+9. Only after code, data model, integrations, user journeys, security, tests, documentation, and rollback planning are complete should a final release plan be proposed. Production migrations/deployments and merging PR #103 into `main` remain separate approval gates.
+
+## Non-negotiable completion gate
+
+- [ ] GitHub remains the single source of truth; all changes are isolated, reviewed, and traceable.
+- [ ] No fake/mock-only feature, dead button, client-trusted price, or silent partial failure.
+- [ ] Every financial state transition is server-authoritative, atomic, idempotent, audited, and concurrency-tested.
+- [ ] Telegram and Discord use the same canonical backend/catalog/order data.
+- [ ] Existing integrations and customer data remain protected.
+- [ ] Required CI, security checks, local migrations, pgTAP, and end-to-end tests pass on the exact candidate head.
+- [ ] No final hosting choice or production release is made prematurely.

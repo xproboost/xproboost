@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useCatalogRevision } from "@/hooks/useCatalogRevision";
 import { registerGameMedia } from "@/lib/gameImages";
 import Navbar from "@/components/landing/Navbar";
 import AnnouncementBar from "@/components/landing/AnnouncementBar";
@@ -34,6 +35,7 @@ const SectionFallback = () => (
 type ServicePreview = { id: string; name: string; description: string | null };
 
 const Index = () => {
+  const catalogRevision = useCatalogRevision(supabase);
   // Only render games returned by the active catalog; never imply unsupported games are available.
   const [gameNames, setGameNames] = useState<string[]>([]);
   const [servicePreviews, setServicePreviews] = useState<ServicePreview[]>([]);
@@ -42,7 +44,7 @@ const Index = () => {
   useEffect(() => {
     let active = true;
     const loadCatalog = async () => {
-      const [gamesResult, servicesResult, serviceCountResult] = await Promise.all([
+      const [gamesResult, servicesResult, serviceGameIdsResult, serviceCountResult] = await Promise.all([
         supabase
           .from("games")
           .select("id, name, image_url, banner_url")
@@ -56,16 +58,21 @@ const Index = () => {
           .limit(6),
         supabase
           .from("services")
+          .select("game_id")
+          .eq("is_active", true),
+        supabase
+          .from("services")
           .select("id", { count: "exact", head: true })
           .eq("is_active", true),
       ]);
 
       if (!active) return;
-      setActiveServiceCount(serviceCountResult.error ? null : serviceCountResult.count ?? 0);
+      setActiveServiceCount(serviceCountResult.error || serviceGameIdsResult.error ? null : serviceCountResult.count ?? 0);
       const activeGameIds = new Set((gamesResult.data || []).map((game) => game.id));
+      const orderableGameIds = new Set((serviceGameIdsResult.data || []).map((service) => service.game_id));
       if (gamesResult.data) {
         registerGameMedia(gamesResult.data);
-        setGameNames(gamesResult.data.map((game) => game.name));
+        setGameNames(gamesResult.data.filter((game) => orderableGameIds.has(game.id)).map((game) => game.name));
       }
       if (!servicesResult.error && servicesResult.data) {
         setServicePreviews(
@@ -78,7 +85,7 @@ const Index = () => {
 
     void loadCatalog();
     return () => { active = false; };
-  }, []);
+  }, [catalogRevision]);
 
   const scrollToOrder = () => {
     document.getElementById("order")?.scrollIntoView({ behavior: "smooth" });
@@ -110,7 +117,7 @@ const Index = () => {
         </Suspense>
 
         {/* 4. Browse games */}
-        <GamesShowcase gameNames={gameNames} onScrollToOrder={scrollToOrder} />
+        <GamesShowcase gameNames={gameNames} catalogRevision={catalogRevision} onScrollToOrder={scrollToOrder} />
 
         <SectionDivider variant="dots" />
 
@@ -121,7 +128,7 @@ const Index = () => {
 
         {/* 6. Featured packages */}
         <Suspense fallback={<SectionFallback />}>
-          <FeaturedPackages />
+          <FeaturedPackages catalogRevision={catalogRevision} />
         </Suspense>
 
         {/* 8. Special offers */}
@@ -134,18 +141,18 @@ const Index = () => {
         {/* 9. Primary conversion — guest order */}
         <Suspense fallback={<SectionFallback />}>
           <div id="order">
-            <GuestOrderSection />
+            <GuestOrderSection catalogRevision={catalogRevision} />
           </div>
         </Suspense>
 
         {/* 9b. Payment methods */}
         <Suspense fallback={<SectionFallback />}>
-          <PaymentMethodsBar />
+          <PaymentMethodsBar catalogRevision={catalogRevision} />
         </Suspense>
 
         {/* 10. Active catalog prices */}
         <Suspense fallback={<SectionFallback />}>
-          <PricingComparison />
+          <PricingComparison catalogRevision={catalogRevision} />
         </Suspense>
 
 

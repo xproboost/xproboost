@@ -36,3 +36,38 @@
 - PR #94 was retargeted to main for inspection; the compare revealed inherited PR #88 changes due the squash-merge ancestry. It must be rebuilt to a KYC-only diff before merge consideration.
 - PR #92 remains blocked on visual QA because the Vercel preview requires authentication.
 - No production migrations, Edge Function deployments, webhook/secret changes, or production data changes were made.
+
+
+## 2026-12-11 — Live catalog synchronization release candidate
+
+- Created [PR #115](https://github.com/xproboost/xproboost/pull/115) with a read-only `public.catalog_revision` table, RLS SELECT-only grants, Realtime publication membership, and private statement-level triggers for catalog tables.
+- Added a typed Postgres Changes subscription, 150 ms debounce, tab-visibility refresh, and revision propagation to landing games, packages, order form, payment methods, and pricing.
+- Order form now reconciles removed/changed services, modifiers, and payment methods when catalog revision changes.
+- Replaced an initial Realtime Broadcast implementation after development testing showed Supabase `realtime.send` could not write because the managed messages table lacked a current partition. The final implementation does not modify Supabase-managed internal Realtime partitions.
+- Added direct EXECUTE revocation for the role-application trigger function; development Security Advisor no longer flags that trigger as publicly executable.
+- Applied the migration sequence to development Supabase project `dmwvdyhmcgxzgcxhseur` only. Verified a no-op catalog UPDATE increments revision from 0 to 1.
+- All CI passed on implementation commit `54351f7578d0d5a9d8ef3d7852326053c5f78548`; 125 pgTAP tests passed, including wallet-withdrawal concurrency verification.
+- Vercel preview READY at https://xproboost-kq4b8e7vi-xproboosts-projects.vercel.app with branch-scoped development Supabase variables.
+- Production release was deliberately held: Vercel production points to Supabase project `epcohvyaqpooomyjxato`, which is not accessible through the current Supabase connector. No production migration, environment change, or production deployment was performed.
+
+
+## 2026-12-11 — Secure checkout + live catalog integrated
+
+- PR #116 was squash-merged into `integration/secure-order-lifecycle-main-sync`, integrating the full guest/authenticated checkout and live catalog revision refresh with secure order lifecycle, Telegram order creation, wallet/escrow protections, and database regression tests.
+- Synced the Supabase client with current main's vendor-neutral auth storage; removed the obsolete Lovable preview broker, OAuth consent page, and leftover Lovable MCP source files. Updated dependency lockfiles to current main.
+- Created a two-parent merge commit to bring current main into the integration branch while preserving the full order form and catalog revision prop. PR #103 is now mergeable against main.
+- Fresh CI on head `eea2845c374b08fdf0c57f8f34ee69fa3ee05a51` passed: Quality Gate, Vite Build, 207 pgTAP tests across 13 files, CodeQL, dependency audit, project-memory validation, and Telegram/Discord checks. Concurrent withdrawal invariant passed.
+- PR #104 and #115 were closed as superseded; PR #103 is the single integrated release candidate. PR #103 is open and ready for review; not merged to main.
+- Vercel API deployment limit (100/day) returned HTTP 402 for a fresh build; last READY preview predates the final auth-storage decoupling. No production deployment occurred.
+- Production Supabase is not available through the current Supabase connector. No production migrations, secrets, environment variables, Edge Functions, or financial data were changed.
+
+
+## 2026-12-11 — Continued Telegram/Discord reliability and integration work
+
+- Merged PR #119 into the integration branch after all seven CI gates passed. Telegram conversation-state persistence now fails closed on read/write/delete errors; user creation handles concurrent identity creation; account-type updates are verified.
+- Merged PR #120 after all seven CI gates passed. Marketer onboarding now distinguishes missing records from lookup failures, preserves existing referral codes across retries, uses cryptographically secure randomness for new codes, and surfaces admin/KYC lookup failures.
+- Merged PR #122 after all seven CI gates passed. Telegram and Discord website links now use the `PUBLIC_SITE_URL` environment variable with the existing Vercel URL retained only as a temporary fallback.
+- Merged PR #124 after all seven CI gates passed. Fixed a Telegram order bug where the UI stored add-ons in `selectedModifiers` but the order RPC payload read `state.modifiers`, silently omitting selected add-ons.
+- Latest integration head after these merges: `881db6e91f5ae835718da015e5c502e47ab3467b`. PR #103 remains open; current-head CI was running at the time of the status refresh.
+- No production database migrations, live bot deployments, webhook/secret changes, environment changes, production data mutations, or website deployments were performed.
+- Owner priority reaffirmed: complete and harden the GitHub product first; defer final hosting/domain selection and production release.

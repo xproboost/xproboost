@@ -2,12 +2,12 @@ name: Supabase Local Database Tests
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "integration/secure-order-lifecycle-main-sync"]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-local-database-tests.yml"
   push:
-    branches: ["main", "ci/supabase-local-database-tests"]
+    branches: ["main", "ci/supabase-local-database-tests", "integration/full-order-lifecycle-live-catalog-dec2026"]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-local-database-tests.yml"

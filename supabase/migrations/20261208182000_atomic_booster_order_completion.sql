@@ -206,11 +206,11 @@ BEGIN
       total_earnings = public.booster_gamification.total_earnings + EXCLUDED.total_earnings,
       streak_days = public.booster_gamification.streak_days + 1;
 
-  PERFORM set_config('app.order_completion_rpc', 'on', true);
+  PERFORM set_config('app.order_lifecycle_rpc', 'on', true);
   UPDATE public.orders
   SET status = 'completed'
   WHERE id = _order_id AND status = 'delivered';
-  PERFORM set_config('app.order_completion_rpc', 'off', true);
+  PERFORM set_config('app.order_lifecycle_rpc', 'off', true);
 
   RETURN jsonb_build_object(
     'order_id', _order_id,
@@ -246,7 +246,7 @@ BEGIN
   -- Only the validated settlement RPC may bypass this trigger. A custom GUC is
   -- set transaction-locally inside that SECURITY DEFINER function, never by the client.
   IF current_user = 'postgres'
-     AND current_setting('app.order_completion_rpc', true) = 'on' THEN
+     AND current_setting('app.order_lifecycle_rpc', true) = 'on' THEN
     RETURN NEW;
   END IF;
 

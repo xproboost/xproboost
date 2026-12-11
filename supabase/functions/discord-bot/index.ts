@@ -2628,7 +2628,7 @@ Deno.serve(async (request: Request) => {
         const destination = scope === "orders" ? "/dashboard/orders" : "/dashboard/users";
         const searchUrl = SITE_URL + destination + "?search=" + encodeURIComponent(query);
         return interactionMessage({
-          embeds: [visualCard("🔎 XPRO BOOST • بحث إداري", "تم تجهيز بحث خاص في لوحة الإدارة. افتح الرابط وسجّل الدخول بحساب الإدارة لعرض النتائج.\\n\\nنوع البحث: " + (scope === "orders" ? "الطلبات" : "العملاء") + "\\nعبارة البحث: " + cleanText(query, 80), 0x2980b9)],
+          embeds: [visualCard("🔎 XPRO BOOST • بحث إداري", "تم تجهيز بحث خاص في لوحة الإدارة. افتح الرابط وسجّل الدخول بحساب الإدارة لعرض النتائج.\n\nنوع البحث: " + (scope === "orders" ? "الطلبات" : "العملاء") + "\nعبارة البحث: " + cleanText(query, 80), 0x2980b9)],
           components: [row(linkButton("فتح نتائج البحث الآمنة", searchUrl))],
           allowed_mentions: { parse: [] },
         });

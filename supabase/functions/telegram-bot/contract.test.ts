@@ -582,3 +582,19 @@ Deno.test("Telegram booster menu does not treat KYC database errors as missing v
     throw new Error("KYC status database failures must be surfaced instead of reported as missing KYC");
   }
 });
+
+
+Deno.test("Telegram order creation submits the same selected modifiers shown in the order summary", () => {
+  const summaryStart = source.indexOf("async function showOrderSummary");
+  const summaryEnd = source.indexOf("\\nasync function ", summaryStart + 1);
+  const orderStart = source.indexOf("async function placeSmartOrder");
+  const orderEnd = source.indexOf("\\nasync function ", orderStart + 1);
+  const summary = source.slice(summaryStart, summaryEnd);
+  const order = source.slice(orderStart, orderEnd);
+  if (!summary.includes("state?.selectedModifiers") ||
+      !order.includes("Array.isArray(state.selectedModifiers)") ||
+      !order.includes("_selected_modifiers: selectedModifiers") ||
+      order.includes("state.modifiers")) {
+    throw new Error("Telegram order creation must send the selected modifiers from the persisted order state");
+  }
+});

@@ -45,4 +45,5 @@
 - Added a safe setup step that assigns the existing welcome channel as the Discord system channel only when no system channel is configured.
 - Added contract tests for command registration/routing, VIP role safety, announcement mention suppression/channel selection, and welcome-channel preservation.
 - Documented that /search and /referral require secure account linking/data access, and that custom member-join messages require a persistent Gateway worker.
-- Work is isolated in feat/discord-command-restoration-20261212; no production deployment or live Discord command sync was performed.
+- PR #132 merged the Discord moderator command restoration into main; no production Edge Function deployment or live Discord command sync was performed by that PR.
+- Follow-up branch adds /search as a safe handoff to authenticated admin orders/customers search, prefilled from the Discord command.

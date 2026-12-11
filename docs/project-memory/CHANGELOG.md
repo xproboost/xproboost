@@ -56,3 +56,11 @@
 - Updated preview navigation tests for the supported game identifiers.
 - Latest code SHA `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245`: Quality Gate and Vite Build passed; npm audit and Project Memory Validation passed; CodeQL was still running at the time of this update.
 - Vercel's newest preview deployments were blocked by the daily free deployment limit. Do not claim the current branch alias reflects this latest commit until a new Ready deployment is confirmed.
+
+
+## 2026-12-12 — Bot navigation history hardening
+
+- Updated the shared website-independent bot preview reducer to keep a bounded 20-screen navigation history, so Back returns to the actual prior screen from help, support, account, and order flows.
+- Preserved the current draft and selected game/service when a user opens Help mid-flow and returns.
+- Added regression tests for cross-menu navigation, draft-context restoration, and history bounds. The suite now contains 10 navigation tests.
+- No live Telegram/Discord handler, database, webhook, secret, or production deployment was changed.

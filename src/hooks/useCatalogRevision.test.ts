@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { useCatalogRevision } from "./useCatalogRevision";
 
 describe("useCatalogRevision", () => {
-  it("coalesces catalog broadcasts and refreshes again when the tab becomes visible", async () => {
+  it("debounces catalog broadcasts and refreshes again when the tab becomes visible", () => {
+    vi.useFakeTimers();
     let notify: ((payload: unknown) => void) | undefined;
     const channel = {
       on: vi.fn((_type: string, _filter: { event: string }, callback: (payload: unknown) => void) => {
@@ -24,21 +25,22 @@ describe("useCatalogRevision", () => {
 
     const { result, unmount } = renderHook(() => useCatalogRevision(client as never));
 
-    act(() => {
-      notify?.({ payload: { table: "services", operation: "UPDATE" } });
-      notify?.({ payload: { table: "services", operation: "UPDATE" } });
-      notify?.({ payload: { table: "services", operation: "UPDATE" } });
-    });
-    await act(async () => { await Promise.resolve(); });
+    act(() => notify?.({ payload: { table: "services", operation: "UPDATE" } }));
+    act(() => vi.advanceTimersByTime(50));
+    act(() => notify?.({ payload: { table: "services", operation: "UPDATE" } }));
+    act(() => vi.advanceTimersByTime(50));
+    act(() => notify?.({ payload: { table: "services", operation: "UPDATE" } }));
+    act(() => vi.advanceTimersByTime(149));
+    expect(result.current).toBe(0);
+    act(() => vi.advanceTimersByTime(1));
     expect(result.current).toBe(1);
 
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await act(async () => { await Promise.resolve(); });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    act(() => vi.advanceTimersByTime(150));
     expect(result.current).toBe(2);
 
     unmount();
     expect(client.removeChannel).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

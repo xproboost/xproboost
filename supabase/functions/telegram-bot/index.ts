@@ -938,7 +938,9 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
 
   let text = `📊 <b>حدد الكمية</b>\n\n`;
   text += `🎮 ${game?.name} → ${service.name}\n`;
-  text += `💲 سعر الوحدة: ${fmtPrice(+service.base_price)}/${service.unit_label}\n`;
+  const priceLabel = service.pricing_type === "fixed" ? "السعر الثابت" : "سعر الوحدة";
+  const unitSuffix = service.pricing_type === "fixed" || !service.unit_label ? "" : `/${service.unit_label}`;
+  text += `💲 ${priceLabel}: ${fmtPrice(+service.base_price)}${unitSuffix}\n`;
   text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
   const discount = await getDiscountForQuantity(defaultQty);

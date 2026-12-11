@@ -214,7 +214,7 @@ const ClientDashboard = () => {
         </div>
 
         {/* Quick Actions */}
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <Card className="glass-card border-glow">
             <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6">
               <div>
@@ -240,6 +240,17 @@ const ClientDashboard = () => {
                   <MessageCircle className="h-4 w-4 ml-2" />
                   فتح المحادثات
                 </Link>
+              </Button>
+            </CardContent>
+          </Card>
+          <Card className="glass-card border-glow">
+            <CardContent className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6">
+              <div>
+                <h3 className="font-display text-xl font-bold">انضم إلى فريق Xpro BOOST</h3>
+                <p className="text-muted-foreground text-sm">قدّم كـ Booster أو مسوّق أو موظف وتابع مراجعة طلبك</p>
+              </div>
+              <Button asChild variant="outline" className="font-display border-primary/30 hover:bg-primary/10">
+                <Link to="/apply-role">تقديم طلب</Link>
               </Button>
             </CardContent>
           </Card>

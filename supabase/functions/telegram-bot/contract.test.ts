@@ -612,3 +612,44 @@ Deno.test("Telegram order creation submits the same selected modifiers shown in 
     throw new Error("Telegram order creation must send the selected modifiers from the persisted order state");
   }
 });
+
+
+Deno.test("Telegram quantity discount preview mirrors the canonical pricing tier query", () => {
+  const start = source.indexOf("async function getDiscountForQuantity");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes("const { data, error }") ||
+      !handler.includes("if (error)") ||
+      handler.includes(".limit(10)")) {
+    throw new Error("Quantity discount preview must report query failures and must not truncate eligible tiers");
+  }
+});
+
+Deno.test("Telegram coupon validation distinguishes database failures from invalid codes", () => {
+  const start = source.indexOf("async function validateCoupon");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes(".maybeSingle()") ||
+      !handler.includes("if (error)") ||
+      !handler.includes("تعذر التحقق من الكوبون الآن")) {
+    throw new Error("Coupon lookup outages must not be presented as invalid coupon codes");
+  }
+});
+
+Deno.test("Telegram order previews fail closed when service, modifier, or discount data is unavailable", () => {
+  for (const name of ["showOrderQuantity", "showOrderModifiers", "showOrderSummary"]) {
+    const start = source.indexOf("async function " + name);
+    const end = source.indexOf('\nasync function ', start + 1);
+    const handler = source.slice(start, end);
+    if (!handler.includes("error:") || !handler.includes("تعذر")) {
+      throw new Error(name + " must handle database query failures without showing an unverified price");
+    }
+  }
+});
+
+Deno.test("Telegram coupon preview uses the canonical minimum-order floor", () => {
+  if (!source.includes("preCouponTotal: Math.max(raw, 0)") ||
+      !source.includes("price.preCouponTotal - 5")) {
+    throw new Error("Telegram coupon preview must cap discounts at the same minimum order value as the database RPC");
+  }
+});

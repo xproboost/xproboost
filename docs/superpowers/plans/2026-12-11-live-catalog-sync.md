@@ -36,16 +36,18 @@
 **Files:**
 - Create: `supabase/tests/database/catalog_realtime_broadcast.test.sql`
 - Create: `supabase/migrations/20261210131000_catalog_revision_postgres_changes.sql`
+- Create: `supabase/migrations/20261210132000_revoke_role_application_trigger_execute.sql`
+- Create: `supabase/tests/database/role_application_trigger_permissions.test.sql`
 
 **Interfaces:**
 - Exposes: `public.catalog_revision(id, revision, updated_at)`, SELECT-only for anon/authenticated.
 - Publishes: UPDATE events on `public.catalog_revision` through `supabase_realtime`.
 - Internal trigger: `private.bump_catalog_revision()`, attached statement-level to games, services, packages, payment methods, modifiers, discount tiers, and coupons.
 
-- [x] **Step 1: Write pgTAP contract tests** for RLS, read-only grants, publication membership, private function hardening, seven statement-level triggers, legacy broadcast cleanup, and counter increment.
+- [x] **Step 1: Write pgTAP contract tests** for RLS, read-only grants, publication membership, private function hardening, seven statement-level triggers, legacy broadcast cleanup, counter increment, and direct-execution revocation for the role-application trigger.
 - [x] **Step 2: Run the first local database test** and confirm the original broadcast implementation was red before a trigger/function existed. The first Broadcast implementation was then rejected after a real development-project test showed `realtime.send` failing because the managed messages table had no current partition.
-- [x] **Step 3: Add the revision-table migration** with RLS/SELECT-only grants, publication membership, a private revision-bump function, and one statement-level trigger per catalog table. Remove the previous broadcast triggers/function.
-- [ ] **Step 4: Run the final local database workflow** and confirm all 22 pgTAP assertions plus existing migration/concurrency tests pass.
+- [x] **Step 3: Add the revision-table migration** with RLS/SELECT-only grants, publication membership, a private revision-bump function, and one statement-level trigger per catalog table. Remove the previous broadcast triggers/function, and revoke direct client EXECUTE on the existing role-application trigger function.
+- [ ] **Step 4: Run the final local database workflow** and confirm all 26 new pgTAP assertions plus existing migration/concurrency tests pass.
 - [ ] **Step 5: Commit** the migration and database test.
 
 ### Task 2: Typed frontend subscription

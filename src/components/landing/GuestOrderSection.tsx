@@ -59,7 +59,9 @@ const STEPS = [
   { label: "الدفع", icon: ShoppingCart },
 ];
 
-const GuestOrderSection = () => {
+interface GuestOrderSectionProps { catalogRevision: number; }
+
+const GuestOrderSection = ({ catalogRevision }: GuestOrderSectionProps) => {
   const { user } = useAuth();
   
   const [step, setStep] = useState(0);
@@ -98,6 +100,8 @@ const GuestOrderSection = () => {
   useEffect(() => {
     let active = true;
     const loadOrderCatalog = async () => {
+      setLoading(true);
+      setCatalogError(false);
       try {
         const [gamesRes, serviceGamesRes, modsRes, pmRes] = await Promise.all([
           supabase.from("games").select("*").eq("is_active", true).order("name"),
@@ -126,7 +130,7 @@ const GuestOrderSection = () => {
 
     void loadOrderCatalog();
     return () => { active = false; };
-  }, []);
+  }, [catalogRevision]);
 
   useEffect(() => {
     let active = true;
@@ -144,7 +148,33 @@ const GuestOrderSection = () => {
       }
     })();
     return () => { active = false; };
-  }, [selectedGame]);
+  }, [selectedGame, catalogRevision]);
+
+  useEffect(() => {
+    if (serviceLoading || !selectedService) return;
+    const refreshedService = services.find((service) => service.id === selectedService.id);
+    if (!refreshedService) {
+      setSelectedService(null);
+      setSelectedModifiers([]);
+      setCouponData(null);
+      setCouponCode("");
+      return;
+    }
+    if (
+      refreshedService.base_price !== selectedService.base_price ||
+      refreshedService.difficulty_multiplier !== selectedService.difficulty_multiplier ||
+      refreshedService.commission_rate !== selectedService.commission_rate
+    ) {
+      setSelectedService(refreshedService);
+      setCouponData(null);
+    }
+  }, [services, serviceLoading, selectedService]);
+
+  useEffect(() => {
+    if (selectedPaymentMethod && !paymentMethods.some((method) => method.id === selectedPaymentMethod)) {
+      setSelectedPaymentMethod(null);
+    }
+  }, [paymentMethods, selectedPaymentMethod]);
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;

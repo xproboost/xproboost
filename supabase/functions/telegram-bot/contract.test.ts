@@ -612,3 +612,115 @@ Deno.test("Telegram order creation submits the same selected modifiers shown in 
     throw new Error("Telegram order creation must send the selected modifiers from the persisted order state");
   }
 });
+
+
+Deno.test("Telegram quantity discount preview mirrors the canonical pricing tier query", () => {
+  const start = source.indexOf("async function getDiscountForQuantity");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes("const { data, error }") ||
+      !handler.includes("if (error)") ||
+      handler.includes(".limit(10)")) {
+    throw new Error("Quantity discount preview must report query failures and must not truncate eligible tiers");
+  }
+});
+
+Deno.test("Telegram coupon validation distinguishes database failures from invalid codes", () => {
+  const start = source.indexOf("async function validateCoupon");
+  const end = source.indexOf('\n}', start) + 2;
+  const handler = source.slice(start, end);
+  if (!handler.includes(".maybeSingle()") ||
+      !handler.includes("if (error)") ||
+      !handler.includes("تعذر التحقق من الكوبون الآن")) {
+    throw new Error("Coupon lookup outages must not be presented as invalid coupon codes");
+  }
+});
+
+Deno.test("Telegram order previews fail closed when service, modifier, or discount data is unavailable", () => {
+  for (const name of ["showOrderQuantity", "showOrderModifiers", "showOrderSummary"]) {
+    const start = source.indexOf("async function " + name);
+    const end = source.indexOf('\nasync function ', start + 1);
+    const handler = source.slice(start, end);
+    if (!handler.includes("error:") || !handler.includes("تعذر")) {
+      throw new Error(name + " must handle database query failures without showing an unverified price");
+    }
+  }
+});
+
+Deno.test("Telegram coupon preview uses the canonical minimum-order floor", () => {
+  if (!source.includes("const preCouponTotal = Math.max(roundCurrency(subtotal - discountAmt), 0)") ||
+      !source.includes("price.preCouponTotal - 5")) {
+    throw new Error("Telegram coupon preview must cap discounts at the same minimum order value as the database RPC");
+  }
+});
+
+
+Deno.test("Telegram quantity picker respects fixed, per-unit, range, and database price bounds", () => {
+  const configStart = source.indexOf("function getQuantityConfig");
+  const configEnd = source.indexOf('\nfunction fmtNum', configStart);
+  const config = source.slice(configStart, configEnd);
+  const pricingStart = source.indexOf("function calcPrice");
+  const pricingEnd = source.indexOf('\nasync function getDiscountForQuantity', pricingStart);
+  const pricing = source.slice(pricingStart, pricingEnd);
+  for (const marker of ['pricingType === "fixed"', 'pricingType !== "perUnit" && pricingType !== "range"', "Math.ceil(minPrice / basePrice)", "Math.floor(maxPrice / basePrice)", "maxPrice === null ? 100 : 100000"]) {
+    if (!config.includes(marker)) throw new Error("Quantity bounds missing: " + marker);
+  }
+  if (!pricing.includes('service.pricing_type === "fixed" ? +service.base_price : +service.base_price * qty')) {
+    throw new Error("Fixed-price services must not multiply their base price by quantity");
+  }
+});
+
+
+Deno.test("Telegram price preview uses database pricing defaults and cent rounding", () => {
+  const start = source.indexOf("function calcPrice");
+  const end = source.indexOf('\nasync function getDiscountForQuantity', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "Number(service.difficulty_multiplier ?? 1)",
+    "Number(service.commission_rate ?? 15)",
+    "roundCurrency(base + modAmt)",
+    "roundCurrency(subtotal * (discountPct / 100))",
+    "Math.max(preCouponTotal, 5)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Canonical price preview behavior missing: " + marker);
+  }
+});
+
+
+Deno.test("Telegram order summary removes expired or invalid coupons before confirmation", () => {
+  const start = source.indexOf("async function showOrderSummary");
+  const end = source.indexOf('\nasync function ', start + 1);
+  const handler = source.slice(start, end);
+  const invalid = handler.indexOf("if (!cv.valid)");
+  const clear = handler.indexOf("couponCode: undefined");
+  const persist = handler.indexOf("await saveState(chatId)", clear);
+  const confirm = handler.indexOf("هل تؤكد الطلب");
+  if (invalid < 0 || clear < invalid || persist < clear || confirm < persist) {
+    throw new Error("Invalid coupon state must be cleared and persisted before order confirmation is shown");
+  }
+});
+
+
+Deno.test("Telegram coupon preview rounds the final total rather than prematurely rounding the discount", () => {
+  const start = source.indexOf("async function validateCoupon");
+  const end = source.indexOf('\nasync function showOrderServices', start);
+  const handler = source.slice(start, end);
+  const summaryStart = source.indexOf("async function showOrderSummary");
+  const summaryEnd = source.indexOf('\nasync function ', summaryStart + 1);
+  const summary = source.slice(summaryStart, summaryEnd);
+  if (!handler.includes("discountAmount = orderAmount *") ||
+      !summary.includes("roundCurrency(price.preCouponTotal - couponDiscount)")) {
+    throw new Error("Coupon preview rounding must match the database's final-total rounding semantics");
+  }
+});
+
+
+Deno.test("Telegram quantity step labels fixed prices separately from per-unit prices", () => {
+  const start = source.indexOf("async function showOrderQuantity");
+  const end = source.indexOf('\nasync function ', start + 1);
+  const handler = source.slice(start, end);
+  if (!handler.includes('service.pricing_type === "fixed" ? "السعر الثابت" : "سعر الوحدة"') ||
+      !handler.includes("unitSuffix")) {
+    throw new Error("Fixed-price services must not be presented as per-unit pricing");
+  }
+});

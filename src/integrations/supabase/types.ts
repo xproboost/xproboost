@@ -1127,6 +1127,180 @@ export type Database = {
         }
         Relationships: []
       }
+      role_applications: {
+        Row: {
+          additional_answers: Json
+          availability: string | null
+          created_at: string
+          experience_summary: string
+          experience_years: number
+          id: string
+          portfolio_urls: string[]
+          requested_role: Database["public"]["Enums"]["app_role"]
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewer_note: string | null
+          site_verification_code: string
+          skill_level: string
+          skills: string[]
+          social_links: Json
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          additional_answers?: Json
+          availability?: string | null
+          created_at?: string
+          experience_summary: string
+          experience_years?: number
+          id?: string
+          portfolio_urls?: string[]
+          requested_role: Database["public"]["Enums"]["app_role"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_note?: string | null
+          site_verification_code?: string
+          skill_level: string
+          skills?: string[]
+          social_links?: Json
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          additional_answers?: Json
+          availability?: string | null
+          created_at?: string
+          experience_summary?: string
+          experience_years?: number
+          id?: string
+          portfolio_urls?: string[]
+          requested_role?: Database["public"]["Enums"]["app_role"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_note?: string | null
+          site_verification_code?: string
+          skill_level?: string
+          skills?: string[]
+          social_links?: Json
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      role_application_evidence: {
+        Row: {
+          application_id: string
+          content_type: string
+          created_at: string
+          description: string | null
+          evidence_type: string
+          file_name: string
+          file_size_bytes: number
+          game_id: string | null
+          id: string
+          object_path: string
+          retention_until: string | null
+          user_id: string
+        }
+        Insert: {
+          application_id: string
+          content_type: string
+          created_at?: string
+          description?: string | null
+          evidence_type?: string
+          file_name: string
+          file_size_bytes: number
+          game_id?: string | null
+          id?: string
+          object_path: string
+          retention_until?: string | null
+          user_id: string
+        }
+        Update: {
+          application_id?: string
+          content_type?: string
+          created_at?: string
+          description?: string | null
+          evidence_type?: string
+          file_name?: string
+          file_size_bytes?: number
+          game_id?: string | null
+          id?: string
+          object_path?: string
+          retention_until?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_application_evidence_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "role_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_application_evidence_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      role_application_games: {
+        Row: {
+          account_identifier: string
+          account_level: string | null
+          account_notes: string | null
+          account_region: string | null
+          application_id: string
+          created_at: string
+          game_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          account_identifier: string
+          account_level?: string | null
+          account_notes?: string | null
+          account_region?: string | null
+          application_id: string
+          created_at?: string
+          game_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          account_identifier?: string
+          account_level?: string | null
+          account_notes?: string | null
+          account_region?: string | null
+          application_id?: string
+          created_at?: string
+          game_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_application_games_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "role_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_application_games_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       referral_codes: {
         Row: {
           bot_user_id: string

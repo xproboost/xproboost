@@ -7,7 +7,7 @@ on:
       - "supabase/**"
       - ".github/workflows/supabase-local-database-tests.yml"
   push:
-    branches: ["main", "ci/supabase-local-database-tests", "feat/secure-order-lifecycle-dec2026", "integration/secure-order-lifecycle-main-sync"]
+    branches: ["main", "ci/supabase-local-database-tests"]
     paths:
       - "supabase/**"
       - ".github/workflows/supabase-local-database-tests.yml"

@@ -134,11 +134,14 @@ async function syncDiscordCommands(): Promise<void> {
     if (existingIndex < 0) {
       commands.push(command);
       changed = true;
-    } else if (stableCommandJson(commands[existingIndex]) !== stableCommandJson(command)) {
-      // Update stale legacy definitions (especially option schemas) without dropping
-      // unrelated commands already registered on the Discord application.
-      commands[existingIndex] = command;
-      changed = true;
+    } else {
+      const updated = { ...commands[existingIndex], ...command };
+      if (stableCommandJson(commands[existingIndex]) !== stableCommandJson(updated)) {
+        // Update stale legacy definitions (especially option schemas) while retaining
+        // optional context/install settings and unrelated commands already registered.
+        commands[existingIndex] = updated;
+        changed = true;
+      }
     }
   }
   if (changed) {
@@ -167,9 +170,12 @@ async function syncDiscordCommands(): Promise<void> {
     if (existingIndex < 0) {
       guildCommands.push(command);
       guildChanged = true;
-    } else if (stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(command)) {
-      guildCommands[existingIndex] = command;
-      guildChanged = true;
+    } else {
+      const updated = { ...guildCommands[existingIndex], ...command };
+      if (stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(updated)) {
+        guildCommands[existingIndex] = updated;
+        guildChanged = true;
+      }
     }
   }
   if (guildChanged) {

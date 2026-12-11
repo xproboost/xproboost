@@ -565,3 +565,18 @@ Deno.test("server setup configures the native welcome channel only when none is 
     if (!block.includes(marker)) throw new Error("Welcome channel safety contract missing: " + marker);
   }
 });
+
+
+Deno.test("unban requires a confirmation button bound to the requesting moderator", () => {
+  for (const marker of [
+    'customId.startsWith("xpb_unban_confirm:")',
+    'currentUserId !== requesterId',
+    '"xpb_unban_confirm:" + userId + ":" + requesterId',
+    'hasPermission(interaction, 4n)',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Unban confirmation guard missing: " + marker);
+  }
+  const snowflake = "18446744073709551615";
+  const customId = "xpb_unban_confirm:" + snowflake + ":" + snowflake;
+  if (customId.length > 100) throw new Error("Unban confirmation custom_id exceeds Discord limit");
+});

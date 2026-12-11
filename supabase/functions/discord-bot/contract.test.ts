@@ -616,3 +616,19 @@ Deno.test("admin search routes only to authenticated website orders or users pag
     throw new Error("Discord search must not return private customer/order data directly.");
   }
 });
+
+
+Deno.test("server setup publishes one persistent welcome panel without duplicates", () => {
+  const start = source.indexOf("async function ensureWelcomePanel");
+  const end = source.indexOf("\nasync function runServerSetup", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'messages.some((message: any)',
+    'embed.title === "✨ WELCOME TO XPRO BOOST"',
+    'if (exists) return',
+    '"/channels/" + channelId + "/messages", "POST"',
+    'allowed_mentions: { parse: [] }',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Welcome panel safety contract missing: " + marker);
+  }
+});

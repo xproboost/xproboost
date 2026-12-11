@@ -21,6 +21,7 @@ describe("bot experience preview navigation", () => {
   it("selects a game and clears any previous service", () => {
     const initial = {
       ...createInitialBotPreviewState(),
+      screen: "catalog" as const,
       selectedServiceId: "rank-boost",
     };
     const state = reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "valorant" });

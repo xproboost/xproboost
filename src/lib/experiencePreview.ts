@@ -27,36 +27,36 @@ export type PreviewGame = {
 
 export const previewGames: PreviewGame[] = [
   {
-    id: "valorant",
-    name: "VALORANT",
-    subtitle: "تصنيف وتطوير المستوى",
+    id: "pubg-mobile",
+    name: "PUBG Mobile",
+    subtitle: "رفع الرتبة وتطوير الأداء",
     emoji: "🎯",
-    accent: "from-rose-500/25 to-red-950/30",
-    services: [
-      { id: "rank-boost", name: "رفع الرتبة", description: "خطة تجريبية لتحسين ترتيبك والوصول إلى الرتبة المستهدفة.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
-      { id: "coaching", name: "تدريب احترافي", description: "جلسات تدريب ومراجعة أداء مصممة حسب احتياج اللاعب.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
-    ],
-  },
-  {
-    id: "fortnite",
-    name: "FORTNITE",
-    subtitle: "تحديات ومهام موسمية",
-    emoji: "🪂",
-    accent: "from-sky-500/25 to-indigo-950/30",
-    services: [
-      { id: "quest-progress", name: "إنجاز المهام", description: "مساعدة تجريبية في إنجاز المهام والتحديات الموسمية.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
-      { id: "duo-coaching", name: "تدريب Duo", description: "تطوير أسلوب اللعب والتعاون داخل المباريات.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
-    ],
-  },
-  {
-    id: "league-of-legends",
-    name: "LEAGUE OF LEGENDS",
-    subtitle: "ترتيب ومهارات اللعب",
-    emoji: "⚔️",
     accent: "from-amber-500/25 to-orange-950/30",
     services: [
-      { id: "ranked-placement", name: "تحديد الرتبة", description: "مساعدة تجريبية في مباريات تحديد المستوى.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
-      { id: "duo-coaching-lol", name: "تدريب ثنائي", description: "تدريب تكتيكي على الأدوار والقرارات داخل اللعبة.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "rank-boost", name: "رفع الرتبة", description: "خطة تجريبية للوصول إلى الرتبة المستهدفة وتحسين مستوى اللعب.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "kd-coaching", name: "تدريب وتحسين الأداء", description: "مراجعة أسلوب اللعب وتطوير القرارات والاشتباكات.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+    ],
+  },
+  {
+    id: "mobile-legends",
+    name: "Mobile Legends: Bang Bang",
+    subtitle: "ترتيب ومهارات الأبطال",
+    emoji: "⚔️",
+    accent: "from-sky-500/25 to-indigo-950/30",
+    services: [
+      { id: "rank-boost-mlbb", name: "رفع الرتبة", description: "مساعدة تجريبية في التقدم داخل التصنيف وتحسين نتائج المباريات.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "emblem-coaching", name: "تدريب احترافي", description: "تطوير اختيار الأبطال والبناء والتكتيكات المناسبة.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+    ],
+  },
+  {
+    id: "free-fire",
+    name: "Free Fire",
+    subtitle: "تطوير المستوى والمهام",
+    emoji: "🔥",
+    accent: "from-rose-500/25 to-red-950/30",
+    services: [
+      { id: "rank-boost-freefire", name: "رفع الرتبة", description: "خطة تجريبية لتحسين الترتيب والتقدم في الموسم.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "training-session", name: "جلسة تدريب", description: "تطوير الحركة والتصويب واتخاذ القرار داخل المواجهات.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
     ],
   },
 ];

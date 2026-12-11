@@ -2,9 +2,9 @@ name: Xpro BOOST Quality Gate
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "integration/secure-order-lifecycle-main-sync"]
   push:
-    branches: ["main"]
+    branches: ["main", "integration/secure-order-lifecycle-main-sync"]
 
 permissions:
   contents: read

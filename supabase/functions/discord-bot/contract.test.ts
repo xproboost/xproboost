@@ -499,3 +499,54 @@ Deno.test("Discord generated moderation and role component IDs fit the 100-chara
     if (!source.includes(marker)) throw new Error("Missing generated component ID path: " + marker);
   }
 });
+
+
+Deno.test("restored admin slash commands are registered and routed", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  const registry = source.slice(requiredStart, requiredEnd);
+  const switchStart = source.indexOf("switch (interaction.data.name)");
+  const routes = source.slice(switchStart);
+  for (const name of ["admin", "stats", "vip", "unban", "announce"]) {
+    if (!registry.includes('name: "' + name + '"')) throw new Error("Missing command registration: " + name);
+    if (!routes.includes('case "' + name + '"')) throw new Error("Missing command route: " + name);
+  }
+  for (const marker of [
+    'default_member_permissions: "268435456"',
+    'default_member_permissions: "4"',
+    'default_member_permissions: "32"',
+    'hasPermission(interaction, 268435456n)',
+    'hasPermission(interaction, 4n)',
+    'allowed_mentions: { parse: [] }',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing security contract: " + marker);
+  }
+});
+
+Deno.test("VIP management refuses ambiguous, managed, or elevated roles", () => {
+  const start = source.indexOf("async function runVipRoleAction");
+  const end = source.indexOf("\nasync function runUnbanMember", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'matches.length !== 1',
+    'role.managed',
+    '(8n | 16n | 32n | 4n | 268435456n | 536870912n)',
+    'runRoleMembershipAction(interaction, action, String(role.id), userId)',
+  ]) {
+    if (!block.includes(marker)) throw new Error("VIP safety check missing: " + marker);
+  }
+});
+
+Deno.test("announcement publishing disables all mention parsing and targets one known channel", () => {
+  const start = source.indexOf("async function runAnnouncement");
+  const end = source.indexOf("\nfunction adminMenu", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'candidates.length === 1',
+    'allowed_mentions: { parse: [] }',
+    '"/channels/" + String(target.id) + "/messages"',
+    '.slice(0, 1800)',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Announcement safety check missing: " + marker);
+  }
+});

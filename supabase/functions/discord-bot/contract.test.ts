@@ -537,12 +537,12 @@ Deno.test("VIP management refuses ambiguous, managed, or elevated roles", () => 
   }
 });
 
-Deno.test("announcement publishing disables all mention parsing and targets one known channel", () => {
+Deno.test("announcement publishing disables all mention parsing and targets the private staff-updates channel", () => {
   const start = source.indexOf("async function runAnnouncement");
   const end = source.indexOf("\nfunction adminMenu", start);
   const block = source.slice(start, end);
   for (const marker of [
-    'candidates.length === 1',
+    'normalizeDiscordResourceName(channel.name) === "staffupdates"',
     'allowed_mentions: { parse: [] }',
     '"/channels/" + String(target.id) + "/messages"',
     '.slice(0, 1800)',

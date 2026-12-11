@@ -550,3 +550,18 @@ Deno.test("announcement publishing disables all mention parsing and targets one 
     if (!block.includes(marker)) throw new Error("Announcement safety check missing: " + marker);
   }
 });
+
+
+Deno.test("server setup configures the native welcome channel only when none is already set", () => {
+  const start = source.indexOf("async function ensureWelcomeSystemChannel");
+  const end = source.indexOf("\nasync function runServerSetup", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'guild.system_channel_id',
+    'if (isSnowflake(String(guild.system_channel_id ?? "")))',
+    'matches.length !== 1',
+    '{ system_channel_id: String(matches[0].id) }',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Welcome channel safety contract missing: " + marker);
+  }
+});

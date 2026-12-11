@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(28);
+SELECT plan(29);
 
 DO $$
 BEGIN
@@ -267,12 +267,20 @@ SELECT is(
   'blocking a marketer automatically deactivates the referral code'
 );
 SELECT throws_ok(
-  $UPDATE public.referral_codes
+  $q$UPDATE public.referral_codes
     SET is_active = true
-    WHERE bot_user_id = '43100000-0000-4000-8000-000000000002'$,
+    WHERE bot_user_id = '43100000-0000-4000-8000-000000000002'$q$,
   'P0001',
   'approved_linked_marketer_required',
   'a blocked marketer cannot reactivate a referral code'
+);
+UPDATE public.bot_users
+SET is_blocked = false
+WHERE id = '43100000-0000-4000-8000-000000000002';
+SELECT is(
+  (SELECT is_active FROM public.referral_codes WHERE bot_user_id = '43100000-0000-4000-8000-000000000002'),
+  false,
+  'unblocking a marketer does not silently reactivate their referral code'
 );
 
 DELETE FROM public.user_roles

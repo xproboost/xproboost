@@ -60,3 +60,14 @@
 - PR #104 and #115 were closed as superseded; PR #103 is the single integrated release candidate. PR #103 is open and ready for review; not merged to main.
 - Vercel API deployment limit (100/day) returned HTTP 402 for a fresh build; last READY preview predates the final auth-storage decoupling. No production deployment occurred.
 - Production Supabase is not available through the current Supabase connector. No production migrations, secrets, environment variables, Edge Functions, or financial data were changed.
+
+
+## 2026-12-11 — Continued Telegram/Discord reliability and integration work
+
+- Merged PR #119 into the integration branch after all seven CI gates passed. Telegram conversation-state persistence now fails closed on read/write/delete errors; user creation handles concurrent identity creation; account-type updates are verified.
+- Merged PR #120 after all seven CI gates passed. Marketer onboarding now distinguishes missing records from lookup failures, preserves existing referral codes across retries, uses cryptographically secure randomness for new codes, and surfaces admin/KYC lookup failures.
+- Merged PR #122 after all seven CI gates passed. Telegram and Discord website links now use the `PUBLIC_SITE_URL` environment variable with the existing Vercel URL retained only as a temporary fallback.
+- Merged PR #124 after all seven CI gates passed. Fixed a Telegram order bug where the UI stored add-ons in `selectedModifiers` but the order RPC payload read `state.modifiers`, silently omitting selected add-ons.
+- Latest integration head after these merges: `881db6e91f5ae835718da015e5c502e47ab3467b`. PR #103 remains open; current-head CI was running at the time of the status refresh.
+- No production database migrations, live bot deployments, webhook/secret changes, environment changes, production data mutations, or website deployments were performed.
+- Owner priority reaffirmed: complete and harden the GitHub product first; defer final hosting/domain selection and production release.

@@ -745,6 +745,15 @@ function getQuantityConfig(service: any) {
   const basePrice = Number(service.base_price);
   const minPrice = Number(service.min_price ?? 0);
   const maxPrice = service.max_price == null ? null : Number(service.max_price);
+  const difficultyMultiplier = Number(service.difficulty_multiplier ?? 1);
+  const commissionRate = Number(service.commission_rate ?? 15);
+  if (!Number.isFinite(basePrice) || basePrice < 0 ||
+      !Number.isFinite(minPrice) || minPrice < 0 ||
+      (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice < minPrice)) ||
+      !Number.isFinite(difficultyMultiplier) || difficultyMultiplier < 0 ||
+      !Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
+    return { ...baseConfig, presets: [], available: false };
+  }
 
   if (pricingType === "fixed") {
     const valid = basePrice >= minPrice && (maxPrice === null || basePrice <= maxPrice);
@@ -774,20 +783,25 @@ function fmtPrice(usd: number, decimals = 2) {
   return `$${usd.toFixed(decimals)} (${egp} ج.م)`;
 }
 
+function roundCurrency(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 function calcPrice(service: any, qty: number, mods: any[], discountPct = 0) {
   const rawBaseAmount = service.pricing_type === "fixed" ? +service.base_price : +service.base_price * qty;
-  const base = rawBaseAmount * +service.difficulty_multiplier;
-  const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);
+  const difficultyMultiplier = Number(service.difficulty_multiplier ?? 1);
+  const base = rawBaseAmount * difficultyMultiplier;
+  const modPct = mods.reduce((sum: number, modifier: any) => sum + +modifier.percentage_increase, 0);
   const modAmt = base * (modPct / 100);
-  const subtotal = base + modAmt;
-  const discountAmt = subtotal * (discountPct / 100);
-  const raw = subtotal - discountAmt;
-  const final = Math.max(raw, 5);
-  const commRate = +service.commission_rate / 100;
-  const commission = final * commRate;
-  const boosterProfit = final - commission;
-  const estHours = Math.ceil(qty * +service.difficulty_multiplier * (mods.length > 0 ? 0.8 : 1) * 6);
-  return { base, modAmt, modPct, discountPct, discountAmt, subtotal, preCouponTotal: Math.max(raw, 0), final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+  const subtotal = roundCurrency(base + modAmt);
+  const discountAmt = roundCurrency(subtotal * (discountPct / 100));
+  const preCouponTotal = Math.max(roundCurrency(subtotal - discountAmt), 0);
+  const final = Math.max(preCouponTotal, 5);
+  const commissionRate = Number(service.commission_rate ?? 15);
+  const commission = roundCurrency(final * (commissionRate / 100));
+  const boosterProfit = roundCurrency(final - commission);
+  const estHours = Math.ceil(qty * difficultyMultiplier * (mods.length > 0 ? 0.8 : 1) * 6);
+  return { base, modAmt, modPct, discountPct, discountAmt, subtotal, preCouponTotal, final, commission, commRate: commissionRate, boosterProfit, estHours };
 }
 
 async function getDiscountForQuantity(qty: number): Promise<{ name: string; discount_percentage: number } | null> {

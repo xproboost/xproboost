@@ -52,8 +52,8 @@
 ## Discord bot restoration — 12 Dec 2026
 
 1. Run and review CI for feat/discord-command-restoration-20261212; fix every TypeScript, contract, lint, security, and build failure before considering merge.
-2. Verify the 16 registered commands against a test Discord application/server. Specifically validate VIP role uniqueness/hierarchy, unban permission, announcement-channel resolution, and that existing commands are preserved by sync.
+2. Verify the 17 registered commands against a test Discord application/server. Specifically validate VIP role uniqueness/hierarchy, unban permission, announcement-channel resolution, and that existing commands are preserved by sync.
 3. Verify /setup preserves an existing system channel and assigns the welcome channel only when none exists; confirm native Community Onboarding configuration.
-4. Keep /search and /referral blocked until account linking and a least-privilege server-side RPC contract are implemented and tested.
+4. Keep personalized /referral blocked until account linking and a least-privilege server-side RPC contract are implemented and tested; /search currently hands off to the authenticated website admin search without exposing records in Discord.
 5. Scope a persistent Gateway worker for branded join messages and other real-time events; do not claim those events are handled by the HTTP Edge Function.
 6. Do not deploy or synchronize commands to the live Discord application until the feature branch passes CI and a staging/test server validation is complete.

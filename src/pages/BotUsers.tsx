@@ -254,9 +254,12 @@ const BotUsers = () => {
     setSearch(searchParams.get("search") ?? "");
   }, [searchParams]);
 
-  const filtered = users.filter((u) =>
-    (u.username || u.first_name || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filtered = users.filter((u) => {
+    const searchable = [u.username, u.first_name, u.telegram_id, u.id]
+      .filter(Boolean).join(" ").toLocaleLowerCase();
+    return searchable.includes(normalizedSearch);
+  });
 
   return (
     <DashboardLayout>

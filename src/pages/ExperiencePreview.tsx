@@ -241,15 +241,15 @@ function BotSimulator({ platform }: { platform: "telegram" | "discord" }) {
   };
 
   const content = (() => {
-    if (screen === "home") return "أهلاً بيك في Xpro BOOST 👋\\nاختار من القائمة اللي محتاجه، وهتقدر تتصفح الخدمات وتراجع طلبك خطوة بخطوة.";
+    if (screen === "home") return "أهلاً بيك في Xpro BOOST 👋\nاختار من القائمة اللي محتاجه، وهتقدر تتصفح الخدمات وتراجع طلبك خطوة بخطوة.";
     if (screen === "catalog") return "اختار اللعبة اللي عايز تستعرض خدماتها:";
-    if (screen === "services") return selectedGame ? `اللعبة المختارة: ${selectedGame.name}\\nاختار الخدمة المناسبة ليك:` : "اختار لعبة أولاً.";
-    if (screen === "service") return selectedService ? `${selectedService.name}\\n${selectedService.description}\\n\\nمدة التنفيذ والسعر: بانتظار اعتماد الكتالوج.` : "تفاصيل الخدمة غير متاحة.";
+    if (screen === "services") return selectedGame ? `اللعبة المختارة: ${selectedGame.name}\nاختار الخدمة المناسبة ليك:` : "اختار لعبة أولاً.";
+    if (screen === "service") return selectedService ? `${selectedService.name}\n${selectedService.description}\n\nمدة التنفيذ والسعر: بانتظار اعتماد الكتالوج.` : "تفاصيل الخدمة غير متاحة.";
     if (screen === "orders") return "قسم طلباتي هيعرض الطلبات الحقيقية بعد ربط الحساب والنظام الموحد. المعاينة الحالية لا تقرأ أي بيانات.";
-    if (screen === "account") return "ملف حساب تجريبي\\nنوع الحساب: عميل\\nحالة الربط: غير متصل\\nلا توجد بيانات شخصية أو حسابات حقيقية هنا.";
-    if (screen === "help") return "المساعدة السريعة\\n• تصفح الكتالوج لاختيار اللعبة والخدمة.\\n• راجع التفاصيل قبل إنشاء الطلب.\\n• لا تشارك كلمة مرور حساب اللعبة مع أي شخص.";
-    if (screen === "support") return "مركز الدعم\\nفي النسخة النهائية سيتم توجيهك إلى قناة الدعم المعتمدة. هذه الشاشة للمعاينة فقط ولا ترسل رسالة.";
-    return `تم إنشاء مسودة تجريبية محلية: ${state.draftId ?? "DEMO"}\\nلم يتم إرسال الطلب أو تخزينه أو تنفيذ أي دفع.`;
+    if (screen === "account") return "ملف حساب تجريبي\nنوع الحساب: عميل\nحالة الربط: غير متصل\nلا توجد بيانات شخصية أو حسابات حقيقية هنا.";
+    if (screen === "help") return "المساعدة السريعة\n• تصفح الكتالوج لاختيار اللعبة والخدمة.\n• راجع التفاصيل قبل إنشاء الطلب.\n• لا تشارك كلمة مرور حساب اللعبة مع أي شخص.";
+    if (screen === "support") return "مركز الدعم\nفي النسخة النهائية سيتم توجيهك إلى قناة الدعم المعتمدة. هذه الشاشة للمعاينة فقط ولا ترسل رسالة.";
+    return `تم إنشاء مسودة تجريبية محلية: ${state.draftId ?? "DEMO"}\nلم يتم إرسال الطلب أو تخزينه أو تنفيذ أي دفع.`;
   })();
 
   const menuActions: { label: string; icon: typeof Gamepad2; action: BotPreviewAction }[] = [

@@ -1319,12 +1319,36 @@ async function runServerOrganize(interaction: any, confirm = false) {
   }
 }
 
+async function ensureWelcomeSystemChannel(guildId: string): Promise<string> {
+  try {
+    const guild = await discordApi("/guilds/" + guildId);
+    if (isSnowflake(String(guild.system_channel_id ?? ""))) {
+      return "ℹ️ تم الحفاظ على قناة النظام الحالية دون تغيير.";
+    }
+    const channels = await discordApi("/guilds/" + guildId + "/channels");
+    const matches = channels.filter((channel: any) =>
+      Number(channel.type) === 0 && normalizeDiscordResourceName(channel.name) === "welcome"
+    );
+    if (matches.length !== 1) {
+      return matches.length
+        ? "⚠️ توجد أكثر من قناة ترحيب؛ لم يتم تغيير قناة النظام."
+        : "⚠️ لم يتم العثور على قناة ترحيب واحدة؛ لم يتم تغيير قناة النظام.";
+    }
+    await discordApi("/guilds/" + guildId, "PATCH", { system_channel_id: String(matches[0].id) });
+    return "✅ تم تعيين #" + String(matches[0].name) + " كقناة رسائل الانضمام الافتراضية في Discord.";
+  } catch (error) {
+    console.warn("Welcome system channel was not changed:", error instanceof Error ? error.name : "unknown");
+    return "⚠️ لم تتغير قناة النظام؛ راجع صلاحية Manage Server للبوت.";
+  }
+}
+
 async function runServerSetup(interaction: any) {
   let phase = "إنشاء القنوات والرتب الأساسية";
   try {
     const result = await provisionServer(String(interaction.guild_id));
     phase = "إعداد أسئلة الانضمام وقنوات الأعضاء";
     const onboarding = await provisionMemberOnboarding(String(interaction.guild_id));
+    const welcomeStatus = await ensureWelcomeSystemChannel(String(interaction.guild_id));
     const createdItems = [...result.created, ...onboarding.created];
     const existingItems = [...result.existing, ...onboarding.existing];
     const created = createdItems.length ? createdItems.map((item) => "• " + item).join("\n") : "لا توجد عناصر جديدة.";
@@ -1332,11 +1356,12 @@ async function runServerSetup(interaction: any) {
     const onboardingStatus = onboarding.enabled
       ? "\n\n✅ **تجربة الانضمام الذكية:** تم تفعيل أسئلة نوع العضوية واللغة والألعاب، مع ربط الرتب والقنوات المختارة."
       : "\n\n⚠️ **تجربة الانضمام:** " + String(onboarding.warning ?? "لم يتم تفعيلها.");
+    const welcomeChannelStatus = "\\n\\n**قناة الترحيب:** " + welcomeStatus;
     await editOriginalInteraction(interaction, {
       content: "✅ **اكتمل إعداد سيرفر Xpro BOOST**\n\n**تم إنشاؤه:**\n" + created +
         "\n\n**كان موجوداً بالفعل:**\n" + existing +
         onboardingStatus +
-        "\n\nتم الحفاظ على العناصر الموجودة دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها.",
+        "\n        welcomeChannelStatus +\n\nتم الحفاظ على العناصر الموجودة دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها.",
       components: [],
       allowed_mentions: { parse: [] },
     });

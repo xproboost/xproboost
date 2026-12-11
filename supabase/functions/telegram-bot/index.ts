@@ -1061,6 +1061,11 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
     if (!cv.valid && cv.error?.startsWith("⚠️")) {
       return editMsg(chatId, msgId, cv.error, backBtn(`ou_${serviceId}`));
     }
+    if (!cv.valid) {
+      userStates[chatId] = { ...state, couponCode: undefined };
+      await saveState(chatId);
+      return editMsg(chatId, msgId, `${cv.error || "الكوبون لم يعد صالحًا."}\nتمت إزالة الكوبون من الطلب. راجع السعر قبل التأكيد.`, backBtn(`ou_${serviceId}`));
+    }
     if (cv.valid && cv.discountAmount) {
       couponDiscount = roundCurrency(Math.min(cv.discountAmount, Math.max(price.preCouponTotal - 5, 0)));
       const afterCoupon = Math.max(roundCurrency(price.preCouponTotal - couponDiscount), 5);

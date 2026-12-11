@@ -586,9 +586,9 @@ Deno.test("Telegram booster menu does not treat KYC database errors as missing v
 
 Deno.test("Telegram order creation submits the same selected modifiers shown in the order summary", () => {
   const summaryStart = source.indexOf("async function showOrderSummary");
-  const summaryEnd = source.indexOf("\\nasync function ", summaryStart + 1);
+  const summaryEnd = source.indexOf('\nasync function ', summaryStart + 1);
   const orderStart = source.indexOf("async function placeSmartOrder");
-  const orderEnd = source.indexOf("\\nasync function ", orderStart + 1);
+  const orderEnd = source.indexOf('\nasync function ', orderStart + 1);
   const summary = source.slice(summaryStart, summaryEnd);
   const order = source.slice(orderStart, orderEnd);
   if (!summary.includes("state?.selectedModifiers") ||

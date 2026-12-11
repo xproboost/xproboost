@@ -131,7 +131,8 @@ async function syncDiscordCommands(): Promise<void> {
         { name: "الطلبات", value: "orders" }, { name: "العملاء", value: "users" },
       ] },
       { type: 3, name: "query", description: "رقم الطلب أو اسم/معرف العميل", required: true, min_length: 2, max_length: 80 },
-    ] },
+    ] }, 
+    { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
   ];
   for (const command of required) {
     const existingIndex = commands.findIndex((item) =>
@@ -2677,6 +2678,13 @@ Deno.serve(async (request: Request) => {
           allowed_mentions: { parse: [] },
         });
       }
+      case "referral":
+        return interactionMessage({
+          embeds: [visualCard("📢 YOUR REFERRAL CODE", "كود الإحالة مرتبط بحساب Telegram الخاص بك. افتح بوت Xpro BOOST بنفس حسابك واكتب /referral لعرض الكود ونسبة العمولة ورابط الدعوة والإحالات المسجلة.", 0x16a085)],
+          components: [row(linkButton("فتح بوت Xpro BOOST على Telegram", "https://t.me/XproBOOST_Bot"))],
+          allowed_mentions: { parse: [] },
+        });
+
       default: return interactionMessage({ content: "الأمر غير معروف. استخدم /menu لفتح القائمة." });
     }
   } catch (error) {

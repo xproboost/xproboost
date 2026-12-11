@@ -527,3 +527,31 @@ Deno.test("Telegram account onboarding stops when the account type update fails"
     throw new Error("Telegram onboarding must not continue after a failed account type update");
   }
 });
+
+
+Deno.test("Telegram marketer onboarding fails closed when identity or approval lookups fail", () => {
+  const start = source.indexOf('} else if (userType === "marketer")');
+  const end = source.indexOf('  } else {\\n    // Client', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "error: linkedBotUserError",
+    "if (linkedBotUserError || !linkedBotUser)",
+    "error: marketerRoleError",
+    "if (marketerRoleError)",
+    "error: existingReferralError",
+    "if (existingReferralError)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Marketer onboarding reliability guard missing: " + marker);
+  }
+});
+
+Deno.test("Telegram marketer registration preserves existing referral codes across retries", () => {
+  const start = source.indexOf('} else if (userType === "marketer")');
+  const end = source.indexOf('  } else {\\n    // Client', start);
+  const handler = source.slice(start, end);
+  if (!handler.includes('.select("code")') ||
+      !handler.includes("const code = existingReferral?.code ||") ||
+      !handler.includes("crypto.randomUUID()")) {
+    throw new Error("Marketer registration must reuse existing referral codes and use secure randomness for new codes");
+  }
+});

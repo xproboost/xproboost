@@ -125,7 +125,7 @@ The production interaction handler also registers these moderator commands:
 - `/unban user_id`: removes a server ban by Discord user ID. Requires Ban Members.
 - `/announce message`: posts an official embed to the single unambiguous private staff-updates channel created by /setup. Mentions are disabled and the message is limited to 1,800 characters.
 
-These commands are permission-gated both at registration and at runtime. They do not create a VIP role, alter role permissions, or bypass Discord hierarchy.
+These commands are permission-gated both at registration and at runtime. They do not create a VIP role, alter role permissions, or bypass Discord hierarchy. Command synchronization also reconciles stale definitions and option schemas for matching command names while preserving unrelated commands already registered on the application.
 
 ## Features intentionally not claimed as complete
 

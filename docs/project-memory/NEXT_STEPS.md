@@ -47,3 +47,13 @@
 3. Rebuild PR #94 on current main with only its KYC-specific delta. Confirm private bucket handling, JWT + admin-only signer, short-lived signed URLs, safe Telegram upload, and no direct rendering of database paths. Re-run CI and real authorization tests before any production release.
 4. Rebase PR #92 onto current main and complete desktop/mobile visual QA through an authorized preview. Do not bypass Vercel authentication or change the Vercel plan without approval.
 5. After the feature PRs are independently verified and merged, continue the worker application/review workflow across website, Discord, and Telegram, then complete atomic ledger/refund/escrow controls. Keep production migrations, Edge Functions, secrets, webhooks, and financial actions behind explicit approval.
+
+
+## Discord bot restoration — 12 Dec 2026
+
+1. Run and review CI for feat/discord-command-restoration-20261212; fix every TypeScript, contract, lint, security, and build failure before considering merge.
+2. Verify the 16 registered commands against a test Discord application/server. Specifically validate VIP role uniqueness/hierarchy, unban permission, announcement-channel resolution, and that existing commands are preserved by sync.
+3. Verify /setup preserves an existing system channel and assigns the welcome channel only when none exists; confirm native Community Onboarding configuration.
+4. Keep /search and /referral blocked until account linking and a least-privilege server-side RPC contract are implemented and tested.
+5. Scope a persistent Gateway worker for branded join messages and other real-time events; do not claim those events are handled by the HTTP Edge Function.
+6. Do not deploy or synchronize commands to the live Discord application until the feature branch passes CI and a staging/test server validation is complete.

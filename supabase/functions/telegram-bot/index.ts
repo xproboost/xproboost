@@ -3069,6 +3069,7 @@ async function ensureTelegramCommands() {
         { command: "menu", description: "فتح القائمة الرئيسية" },
         { command: "help", description: "مركز المساعدة والدعم" },
         { command: "status", description: "تشخيص البوت — للإدارة فقط" },
+        { command: "referral", description: "عرض كود الإحالة والإحالات الخاصة بك" },
       ],
     });
     if (!result?.ok) {
@@ -3312,6 +3313,26 @@ Deno.serve(async (req) => {
       if (user && !user.is_blocked) {
         await sendMainMenu(message.chat.id, message.from.first_name || "صديقي", user.user_type, user.id);
       }
+      return new Response("OK", { headers: corsHeaders });
+    }
+
+    if (/^\/referral(?:@\w+)?(?:\s|$)/i.test(String(message?.text ?? ""))) {
+      const user = await ensureUser(message.from);
+      if (!user || user.is_blocked) {
+        await send(message.chat.id, "⛔ لا يمكن عرض الإحالات لهذا الحساب.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+      if (user.user_type === "pending") {
+        await showRegistration(message.chat.id, message.from.first_name || "صديقي");
+        return new Response("OK", { headers: corsHeaders });
+      }
+      const placeholder = await send(message.chat.id, "⏳ جارٍ تحميل كود الإحالة والإحالات الخاصة بك...");
+      const referralMessageId = Number(placeholder?.result?.message_id);
+      if (!placeholder?.ok || !Number.isSafeInteger(referralMessageId)) {
+        await send(message.chat.id, "⚠️ تعذر فتح الإحالات الآن. حاول مرة أخرى من القائمة الرئيسية.");
+        return new Response("OK", { headers: corsHeaders });
+      }
+      await showMyReferrals(message.chat.id, referralMessageId, user.id);
       return new Response("OK", { headers: corsHeaders });
     }
 

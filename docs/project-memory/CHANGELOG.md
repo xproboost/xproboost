@@ -43,6 +43,9 @@
 - Added /admin and /stats routes to the existing moderator control panel and live Discord server overview.
 - Added /vip for safe grant/revoke of one existing non-managed VIP role, /unban with Ban Members permission, and /announce to the single unambiguous private staff-updates channel with mention parsing disabled.
 - Added a safe setup step that assigns the existing welcome channel as the Discord system channel only when no system channel is configured.
+- Added an idempotent branded welcome panel with catalog/help/preferences/website buttons; existing panel messages are preserved.
 - Added contract tests for command registration/routing, VIP role safety, announcement mention suppression/channel selection, and welcome-channel preservation.
-- Documented that /search and /referral require secure account linking/data access, and that custom member-join messages require a persistent Gateway worker.
-- Work is isolated in feat/discord-command-restoration-20261212; no production deployment or live Discord command sync was performed.
+- Documented that direct in-Discord referral display requires secure account linking/data access, and that custom member-join messages require a persistent Gateway worker.
+- PR #132 merged the Discord moderator command restoration into main; no production Edge Function deployment or live Discord command sync was performed by that PR.
+- Follow-up branch adds /search as a safe handoff to authenticated admin orders/customers search, prefilled from the Discord command.
+- Added Telegram /referral to display the sender's own referral code and Discord /referral as a safe handoff to that Telegram experience.

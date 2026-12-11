@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { useCurrency } from "@/hooks/useCurrency";
 import { UserCheck, Star, Image, Trash2, Loader2, Undo2, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -38,6 +40,8 @@ const Orders = () => {
   const [boosters, setBoosters] = useState<any[]>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState("");
   const [cancelOrder, setCancelOrder] = useState<any>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -111,6 +115,10 @@ const Orders = () => {
     void fetchBoosters();
     void fetchRatings();
   }, [fetchOrders, fetchBoosters, fetchRatings]);
+
+  useEffect(() => {
+    setSearch(searchParams.get("search") ?? "");
+  }, [searchParams]);
 
   const updateStatus = async (orderId: string, newStatus: string, clientTelegramId?: number, boosterTelegramId?: number) => {
     if (newStatus === "completed" || newStatus === "delivered") {
@@ -283,6 +291,24 @@ const Orders = () => {
     }
   };
 
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filteredOrders = normalizedSearch
+    ? orders.filter((order) => {
+        const searchable = [
+          order.id,
+          order.bot_users?.telegram_id,
+          order.bot_users?.username,
+          order.bot_users?.first_name,
+          order.assigned_booster?.username,
+          order.assigned_booster?.first_name,
+          order.packages?.name,
+          order.packages?.games?.name,
+          order.status,
+        ].filter(Boolean).join(" ").toLocaleLowerCase();
+        return searchable.includes(normalizedSearch);
+      })
+    : orders;
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -291,7 +317,8 @@ const Orders = () => {
             <h1 className="font-display text-3xl font-bold">إدارة الطلبات</h1>
             <p className="text-muted-foreground">عرض وإدارة جميع طلبات التعزيز وتعيين المعززين</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث برقم الطلب أو العميل أو اللعبة..." className="w-full sm:w-64" />
           <Button variant="outline" onClick={() => void fetchOrders()} disabled={loading}><RefreshCw className={`h-4 w-4 ml-2 ${loading ? "animate-spin" : ""}`} /> تحديث</Button>
           <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger className="w-40">
@@ -329,14 +356,14 @@ const Orders = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {orders.length === 0 ? (
+                {filteredOrders.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
-                      لا توجد طلبات
+                      {search.trim() ? "لا توجد نتائج تطابق البحث" : "لا توجد طلبات"}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  orders.map((order) => (
+                  filteredOrders.map((order) => (
                     <TableRow key={order.id}>
                       <TableCell>{order.bot_users?.first_name || order.bot_users?.username || "-"}</TableCell>
                       <TableCell>{order.packages?.games?.name || "-"}</TableCell>

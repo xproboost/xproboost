@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -41,6 +42,7 @@ const BotUsers = () => {
   const [users, setUsers] = useState<BotUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [searchParams] = useSearchParams();
   const [messageDialog, setMessageDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState<BotUser | null>(null);
   const [message, setMessage] = useState("");
@@ -248,9 +250,16 @@ const BotUsers = () => {
   };
 
 
-  const filtered = users.filter((u) =>
-    (u.username || u.first_name || "").toLowerCase().includes(search.toLowerCase())
-  );
+  useEffect(() => {
+    setSearch(searchParams.get("search") ?? "");
+  }, [searchParams]);
+
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filtered = users.filter((u) => {
+    const searchable = [u.username, u.first_name, u.telegram_id, u.id]
+      .filter(Boolean).join(" ").toLocaleLowerCase();
+    return searchable.includes(normalizedSearch);
+  });
 
   return (
     <DashboardLayout>

@@ -457,3 +457,17 @@ Deno.test("Telegram dynamic rating and auction callbacks stay within 64 bytes", 
     throw new Error("New auction confirmation buttons must not embed the amount in callback_data");
   }
 });
+
+
+Deno.test("Telegram /referral is registered and resolves the current sender's own referral record", () => {
+  for (const marker of [
+    'command: "referral"',
+    "referral(?:@",
+    "await ensureUser(message.from)",
+    "if (!user || user.is_blocked)",
+    "await showRegistration(message.chat.id, message.from.first_name || \"صديقي\")",
+    "await showMyReferrals(message.chat.id, referralMessageId, user.id)",
+  ]) {
+    if (!source.includes(marker)) throw new Error("Telegram referral command contract missing: " + marker);
+  }
+});

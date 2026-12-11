@@ -82,3 +82,15 @@ These changes are staged on separate branches and are not part of `main` or prod
 - PR #92 remains Draft/open; its four-file landing redesign has green original CI but is behind current main and still lacks visual QA because Vercel preview is protected by authentication.
 - PR #94 was retargeted to main after PR #88 merged. Its compare shows 83 commits ahead and 1 behind from the old merge base, with 31 changed files including inherited PR #88 changes. Do not merge this branch until it is rebuilt/rebased so the diff contains only KYC-specific changes, then re-run CI and review authorization tests.
 - No Supabase production migration, Edge Function deployment, webhook change, secret rotation, or production data mutation has been performed. The mainline CI is green; production release remains separate.
+
+
+## 2026-12-12 — Discord command restoration
+
+- Confirmed the production Discord Edge Function exists at supabase/functions/discord-bot/index.ts; it is an HTTP Interactions endpoint with Ed25519 request verification, command/component routing, and Discord REST actions.
+- The existing production registry contained 11 commands: help, catalog, menu, preferences, workspace, setup, audit, publish, support, health, and organize.
+- Feature branch feat/discord-command-restoration-20261212 adds five routed moderator commands: admin, stats, vip, unban, and announce. This raises the code-defined registry to 16 commands, pending CI and live Discord verification.
+- /vip only changes one existing, unambiguous, non-managed VIP role with no elevated permissions; /unban requires Ban Members; /announce requires Manage Server and disables mention parsing; /admin and /stats are moderator-gated.
+- /setup now sets the welcome-الترحيب channel as the Discord system channel only when no system channel is already configured. Existing system-channel configuration is preserved. Native onboarding remains the join-time guided experience.
+- /search for customer/order records and personalized /referral codes remain intentionally unregistered until Discord-to-Xpro account linking and narrowly scoped server-side data access are verified.
+- A branded per-member join message is not possible from the current HTTP Interactions endpoint alone; it requires a separate persistent Discord Gateway worker. The existing endpoint does not subscribe to member-join events.
+- Changes are isolated to the feature branch. No production Edge Function deployment, Discord command sync, server action, Supabase migration, secret, webhook, order, or payment was changed by this branch.

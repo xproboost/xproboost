@@ -113,3 +113,22 @@ Discord does not support a fully custom 3D interface inside bot messages. The bo
 3. Open the panel and test the catalog, help, and support-ticket buttons.
 4. As a server manager, open **إدارة السيرفر** to test overview, setup preview, channel tools, role tools, and member moderation.
 5. If a server action returns a permissions error, update the bot role permissions listed above. Do not grant Administrator as a workaround.
+
+
+## Restored moderator commands — 2026-12-12
+
+The production interaction handler also registers these moderator commands:
+
+- `/admin`: opens the existing private server control panel.
+- `/stats`: runs the live Discord server overview (members, channels, roles, and support-ticket counts).
+- `/vip member action`: grants or removes the existing `VIP` / `Xpro VIP` role. The role must exist exactly once, must not be managed, and must not carry elevated permissions. The bot still relies on Discord role hierarchy.
+- `/unban user_id`: removes a server ban by Discord user ID. Requires Ban Members.
+- `/announce message`: posts an official embed to the single unambiguous announcements channel. Mentions are disabled and the message is limited to 1,800 characters.
+
+These commands are permission-gated both at registration and at runtime. They do not create a VIP role, alter role permissions, or bypass Discord hierarchy.
+
+## Features intentionally not claimed as complete
+
+- `/search` for customer/order records and personalized `/referral` codes are not exposed through Discord yet. They require a verified Discord-to-Xpro account link and narrowly scoped server-side data access; do not query private customer/order records with the public anon key or invent referral codes.
+- The existing HTTP interactions endpoint supports slash commands, buttons, select menus, and REST actions. It does **not** receive Gateway member-join events. Native Community Onboarding is configured by `/setup`, and the server provisions a `welcome-الترحيب` channel, but a branded per-member join message requires a separate persistent Gateway worker with the Guild Members intent and an always-on host.
+- `/setup` remains the server-structure and native-onboarding setup command. `/publish` remains the separate command for publishing/updating the public Xpro BOOST panel. Existing server content is preserved; setup does not delete or rename existing resources.

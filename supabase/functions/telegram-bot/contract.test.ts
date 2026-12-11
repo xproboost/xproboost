@@ -527,3 +527,17 @@ Deno.test("Telegram account onboarding stops when the account type update fails"
     throw new Error("Telegram onboarding must not continue after a failed account type update");
   }
 });
+
+
+Deno.test("Telegram site links use configurable public site URL", () => {
+  if (!source.includes('Deno.env.get("PUBLIC_SITE_URL")')) {
+    throw new Error("Telegram bot must read PUBLIC_SITE_URL for portable site links");
+  }
+  const hardcodedLinks = source.split("\\n").filter((line) =>
+    line.includes("https://xproboost.vercel.app") && !line.includes('Deno.env.get("PUBLIC_SITE_URL")')
+  );
+  if (hardcodedLinks.length) throw new Error("Telegram links still hardcode the temporary Vercel host");
+  for (const marker of ["${SITE_URL}/account/link-telegram", "${SITE_URL}/login?ref="]) {
+    if (!source.includes(marker)) throw new Error("Telegram configurable site link missing: " + marker);
+  }
+});

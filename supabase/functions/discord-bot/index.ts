@@ -75,6 +75,17 @@ function toCommandDefinition(command: Record<string, unknown>): DiscordCommand {
   for (const key of allowed) if (key in command) definition[key] = command[key];
   return definition as DiscordCommand;
 }
+function stableCommandJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableCommandJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return "{" + Object.keys(record).sort().map((key) =>
+      JSON.stringify(key) + ":" + stableCommandJson(record[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
 async function syncDiscordCommands(): Promise<void> {
   const applicationId = Deno.env.get("DISCORD_APPLICATION_ID") ?? "";
   const botToken = Deno.env.get("DISCORD_BOT_TOKEN") ?? "";
@@ -117,8 +128,16 @@ async function syncDiscordCommands(): Promise<void> {
     ] },
   ];
   for (const command of required) {
-    if (!commands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
+    const existingIndex = commands.findIndex((item) =>
+      item.name === command.name && (item.type ?? 1) === (command.type ?? 1)
+    );
+    if (existingIndex < 0) {
       commands.push(command);
+      changed = true;
+    } else if (stableCommandJson(commands[existingIndex]) !== stableCommandJson(command)) {
+      // Update stale legacy definitions (especially option schemas) without dropping
+      // unrelated commands already registered on the Discord application.
+      commands[existingIndex] = command;
       changed = true;
     }
   }
@@ -142,8 +161,14 @@ async function syncDiscordCommands(): Promise<void> {
   // become available immediately instead of waiting for global propagation.
   const guildRequired: DiscordCommand[] = required;
   for (const command of guildRequired) {
-    if (!guildCommands.some((item) => item.name === command.name && (item.type ?? 1) === 1)) {
+    const existingIndex = guildCommands.findIndex((item) =>
+      item.name === command.name && (item.type ?? 1) === (command.type ?? 1)
+    );
+    if (existingIndex < 0) {
       guildCommands.push(command);
+      guildChanged = true;
+    } else if (stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(command)) {
+      guildCommands[existingIndex] = command;
       guildChanged = true;
     }
   }

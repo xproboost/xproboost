@@ -127,7 +127,7 @@ const ApplyRole = () => {
   }, []);
 
   const loadData = useCallback(async () => {
-    if (!user) return;
+    if (!user) { setLoading(false); return; }
     setLoading(true);
     const [applicationsResult, gamesResult] = await Promise.all([
       supabase.from("role_applications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
@@ -154,13 +154,14 @@ const ApplyRole = () => {
   }, [loadData]);
 
   useEffect(() => {
+    setApplicationGames([]);
+    setEvidence([]);
+    setSelectedGameIds([]);
+    setGameDetails({});
+    setFiles([]);
+    setEvidenceGameId("none");
     if (!activeForRole) {
       setForm(emptyForm);
-      setApplicationGames([]);
-      setEvidence([]);
-      setSelectedGameIds([]);
-      setGameDetails({});
-      setFiles([]);
       return;
     }
 
@@ -253,6 +254,10 @@ const ApplyRole = () => {
       }
     }
 
+    if (files.length > 10) {
+      toast({ title: "عدد الملفات كبير", description: "يمكنك رفع 10 ملفات كحد أقصى في كل مرة.", variant: "destructive" });
+      return;
+    }
     if (files.some((file) => !allowedMimeTypes.has(file.type) || file.size <= 0 || file.size > MAX_EVIDENCE_SIZE || file.name.length > 255)) {
       toast({ title: "ملف غير مقبول", description: "المسموح صور JPG/PNG/WEBP أو PDF، وبحد أقصى 10MB لكل ملف.", variant: "destructive" });
       return;

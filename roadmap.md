@@ -45,7 +45,7 @@
 
 - [x] Verify the production Discord HTTP Interactions handler and existing command/button architecture.
 - [x] Add moderator /admin and live /stats command routes.
-- [x] Add permission-gated /vip, /unban, and /announce commands with safety checks.
+- [x] Add permission-gated /vip, /unban, and /announce commands with safety checks; announcements go to the private staff-updates channel.
 - [x] Preserve an existing Discord system channel; otherwise configure the provisioned welcome channel for native join notifications.
 - [x] Add Discord contract tests and document Gateway/account-linking boundaries.
 - [ ] Pass CI on feat/discord-command-restoration-20261212.

@@ -717,29 +717,53 @@ async function showServices(chatId: number, msgId: number, gameId: string, reque
 
 // ─── Smart Quantity Config ──────────────────────────────
 function getQuantityConfig(service: any) {
-  if (!service) return { min: 1, max: 50, step: 1, presets: [1, 5, 10, 20, 50] };
+  if (!service) return { min: 1, max: 50, step: 1, presets: [1, 5, 10, 20, 50], available: true };
+
   const unit = (service.unit_label || "").toLowerCase();
   const name = (service.name || "").toLowerCase();
+  const baseConfig = unit.includes("trophy") || unit.includes("كأس") || name.includes("trophy") || name.includes("كأس")
+    ? { min: 100, max: 100000, step: 100, presets: [500, 1000, 2000, 5000, 10000, 20000, 50000] }
+    : unit.includes("star") || unit.includes("نجم")
+      ? { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200] }
+      : unit.includes("rank") || unit.includes("رانك") || unit.includes("tier")
+        ? { min: 1, max: 30, step: 1, presets: [1, 2, 3, 5, 10, 15] }
+        : unit.includes("win") || unit.includes("انتصار") || unit.includes("فوز")
+          ? { min: 1, max: 200, step: 1, presets: [3, 5, 10, 20, 50, 100] }
+          : unit.includes("prestige") || unit.includes("برستيج") || name.includes("prestige")
+            ? { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20] }
+            : unit.includes("level") || unit.includes("مستوى") || unit.includes("لفل")
+              ? { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200] }
+              : unit.includes("point") || unit.includes("نقط")
+                ? { min: 10, max: 50000, step: 10, presets: [100, 500, 1000, 2500, 5000] }
+                : unit.includes("hour") || unit.includes("ساع")
+                  ? { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20] }
+                  : unit.includes("match") || unit.includes("مبار")
+                    ? { min: 1, max: 100, step: 1, presets: [3, 5, 10, 15, 20, 30] }
+                    : { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20, 50] };
 
-  if (unit.includes("trophy") || unit.includes("كأس") || name.includes("trophy") || name.includes("كأس"))
-    return { min: 100, max: 100000, step: 100, presets: [500, 1000, 2000, 5000, 10000, 20000, 50000] };
-  if (unit.includes("star") || unit.includes("نجم"))
-    return { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200] };
-  if (unit.includes("rank") || unit.includes("رانك") || unit.includes("tier"))
-    return { min: 1, max: 30, step: 1, presets: [1, 2, 3, 5, 10, 15] };
-  if (unit.includes("win") || unit.includes("انتصار") || unit.includes("فوز"))
-    return { min: 1, max: 200, step: 1, presets: [3, 5, 10, 20, 50, 100] };
-  if (unit.includes("prestige") || unit.includes("برستيج") || name.includes("prestige"))
-    return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20] };
-  if (unit.includes("level") || unit.includes("مستوى") || unit.includes("لفل"))
-    return { min: 1, max: 500, step: 1, presets: [5, 10, 25, 50, 100, 200] };
-  if (unit.includes("point") || unit.includes("نقط"))
-    return { min: 10, max: 50000, step: 10, presets: [100, 500, 1000, 2500, 5000] };
-  if (unit.includes("hour") || unit.includes("ساع"))
-    return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20] };
-  if (unit.includes("match") || unit.includes("مبار"))
-    return { min: 1, max: 100, step: 1, presets: [3, 5, 10, 15, 20, 30] };
-  return { min: 1, max: 100, step: 1, presets: [1, 2, 3, 5, 10, 20, 50] };
+  const pricingType = service.pricing_type;
+  const basePrice = Number(service.base_price);
+  const minPrice = Number(service.min_price ?? 0);
+  const maxPrice = service.max_price == null ? null : Number(service.max_price);
+
+  if (pricingType === "fixed") {
+    const valid = basePrice >= minPrice && (maxPrice === null || basePrice <= maxPrice);
+    return { min: 1, max: 1, step: 1, presets: [1], available: valid };
+  }
+  if (pricingType !== "perUnit" && pricingType !== "range") {
+    return { ...baseConfig, presets: [], available: false };
+  }
+
+  // Keep the bot's quantity picker inside the exact bounds accepted by create_order().
+  const minimumByPrice = basePrice > 0 ? Math.ceil(minPrice / basePrice) : (minPrice > 0 ? Number.POSITIVE_INFINITY : 1);
+  const maximumByPrice = maxPrice === null
+    ? (basePrice > 0 ? 100 : 100)
+    : (basePrice > 0 ? Math.floor(maxPrice / basePrice) : 100000);
+  const min = Math.max(baseConfig.min, minimumByPrice, 1);
+  const max = Math.min(baseConfig.max, maximumByPrice, maxPrice === null ? 100 : 100000);
+  const presets = baseConfig.presets.filter((value) => value >= min && value <= max);
+  if (!presets.length && min <= max) presets.push(min);
+  return { min, max, step: baseConfig.step, presets, available: min <= max };
 }
 
 function fmtNum(n: number) { return n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : n.toString(); }
@@ -751,7 +775,8 @@ function fmtPrice(usd: number, decimals = 2) {
 }
 
 function calcPrice(service: any, qty: number, mods: any[], discountPct = 0) {
-  const base = +service.base_price * qty * +service.difficulty_multiplier;
+  const rawBaseAmount = service.pricing_type === "fixed" ? +service.base_price : +service.base_price * qty;
+  const base = rawBaseAmount * +service.difficulty_multiplier;
   const modPct = mods.reduce((s: number, m: any) => s + +m.percentage_increase, 0);
   const modAmt = base * (modPct / 100);
   const subtotal = base + modAmt;

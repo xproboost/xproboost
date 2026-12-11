@@ -587,9 +587,9 @@ Deno.test("command synchronization updates stale legacy option schemas while pre
   const end = source.indexOf("\ntype Button", start);
   const block = source.slice(start, end);
   for (const marker of [
-    "stableCommandJson(commands[existingIndex]) !== stableCommandJson(command)",
+    "stableCommandJson(commands[existingIndex]) !== stableCommandJson(updated)",
     "commands[existingIndex] = updated",
-    "stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(command)",
+    "stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(updated)",
     "guildCommands[existingIndex] = updated",
     "dedupeDiscordCommandDefinitions(current.map(toCommandDefinition))",
     "dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition))",

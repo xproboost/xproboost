@@ -1125,7 +1125,7 @@ async function placeSmartOrder(
   userStates[chatId] = { ...state, orderRequestId: requestId };
   await saveState(chatId);
 
-  const rawModifiers: unknown[] = Array.isArray(state.modifiers) ? state.modifiers : [];
+  const rawModifiers: unknown[] = Array.isArray(state.selectedModifiers) ? state.selectedModifiers : [];
   const selectedModifiers = rawModifiers
     .map((modifier: unknown) => {
       if (typeof modifier === "string") return modifier;

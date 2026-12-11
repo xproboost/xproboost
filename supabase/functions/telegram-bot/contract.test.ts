@@ -724,3 +724,22 @@ Deno.test("Telegram quantity step labels fixed prices separately from per-unit p
     throw new Error("Fixed-price services must not be presented as per-unit pricing");
   }
 });
+
+
+Deno.test("Telegram custom quantity accepts whole numbers only and normalizes Arabic digits", () => {
+  const start = source.indexOf('if (state.step === "order_custom_qty")');
+  const end = source.indexOf('\n  }', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "normalizedQuantity",
+    "/^\\d+$/.test(normalizedQuantity)",
+    'replace(/[٠-٩]/g',
+    'replace(/[۰-۹]/g',
+    "Number.isSafeInteger(num)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Strict custom quantity validation missing: " + marker);
+  }
+  if (source.includes("parseInt(text.trim())")) {
+    throw new Error("Custom quantity must not silently truncate decimals or trailing characters");
+  }
+});

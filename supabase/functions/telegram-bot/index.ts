@@ -2830,13 +2830,21 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
 
   // Smart order: custom quantity
   if (state.step === "order_custom_qty") {
-    const num = parseInt(text.trim());
+    const rawQuantity = text.trim();
+    const normalizedQuantity = rawQuantity
+      .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+    if (!/^\d+$/.test(normalizedQuantity)) {
+      await send(chatId, "❌ أرسل كمية كرقم صحيح فقط، بدون كسور أو حروف.");
+      return;
+    }
+    const num = Number(normalizedQuantity);
     const qc = getQuantityConfig(state.service);
     if (!qc.available) {
       await send(chatId, "⚠️ الخدمة غير متاحة بالحدود السعرية الحالية. تواصل مع الدعم أو الإدارة.");
       return;
     }
-    if (isNaN(num) || num < qc.min || num > qc.max) {
+    if (!Number.isSafeInteger(num) || num < qc.min || num > qc.max) {
       await send(chatId, `❌ يرجى إرسال رقم بين <b>${fmtNum(qc.min)}</b> و <b>${fmtNum(qc.max)}</b>:`, undefined);
       return;
     }

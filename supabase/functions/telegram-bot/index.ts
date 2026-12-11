@@ -762,20 +762,23 @@ function calcPrice(service: any, qty: number, mods: any[], discountPct = 0) {
   const commission = final * commRate;
   const boosterProfit = final - commission;
   const estHours = Math.ceil(qty * +service.difficulty_multiplier * (mods.length > 0 ? 0.8 : 1) * 6);
-  return { base, modAmt, modPct, discountPct, discountAmt, subtotal, final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
+  return { base, modAmt, modPct, discountPct, discountAmt, subtotal, preCouponTotal: Math.max(raw, 0), final, commission, commRate: +service.commission_rate, boosterProfit, estHours };
 }
 
-async function getDiscountForQuantity(qty: number): Promise<{ name: string; discount_percentage: number }> {
-  const { data } = await supabase.from("discount_tiers")
+async function getDiscountForQuantity(qty: number): Promise<{ name: string; discount_percentage: number } | null> {
+  const { data, error } = await supabase.from("discount_tiers")
     .select("name, discount_percentage, min_quantity, max_quantity, sort_order, created_at")
     .eq("is_active", true)
     .lte("min_quantity", qty)
     .order("min_quantity", { ascending: false })
     .order("sort_order", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(10);
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("Unable to load quantity discount tiers:", error.message);
+    return null;
+  }
   if (!data?.length) return { name: "", discount_percentage: 0 };
-  // Find the tier where qty is within range
+  // Match the canonical order RPC: choose the highest-priority tier that contains this quantity.
   const tier = data.find((t: any) => qty >= +t.min_quantity && (t.max_quantity === null || qty <= +t.max_quantity));
   return tier ? { name: tier.name, discount_percentage: +tier.discount_percentage } : { name: "", discount_percentage: 0 };
 }
@@ -783,8 +786,12 @@ async function getDiscountForQuantity(qty: number): Promise<{ name: string; disc
 // ─── Coupon Validation ─────────────────────────────────
 async function validateCoupon(code: string, orderAmount: number): Promise<{ valid: boolean; error?: string; coupon?: any; discountAmount?: number }> {
   const { data, error } = await supabase.from("discount_coupons")
-    .select("*").eq("code", code.toUpperCase().trim()).eq("is_active", true).single();
-  if (error || !data) return { valid: false, error: "❌ كود غير صالح أو غير موجود" };
+    .select("*").eq("code", code.toUpperCase().trim()).eq("is_active", true).maybeSingle();
+  if (error) {
+    console.error("Unable to validate Telegram coupon:", error.message);
+    return { valid: false, error: "⚠️ تعذر التحقق من الكوبون الآن. حاول مرة أخرى بعد قليل." };
+  }
+  if (!data) return { valid: false, error: "❌ كود غير صالح أو غير موجود" };
   if (data.expires_at && new Date(data.expires_at) < new Date()) return { valid: false, error: "⏰ هذا الكوبون منتهي الصلاحية" };
   if (data.max_uses !== null && data.used_count >= data.max_uses) return { valid: false, error: "🚫 تم استنفاذ عدد الاستخدامات" };
   if (data.min_order_amount > 0 && orderAmount < +data.min_order_amount) return { valid: false, error: `💰 الحد الأدنى للطلب: ${fmtPrice(+data.min_order_amount)}` };
@@ -792,7 +799,9 @@ async function validateCoupon(code: string, orderAmount: number): Promise<{ vali
   let discountAmount = 0;
   if (data.discount_type === "percentage") {
     discountAmount = orderAmount * (+data.discount_value / 100);
-    if (data.max_discount_amount && discountAmount > +data.max_discount_amount) discountAmount = +data.max_discount_amount;
+    if (data.max_discount_amount !== null && data.max_discount_amount !== undefined && discountAmount > +data.max_discount_amount) {
+      discountAmount = +data.max_discount_amount;
+    }
   } else {
     discountAmount = Math.min(+data.discount_value, orderAmount);
   }
@@ -866,9 +875,15 @@ async function showOrderServices(chatId: number, msgId: number, gameId: string, 
 }
 
 async function showOrderQuantity(chatId: number, msgId: number, gameId: string, serviceId: string) {
-  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
-  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
-  if (!service) return editMsg(chatId, msgId, "❌ الخدمة غير موجودة.", backBtn("menu_new_order"));
+  const [{ data: service, error: serviceError }, { data: game, error: gameError }] = await Promise.all([
+    supabase.from("services").select("*").eq("id", serviceId).eq("game_id", gameId).eq("is_active", true).maybeSingle(),
+    supabase.from("games").select("name").eq("id", gameId).eq("is_active", true).maybeSingle(),
+  ]);
+  if (serviceError || gameError) {
+    console.error("Unable to load active Telegram order service:", serviceError?.message ?? gameError?.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل بيانات الخدمة والأسعار الآن. حاول مرة أخرى.", backBtn("menu_new_order"));
+  }
+  if (!service || !game) return editMsg(chatId, msgId, "❌ الخدمة أو اللعبة لم تعد متاحة.", backBtn("menu_new_order"));
 
   const qc = getQuantityConfig(service);
   const defaultQty = qc.presets[0] || qc.min;
@@ -887,6 +902,7 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
   text += `📏 النطاق: <b>${fmtNum(qc.min)} — ${fmtNum(qc.max)}</b> ${service.unit_label}\n\n`;
 
   const discount = await getDiscountForQuantity(defaultQty);
+  if (!discount) return editMsg(chatId, msgId, "⚠️ تعذر تحميل خصومات الكمية. لم أعرض سعرًا غير مؤكد؛ حاول مرة أخرى.", backBtn("menu_new_order"));
   const price = calcPrice(service, defaultQty, [], discount.discount_percentage);
   text += `━━━━━━━━━━━━━━━━━━\n`;
   text += `📦 الكمية: <b>${fmtNum(defaultQty)} ${service.unit_label}</b>\n`;
@@ -911,17 +927,22 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
 
 async function showOrderModifiers(chatId: number, msgId: number, gameId: string, serviceId: string) {
   const state = userStates[chatId];
-  const { data: mods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order");
-  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
-
-  if (!mods?.length || !service) {
-    return showOrderSummary(chatId, msgId, gameId, serviceId);
+  const [{ data: mods, error: modsError }, { data: service, error: serviceError }] = await Promise.all([
+    supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order").order("id"),
+    supabase.from("services").select("*").eq("id", serviceId).eq("game_id", gameId).eq("is_active", true).maybeSingle(),
+  ]);
+  if (modsError || serviceError) {
+    console.error("Unable to load Telegram order modifiers:", modsError?.message ?? serviceError?.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل الإضافات والأسعار الآن. حاول مرة أخرى.", backBtn("menu_new_order"));
   }
+  if (!service) return editMsg(chatId, msgId, "❌ الخدمة أو اللعبة لم تعد متاحة.", backBtn("menu_new_order"));
+  if (!mods?.length) return showOrderSummary(chatId, msgId, gameId, serviceId);
 
   const qty = state?.quantity || 1;
   const selectedMods = state?.selectedModifiers || [];
   const activeMods = mods.filter((m: any) => selectedMods.includes(m.id));
   const discount = await getDiscountForQuantity(qty);
+  if (!discount) return editMsg(chatId, msgId, "⚠️ تعذر تحميل خصومات الكمية. لم أعرض سعرًا غير مؤكد؛ حاول مرة أخرى.", backBtn("menu_new_order"));
   const price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   let text = `⚡ <b>إضافات ومعدّلات</b>\n\n`;
@@ -959,15 +980,28 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
 
 async function showOrderSummary(chatId: number, msgId: number, gameId: string, serviceId: string) {
   const state = userStates[chatId];
-  const { data: service } = await supabase.from("services").select("*").eq("id", serviceId).single();
-  const { data: game } = await supabase.from("games").select("name").eq("id", gameId).single();
-  if (!service) return editMsg(chatId, msgId, "❌ خطأ", backBtn("menu_main"));
+  const [{ data: service, error: serviceError }, { data: game, error: gameError }, { data: allMods, error: modsError }] = await Promise.all([
+    supabase.from("services").select("*").eq("id", serviceId).eq("game_id", gameId).eq("is_active", true).maybeSingle(),
+    supabase.from("games").select("name").eq("id", gameId).eq("is_active", true).maybeSingle(),
+    supabase.from("dynamic_modifiers").select("*").eq("is_active", true),
+  ]);
+  if (serviceError || gameError || modsError) {
+    console.error("Unable to load Telegram order summary data:", serviceError?.message ?? gameError?.message ?? modsError?.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل تفاصيل الطلب والأسعار الآن. لم يتم عرض إجمالي غير مؤكد؛ حاول مرة أخرى.", backBtn("menu_new_order"));
+  }
+  if (!service || !game) return editMsg(chatId, msgId, "❌ الخدمة أو اللعبة لم تعد متاحة.", backBtn("menu_new_order"));
 
   const qty = state?.quantity || 1;
   const selectedModIds = state?.selectedModifiers || [];
-  const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
+  const unavailableModifiers = selectedModIds.filter((id: string) => !(allMods || []).some((m: any) => m.id === id));
+  if (unavailableModifiers.length) {
+    userStates[chatId] = { ...state, selectedModifiers: [] };
+    await saveState(chatId);
+    return editMsg(chatId, msgId, "⚠️ تم تحديث قائمة الإضافات أثناء تجهيز الطلب. أعد اختيار الإضافات قبل التأكيد.", backBtn(`om_${serviceId}`));
+  }
   const discount = await getDiscountForQuantity(qty);
+  if (!discount) return editMsg(chatId, msgId, "⚠️ تعذر تحميل خصومات الكمية. لم أعرض سعرًا غير مؤكد؛ حاول مرة أخرى.", backBtn("menu_new_order"));
   let price = calcPrice(service, qty, activeMods, discount.discount_percentage);
 
   // Apply coupon if exists
@@ -975,10 +1009,13 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   const couponCode = state?.couponCode;
   let couponInfo = "";
   if (couponCode) {
-    const cv = await validateCoupon(couponCode, price.final);
+    const cv = await validateCoupon(couponCode, price.preCouponTotal);
+    if (!cv.valid && cv.error?.startsWith("⚠️")) {
+      return editMsg(chatId, msgId, cv.error, backBtn(`ou_${serviceId}`));
+    }
     if (cv.valid && cv.discountAmount) {
-      couponDiscount = cv.discountAmount;
-      const afterCoupon = Math.max(price.final - couponDiscount, 5);
+      couponDiscount = Math.min(cv.discountAmount, Math.max(price.preCouponTotal - 5, 0));
+      const afterCoupon = Math.max(price.preCouponTotal - couponDiscount, 5);
       couponInfo = `\n   🎟 <b>كوبون (${couponCode}):</b> -${fmtPrice(couponDiscount)}\n`;
       price = { ...price, final: afterCoupon };
     }
@@ -2744,9 +2781,13 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       await send(chatId, `❌ يرجى إرسال رقم بين <b>${fmtNum(qc.min)}</b> و <b>${fmtNum(qc.max)}</b>:`, undefined);
       return;
     }
+    const disc = await getDiscountForQuantity(num);
+    if (!disc) {
+      await send(chatId, "⚠️ تعذر تحميل خصومات الكمية للتحقق من السعر. حاول مرة أخرى.");
+      return;
+    }
     userStates[chatId] = { ...state, step: "order_qty", quantity: num };
     await saveState(chatId);
-    const disc = await getDiscountForQuantity(num);
     const price = calcPrice(state.service, num, [], disc.discount_percentage);
     await send(chatId,
       `✅ الكمية: <b>${fmtNum(num)} ${state.service?.unit_label || ""}</b>\n` +
@@ -2778,16 +2819,27 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   if (state.step === "order_enter_coupon") {
     const code = text.trim().toUpperCase();
     // Calculate current price to validate coupon
-    const { data: service } = await supabase.from("services").select("*").eq("id", state.serviceId).single();
-    if (!service) { await send(chatId, "❌ خطأ في الخدمة."); return; }
+    const [{ data: service, error: serviceError }, { data: allMods, error: modsError }] = await Promise.all([
+      supabase.from("services").select("*").eq("id", state.serviceId).eq("is_active", true).maybeSingle(),
+      supabase.from("dynamic_modifiers").select("*").eq("is_active", true),
+    ]);
+    if (serviceError || modsError) {
+      console.error("Unable to load Telegram coupon preview data:", serviceError?.message ?? modsError?.message);
+      await send(chatId, "⚠️ تعذر تحميل بيانات السعر للتحقق من الكوبون. حاول مرة أخرى بعد قليل.");
+      return;
+    }
+    if (!service) { await send(chatId, "❌ الخدمة لم تعد متاحة."); return; }
     const qty = state.quantity || 1;
     const selectedModIds = state.selectedModifiers || [];
-    const { data: allMods } = await supabase.from("dynamic_modifiers").select("*").eq("is_active", true);
     const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
     const disc = await getDiscountForQuantity(qty);
+    if (!disc) {
+      await send(chatId, "⚠️ تعذر تحميل خصومات الكمية للتحقق من الكوبون. حاول مرة أخرى.");
+      return;
+    }
     const price = calcPrice(service, qty, activeMods, disc.discount_percentage);
 
-    const result = await validateCoupon(code, price.final);
+    const result = await validateCoupon(code, price.preCouponTotal);
     if (!result.valid) {
       await send(chatId, `${result.error}\n\nأرسل كود آخر أو اضغط تخطي:`,
         { inline_keyboard: [[inlineBtn("⏭ تخطي", `ou_${state.serviceId}`)]] });
@@ -2799,8 +2851,8 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     await send(chatId,
       `✅ <b>تم تطبيق الكوبون!</b>\n\n` +
       `🎟 الكود: <code>${code}</code>\n` +
-      `💰 الخصم: <b>${fmtPrice(result.discountAmount || 0)}</b>\n` +
-      `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.final - (result.discountAmount || 0), 5))}</b>`,
+      `💰 الخصم: <b>${fmtPrice(Math.min(result.discountAmount || 0, Math.max(price.preCouponTotal - 5, 0)))}</b>\n` +
+      `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.preCouponTotal - Math.min(result.discountAmount || 0, Math.max(price.preCouponTotal - 5, 0)), 5))}</b>`,
       { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)]] }
     );
     return;

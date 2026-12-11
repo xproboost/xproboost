@@ -319,10 +319,28 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 
 // ─── Check if user is admin ────────────────────────────
 async function isAdmin(botUserId: string): Promise<boolean> {
-  const { data: bu } = await supabase.from("bot_users").select("linked_auth_user_id").eq("id", botUserId).single();
+  const { data: bu, error: botUserError } = await supabase
+    .from("bot_users")
+    .select("linked_auth_user_id")
+    .eq("id", botUserId)
+    .maybeSingle();
+  if (botUserError) {
+    console.error("Unable to load Telegram administrator identity:", botUserError.message);
+    throw new Error("Unable to verify Telegram administrator identity");
+  }
   if (!bu?.linked_auth_user_id) return false;
-  const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
-  return !!role;
+
+  const { data: role, error: roleError } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", bu.linked_auth_user_id)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (roleError) {
+    console.error("Unable to verify Telegram administrator role:", roleError.message);
+    throw new Error("Unable to verify Telegram administrator role");
+  }
+  return Boolean(role);
 }
 
 
@@ -432,7 +450,15 @@ function getMenuKeyboard(userType: string, showAdmin = false) {
 }
 
 async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
-  const { data } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).single();
+  const { data, error } = await supabase
+    .from("kyc_verifications")
+    .select("status")
+    .eq("bot_user_id", botUserId)
+    .maybeSingle();
+  if (error) {
+    console.error("Unable to load booster KYC status:", error.message);
+    throw new Error("Unable to load booster KYC status");
+  }
   return data?.status || null;
 }
 

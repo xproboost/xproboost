@@ -2571,7 +2571,7 @@ Deno.serve(async (request: Request) => {
         const requesterId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
         if (!isSnowflake(requesterId)) return interactionMessage({ content: "تعذر التحقق من حساب المشرف." });
         return interactionMessage({
-          embeds: [visualCard("⚠️ CONFIRM UNBAN", "هل تريد فعلاً رفع الحظر عن المستخدم؟\\n\\nDiscord User ID: " + userId, 0xc0392b)],
+          embeds: [visualCard("⚠️ CONFIRM UNBAN", "هل تريد فعلاً رفع الحظر عن المستخدم؟\n\nDiscord User ID: " + userId, 0xc0392b)],
           components: [row(button("تأكيد رفع الحظر", "xpb_unban_confirm:" + userId + ":" + requesterId, 4), button("إلغاء", "xpb_home"))],
           allowed_mentions: { parse: [] },
         });

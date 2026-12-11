@@ -112,7 +112,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "unban", description: "رفع الحظر عن مستخدم باستخدام Discord ID", default_member_permissions: "4", options: [
       { type: 3, name: "user_id", description: "Discord User ID", required: true, min_length: 17, max_length: 20 },
     ] },
-    { type: 1, name: "announce", description: "إرسال إعلان رسمي إلى قناة الإعلانات", default_member_permissions: "32", options: [
+    { type: 1, name: "announce", description: "إرسال إعلان إلى قناة تحديثات الإدارة", default_member_permissions: "32", options: [
       { type: 3, name: "message", description: "نص الإعلان", required: true, min_length: 3, max_length: 1800 },
     ] },
   ];
@@ -1694,12 +1694,10 @@ async function runAnnouncement(interaction: any, messageText: string) {
     if (message.length < 3) throw new Error("Announcement text is too short");
     const channels = await discordApi("/guilds/" + guildId + "/channels");
     const candidates = channels.filter((channel: any) =>
-      (Number(channel.type) === 0 || Number(channel.type) === 5) &&
-      (/announcements/i.test(String(channel.name ?? "")) || String(channel.name ?? "").includes("الإعلانات"))
+      Number(channel.type) === 0 && normalizeDiscordResourceName(channel.name) === "staffupdates"
     );
-    const exact = candidates.filter((channel: any) => normalizeDiscordResourceName(channel.name) === "announcements");
-    const target = exact.length === 1 ? exact[0] : candidates.length === 1 ? candidates[0] : null;
-    if (!target) throw new Error(candidates.length ? "More than one announcement channel found; resolve the channel choice." : "No announcements channel found. Run /setup first.");
+    const target = candidates.length === 1 ? candidates[0] : null;
+    if (!target) throw new Error(candidates.length ? "More than one staff updates channel found; resolve the channel choice." : "No private staff-updates channel found. Run /setup first.");
     const posted = await discordApi("/channels/" + String(target.id) + "/messages", "POST", {
       embeds: [visualCard("📢 XPRO BOOST • إعلان رسمي", message, 0x6d5dfc)],
       allowed_mentions: { parse: [] },

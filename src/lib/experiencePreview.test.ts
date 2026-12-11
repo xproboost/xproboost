@@ -48,7 +48,8 @@ describe("bot experience preview navigation", () => {
       { type: "SELECT_SERVICE", serviceId: "rank-boost" },
     );
 
-    const draft = reduceBotPreview(state, { type: "CREATE_DRAFT" });
+    const ready = reduceBotPreview(state, { type: "SET_PLAYER_TAG", value: "Player-123" });
+    const draft = reduceBotPreview(ready, { type: "CREATE_DRAFT" });
     expect(draft.screen).toBe("draft");
     expect(draft.draftId).toBe("DEMO-pubg-mobile-rank-boost");
     expect(reduceBotPreview(createInitialBotPreviewState(), { type: "CREATE_DRAFT" }))
@@ -91,6 +92,7 @@ describe("bot experience preview navigation", () => {
     let state = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" });
     state = reduceBotPreview(state, { type: "SELECT_GAME", gameId: "pubg-mobile" });
     state = reduceBotPreview(state, { type: "SELECT_SERVICE", serviceId: "rank-boost" });
+    state = reduceBotPreview(state, { type: "SET_PLAYER_TAG", value: "Player-123" });
     state = reduceBotPreview(state, { type: "CREATE_DRAFT" });
     state = reduceBotPreview(state, { type: "OPEN_HELP" });
     state = reduceBotPreview(state, { type: "BACK" });
@@ -105,5 +107,25 @@ describe("bot experience preview navigation", () => {
       state = reduceBotPreview(state, { type: "OPEN_HELP" });
     }
     expect(state.history).toHaveLength(20);
+  });
+
+  it("requires a player identifier before creating a bot order draft", () => {
+    let state = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" });
+    state = reduceBotPreview(state, { type: "SELECT_GAME", gameId: "pubg-mobile" });
+    state = reduceBotPreview(state, { type: "SELECT_SERVICE", serviceId: "rank-boost" });
+    expect(reduceBotPreview(state, { type: "CREATE_DRAFT" })).toEqual(state);
+    state = reduceBotPreview(state, { type: "SET_PLAYER_TAG", value: "A" });
+    expect(reduceBotPreview(state, { type: "CREATE_DRAFT" })).toEqual(state);
+  });
+
+  it("limits player identifiers and includes them in the local draft state", () => {
+    let state = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" });
+    state = reduceBotPreview(state, { type: "SELECT_GAME", gameId: "pubg-mobile" });
+    state = reduceBotPreview(state, { type: "SELECT_SERVICE", serviceId: "rank-boost" });
+    state = reduceBotPreview(state, { type: "SET_PLAYER_TAG", value: "P".repeat(100) });
+    expect(state.playerTag).toHaveLength(80);
+    state = reduceBotPreview(state, { type: "CREATE_DRAFT" });
+    expect(state.screen).toBe("draft");
+    expect(state.playerTag).toHaveLength(80);
   });
 });

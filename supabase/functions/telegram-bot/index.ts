@@ -2834,7 +2834,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     const normalizedQuantity = rawQuantity
       .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
       .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
-    if (!/^\\d+$/.test(normalizedQuantity)) {
+    if (!/^\d+$/.test(normalizedQuantity)) {
       await send(chatId, "❌ أرسل كمية كرقم صحيح فقط، بدون كسور أو حروف.");
       return;
     }

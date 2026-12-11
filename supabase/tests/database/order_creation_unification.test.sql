@@ -1,6 +1,6 @@
 -- Shared order creation pricing, package identity, referral snapshots and Telegram idempotency.
 BEGIN;
-SELECT plan(26);
+SELECT plan(28);
 
 DO $$
 BEGIN
@@ -256,6 +256,23 @@ SELECT is(
   (SELECT count(*)::integer FROM public.referral_earnings WHERE order_id = (SELECT order_id FROM public.order_request_idempotency WHERE request_id = '43500000-0000-4000-8000-000000000001')),
   1,
   'one completed order creates exactly one referral earning'
+);
+
+UPDATE public.bot_users
+SET is_blocked = true
+WHERE id = '43100000-0000-4000-8000-000000000002';
+SELECT is(
+  (SELECT is_active FROM public.referral_codes WHERE bot_user_id = '43100000-0000-4000-8000-000000000002'),
+  false,
+  'blocking a marketer automatically deactivates the referral code'
+);
+SELECT throws_ok(
+  $UPDATE public.referral_codes
+    SET is_active = true
+    WHERE bot_user_id = '43100000-0000-4000-8000-000000000002'$,
+  'P0001',
+  'approved_linked_marketer_required',
+  'a blocked marketer cannot reactivate a referral code'
 );
 
 DELETE FROM public.user_roles

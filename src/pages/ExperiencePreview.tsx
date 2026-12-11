@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, CircleHelp,
   Gamepad2, Home, MessageCircle, Monitor, PackageCheck, Send, ShieldCheck,
@@ -54,7 +54,7 @@ function WebsitePreview() {
   };
 
   return (
-    <div className="overflow-hidden rounded-[28px] border border-white/10 bg-[#090b12] shadow-2xl">
+    <div id="preview-top" className="overflow-hidden rounded-[28px] border border-white/10 bg-[#090b12] shadow-2xl">
       <div className="flex items-center justify-between border-b border-white/10 bg-[#10131d] px-5 py-4">
         <div className="flex items-center gap-3" dir="ltr">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-rose-800 font-black text-white shadow-lg shadow-red-950/50">X</div>
@@ -63,9 +63,12 @@ function WebsitePreview() {
             <p className="text-[10px] tracking-[0.22em] text-white/35">LEVEL UP YOUR GAME</p>
           </div>
         </div>
-        <div className="hidden items-center gap-5 text-xs text-white/55 sm:flex" dir="rtl">
-          <span>الرئيسية</span><span>الألعاب</span><span>الخدمات</span><span>كيف نعمل</span>
-        </div>
+        <nav aria-label="التنقل داخل المعاينة" className="hidden items-center gap-5 text-xs text-white/55 sm:flex" dir="rtl">
+          <a href="#preview-top" className="transition hover:text-white">الرئيسية</a>
+          <a href="#preview-catalog" className="transition hover:text-white">الألعاب</a>
+          <a href="#preview-services" className="transition hover:text-white">الخدمات</a>
+          <a href="#preview-steps" className="transition hover:text-white">كيف نعمل</a>
+        </nav>
         <span className="rounded-full border border-red-400/25 bg-red-400/10 px-3 py-1.5 text-[10px] font-bold text-red-200">PREVIEW</span>
       </div>
 
@@ -92,7 +95,7 @@ function WebsitePreview() {
                 <ShieldCheck className="h-4 w-4 text-emerald-300" /> خطوات واضحة وآمنة
               </span>
             </div>
-            <div className="mt-8 grid max-w-lg grid-cols-3 gap-3">
+            <div id="preview-steps" className="mt-8 grid max-w-lg grid-cols-3 gap-3">
               {[["01", "اختار لعبتك"], ["02", "حدد الخدمة"], ["03", "راجع طلبك"]].map(([number, label]) => (
                 <div key={number} className="rounded-xl border border-white/10 bg-white/[0.035] p-3">
                   <p className="text-lg font-black text-red-300">{number}</p>
@@ -158,7 +161,7 @@ function WebsitePreview() {
         </div>
 
         {selectedGame && (
-          <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.035] p-5" dir="rtl">
+          <div id="preview-services" className="mt-7 rounded-2xl border border-white/10 bg-white/[0.035] p-5" dir="rtl">
             <div className="mb-4 flex items-center gap-3">
               <span className="text-2xl">{selectedGame.emoji}</span>
               <div><h4 className="font-black text-white">خدمات {selectedGame.name}</h4><p className="text-xs text-white/45">اختيارات تجريبية للمراجعة فقط</p></div>
@@ -237,17 +240,17 @@ function BotSimulator({ platform }: { platform: "telegram" | "discord" }) {
     draft: "معاينة الطلب",
   };
 
-  const content = useMemo(() => {
-    if (screen === "home") return "أهلاً بيك في Xpro BOOST 👋\nاختار من القائمة اللي محتاجه، وهتقدر تتصفح الخدمات وتراجع طلبك خطوة بخطوة.";
+  const content = (() => {
+    if (screen === "home") return "أهلاً بيك في Xpro BOOST 👋\\nاختار من القائمة اللي محتاجه، وهتقدر تتصفح الخدمات وتراجع طلبك خطوة بخطوة.";
     if (screen === "catalog") return "اختار اللعبة اللي عايز تستعرض خدماتها:";
-    if (screen === "services") return selectedGame ? `اللعبة المختارة: ${selectedGame.name}\nاختار الخدمة المناسبة ليك:` : "اختار لعبة أولاً.";
-    if (screen === "service") return selectedService ? `${selectedService.name}\n${selectedService.description}\n\nمدة التنفيذ والسعر: بانتظار اعتماد الكتالوج.` : "تفاصيل الخدمة غير متاحة.";
+    if (screen === "services") return selectedGame ? `اللعبة المختارة: ${selectedGame.name}\\nاختار الخدمة المناسبة ليك:` : "اختار لعبة أولاً.";
+    if (screen === "service") return selectedService ? `${selectedService.name}\\n${selectedService.description}\\n\\nمدة التنفيذ والسعر: بانتظار اعتماد الكتالوج.` : "تفاصيل الخدمة غير متاحة.";
     if (screen === "orders") return "قسم طلباتي هيعرض الطلبات الحقيقية بعد ربط الحساب والنظام الموحد. المعاينة الحالية لا تقرأ أي بيانات.";
-    if (screen === "account") return "ملف حساب تجريبي\nنوع الحساب: عميل\nحالة الربط: غير متصل\nلا توجد بيانات شخصية أو حسابات حقيقية هنا.";
-    if (screen === "help") return "المساعدة السريعة\n• تصفح الكتالوج لاختيار اللعبة والخدمة.\n• راجع التفاصيل قبل إنشاء الطلب.\n• لا تشارك كلمة مرور حساب اللعبة مع أي شخص.";
-    if (screen === "support") return "مركز الدعم\nفي النسخة النهائية سيتم توجيهك إلى قناة الدعم المعتمدة. هذه الشاشة للمعاينة فقط ولا ترسل رسالة.";
-    return `تم إنشاء مسودة تجريبية محلية: ${state.draftId ?? "DEMO"}\nلم يتم إرسال الطلب أو تخزينه أو تنفيذ أي دفع.`;
-  }, [screen, selectedGame, selectedService, state.draftId]);
+    if (screen === "account") return "ملف حساب تجريبي\\nنوع الحساب: عميل\\nحالة الربط: غير متصل\\nلا توجد بيانات شخصية أو حسابات حقيقية هنا.";
+    if (screen === "help") return "المساعدة السريعة\\n• تصفح الكتالوج لاختيار اللعبة والخدمة.\\n• راجع التفاصيل قبل إنشاء الطلب.\\n• لا تشارك كلمة مرور حساب اللعبة مع أي شخص.";
+    if (screen === "support") return "مركز الدعم\\nفي النسخة النهائية سيتم توجيهك إلى قناة الدعم المعتمدة. هذه الشاشة للمعاينة فقط ولا ترسل رسالة.";
+    return `تم إنشاء مسودة تجريبية محلية: ${state.draftId ?? "DEMO"}\\nلم يتم إرسال الطلب أو تخزينه أو تنفيذ أي دفع.`;
+  })();
 
   const menuActions: { label: string; icon: typeof Gamepad2; action: BotPreviewAction }[] = [
     { label: "الكتالوج", icon: Gamepad2, action: { type: "OPEN_CATALOG" } },
@@ -350,7 +353,7 @@ export default function ExperiencePreview() {
 
         <PreviewNotice />
 
-        <section className="mt-6">
+        <section className="mt-6" role="tabpanel" id="experience-panel" aria-label={activeMode.label}>
           <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="اختيار المعاينة">
             {modes.map(({ id, label, icon: Icon }) => (
               <button
@@ -358,6 +361,7 @@ export default function ExperiencePreview() {
                 type="button"
                 role="tab"
                 aria-selected={mode === id}
+                aria-controls="experience-panel"
                 onClick={() => setMode(id)}
                 className={`flex min-w-[112px] flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition sm:flex-none ${mode === id ? "border-red-400/50 bg-red-500/15 text-white shadow-lg shadow-red-950/20" : "border-white/10 bg-white/[0.035] text-white/55 hover:border-white/25 hover:text-white"}`}
               >

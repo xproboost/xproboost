@@ -49,3 +49,14 @@
 - All CI passed on implementation commit `54351f7578d0d5a9d8ef3d7852326053c5f78548`; 125 pgTAP tests passed, including wallet-withdrawal concurrency verification.
 - Vercel preview READY at https://xproboost-kq4b8e7vi-xproboosts-projects.vercel.app with branch-scoped development Supabase variables.
 - Production release was deliberately held: Vercel production points to Supabase project `epcohvyaqpooomyjxato`, which is not accessible through the current Supabase connector. No production migration, environment change, or production deployment was performed.
+
+
+## 2026-12-11 — Secure checkout + live catalog integrated
+
+- PR #116 was squash-merged into `integration/secure-order-lifecycle-main-sync`, integrating the full guest/authenticated checkout and live catalog revision refresh with secure order lifecycle, Telegram order creation, wallet/escrow protections, and database regression tests.
+- Synced the Supabase client with current main's vendor-neutral auth storage; removed the obsolete Lovable preview broker, OAuth consent page, and leftover Lovable MCP source files. Updated dependency lockfiles to current main.
+- Created a two-parent merge commit to bring current main into the integration branch while preserving the full order form and catalog revision prop. PR #103 is now mergeable against main.
+- Fresh CI on head `eea2845c374b08fdf0c57f8f34ee69fa3ee05a51` passed: Quality Gate, Vite Build, 207 pgTAP tests across 13 files, CodeQL, dependency audit, project-memory validation, and Telegram/Discord checks. Concurrent withdrawal invariant passed.
+- PR #104 and #115 were closed as superseded; PR #103 is the single integrated release candidate. PR #103 is open and ready for review; not merged to main.
+- Vercel API deployment limit (100/day) returned HTTP 402 for a fresh build; last READY preview predates the final auth-storage decoupling. No production deployment occurred.
+- Production Supabase is not available through the current Supabase connector. No production migrations, secrets, environment variables, Edge Functions, or financial data were changed.

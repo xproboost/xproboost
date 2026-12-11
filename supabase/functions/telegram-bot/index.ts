@@ -911,6 +911,7 @@ async function showOrderQuantity(chatId: number, msgId: number, gameId: string, 
   if (!service || !game) return editMsg(chatId, msgId, "❌ الخدمة أو اللعبة لم تعد متاحة.", backBtn("menu_new_order"));
 
   const qc = getQuantityConfig(service);
+  if (!qc.available) return editMsg(chatId, msgId, "⚠️ الخدمة غير متاحة بالحدود السعرية الحالية. تواصل مع الدعم أو الإدارة.", backBtn("menu_new_order"));
   const defaultQty = qc.presets[0] || qc.min;
 
   userStates[chatId] = {
@@ -964,6 +965,10 @@ async function showOrderModifiers(chatId: number, msgId: number, gameId: string,
   if (!mods?.length) return showOrderSummary(chatId, msgId, gameId, serviceId);
 
   const qty = state?.quantity || 1;
+  const qc = getQuantityConfig(service);
+  if (!qc.available || qty < qc.min || qty > qc.max) {
+    return editMsg(chatId, msgId, "⚠️ تغيرت حدود الكمية لهذه الخدمة. ارجع وحدد كمية متاحة من جديد.", backBtn(`os_${serviceId}`));
+  }
   const selectedMods = state?.selectedModifiers || [];
   const activeMods = mods.filter((m: any) => selectedMods.includes(m.id));
   const discount = await getDiscountForQuantity(qty);
@@ -1017,6 +1022,10 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
   if (!service || !game) return editMsg(chatId, msgId, "❌ الخدمة أو اللعبة لم تعد متاحة.", backBtn("menu_new_order"));
 
   const qty = state?.quantity || 1;
+  const qc = getQuantityConfig(service);
+  if (!qc.available || qty < qc.min || qty > qc.max) {
+    return editMsg(chatId, msgId, "⚠️ تغيرت حدود الكمية لهذه الخدمة. ارجع وحدد كمية متاحة من جديد.", backBtn(`os_${serviceId}`));
+  }
   const selectedModIds = state?.selectedModifiers || [];
   const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
   const unavailableModifiers = selectedModIds.filter((id: string) => !(allMods || []).some((m: any) => m.id === id));
@@ -2802,6 +2811,10 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
   if (state.step === "order_custom_qty") {
     const num = parseInt(text.trim());
     const qc = getQuantityConfig(state.service);
+    if (!qc.available) {
+      await send(chatId, "⚠️ الخدمة غير متاحة بالحدود السعرية الحالية. تواصل مع الدعم أو الإدارة.");
+      return;
+    }
     if (isNaN(num) || num < qc.min || num > qc.max) {
       await send(chatId, `❌ يرجى إرسال رقم بين <b>${fmtNum(qc.min)}</b> و <b>${fmtNum(qc.max)}</b>:`, undefined);
       return;
@@ -2855,6 +2868,11 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     }
     if (!service) { await send(chatId, "❌ الخدمة لم تعد متاحة."); return; }
     const qty = state.quantity || 1;
+    const qc = getQuantityConfig(service);
+    if (!qc.available || qty < qc.min || qty > qc.max) {
+      await send(chatId, "⚠️ تغيرت حدود الكمية للخدمة. ارجع وحدد كمية متاحة من جديد.");
+      return;
+    }
     const selectedModIds = state.selectedModifiers || [];
     const activeMods = (allMods || []).filter((m: any) => selectedModIds.includes(m.id));
     const disc = await getDiscountForQuantity(qty);

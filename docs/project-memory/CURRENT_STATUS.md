@@ -88,7 +88,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 
 - Confirmed the production Discord Edge Function exists at supabase/functions/discord-bot/index.ts; it is an HTTP Interactions endpoint with Ed25519 request verification, command/component routing, and Discord REST actions.
 - The existing production registry contained 11 commands: help, catalog, menu, preferences, workspace, setup, audit, publish, support, health, and organize.
-- Feature branch feat/discord-command-restoration-20261212 adds five routed moderator commands: admin, stats, vip, unban, and announce. This raises the code-defined registry to 16 commands, pending CI and live Discord verification.
+- Feature branch feat/discord-command-restoration-20261212 adds five routed moderator commands: admin, stats, vip, unban, and announce. This raises the code-defined registry to 17 commands, pending CI and live Discord verification.
 - /vip only changes one existing, unambiguous, non-managed VIP role with no elevated permissions; /unban requires Ban Members; /announce requires Manage Server, posts to the private staff-updates channel, and disables mention parsing; /admin and /stats are moderator-gated.
 - /setup now sets the welcome-الترحيب channel as the Discord system channel only when no system channel is already configured. Existing system-channel configuration is preserved. Native onboarding remains the join-time guided experience.
 - /search is a permission-gated handoff to the authenticated website admin orders/users search, with a prefilled query; Discord itself never receives private order/customer records. Personalized /referral codes remain blocked until a verified Discord-to-Xpro account link and narrowly scoped server-side access exist.

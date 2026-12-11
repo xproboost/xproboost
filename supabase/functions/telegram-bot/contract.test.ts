@@ -699,3 +699,17 @@ Deno.test("Telegram order summary removes expired or invalid coupons before conf
     throw new Error("Invalid coupon state must be cleared and persisted before order confirmation is shown");
   }
 });
+
+
+Deno.test("Telegram coupon preview rounds the final total rather than prematurely rounding the discount", () => {
+  const start = source.indexOf("async function validateCoupon");
+  const end = source.indexOf('\nasync function showOrderServices', start);
+  const handler = source.slice(start, end);
+  const summaryStart = source.indexOf("async function showOrderSummary");
+  const summaryEnd = source.indexOf('\nasync function ', summaryStart + 1);
+  const summary = source.slice(summaryStart, summaryEnd);
+  if (!handler.includes("discountAmount = orderAmount *") ||
+      !summary.includes("roundCurrency(price.preCouponTotal - couponDiscount)")) {
+    throw new Error("Coupon preview rounding must match the database's final-total rounding semantics");
+  }
+});

@@ -29,6 +29,7 @@ import Disputes from "./pages/Disputes";
 import AIEngine from "./pages/AIEngine";
 import AdminChat from "./pages/AdminChat";
 import RoleManagement from "./pages/RoleManagement";
+import ApplyRole from "./pages/ApplyRole";
 import AdminMarketers from "./pages/AdminMarketers";
 import AdminKYC from "./pages/AdminKYC";
 import ActivityLogs from "./pages/ActivityLogs";
@@ -93,6 +94,7 @@ const App = () => (
             <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/login" element={<Login />} />
             <Route path="/account/link-telegram" element={<ProtectedRoute><TelegramLink /></ProtectedRoute>} />
+            <Route path="/apply-role" element={<ProtectedRoute><ApplyRole /></ProtectedRoute>} />
             
             {/* Client Routes */}
             <Route path="/client" element={<ProtectedRoute allowedRoles={["client"]}><RoleMobileShell role="client"><ClientDashboard /></RoleMobileShell></ProtectedRoute>} />

@@ -24,11 +24,20 @@ BEGIN
     ALTER TABLE private.wallet_ledger_entries
       ADD CONSTRAINT wallet_ledger_withdrawal_event_shape
       CHECK (
-        reference_type = 'withdrawal'
-        AND (
-          (event_type = 'withdrawal_reserved' AND amount = 0 AND reserved_delta > 0)
-          OR (event_type = 'withdrawal_paid' AND amount < 0 AND reserved_delta < 0 AND amount = reserved_delta)
-          OR (event_type = 'withdrawal_released' AND amount = 0 AND reserved_delta < 0)
+        (
+          event_type = 'booster_earning'
+          AND reference_type = 'order'
+          AND amount >= 0
+          AND reserved_delta = 0
+        )
+        OR
+        (
+          reference_type = 'withdrawal'
+          AND (
+            (event_type = 'withdrawal_reserved' AND amount = 0 AND reserved_delta > 0)
+            OR (event_type = 'withdrawal_paid' AND amount < 0 AND reserved_delta < 0 AND amount = reserved_delta)
+            OR (event_type = 'withdrawal_released' AND amount = 0 AND reserved_delta < 0)
+          )
         )
       )
       NOT VALID;

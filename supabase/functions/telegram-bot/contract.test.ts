@@ -648,7 +648,7 @@ Deno.test("Telegram order previews fail closed when service, modifier, or discou
 });
 
 Deno.test("Telegram coupon preview uses the canonical minimum-order floor", () => {
-  if (!source.includes("preCouponTotal: Math.max(raw, 0)") ||
+  if (!source.includes("const preCouponTotal = Math.max(roundCurrency(subtotal - discountAmt), 0)") ||
       !source.includes("price.preCouponTotal - 5")) {
     throw new Error("Telegram coupon preview must cap discounts at the same minimum order value as the database RPC");
   }

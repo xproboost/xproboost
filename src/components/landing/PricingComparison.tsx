@@ -28,7 +28,9 @@ const catalogNotes = [
   { icon: ShieldCheck, label: "إعادة التحقق من السعر عند إنشاء الطلب" },
 ];
 
-const PricingComparison = () => {
+interface PricingComparisonProps { catalogRevision: number; }
+
+const PricingComparison = ({ catalogRevision }: PricingComparisonProps) => {
   const { format } = useCurrency();
   const [packages, setPackages] = useState<PackageInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,7 +85,7 @@ const PricingComparison = () => {
 
     void fetchData();
     return () => { active = false; };
-  }, []);
+  }, [catalogRevision]);
 
   if (loading || packages.length === 0) return null;
 

@@ -6,12 +6,14 @@ export function subscribeToCatalogChanges(
   client: CatalogRealtimeClient,
   onChange: () => void,
 ): () => void {
-  const channel = client.channel("public:catalog", {
-    config: { private: false },
-  });
+  const channel = client.channel("catalog-revision");
 
   channel
-    .on("broadcast", { event: "catalog_changed" }, () => onChange())
+    .on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "catalog_revision" },
+      () => onChange(),
+    )
     .subscribe();
 
   let removed = false;

@@ -36,3 +36,13 @@
 - PR #94 was retargeted to main for inspection; the compare revealed inherited PR #88 changes due the squash-merge ancestry. It must be rebuilt to a KYC-only diff before merge consideration.
 - PR #92 remains blocked on visual QA because the Vercel preview requires authentication.
 - No production migrations, Edge Function deployments, webhook/secret changes, or production data changes were made.
+
+
+## 2026-12-12 — Discord command restoration
+
+- Added /admin and /stats routes to the existing moderator control panel and live Discord server overview.
+- Added /vip for safe grant/revoke of one existing non-managed VIP role, /unban with Ban Members permission, and /announce to the single unambiguous announcements channel with mention parsing disabled.
+- Added a safe setup step that assigns the existing welcome channel as the Discord system channel only when no system channel is configured.
+- Added contract tests for command registration/routing, VIP role safety, announcement mention suppression/channel selection, and welcome-channel preservation.
+- Documented that /search and /referral require secure account linking/data access, and that custom member-join messages require a persistent Gateway worker.
+- Work is isolated in feat/discord-command-restoration-20261212; no production deployment or live Discord command sync was performed.

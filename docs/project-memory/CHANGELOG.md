@@ -41,7 +41,7 @@
 ## 2026-12-12 — Discord command restoration
 
 - Added /admin and /stats routes to the existing moderator control panel and live Discord server overview.
-- Added /vip for safe grant/revoke of one existing non-managed VIP role, /unban with Ban Members permission, and /announce to the single unambiguous announcements channel with mention parsing disabled.
+- Added /vip for safe grant/revoke of one existing non-managed VIP role, /unban with Ban Members permission, and /announce to the single unambiguous private staff-updates channel with mention parsing disabled.
 - Added a safe setup step that assigns the existing welcome channel as the Discord system channel only when no system channel is configured.
 - Added contract tests for command registration/routing, VIP role safety, announcement mention suppression/channel selection, and welcome-channel preservation.
 - Documented that /search and /referral require secure account linking/data access, and that custom member-join messages require a persistent Gateway worker.

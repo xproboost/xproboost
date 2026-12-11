@@ -1401,7 +1401,7 @@ async function ensureWelcomePanel(guildId: string): Promise<string> {
     await discordApi("/channels/" + channelId + "/messages", "POST", {
       embeds: [visualCard(
         "✨ WELCOME TO XPRO BOOST",
-        "أهلاً بك في مجتمع Xpro BOOST!\\n\\nابدأ باختيار نوع عضويتك وألعابك من Community Onboarding، ثم استخدم الأزرار للوصول إلى الخدمات والدعم والموقع الرسمي.\\n\\nاحرص على قراءة القواعد ولا تشارك بيانات الدخول أو رموز التحقق مع أي شخص.",
+        "أهلاً بك في مجتمع Xpro BOOST!\n\nابدأ باختيار نوع عضويتك وألعابك من Community Onboarding، ثم استخدم الأزرار للوصول إلى الخدمات والدعم والموقع الرسمي.\n\nاحرص على قراءة القواعد ولا تشارك بيانات الدخول أو رموز التحقق مع أي شخص.",
         0x6d5dfc,
         [
           { name: "🎮 GAME CATALOG", value: "استعرض الألعاب والخدمات والأسعار.", inline: true },

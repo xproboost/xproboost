@@ -653,3 +653,19 @@ Deno.test("Telegram coupon preview uses the canonical minimum-order floor", () =
     throw new Error("Telegram coupon preview must cap discounts at the same minimum order value as the database RPC");
   }
 });
+
+
+Deno.test("Telegram quantity picker respects fixed, per-unit, range, and database price bounds", () => {
+  const configStart = source.indexOf("function getQuantityConfig");
+  const configEnd = source.indexOf('\nfunction fmtNum', configStart);
+  const config = source.slice(configStart, configEnd);
+  const pricingStart = source.indexOf("function calcPrice");
+  const pricingEnd = source.indexOf('\nasync function getDiscountForQuantity', pricingStart);
+  const pricing = source.slice(pricingStart, pricingEnd);
+  for (const marker of ['pricingType === "fixed"', 'pricingType !== "perUnit" && pricingType !== "range"', "Math.ceil(minPrice / basePrice)", "Math.floor(maxPrice / basePrice)", "maxPrice === null ? 100 : 100000"]) {
+    if (!config.includes(marker)) throw new Error("Quantity bounds missing: " + marker);
+  }
+  if (!pricing.includes('service.pricing_type === "fixed" ? +service.base_price : +service.base_price * qty')) {
+    throw new Error("Fixed-price services must not multiply their base price by quantity");
+  }
+});

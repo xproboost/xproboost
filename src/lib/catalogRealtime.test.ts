@@ -18,7 +18,7 @@ describe("subscribeToCatalogChanges", () => {
       removeChannel: vi.fn().mockResolvedValue("ok"),
     };
 
-    const cleanup = subscribeToCatalogChanges(onChange, client as never);
+    const cleanup = subscribeToCatalogChanges(client as never, onChange);
 
     expect(client.channel).toHaveBeenCalledWith("public:catalog", { config: { private: false } });
     expect(channel.on).toHaveBeenCalledWith("broadcast", { event: "catalog_changed" }, expect.any(Function));

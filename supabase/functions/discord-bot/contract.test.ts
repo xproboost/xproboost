@@ -23,7 +23,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const required = new Set(
     [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
-  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "menu", "preferences", "publish", "search", "setup", "stats", "unban", "vip", "workspace"];
+  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "menu", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
   if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
   const switchStart = source.indexOf("switch (interaction.data.name)");
@@ -630,5 +630,22 @@ Deno.test("server setup publishes one persistent welcome panel without duplicate
     'allowed_mentions: { parse: [] }',
   ]) {
     if (!block.includes(marker)) throw new Error("Welcome panel safety contract missing: " + marker);
+  }
+});
+
+
+Deno.test("Discord /referral hands the member to their existing Telegram referral profile", () => {
+  const start = source.indexOf('case "referral":');
+  const end = source.indexOf("\n      default:", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'linkButton("فتح بوت Xpro BOOST على Telegram", "https://t.me/XproBOOST_Bot")',
+    'اكتب /referral',
+    'allowed_mentions: { parse: [] }',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Discord referral handoff contract missing: " + marker);
+  }
+  if (block.includes('supabase.from("referral_codes")')) {
+    throw new Error("Discord must not read referral records without a verified Xpro account link.");
   }
 });

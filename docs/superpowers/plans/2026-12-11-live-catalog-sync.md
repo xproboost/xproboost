@@ -31,15 +31,15 @@
 ### Task 1: Database broadcast contract
 
 **Files:**
-- Create: `supabase/tests/database/catalog_realtime_broadcast.test.sql`
-- Create: `supabase/migrations/20261210130000_broadcast_catalog_changes.sql`
+- Create: `supabase/tests/database/catalog_revision_sync.test.sql`
+- Create: `supabase/migrations/20261210131000_catalog_revision_postgres_changes.sql`
 
 **Interfaces:**
-- Produces: public Realtime topic `public:catalog`, event `catalog_changed`, payload keys `table` and `operation`.
+- Produces: public read-only table `public.catalog_revision`, included in `supabase_realtime` publication; it contains only a revision counter and timestamp.
 
 - [ ] **Step 1: Write the failing pgTAP test** asserting that all seven catalog tables have an AFTER INSERT OR UPDATE OR DELETE trigger pointing to `public.broadcast_catalog_change()`, and that the function is SECURITY DEFINER with an empty search_path.
 - [ ] **Step 2: Run the local database workflow** and confirm the test fails because the trigger/function is not installed.
-- [ ] **Step 3: Add the minimal migration** creating the metadata-only trigger function, revoking direct EXECUTE from client roles, and attaching one trigger to each catalog table.
+- [ ] **Step 3: Add the minimal migration** creating the revision table with RLS/SELECT-only grants, publication membership, a private revision-bump function, and one statement-level trigger per catalog table. Remove the previous broadcast triggers/function.
 - [ ] **Step 4: Run the local database workflow** and confirm the new pgTAP test and all existing database/concurrency tests pass.
 - [ ] **Step 5: Commit** the migration and database test.
 
@@ -51,7 +51,7 @@
 
 **Interfaces:**
 - Exports: `subscribeToCatalogChanges(client: CatalogRealtimeClient, onChange: () => void): () => void` and `useCatalogRevision(client: CatalogRealtimeClient): number`.
-- Uses channel `public:catalog`, event `catalog_changed`, and returns an idempotent cleanup callback.
+- Subscribes to UPDATE events on `public.catalog_revision` and returns an idempotent cleanup callback.
 
 - [ ] **Step 1: Write failing Vitest tests** for subscription topic/event, invoking the callback on a broadcast, ignoring payload contents, and removing the channel exactly once on cleanup.
 - [ ] **Step 2: Run the focused test** and confirm it fails because the helper does not exist.

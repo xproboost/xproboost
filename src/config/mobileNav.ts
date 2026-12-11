@@ -2,7 +2,7 @@ import {
   LayoutDashboard, ShoppingCart, Wallet, MessageCircle, MoreHorizontal,
   Trophy, Users, CreditCard, Gamepad2, BarChart2, Package, Zap,
   Calculator, Crown, Store, Gavel, AlertTriangle, Send, Brain,
-  Megaphone, ShieldCheck, Shield, ClipboardList, Star, Tag, Ticket,
+  Megaphone, ShieldCheck, Shield, ClipboardList, Star, Tag, Ticket, BriefcaseBusiness,
   Link as LinkIcon, DollarSign, UserCheck, Home,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -46,10 +46,13 @@ export const primaryNav: Record<RoleKey, NavItem[]> = {
 
 /** All other items — surfaced through the "More" drawer */
 export const secondaryNav: Record<RoleKey, NavItem[]> = {
-  client: [],
+  client: [
+    { label: "الانضمام للفريق", icon: BriefcaseBusiness, path: "/apply-role" },
+  ],
   booster: [
     { label: "المحفظة", icon: Wallet, path: "/booster/wallet" },
     { label: "ألعابي", icon: Gamepad2, path: "/booster/games" },
+    { label: "الانضمام لدور آخر", icon: BriefcaseBusiness, path: "/apply-role" },
   ],
   admin: [
     { label: "الخدمات والأسعار", icon: Zap, path: "/dashboard/services" },
@@ -78,8 +81,11 @@ export const secondaryNav: Record<RoleKey, NavItem[]> = {
   employee: [
     { label: "العملاء", icon: Users, path: "/employee/clients" },
     { label: "سجل النشاط", icon: ClipboardList, path: "/employee/activity" },
+    { label: "الانضمام لدور آخر", icon: BriefcaseBusiness, path: "/apply-role" },
   ],
-  marketer: [],
+  marketer: [
+    { label: "الانضمام لدور آخر", icon: BriefcaseBusiness, path: "/apply-role" },
+  ],
 };
 
 export const moreItem: NavItem = {

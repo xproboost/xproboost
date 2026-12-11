@@ -1,10 +1,9 @@
-import { createOrder, parseCoupon, ORDER_UNAVAILABLE, type ParsedCoupon } from "@/lib/orderApi";
+import { createOrder, parseCoupon, ORDER_UNAVAILABLE } from "@/lib/orderApi";
 import GameImage from "@/components/GameImage";
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,13 +26,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPaymentIcon } from "@/lib/paymentIcons";
-
-type GameRow = Database["public"]["Tables"]["games"]["Row"];
-type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
-type ModifierRow = Database["public"]["Tables"]["dynamic_modifiers"]["Row"];
-type PublicPaymentMethod = Database["public"]["Functions"]["get_public_payment_methods"]["Returns"][number] & {
-  processing_time_ar?: string | null;
-};
 
 // Validation schemas
 const contactSchema = z.string().trim()
@@ -67,28 +59,31 @@ const STEPS = [
   { label: "الدفع", icon: ShoppingCart },
 ];
 
-const GuestOrderSection = () => {
+interface GuestOrderSectionProps { catalogRevision: number; }
+
+const GuestOrderSection = ({ catalogRevision }: GuestOrderSectionProps) => {
   const { user } = useAuth();
   
   const [step, setStep] = useState(0);
-  const [games, setGames] = useState<GameRow[]>([]);
-  const [services, setServices] = useState<ServiceRow[]>([]);
-  const [servicesLoading, setServicesLoading] = useState(false);
-  const [modifiers, setModifiers] = useState<ModifierRow[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<PublicPaymentMethod[]>([]);
+  const [games, setGames] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
+  const [serviceLoading, setServiceLoading] = useState(false);
+  const [modifiers, setModifiers] = useState<any[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
   const [orderComplete, setOrderComplete] = useState(false);
 
   // Selections
   const [selectedGame, setSelectedGame] = useState<string | null>(null);
-  const [selectedService, setSelectedService] = useState<ServiceRow | null>(null);
+  const [selectedService, setSelectedService] = useState<any | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [selectedModifiers, setSelectedModifiers] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [couponCode, setCouponCode] = useState("");
-  const [couponData, setCouponData] = useState<ParsedCoupon | null>(null);
+  const [couponData, setCouponData] = useState<any>(null);
   const [couponError, setCouponError] = useState("");
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
@@ -101,81 +96,88 @@ const GuestOrderSection = () => {
   const [errors, setErrors] = useState<{ contact?: string; name?: string; notes?: string }>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
-  const [draftReady, setDraftReady] = useState(false);
-
-  // Keep an in-progress order on this device while the customer signs in.
-  useEffect(() => {
-    try {
-      const rawDraft = sessionStorage.getItem("xproboost_order_draft");
-      if (rawDraft) {
-        const draft = JSON.parse(rawDraft);
-        if (draft && typeof draft === "object") {
-          if (typeof draft.step === "number" && draft.step >= 0 && draft.step <= 3) setStep(draft.step);
-          if (typeof draft.selectedGame === "string") setSelectedGame(draft.selectedGame);
-          if (draft.selectedService && typeof draft.selectedService.id === "string") setSelectedService(draft.selectedService as ServiceRow);
-          if (typeof draft.quantity === "number" && Number.isFinite(draft.quantity)) setQuantity(draft.quantity);
-          if (Array.isArray(draft.selectedModifiers)) setSelectedModifiers(draft.selectedModifiers.filter((id: unknown) => typeof id === "string"));
-          if (typeof draft.couponCode === "string") setCouponCode(draft.couponCode.slice(0, 80));
-          if (draft.couponData && typeof draft.couponData === "object") setCouponData(draft.couponData as ParsedCoupon);
-          if (typeof draft.selectedPaymentMethod === "string") setSelectedPaymentMethod(draft.selectedPaymentMethod);
-          if (typeof draft.orderRequestId === "string") setOrderRequestId(draft.orderRequestId);
-        }
-      }
-    } catch {
-      sessionStorage.removeItem("xproboost_order_draft");
-    } finally {
-      setDraftReady(true);
-    }
-  }, []);
 
   useEffect(() => {
-    if (!draftReady) return;
-    if (orderComplete) {
-      sessionStorage.removeItem("xproboost_order_draft");
-      return;
-    }
-    try {
-      sessionStorage.setItem("xproboost_order_draft", JSON.stringify({
-        step, selectedGame, selectedService, quantity, selectedModifiers,
-        couponCode, couponData, selectedPaymentMethod, orderRequestId,
-      }));
-    } catch {
-      // Checkout remains usable if browser session storage is unavailable.
-    }
-  }, [draftReady, orderComplete, step, selectedGame, selectedService, quantity, selectedModifiers, couponCode, couponData, selectedPaymentMethod, orderRequestId]);
-
-  useEffect(() => {
-    Promise.all([
-      supabase.from("games").select("*").eq("is_active", true).order("name"),
-      supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
-      supabase.rpc("get_public_payment_methods"),
-    ]).then(([gamesRes, modsRes, pmRes]) => {
-      setGames(gamesRes.data || []);
-      setModifiers(modsRes.data || []);
-      setPaymentMethods(pmRes.data || []);
-      setLoading(false);
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!selectedGame) {
-      setServices([]);
-      setServicesLoading(false);
-      return;
-    }
     let active = true;
-    setServicesLoading(true);
-    supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order")
-      .then(({ data, error }) => {
+    const loadOrderCatalog = async () => {
+      setLoading(true);
+      setCatalogError(false);
+      try {
+        const [gamesRes, serviceGamesRes, modsRes, pmRes] = await Promise.all([
+          supabase.from("games").select("*").eq("is_active", true).order("name"),
+          supabase.from("services").select("game_id").eq("is_active", true),
+          supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
+          supabase.rpc("get_public_payment_methods"),
+        ]);
+
         if (!active) return;
-        setServices(data || []);
-        setServicesLoading(false);
-        if (error) {
-          toast({ title: "تعذر تحميل الخدمات", description: "حاول تحديث الصفحة أو تواصل مع الدعم.", variant: "destructive" });
+        if (gamesRes.error || serviceGamesRes.error || pmRes.error) {
+          setCatalogError(true);
+          setLoading(false);
+          return;
         }
-      });
+
+        const serviceGameIds = new Set((serviceGamesRes.data || []).map((service) => service.game_id));
+        setGames((gamesRes.data || []).filter((game) => serviceGameIds.has(game.id)));
+        const nextModifiers = modsRes.data || [];
+        setModifiers(nextModifiers);
+        setSelectedModifiers((current) => current.filter((id) => nextModifiers.some((modifier) => modifier.id === id)));
+        setPaymentMethods((pmRes.data as any[]) || []);
+      } catch {
+        if (active) setCatalogError(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadOrderCatalog();
     return () => { active = false; };
-  }, [selectedGame]);
+  }, [catalogRevision]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedGame) { setServices([]); setServiceLoading(false); return; }
+    setServices([]);
+    setServiceLoading(true);
+    void (async () => {
+      try {
+        const { data, error } = await supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order");
+        if (active) setServices(error ? [] : data || []);
+      } catch {
+        if (active) setServices([]);
+      } finally {
+        if (active) setServiceLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [selectedGame, catalogRevision]);
+
+  useEffect(() => {
+    if (serviceLoading || !selectedService) return;
+    const refreshedService = services.find((service) => service.id === selectedService.id);
+    if (!refreshedService) {
+      setSelectedService(null);
+      setSelectedModifiers([]);
+      setCouponData(null);
+      setCouponCode("");
+      return;
+    }
+    const pricingChanged =
+      refreshedService.base_price !== selectedService.base_price ||
+      refreshedService.difficulty_multiplier !== selectedService.difficulty_multiplier ||
+      refreshedService.commission_rate !== selectedService.commission_rate;
+
+    if (refreshedService !== selectedService) {
+      setSelectedService(refreshedService);
+    }
+    if (pricingChanged) setCouponData(null);
+  }, [services, serviceLoading, selectedService]);
+
+  useEffect(() => {
+    if (selectedPaymentMethod && !paymentMethods.some((method) => method.id === selectedPaymentMethod)) {
+      setSelectedPaymentMethod(null);
+    }
+  }, [paymentMethods, selectedPaymentMethod]);
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -192,21 +194,19 @@ const GuestOrderSection = () => {
       setCheckingCoupon(false);
       return;
     }
-    const result = parseCoupon(data);
-    if (!result || !result.valid) {
+    const result = data as any;
+    if (!result.valid) {
       const reasons: Record<string, string> = {
         not_found: "كود غير صالح",
         expired: "كوبون منتهي",
         used_up: "تم استنفاذ الاستخدامات",
-        min_order: `الحد الأدنى للطلب ${result?.min_order_amount || 0}`,
+        min_order: `الحد الأدنى للطلب $${result.min_order_amount || 0}`,
       };
-      setCouponError(reasons[result?.reason || "not_found"] || "كود غير صالح");
+      setCouponError(reasons[result.reason] || "كود غير صالح");
       setCheckingCoupon(false);
       return;
     }
     setCouponData({
-      valid: true,
-      reason: "valid",
       code: result.code,
       discount_type: result.discount_type,
       discount_value: Number(result.discount_value),
@@ -219,7 +219,7 @@ const GuestOrderSection = () => {
   const removeCoupon = () => { setCouponData(null); setCouponCode(""); setCouponError(""); };
 
   const groupedServices = useMemo(() => {
-    const groups: Record<string, ServiceRow[]> = {};
+    const groups: Record<string, any[]> = {};
     services.forEach(s => {
       const type = s.service_type || "other";
       if (!groups[type]) groups[type] = [];
@@ -273,10 +273,6 @@ const GuestOrderSection = () => {
 
   const handleOrder = async () => {
     setConfirmOpen(false);
-    if (!user) {
-      toast({ title: "سجّل الدخول أولاً", description: "تم حفظ اختياراتك مؤقتًا على هذا الجهاز. سجّل الدخول لإتمام الطلب بأمان." });
-      return;
-    }
     setOrdering(true);
     try {
       if (!selectedService || !selectedPaymentMethod) {
@@ -307,8 +303,7 @@ const GuestOrderSection = () => {
         title: "✅ تم إنشاء الطلب!",
         description: `${selectedService.name} - ${Number(result.final_price ?? calculatedPrice.final).toFixed(2)}`,
       });
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : "";
+    } catch (error: any) {
       const knownMessages: Record<string, string> = {
         guest_contact_required: "يرجى إدخال بيانات تواصل صحيحة",
         order_details_required: "اختر الخدمة وطريقة الدفع أولاً",
@@ -326,7 +321,7 @@ const GuestOrderSection = () => {
         account_blocked: "لا يمكن إنشاء طلب لهذا الحساب حالياً",
         idempotency_key_conflict: "تعذر التحقق من إعادة المحاولة. أعد تحميل النموذج",
       };
-      const msg = (errorMessage === ORDER_UNAVAILABLE ? ORDER_UNAVAILABLE : knownMessages[errorMessage]) || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
+      const msg = (error?.message === ORDER_UNAVAILABLE ? ORDER_UNAVAILABLE : knownMessages[error?.message]) || "تعذر تأكيد الطلب. حاول مرة أخرى أو تواصل مع الدعم.";
       toast({ title: "خطأ", description: msg, variant: "destructive" });
     } finally {
       setOrdering(false);
@@ -381,10 +376,44 @@ const GuestOrderSection = () => {
   };
 
   if (loading) return (
-    <div className="flex justify-center py-20">
+    <div className="flex justify-center py-20" role="status" aria-label="جارٍ تحميل كتالوج الطلب">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
   );
+
+  if (catalogError || games.length === 0 || paymentMethods.length === 0) {
+    const title = catalogError
+      ? "تعذّر تحميل خيارات الطلب"
+      : games.length === 0
+        ? "لا توجد خدمات متاحة للطلب حاليًا"
+        : "الطلبات متوقفة مؤقتًا";
+    const description = catalogError
+      ? "حدثت مشكلة أثناء تحميل الكتالوج أو وسائل الدفع. لم يتم إرسال أي طلب. حاول تحديث الصفحة أو تواصل مع الدعم."
+      : games.length === 0
+        ? "الألعاب التي لا تحتوي على خدمات نشطة لا تظهر كخيارات طلب. سنعرض الخدمات هنا تلقائيًا بعد تفعيلها."
+        : "لا توجد وسيلة دفع مفعّلة حاليًا، لذلك لا يمكن تأكيد طلب جديد. تواصل مع الدعم للاستفسار عن التوفر.";
+    return (
+      <section id="order" className="relative z-10 mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20" aria-live="polite">
+        <div className="glass-card rounded-2xl border border-primary/20 p-6 text-center shadow-[0_20px_70px_-35px_hsl(var(--primary)/0.35)] sm:p-10">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
+            {catalogError ? <AlertCircle className="h-8 w-8 text-primary" /> : <ShoppingCart className="h-8 w-8 text-primary" />}
+          </div>
+          <h3 className="mb-3 font-display text-xl font-black sm:text-2xl">{title}</h3>
+          <p className="mx-auto mb-6 max-w-xl text-sm leading-7 text-muted-foreground">{description}</p>
+          <div className="flex flex-col justify-center gap-3 sm:flex-row">
+            <Button variant="outline" onClick={() => window.location.reload()} className="border-primary/30">
+              إعادة المحاولة
+            </Button>
+            <Button asChild className="glow-primary">
+              <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener noreferrer">
+                تواصل عبر تيليجرام
+              </a>
+            </Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const completedPaymentMethod = paymentMethods.find((method) => method.id === selectedPaymentMethod);
   const paymentDetails = completedPaymentMethod?.details && typeof completedPaymentMethod.details === "object"
@@ -534,11 +563,6 @@ const GuestOrderSection = () => {
           {step === 0 && (
             <div className="max-w-4xl mx-auto">
               <h3 className="font-display text-xl font-bold mb-6 text-center">اختر اللعبة</h3>
-              {games.length === 0 ? (
-                <div className="glass-card rounded-xl border border-amber-500/20 p-6 text-center text-sm text-muted-foreground">
-                  لا توجد ألعاب مفعّلة حاليًا. يرجى مراجعة الإدارة.
-                </div>
-              ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                 {games.map(game => {
                   const img = getGameImage(game.name);
@@ -570,7 +594,6 @@ const GuestOrderSection = () => {
                   );
                 })}
               </div>
-              )}
             </div>
           )}
 
@@ -586,15 +609,20 @@ const GuestOrderSection = () => {
                 </h3>
               </div>
 
-              {servicesLoading ? (
-                <div className="flex justify-center py-12"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
-              ) : services.length === 0 ? (
-                <div className="glass-card rounded-xl border border-amber-500/20 p-6 text-center">
-                  <p className="font-semibold">لا توجد خدمات مفعّلة لهذه اللعبة حاليًا.</p>
-                  <p className="mt-2 text-sm text-muted-foreground">لن يتم إنشاء طلب أو تحصيل أي مبلغ. يرجى التواصل مع الدعم أو العودة لاحقًا.</p>
+              {serviceLoading ? (
+                <div className="flex justify-center rounded-xl border border-border/40 bg-card/40 py-10" role="status">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
                 </div>
-              ) : (
-              Object.entries(groupedServices).map(([type, svcs]) => (
+              ) : Object.keys(groupedServices).length === 0 ? (
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
+                  <AlertCircle className="mx-auto mb-3 h-7 w-7 text-amber-500" />
+                  <p className="font-display font-bold">الخدمات غير متاحة لهذه اللعبة حاليًا</p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">اختر لعبة أخرى من الكتالوج النشط أو تواصل مع الدعم.</p>
+                  <Button asChild variant="outline" className="mt-4 border-primary/30">
+                    <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener noreferrer">تواصل عبر تيليجرام</a>
+                  </Button>
+                </div>
+              ) : Object.entries(groupedServices).map(([type, svcs]) => (
                 <div key={type} className="mb-6">
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-lg">{serviceTypeIcons[type] || "📦"}</span>
@@ -635,8 +663,7 @@ const GuestOrderSection = () => {
                     ))}
                   </div>
                 </div>
-              ))
-              )}
+              ))}
             </div>
           )}
 
@@ -879,12 +906,7 @@ const GuestOrderSection = () => {
               </div>
 
               {/* Payment methods — visual radio cards */}
-              {paymentMethods.length === 0 ? (
-                <div className="glass-card rounded-xl border border-amber-500/20 p-5 text-center">
-                  <p className="font-semibold">الدفع غير متاح حاليًا</p>
-                  <p className="mt-2 text-sm text-muted-foreground">لا توجد وسائل دفع مفعّلة. لن تتمكن من إرسال الطلب حتى تضيف الإدارة وسيلة دفع معتمدة.</p>
-                </div>
-              ) : (
+              {paymentMethods.length > 0 && (
                 <div className="glass-card rounded-2xl p-5 border-glow">
                   <h4 className="font-display font-bold mb-4 flex items-center gap-2">
                     <CreditCard className="h-4 w-4 text-primary" />
@@ -943,26 +965,18 @@ const GuestOrderSection = () => {
 
 
               {/* Submit */}
-              {paymentMethods.length > 0 && (!user ? (
-                <Button asChild className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming" size="lg">
-                  <Link to="/login?tab=login&next=%2F">
-                    <LogIn className="h-5 w-5 ml-2" />
-                    تسجيل الدخول لإتمام الطلب — ${calculatedPrice.final}
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => {
-                    if (!selectedPaymentMethod) {
-                      toast({ title: "اختر طريقة الدفع", description: "يرجى اختيار طريقة دفع للمتابعة", variant: "destructive" });
-                      return;
-                    }
-                    setConfirmOpen(true);
-                  }}
-                  disabled={ordering || !selectedPaymentMethod}
-                  className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
-                  size="lg"
-                >
+              <Button
+                onClick={() => {
+                  if (!selectedPaymentMethod) {
+                    toast({ title: "اختر طريقة الدفع", description: "يرجى اختيار طريقة دفع للمتابعة", variant: "destructive" });
+                    return;
+                  }
+                  setConfirmOpen(true);
+                }}
+                disabled={ordering || !selectedPaymentMethod}
+                className="w-full glow-red-intense font-display text-lg py-6 gradient-gaming"
+                size="lg"
+              >
                 {ordering ? (
                   <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
@@ -971,8 +985,13 @@ const GuestOrderSection = () => {
                     تأكيد الطلب — ${calculatedPrice.final}
                   </>
                 )}
-                </Button>
-              ))}
+              </Button>
+
+              {!user && (
+                <p className="text-center text-xs text-muted-foreground">
+                  بتأكيد الطلب، سيتم التواصل معك عبر بيانات التواصل المُدخلة لإتمام الدفع.
+                </p>
+              )}
             </div>
           )}
         </motion.div>

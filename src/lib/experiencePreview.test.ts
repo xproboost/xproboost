@@ -24,9 +24,9 @@ describe("bot experience preview navigation", () => {
       screen: "catalog" as const,
       selectedServiceId: "rank-boost",
     };
-    const state = reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "valorant" });
+    const state = reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "pubg-mobile" });
     expect(state.screen).toBe("services");
-    expect(state.selectedGameId).toBe("valorant");
+    expect(state.selectedGameId).toBe("pubg-mobile");
     expect(state.selectedServiceId).toBeNull();
   });
 
@@ -34,7 +34,7 @@ describe("bot experience preview navigation", () => {
     const initial = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" });
     expect(reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "not-a-game" })).toEqual(initial);
 
-    const selectedGame = reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "valorant" });
+    const selectedGame = reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "pubg-mobile" });
     expect(reduceBotPreview(selectedGame, { type: "SELECT_SERVICE", serviceId: "not-a-service" })).toEqual(selectedGame);
   });
 
@@ -42,25 +42,25 @@ describe("bot experience preview navigation", () => {
     const state = reduceBotPreview(
       reduceBotPreview(
         reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" }),
-        { type: "SELECT_GAME", gameId: "valorant" },
+        { type: "SELECT_GAME", gameId: "pubg-mobile" },
       ),
       { type: "SELECT_SERVICE", serviceId: "rank-boost" },
     );
 
     const draft = reduceBotPreview(state, { type: "CREATE_DRAFT" });
     expect(draft.screen).toBe("draft");
-    expect(draft.draftId).toBe("DEMO-valorant-rank-boost");
+    expect(draft.draftId).toBe("DEMO-pubg-mobile-rank-boost");
     expect(reduceBotPreview(createInitialBotPreviewState(), { type: "CREATE_DRAFT" }))
       .toEqual(createInitialBotPreviewState());
   });
 
   it("returns one level at a time and preserves valid selections", () => {
     let state = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" });
-    state = reduceBotPreview(state, { type: "SELECT_GAME", gameId: "valorant" });
+    state = reduceBotPreview(state, { type: "SELECT_GAME", gameId: "pubg-mobile" });
     state = reduceBotPreview(state, { type: "SELECT_SERVICE", serviceId: "rank-boost" });
     state = reduceBotPreview(state, { type: "BACK" });
     expect(state.screen).toBe("services");
-    expect(state.selectedGameId).toBe("valorant");
+    expect(state.selectedGameId).toBe("pubg-mobile");
     expect(state.selectedServiceId).toBe("rank-boost");
   });
 
@@ -69,9 +69,9 @@ describe("bot experience preview navigation", () => {
       {
         ...createInitialBotPreviewState(),
         screen: "draft",
-        selectedGameId: "valorant",
+        selectedGameId: "pubg-mobile",
         selectedServiceId: "rank-boost",
-        draftId: "DEMO-valorant-rank-boost",
+        draftId: "DEMO-pubg-mobile-rank-boost",
       },
       { type: "HOME" },
     );

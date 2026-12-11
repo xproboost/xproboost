@@ -2,9 +2,9 @@ name: Vite Build
 
 on:
   push:
-    branches: [ "main", "security/telegram-wallet-safety-on-atomic-wallet" ]
+    branches: [ "main", "security/telegram-wallet-safety-on-atomic-wallet", "integration/full-order-lifecycle-live-catalog-dec2026" ]
   pull_request:
-    branches: [ "main", "security/atomic-wallet-withdrawal-rpcs" ]
+    branches: [ "main", "security/atomic-wallet-withdrawal-rpcs", "integration/secure-order-lifecycle-main-sync" ]
 
 jobs:
   build:

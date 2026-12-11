@@ -65,6 +65,7 @@ const GuestOrderSection = () => {
   const [step, setStep] = useState(0);
   const [games, setGames] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
+  const [serviceLoading, setServiceLoading] = useState(false);
   const [modifiers, setModifiers] = useState<any[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,11 +130,18 @@ const GuestOrderSection = () => {
 
   useEffect(() => {
     let active = true;
-    if (!selectedGame) { setServices([]); return; }
+    if (!selectedGame) { setServices([]); setServiceLoading(false); return; }
     setServices([]);
+    setServiceLoading(true);
     supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order")
       .then(({ data, error }) => {
-        if (active) setServices(error ? [] : data || []);
+        if (active) {
+          setServices(error ? [] : data || []);
+          setServiceLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) setServiceLoading(false);
       });
     return () => { active = false; };
   }, [selectedGame]);
@@ -568,7 +576,20 @@ const GuestOrderSection = () => {
                 </h3>
               </div>
 
-              {Object.entries(groupedServices).map(([type, svcs]) => (
+              {serviceLoading ? (
+                <div className="flex justify-center rounded-xl border border-border/40 bg-card/40 py-10" role="status">
+                  <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                </div>
+              ) : Object.keys(groupedServices).length === 0 ? (
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-6 text-center">
+                  <AlertCircle className="mx-auto mb-3 h-7 w-7 text-amber-500" />
+                  <p className="font-display font-bold">الخدمات غير متاحة لهذه اللعبة حاليًا</p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">اختر لعبة أخرى من الكتالوج النشط أو تواصل مع الدعم.</p>
+                  <Button asChild variant="outline" className="mt-4 border-primary/30">
+                    <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener noreferrer">تواصل عبر تيليجرام</a>
+                  </Button>
+                </div>
+              ) : Object.entries(groupedServices).map(([type, svcs]) => (
                 <div key={type} className="mb-6">
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-lg">{serviceTypeIcons[type] || "📦"}</span>

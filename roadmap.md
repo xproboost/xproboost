@@ -52,5 +52,6 @@
 - [ ] Pass CI on feat/discord-command-restoration-20261212.
 - [ ] Validate commands on a staging Discord application/server before production release.
 - [x] Add /search handoff to authenticated admin orders/customers search with a prefilled query.
-- [ ] Implement secure Discord-to-Xpro account linking before personalized /referral.
+- [x] Add Telegram /referral and Discord /referral handoff to the existing personal referral record.
+- [ ] Implement secure Discord-to-Xpro account linking before displaying referral codes directly inside Discord.
 - [ ] Build a persistent Gateway worker for branded member-join messages and other real-time events.

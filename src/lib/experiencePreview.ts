@@ -66,6 +66,7 @@ export type BotPreviewState = {
   selectedGameId: string | null;
   selectedServiceId: string | null;
   draftId: string | null;
+  history: ExperienceScreen[];
 };
 
 export type BotPreviewAction =
@@ -86,7 +87,12 @@ export function createInitialBotPreviewState(): BotPreviewState {
     selectedGameId: null,
     selectedServiceId: null,
     draftId: null,
+    history: [],
   };
+}
+
+function navigate(state: BotPreviewState, screen: ExperienceScreen, updates: Partial<BotPreviewState> = {}): BotPreviewState {
+  return { ...state, ...updates, screen, history: [...state.history, state.screen].slice(-20) };
 }
 
 export function getBotPreviewScreen(state: BotPreviewState): ExperienceScreen {
@@ -99,51 +105,51 @@ export function reduceBotPreview(
 ): BotPreviewState {
   switch (action.type) {
     case "OPEN_CATALOG":
-      return { ...state, screen: "catalog", draftId: null };
+      return navigate(state, "catalog", { draftId: null });
     case "OPEN_ORDERS":
-      return { ...state, screen: "orders" };
+      return navigate(state, "orders");
     case "OPEN_ACCOUNT":
-      return { ...state, screen: "account" };
+      return navigate(state, "account");
     case "OPEN_HELP":
-      return { ...state, screen: "help" };
+      return navigate(state, "help");
     case "OPEN_SUPPORT":
-      return { ...state, screen: "support" };
+      return navigate(state, "support");
     case "SELECT_GAME": {
       const game = previewGames.find((item) => item.id === action.gameId);
       if (!game || state.screen !== "catalog") return state;
-      return {
-        screen: "services",
+      return navigate(state, "services", {
         selectedGameId: game.id,
         selectedServiceId: null,
         draftId: null,
-      };
+      });
     }
     case "SELECT_SERVICE": {
       const game = previewGames.find((item) => item.id === state.selectedGameId);
       const service = game?.services.find((item) => item.id === action.serviceId);
       if (!game || !service || state.screen !== "services") return state;
-      return {
-        ...state,
-        screen: "service",
+      return navigate(state, "service", {
         selectedServiceId: service.id,
         draftId: null,
-      };
+      });
     }
     case "CREATE_DRAFT": {
       const game = previewGames.find((item) => item.id === state.selectedGameId);
       const service = game?.services.find((item) => item.id === state.selectedServiceId);
       if (!game || !service || state.screen !== "service") return state;
+      return navigate(state, "draft", {
+        draftId: `DEMO-${game.id}-${service.id}`,
+      });
+    }
+    case "BACK": {
+      const previous = state.history[state.history.length - 1];
+      if (!previous) return createInitialBotPreviewState();
       return {
         ...state,
-        screen: "draft",
-        draftId: `DEMO-${game.id}-${service.id}`,
+        screen: previous,
+        draftId: previous === "draft" ? state.draftId : null,
+        history: state.history.slice(0, -1),
       };
     }
-    case "BACK":
-      if (state.screen === "draft") return { ...state, screen: "service", draftId: null };
-      if (state.screen === "service") return { ...state, screen: "services", draftId: null };
-      if (state.screen === "services") return { ...state, screen: "catalog", selectedServiceId: null };
-      return createInitialBotPreviewState();
     case "HOME":
       return createInitialBotPreviewState();
     default:

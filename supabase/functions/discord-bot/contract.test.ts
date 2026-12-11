@@ -21,7 +21,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const requiredEnd = source.indexOf("];", requiredStart);
   if (requiredStart < 0 || requiredEnd < 0) throw new Error("Required command registry not found");
   const required = new Set(
-    [...source.slice(requiredStart, requiredEnd).matchAll(/name:\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
+    [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
   const legacyCommands = ["audit", "catalog", "help", "menu", "preferences", "publish", "setup", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));

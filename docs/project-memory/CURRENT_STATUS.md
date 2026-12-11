@@ -89,7 +89,8 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Main baseline for this work: `9f66d752a22ca0c51b086dd0bbe0a0359092fbfc`.
 - Draft PR: [#131](https://github.com/xproboost/xproboost/pull/131), branch `feat/experience-first-site-bots-20261212`.
 - Added design brief and implementation plan under `docs/superpowers/`.
-- Added a local-only shared bot navigation model and seven unit tests in `src/lib/experiencePreview.ts` and `src/lib/experiencePreview.test.ts`.
+- Added a local-only shared bot navigation model and ten unit tests in `src/lib/experiencePreview.ts` and `src/lib/experiencePreview.test.ts`.
+- Latest refinement: navigation history now returns to the actual previous screen, preserves draft context across Help/Support, and is capped at 20 entries to prevent unbounded state growth.
 - Added responsive review page `/preview/experience` with website, Telegram, and Discord modes in `src/pages/ExperiencePreview.tsx`; registered the route in `src/App.tsx`.
 - The website preview creates only a local draft. Bot preview buttons only update local React state. No Supabase, Telegram Bot API, or Discord API calls are made by this route.
 - Added the new preview files to the repository's `lint:changed` quality-gate script and recorded the phase in `roadmap.md`.

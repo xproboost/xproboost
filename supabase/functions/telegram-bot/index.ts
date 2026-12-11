@@ -235,21 +235,43 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       ]}
     );
   } else if (userType === "marketer") {
-    const { data: linkedBotUser } = await supabase.from("bot_users")
+    const { data: linkedBotUser, error: linkedBotUserError } = await supabase.from("bot_users")
       .select("linked_auth_user_id")
       .eq("id", botUserId)
       .maybeSingle();
+    if (linkedBotUserError || !linkedBotUser) {
+      console.error("Unable to load Telegram marketer identity:", linkedBotUserError?.message ?? "user not found");
+      throw new Error("Unable to verify marketer account identity");
+    }
+
     let isApprovedMarketer = false;
-    if (linkedBotUser?.linked_auth_user_id) {
-      const { data: marketerRole } = await supabase.from("user_roles")
+    if (linkedBotUser.linked_auth_user_id) {
+      const { data: marketerRole, error: marketerRoleError } = await supabase.from("user_roles")
         .select("user_id")
         .eq("user_id", linkedBotUser.linked_auth_user_id)
         .eq("role", "marketer")
         .maybeSingle();
+      if (marketerRoleError) {
+        console.error("Unable to verify marketer approval:", marketerRoleError.message);
+        throw new Error("Unable to verify marketer approval");
+      }
       isApprovedMarketer = Boolean(marketerRole);
     }
 
-    const code = `XP${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    // Reuse an existing referral code so repeating the registration callback
+    // cannot silently invalidate links already shared by the marketer.
+    const { data: existingReferral, error: existingReferralError } = await supabase
+      .from("referral_codes")
+      .select("code")
+      .eq("bot_user_id", botUserId)
+      .maybeSingle();
+    if (existingReferralError) {
+      console.error("Unable to load existing referral code:", existingReferralError.message);
+      throw new Error("Unable to load marketer referral code");
+    }
+
+    const code = existingReferral?.code ||
+      `XP${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
     const { error: referralCodeError } = await supabase.from("referral_codes").upsert({
       bot_user_id: botUserId,
       code,
@@ -258,6 +280,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
     }, { onConflict: "bot_user_id" });
 
     if (referralCodeError) {
+      console.error("Unable to save marketer referral code:", referralCodeError.message);
       return editMsg(chatId, msgId, "⚠️ تعذر إعداد كود الإحالة. حاول لاحقًا أو تواصل مع الدعم.", backBtn("menu_main"));
     }
 

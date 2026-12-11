@@ -2265,6 +2265,18 @@ Deno.serve(async (request: Request) => {
     if (interaction.type === 3) {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
+      if (customId.startsWith("xpb_unban_confirm:")) {
+        const [, targetUserId, requesterId] = customId.split(":");
+        const currentUserId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+        if (!isSnowflake(targetUserId ?? "") || !isSnowflake(requesterId ?? "") || currentUserId !== requesterId) {
+          return interactionMessage({ content: "زر التأكيد غير صالح أو لا يخص حسابك." });
+        }
+        if (!interaction.guild_id || !hasPermission(interaction, 4n)) {
+          return interactionMessage({ content: "يلزم امتلاك صلاحية Ban Members لرفع الحظر." });
+        }
+        EdgeRuntime.waitUntil(runUnbanMember(interaction, targetUserId));
+        return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
       if (customId === "xpb_preferences") return componentResponse(interaction, await getPreferencesMessage(interaction));
       if (customId === "xpb_workspace") return componentResponse(interaction, await getWorkspaceMessage(interaction));
       if (customId === "xpb_home") return componentResponse(interaction, mainMenu(await getMemberLocale(interaction)));
@@ -2556,8 +2568,13 @@ Deno.serve(async (request: Request) => {
         if (!interaction.guild_id || !hasPermission(interaction, 4n)) return interactionMessage({ content: "أمر /unban يتطلب صلاحية Ban Members." });
         const userId = String(getCommandOption(interaction, "user_id") ?? "").trim();
         if (!isSnowflake(userId)) return interactionMessage({ content: "أدخل Discord User ID صحيحاً (17–20 رقمًا)." });
-        EdgeRuntime.waitUntil(runUnbanMember(interaction, userId));
-        return json({ type: 5, data: { flags: EPHEMERAL } });
+        const requesterId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+        if (!isSnowflake(requesterId)) return interactionMessage({ content: "تعذر التحقق من حساب المشرف." });
+        return interactionMessage({
+          embeds: [visualCard("⚠️ CONFIRM UNBAN", "هل تريد فعلاً رفع الحظر عن المستخدم؟\\n\\nDiscord User ID: " + userId, 0xc0392b)],
+          components: [row(button("تأكيد رفع الحظر", "xpb_unban_confirm:" + userId + ":" + requesterId, 4), button("إلغاء", "xpb_home"))],
+          allowed_mentions: { parse: [] },
+        });
       }
       case "announce": {
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /announce متاح لمشرفي السيرفر فقط." });

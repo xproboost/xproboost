@@ -64,3 +64,11 @@
 - Preserved the current draft and selected game/service when a user opens Help mid-flow and returns.
 - Added regression tests for cross-menu navigation, draft-context restoration, and history bounds. The suite now contains 10 navigation tests.
 - No live Telegram/Discord handler, database, webhook, secret, or production deployment was changed.
+
+
+## 2026-12-12 — Bot player-details step
+
+- Added a player identifier input to the Telegram and Discord order-preview flows, with a two-character minimum and an 80-character maximum.
+- The shared reducer refuses to create a draft until a valid player identifier is supplied, resets it when a different game or service is selected, and preserves it when navigating away and back.
+- Added regression coverage for missing/short identifiers and input length limits. The shared preview model now has 12 tests.
+- The website and bot previews remain local-only; no real order or message is created.

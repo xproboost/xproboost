@@ -50,7 +50,7 @@
 - Create: `src/lib/catalogRealtime.test.ts`
 
 **Interfaces:**
-- Exports: `subscribeToCatalogChanges(onChange: () => void): () => void`.
+- Exports: `subscribeToCatalogChanges(client: CatalogRealtimeClient, onChange: () => void): () => void` and `useCatalogRevision(client: CatalogRealtimeClient): number`.
 - Uses channel `public:catalog`, event `catalog_changed`, and returns an idempotent cleanup callback.
 
 - [ ] **Step 1: Write failing Vitest tests** for subscription topic/event, invoking the callback on a broadcast, ignoring payload contents, and removing the channel exactly once on cleanup.

@@ -54,6 +54,8 @@ BEGIN
     ('42400000-0000-4000-8000-000000000007', '42100000-0000-4000-8000-000000000005', '42300000-0000-4000-8000-000000000001', 'pending_payment', 100, 80, NULL),
     ('42400000-0000-4000-8000-000000000008', '42100000-0000-4000-8000-000000000002', '42300000-0000-4000-8000-000000000001', 'new', 100, 80, NULL);
 
+  -- Trusted fixture setup: these direct assignments are not application workflows.
+  PERFORM set_config('app.order_completion_rpc', 'on', true);
   UPDATE public.orders
   SET assigned_booster_id = '42100000-0000-4000-8000-000000000003'
   WHERE id = '42400000-0000-4000-8000-000000000006';
@@ -62,6 +64,7 @@ BEGIN
   UPDATE public.orders
   SET assigned_booster_id = '42100000-0000-4000-8000-000000000002'
   WHERE id = '42400000-0000-4000-8000-000000000008';
+  PERFORM set_config('app.order_completion_rpc', 'off', true);
 END;
 $$;
 

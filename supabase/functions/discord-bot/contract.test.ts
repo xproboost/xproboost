@@ -580,3 +580,20 @@ Deno.test("unban requires a confirmation button bound to the requesting moderato
   const customId = "xpb_unban_confirm:" + snowflake + ":" + snowflake;
   if (customId.length > 100) throw new Error("Unban confirmation custom_id exceeds Discord limit");
 });
+
+
+Deno.test("command synchronization updates stale legacy option schemas while preserving unrelated commands", () => {
+  const start = source.indexOf("async function syncDiscordCommands");
+  const end = source.indexOf("\ntype Button", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    "stableCommandJson(commands[existingIndex]) !== stableCommandJson(command)",
+    "commands[existingIndex] = command",
+    "stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(command)",
+    "guildCommands[existingIndex] = command",
+    "dedupeDiscordCommandDefinitions(current.map(toCommandDefinition))",
+    "dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition))",
+  ]) {
+    if (!block.includes(marker)) throw new Error("Command reconciliation contract missing: " + marker);
+  }
+});

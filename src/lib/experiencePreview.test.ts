@@ -23,6 +23,7 @@ describe("bot experience preview navigation", () => {
       ...createInitialBotPreviewState(),
       screen: "catalog" as const,
       selectedServiceId: "rank-boost",
+      history: [],
     };
     const state = reduceBotPreview(initial, { type: "SELECT_GAME", gameId: "pubg-mobile" });
     expect(state.screen).toBe("services");
@@ -76,5 +77,33 @@ describe("bot experience preview navigation", () => {
       { type: "HOME" },
     );
     expect(state).toEqual(createInitialBotPreviewState());
+  });
+
+  it("returns to the actual previous menu from help and support screens", () => {
+    let state = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_ORDERS" });
+    state = reduceBotPreview(state, { type: "OPEN_HELP" });
+    expect(reduceBotPreview(state, { type: "BACK" }).screen).toBe("orders");
+    state = reduceBotPreview(state, { type: "OPEN_SUPPORT" });
+    expect(reduceBotPreview(state, { type: "BACK" }).screen).toBe("orders");
+  });
+
+  it("preserves a draft when the user opens help and returns", () => {
+    let state = reduceBotPreview(createInitialBotPreviewState(), { type: "OPEN_CATALOG" });
+    state = reduceBotPreview(state, { type: "SELECT_GAME", gameId: "pubg-mobile" });
+    state = reduceBotPreview(state, { type: "SELECT_SERVICE", serviceId: "rank-boost" });
+    state = reduceBotPreview(state, { type: "CREATE_DRAFT" });
+    state = reduceBotPreview(state, { type: "OPEN_HELP" });
+    state = reduceBotPreview(state, { type: "BACK" });
+    expect(state.screen).toBe("draft");
+    expect(state.draftId).toBe("DEMO-pubg-mobile-rank-boost");
+    expect(state.selectedGameId).toBe("pubg-mobile");
+  });
+
+  it("bounds navigation history to the latest twenty screens", () => {
+    let state = createInitialBotPreviewState();
+    for (let index = 0; index < 30; index += 1) {
+      state = reduceBotPreview(state, { type: "OPEN_HELP" });
+    }
+    expect(state.history).toHaveLength(20);
   });
 });

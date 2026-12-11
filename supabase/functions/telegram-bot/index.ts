@@ -837,12 +837,12 @@ async function validateCoupon(code: string, orderAmount: number): Promise<{ vali
   
   let discountAmount = 0;
   if (data.discount_type === "percentage") {
-    discountAmount = orderAmount * (+data.discount_value / 100);
+    discountAmount = roundCurrency(orderAmount * (+data.discount_value / 100));
     if (data.max_discount_amount !== null && data.max_discount_amount !== undefined && discountAmount > +data.max_discount_amount) {
       discountAmount = +data.max_discount_amount;
     }
   } else {
-    discountAmount = Math.min(+data.discount_value, orderAmount);
+    discountAmount = roundCurrency(Math.min(+data.discount_value, orderAmount));
   }
   return { valid: true, coupon: data, discountAmount };
 }
@@ -1062,8 +1062,8 @@ async function showOrderSummary(chatId: number, msgId: number, gameId: string, s
       return editMsg(chatId, msgId, cv.error, backBtn(`ou_${serviceId}`));
     }
     if (cv.valid && cv.discountAmount) {
-      couponDiscount = Math.min(cv.discountAmount, Math.max(price.preCouponTotal - 5, 0));
-      const afterCoupon = Math.max(price.preCouponTotal - couponDiscount, 5);
+      couponDiscount = roundCurrency(Math.min(cv.discountAmount, Math.max(price.preCouponTotal - 5, 0)));
+      const afterCoupon = Math.max(roundCurrency(price.preCouponTotal - couponDiscount), 5);
       couponInfo = `\n   🎟 <b>كوبون (${couponCode}):</b> -${fmtPrice(couponDiscount)}\n`;
       price = { ...price, final: afterCoupon };
     }
@@ -2908,8 +2908,8 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     await send(chatId,
       `✅ <b>تم تطبيق الكوبون!</b>\n\n` +
       `🎟 الكود: <code>${code}</code>\n` +
-      `💰 الخصم: <b>${fmtPrice(Math.min(result.discountAmount || 0, Math.max(price.preCouponTotal - 5, 0)))}</b>\n` +
-      `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(price.preCouponTotal - Math.min(result.discountAmount || 0, Math.max(price.preCouponTotal - 5, 0)), 5))}</b>`,
+      `💰 الخصم: <b>${fmtPrice(roundCurrency(Math.min(result.discountAmount || 0, Math.max(price.preCouponTotal - 5, 0))))}</b>\n` +
+      `💵 السعر بعد الخصم: <b>${fmtPrice(Math.max(roundCurrency(price.preCouponTotal - roundCurrency(Math.min(result.discountAmount || 0, Math.max(price.preCouponTotal - 5, 0)))), 5))}</b>`,
       { inline_keyboard: [[inlineBtn("📋 ملخص الطلب", `ou_${state.serviceId}`)]] }
     );
     return;

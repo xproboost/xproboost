@@ -2,9 +2,9 @@ name: CodeQL Security Analysis
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/full-order-lifecycle-live-catalog-dec2026]
   pull_request:
-    branches: [main]
+    branches: [main, integration/secure-order-lifecycle-main-sync]
   schedule:
     - cron: "23 4 * * 1"
 

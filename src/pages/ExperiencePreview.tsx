@@ -250,7 +250,7 @@ function BotSimulator({ platform }: { platform: "telegram" | "discord" }) {
     if (screen === "account") return "ملف حساب تجريبي\nنوع الحساب: عميل\nحالة الربط: غير متصل\nلا توجد بيانات شخصية أو حسابات حقيقية هنا.";
     if (screen === "help") return "المساعدة السريعة\n• تصفح الكتالوج لاختيار اللعبة والخدمة.\n• راجع التفاصيل قبل إنشاء الطلب.\n• لا تشارك كلمة مرور حساب اللعبة مع أي شخص.";
     if (screen === "support") return "مركز الدعم\nفي النسخة النهائية سيتم توجيهك إلى قناة الدعم المعتمدة. هذه الشاشة للمعاينة فقط ولا ترسل رسالة.";
-    return `تم إنشاء مسودة تجريبية محلية: ${state.draftId ?? "DEMO"}\nلم يتم إرسال الطلب أو تخزينه أو تنفيذ أي دفع.`;
+    return `تم إنشاء مسودة تجريبية محلية: ${state.draftId ?? "DEMO"}\nمعرف اللاعب: ${state.playerTag}\nلم يتم إرسال الطلب أو تخزينه أو تنفيذ أي دفع.`;
   })();
 
   const menuActions: { label: string; icon: typeof Gamepad2; action: BotPreviewAction }[] = [
@@ -311,9 +311,14 @@ function BotSimulator({ platform }: { platform: "telegram" | "discord" }) {
         )}
 
         {screen === "service" && selectedService && (
-          <div className="flex max-w-[92%] flex-wrap gap-2 sm:max-w-[82%]">
-            <button type="button" onClick={() => dispatch({ type: "CREATE_DRAFT" })} className="rounded-xl bg-red-600 px-4 py-3 text-xs font-bold text-white hover:bg-red-500">إنشاء معاينة الطلب</button>
-            <button type="button" onClick={() => dispatch({ type: "BACK" })} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold text-white/70 hover:bg-white/10">رجوع</button>
+          <div className="max-w-[92%] space-y-3 sm:max-w-[82%]" dir="rtl">
+            <label className="block text-xs text-white/65">معرف اللاعب / Player ID
+              <Input value={state.playerTag} onChange={(event) => dispatch({ type: "SET_PLAYER_TAG", value: event.target.value })} minLength={2} maxLength={80} placeholder="اكتب معرف اللاعب التجريبي" className="mt-2 border-white/10 bg-white/[0.055] text-white placeholder:text-white/30" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={state.playerTag.trim().length < 2} onClick={() => dispatch({ type: "CREATE_DRAFT" })} className="rounded-xl bg-red-600 px-4 py-3 text-xs font-bold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40">إنشاء معاينة الطلب</button>
+              <button type="button" onClick={() => dispatch({ type: "BACK" })} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold text-white/70 hover:bg-white/10">رجوع</button>
+            </div>
           </div>
         )}
 

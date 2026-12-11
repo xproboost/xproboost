@@ -1392,15 +1392,14 @@ async function ensureWelcomePanel(guildId: string): Promise<string> {
         : "⚠️ لم يتم العثور على قناة الترحيب؛ لم يتم نشر اللوحة.";
     }
     const channelId = String(matches[0].id);
-    const messages = await discordApi("/channels/" + channelId + "/messages?limit=50");
+    const messages = await discordApi("/channels/" + channelId + "/messages?limit=100");
     const exists = messages.some((message: any) =>
       message.author?.bot === true &&
       Array.isArray(message.embeds) &&
-      message.embeds.some((embed: any) => embed.title === "✨ WELCOME TO XPRO BOOST")
+      message.embeds.some((embed: any) => embed.footer?.text === "XPRO BOOST • WELCOME PANEL • V1")
     );
     if (exists) return "ℹ️ لوحة الترحيب الاحترافية موجودة بالفعل وتم الحفاظ عليها.";
-    await discordApi("/channels/" + channelId + "/messages", "POST", {
-      embeds: [visualCard(
+    const welcomeEmbed = visualCard(
         "✨ WELCOME TO XPRO BOOST",
         "أهلاً بك في مجتمع Xpro BOOST!\n\nابدأ باختيار نوع عضويتك وألعابك من Community Onboarding، ثم استخدم الأزرار للوصول إلى الخدمات والدعم والموقع الرسمي.\n\nاحرص على قراءة القواعد ولا تشارك بيانات الدخول أو رموز التحقق مع أي شخص.",
         0x6d5dfc,
@@ -1409,7 +1408,10 @@ async function ensureWelcomePanel(guildId: string): Promise<string> {
           { name: "🛟 SUPPORT", value: "افتح تذكرة خاصة عند الحاجة للمساعدة.", inline: true },
           { name: "⚙️ MEMBERSHIP", value: "خصص اللغة والألعاب ونوع العضوية.", inline: true },
         ],
-      )],
+      );
+    welcomeEmbed.footer = { text: "XPRO BOOST • WELCOME PANEL • V1" };
+    await discordApi("/channels/" + channelId + "/messages", "POST", {
+      embeds: [welcomeEmbed],
       components: [
         row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
         row(button("⚙️ تخصيص العضوية", "xpb_preferences"), linkButton("🌐 الموقع الرسمي", SITE_URL)),

@@ -1379,6 +1379,49 @@ async function ensureWelcomeSystemChannel(guildId: string): Promise<string> {
   }
 }
 
+async function ensureWelcomePanel(guildId: string): Promise<string> {
+  try {
+    const channels = await discordApi("/guilds/" + guildId + "/channels");
+    const matches = channels.filter((channel: any) =>
+      Number(channel.type) === 0 && normalizeDiscordResourceName(channel.name) === "welcome"
+    );
+    if (matches.length !== 1) {
+      return matches.length
+        ? "⚠️ توجد أكثر من قناة ترحيب؛ لم يتم نشر لوحة مكررة."
+        : "⚠️ لم يتم العثور على قناة الترحيب؛ لم يتم نشر اللوحة.";
+    }
+    const channelId = String(matches[0].id);
+    const messages = await discordApi("/channels/" + channelId + "/messages?limit=50");
+    const exists = messages.some((message: any) =>
+      message.author?.bot === true &&
+      Array.isArray(message.embeds) &&
+      message.embeds.some((embed: any) => embed.title === "✨ WELCOME TO XPRO BOOST")
+    );
+    if (exists) return "ℹ️ لوحة الترحيب الاحترافية موجودة بالفعل وتم الحفاظ عليها.";
+    await discordApi("/channels/" + channelId + "/messages", "POST", {
+      embeds: [visualCard(
+        "✨ WELCOME TO XPRO BOOST",
+        "أهلاً بك في مجتمع Xpro BOOST!\\n\\nابدأ باختيار نوع عضويتك وألعابك من Community Onboarding، ثم استخدم الأزرار للوصول إلى الخدمات والدعم والموقع الرسمي.\\n\\nاحرص على قراءة القواعد ولا تشارك بيانات الدخول أو رموز التحقق مع أي شخص.",
+        0x6d5dfc,
+        [
+          { name: "🎮 GAME CATALOG", value: "استعرض الألعاب والخدمات والأسعار.", inline: true },
+          { name: "🛟 SUPPORT", value: "افتح تذكرة خاصة عند الحاجة للمساعدة.", inline: true },
+          { name: "⚙️ MEMBERSHIP", value: "خصص اللغة والألعاب ونوع العضوية.", inline: true },
+        ],
+      )],
+      components: [
+        row(button("🎮 الكتالوج", "xpb_catalog", 1), button("❓ المساعدة", "xpb_help")),
+        row(button("⚙️ تخصيص العضوية", "xpb_preferences"), linkButton("🌐 الموقع الرسمي", SITE_URL)),
+      ],
+      allowed_mentions: { parse: [] },
+    });
+    return "✅ تم نشر لوحة الترحيب الاحترافية في <#" + channelId + ">.";
+  } catch (error) {
+    console.warn("Welcome panel was not published:", error instanceof Error ? error.name : "unknown");
+    return "⚠️ تعذر نشر لوحة الترحيب؛ تحقق من صلاحيات View Channel وSend Messages وRead Message History.";
+  }
+}
+
 async function runServerSetup(interaction: any) {
   let phase = "إنشاء القنوات والرتب الأساسية";
   try {
@@ -1386,6 +1429,7 @@ async function runServerSetup(interaction: any) {
     phase = "إعداد أسئلة الانضمام وقنوات الأعضاء";
     const onboarding = await provisionMemberOnboarding(String(interaction.guild_id));
     const welcomeStatus = await ensureWelcomeSystemChannel(String(interaction.guild_id));
+    const welcomePanelStatus = await ensureWelcomePanel(String(interaction.guild_id));
     const createdItems = [...result.created, ...onboarding.created];
     const existingItems = [...result.existing, ...onboarding.existing];
     const created = createdItems.length ? createdItems.map((item) => "• " + item).join("\n") : "لا توجد عناصر جديدة.";
@@ -1393,7 +1437,7 @@ async function runServerSetup(interaction: any) {
     const onboardingStatus = onboarding.enabled
       ? "\n\n✅ **تجربة الانضمام الذكية:** تم تفعيل أسئلة نوع العضوية واللغة والألعاب، مع ربط الرتب والقنوات المختارة."
       : "\n\n⚠️ **تجربة الانضمام:** " + String(onboarding.warning ?? "لم يتم تفعيلها.");
-    const welcomeChannelStatus = "\n\n**قناة الترحيب:** " + welcomeStatus;
+    const welcomeChannelStatus = "\n\n**قناة الترحيب:** " + welcomeStatus + "\n" + welcomePanelStatus;
     await editOriginalInteraction(interaction, {
       content: "✅ **اكتمل إعداد سيرفر Xpro BOOST**\n\n**تم إنشاؤه:**\n" + created +
         "\n\n**كان موجوداً بالفعل:**\n" + existing +

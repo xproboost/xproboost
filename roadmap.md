@@ -47,6 +47,7 @@
 - [x] Add moderator /admin and live /stats command routes.
 - [x] Add permission-gated /vip, /unban, and /announce commands with safety checks; announcements go to the private staff-updates channel.
 - [x] Preserve an existing Discord system channel; otherwise configure the provisioned welcome channel for native join notifications.
+- [x] Publish a persistent branded welcome panel once per server setup without creating duplicates.
 - [x] Add Discord contract tests and document Gateway/account-linking boundaries.
 - [ ] Pass CI on feat/discord-command-restoration-20261212.
 - [ ] Validate commands on a staging Discord application/server before production release.

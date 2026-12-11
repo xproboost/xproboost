@@ -533,7 +533,7 @@ Deno.test("Telegram site links use configurable public site URL", () => {
   if (!source.includes('Deno.env.get("PUBLIC_SITE_URL")')) {
     throw new Error("Telegram bot must read PUBLIC_SITE_URL for portable site links");
   }
-  const hardcodedLinks = source.split("\\n").filter((line) =>
+  const hardcodedLinks = source.split("\n").filter((line) =>
     line.includes("https://xproboost.vercel.app") && !line.includes('Deno.env.get("PUBLIC_SITE_URL")')
   );
   if (hardcodedLinks.length) throw new Error("Telegram links still hardcode the temporary Vercel host");

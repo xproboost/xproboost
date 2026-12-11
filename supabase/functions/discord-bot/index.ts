@@ -1356,12 +1356,13 @@ async function runServerSetup(interaction: any) {
     const onboardingStatus = onboarding.enabled
       ? "\n\n✅ **تجربة الانضمام الذكية:** تم تفعيل أسئلة نوع العضوية واللغة والألعاب، مع ربط الرتب والقنوات المختارة."
       : "\n\n⚠️ **تجربة الانضمام:** " + String(onboarding.warning ?? "لم يتم تفعيلها.");
-    const welcomeChannelStatus = "\\n\\n**قناة الترحيب:** " + welcomeStatus;
+    const welcomeChannelStatus = "\n\n**قناة الترحيب:** " + welcomeStatus;
     await editOriginalInteraction(interaction, {
       content: "✅ **اكتمل إعداد سيرفر Xpro BOOST**\n\n**تم إنشاؤه:**\n" + created +
         "\n\n**كان موجوداً بالفعل:**\n" + existing +
         onboardingStatus +
-        "\n        welcomeChannelStatus +\n\nتم الحفاظ على العناصر الموجودة دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها.",
+        welcomeChannelStatus +
+        "\n\nتم الحفاظ على العناصر الموجودة دون حذفها أو إعادة تسميتها أو تعديل صلاحياتها.",
       components: [],
       allowed_mentions: { parse: [] },
     });

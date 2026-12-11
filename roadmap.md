@@ -39,3 +39,16 @@
 - لا تغييرات على المحافظ أو ledger أو الطلبات أو المدفوعات أو السحوبات دون مراجعة واختبارات مالية مستقلة.
 - لا أسرار في المحادثات أو ملفات الواجهة أو Git.
 - لا نشر إنتاجي عند فشل الاختبارات أو تجاوز الحصص المجانية.
+
+
+## Discord bot — restored moderator controls (2026-12-12)
+
+- [x] Verify the production Discord HTTP Interactions handler and existing command/button architecture.
+- [x] Add moderator /admin and live /stats command routes.
+- [x] Add permission-gated /vip, /unban, and /announce commands with safety checks.
+- [x] Preserve an existing Discord system channel; otherwise configure the provisioned welcome channel for native join notifications.
+- [x] Add Discord contract tests and document Gateway/account-linking boundaries.
+- [ ] Pass CI on feat/discord-command-restoration-20261212.
+- [ ] Validate commands on a staging Discord application/server before production release.
+- [ ] Implement secure Discord-to-Xpro account linking before /search and personalized /referral.
+- [ ] Build a persistent Gateway worker for branded member-join messages and other real-time events.

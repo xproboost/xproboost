@@ -12,7 +12,9 @@ interface PaymentMethod {
   type: string | null;
 }
 
-const PaymentMethodsBar = () => {
+interface PaymentMethodsBarProps { catalogRevision: number; }
+
+const PaymentMethodsBar = ({ catalogRevision }: PaymentMethodsBarProps) => {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
 
   useEffect(() => {
@@ -25,7 +27,7 @@ const PaymentMethodsBar = () => {
 
     void loadMethods();
     return () => { active = false; };
-  }, []);
+  }, [catalogRevision]);
 
   if (methods.length === 0) return null;
 

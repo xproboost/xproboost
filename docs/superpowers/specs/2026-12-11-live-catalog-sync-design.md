@@ -35,7 +35,7 @@ Keep the public Xpro BOOST website's catalog-backed sections current when an adm
 
 ## Chosen architecture
 
-A SECURITY DEFINER trigger function with an empty search_path calls `realtime.send` with `private=false`, topic `public:catalog`, event `catalog_changed`, and only `TG_TABLE_NAME` plus `TG_OP`. Triggers cover `games`, `services`, `packages`, `payment_methods`, `dynamic_modifiers`, `discount_tiers`, and `discount_coupons`.
+A SECURITY DEFINER trigger function in the non-exposed `private` schema with an empty search_path calls `realtime.send` with `private=false`, topic `public:catalog`, event `catalog_changed`, and only `TG_TABLE_NAME` plus `TG_OP`. Triggers cover `games`, `services`, `packages`, `payment_methods`, `dynamic_modifiers`, `discount_tiers`, and `discount_coupons`.
 
 A small typed client helper owns one public channel subscription and returns a cleanup callback. The landing page increments a catalog revision on notifications and on visibility return; data-fetching sections depend on that revision and refetch from Supabase. Existing RLS and server-side order pricing remain authoritative.
 

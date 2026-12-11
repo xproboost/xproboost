@@ -1,0 +1,152 @@
+export type ExperienceScreen =
+  | "home"
+  | "catalog"
+  | "services"
+  | "service"
+  | "orders"
+  | "account"
+  | "help"
+  | "support"
+  | "draft";
+
+export type PreviewService = {
+  id: string;
+  name: string;
+  description: string;
+  deliveryLabel: string;
+};
+
+export type PreviewGame = {
+  id: string;
+  name: string;
+  subtitle: string;
+  emoji: string;
+  accent: string;
+  services: PreviewService[];
+};
+
+export const previewGames: PreviewGame[] = [
+  {
+    id: "valorant",
+    name: "VALORANT",
+    subtitle: "تصنيف وتطوير المستوى",
+    emoji: "🎯",
+    accent: "from-rose-500/25 to-red-950/30",
+    services: [
+      { id: "rank-boost", name: "رفع الرتبة", description: "خطة تجريبية لتحسين ترتيبك والوصول إلى الرتبة المستهدفة.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "coaching", name: "تدريب احترافي", description: "جلسات تدريب ومراجعة أداء مصممة حسب احتياج اللاعب.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+    ],
+  },
+  {
+    id: "fortnite",
+    name: "FORTNITE",
+    subtitle: "تحديات ومهام موسمية",
+    emoji: "🪂",
+    accent: "from-sky-500/25 to-indigo-950/30",
+    services: [
+      { id: "quest-progress", name: "إنجاز المهام", description: "مساعدة تجريبية في إنجاز المهام والتحديات الموسمية.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "duo-coaching", name: "تدريب Duo", description: "تطوير أسلوب اللعب والتعاون داخل المباريات.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+    ],
+  },
+  {
+    id: "league-of-legends",
+    name: "LEAGUE OF LEGENDS",
+    subtitle: "ترتيب ومهارات اللعب",
+    emoji: "⚔️",
+    accent: "from-amber-500/25 to-orange-950/30",
+    services: [
+      { id: "ranked-placement", name: "تحديد الرتبة", description: "مساعدة تجريبية في مباريات تحديد المستوى.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+      { id: "duo-coaching-lol", name: "تدريب ثنائي", description: "تدريب تكتيكي على الأدوار والقرارات داخل اللعبة.", deliveryLabel: "يُحدد بعد اعتماد الخدمة" },
+    ],
+  },
+];
+
+export type BotPreviewState = {
+  screen: ExperienceScreen;
+  selectedGameId: string | null;
+  selectedServiceId: string | null;
+  draftId: string | null;
+};
+
+export type BotPreviewAction =
+  | { type: "OPEN_CATALOG" }
+  | { type: "OPEN_ORDERS" }
+  | { type: "OPEN_ACCOUNT" }
+  | { type: "OPEN_HELP" }
+  | { type: "OPEN_SUPPORT" }
+  | { type: "SELECT_GAME"; gameId: string }
+  | { type: "SELECT_SERVICE"; serviceId: string }
+  | { type: "CREATE_DRAFT" }
+  | { type: "BACK" }
+  | { type: "HOME" };
+
+export function createInitialBotPreviewState(): BotPreviewState {
+  return {
+    screen: "home",
+    selectedGameId: null,
+    selectedServiceId: null,
+    draftId: null,
+  };
+}
+
+export function getBotPreviewScreen(state: BotPreviewState): ExperienceScreen {
+  return state.screen;
+}
+
+export function reduceBotPreview(
+  state: BotPreviewState,
+  action: BotPreviewAction,
+): BotPreviewState {
+  switch (action.type) {
+    case "OPEN_CATALOG":
+      return { ...state, screen: "catalog", draftId: null };
+    case "OPEN_ORDERS":
+      return { ...state, screen: "orders" };
+    case "OPEN_ACCOUNT":
+      return { ...state, screen: "account" };
+    case "OPEN_HELP":
+      return { ...state, screen: "help" };
+    case "OPEN_SUPPORT":
+      return { ...state, screen: "support" };
+    case "SELECT_GAME": {
+      const game = previewGames.find((item) => item.id === action.gameId);
+      if (!game || state.screen !== "catalog") return state;
+      return {
+        screen: "services",
+        selectedGameId: game.id,
+        selectedServiceId: null,
+        draftId: null,
+      };
+    }
+    case "SELECT_SERVICE": {
+      const game = previewGames.find((item) => item.id === state.selectedGameId);
+      const service = game?.services.find((item) => item.id === action.serviceId);
+      if (!game || !service || state.screen !== "services") return state;
+      return {
+        ...state,
+        screen: "service",
+        selectedServiceId: service.id,
+        draftId: null,
+      };
+    }
+    case "CREATE_DRAFT": {
+      const game = previewGames.find((item) => item.id === state.selectedGameId);
+      const service = game?.services.find((item) => item.id === state.selectedServiceId);
+      if (!game || !service || state.screen !== "service") return state;
+      return {
+        ...state,
+        screen: "draft",
+        draftId: `DEMO-${game.id}-${service.id}`,
+      };
+    }
+    case "BACK":
+      if (state.screen === "draft") return { ...state, screen: "service", draftId: null };
+      if (state.screen === "service") return { ...state, screen: "services", draftId: null };
+      if (state.screen === "services") return { ...state, screen: "catalog", selectedServiceId: null };
+      return createInitialBotPreviewState();
+    case "HOME":
+      return createInitialBotPreviewState();
+    default:
+      return state;
+  }
+}

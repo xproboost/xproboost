@@ -370,12 +370,21 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                           الخدمات
                           <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
                         </Link>
-                        <button
-                          onClick={onScrollToOrder}
-                          className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-all shadow-[0_4px_20px_hsl(var(--primary)/0.35)] hover:shadow-[0_6px_28px_hsl(var(--primary)/0.55)]"
-                        >
-                          <Zap className="h-3.5 w-3.5" /> اطلب الآن
-                        </button>
+                        {game.serviceCount > 0 ? (
+                          <button
+                            onClick={onScrollToOrder}
+                            className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-all shadow-[0_4px_20px_hsl(var(--primary)/0.35)] hover:shadow-[0_6px_28px_hsl(var(--primary)/0.55)]"
+                          >
+                            <Zap className="h-3.5 w-3.5" /> اطلب الآن
+                          </button>
+                        ) : (
+                          <span
+                            aria-label="لا توجد خدمات مفعّلة لهذه اللعبة حاليًا"
+                            className="inline-flex items-center justify-center rounded-lg border border-border/50 bg-muted/30 px-2 text-center text-[11px] font-semibold text-muted-foreground"
+                          >
+                            لا توجد خدمات مفعّلة
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

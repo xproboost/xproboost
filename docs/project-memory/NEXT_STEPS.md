@@ -51,11 +51,8 @@
 
 ## Current execution queue — 2026-12-11
 
-1. Obtain authorized Supabase connector access to production project `epcohvyaqpooomyjxato`. Do not apply production migrations to development project `dmwvdyhmcgxzgcxhseur` as a substitute.
-2. Once production access is available, inspect production migration history, row counts, Auth/storage settings, and Security Advisor. Create a rollback/backup plan before applying migrations. Apply migrations in exact order and verify the catalog revision trigger on production before merging/deploying PR #115.
-3. Review and integrate [PR #103](https://github.com/xproboost/xproboost/pull/103) secure order lifecycle and [PR #104](https://github.com/xproboost/xproboost/pull/104) full authenticated checkout form. PR #103 is currently merge-conflicted and Draft; resolve conflicts without losing the full landing order form or the live catalog revision prop. Run all order lifecycle, escrow, payment proof, wallet, and concurrency tests.
-4. Review [PR #96](https://github.com/xproboost/xproboost/pull/96) staged Telegram/Discord catalog synchronization. Integrate only after the canonical order RPCs and catalog snapshot contract are stable; verify price/game changes propagate from the same source of truth.
-5. Complete end-to-end tests on the development preview: admin changes a game/service/package/payment method, open landing page refreshes within the debounce window, order form clears stale selections, Telegram/Discord catalog snapshots update, and no private payment/customer data is exposed.
-6. Perform desktop/mobile visual QA on the protected Vercel preview. Do not submit real orders or change production data during visual review.
-7. Re-run Security Advisor on both development and production. Review the remaining intended SECURITY DEFINER RPCs and decide whether leaked-password protection should be enabled; do not change production Auth settings until verified with the owner.
-8. Only after production database verification, all CI green, browser QA, and bot contract tests: merge approved PRs, confirm Vercel production alias, and verify production homepage/order flows.
+1. Obtain authorized Supabase connector access to the actual production project configured by Vercel. Do not run production migrations against the development project `dmwvdyhmcgxzgcxhseur`.
+2. Back up and inspect production migration history, tables/data, Auth/storage settings, and Security Advisor. Prepare rollback steps, then apply the reviewed order lifecycle + catalog migrations in exact order and verify the catalog revision trigger and RPC permissions.
+3. Resolve Vercel's HTTP 402 deployment quota (100 deployments/day; retry window 24 hours) or wait for quota reset. Deploy exact PR #103 head to a development-backed preview, then perform desktop/mobile visual QA and end-to-end checkout without placing real orders.
+4. Verify live catalog changes propagate from admin to website and to Telegram/Discord using the canonical catalog contract. Do not fabricate missing catalog items, prices, packages, or payment methods.
+5. After production database verification, all CI green, visual QA, and bot contract tests: merge PR #103 to main, confirm the Vercel production alias, and verify homepage, login, order creation, payment proof, order lifecycle, wallet, and booster settlement.

@@ -123,7 +123,7 @@ The production interaction handler also registers these moderator commands:
 - `/stats`: runs the live Discord server overview (members, channels, roles, and support-ticket counts).
 - `/vip member action`: grants or removes the existing `VIP` / `Xpro VIP` role. The role must exist exactly once, must not be managed, and must not carry elevated permissions. The bot still relies on Discord role hierarchy.
 - `/unban user_id`: removes a server ban by Discord user ID. Requires Ban Members.
-- `/announce message`: posts an official embed to the single unambiguous announcements channel. Mentions are disabled and the message is limited to 1,800 characters.
+- `/announce message`: posts an official embed to the single unambiguous private staff-updates channel created by /setup. Mentions are disabled and the message is limited to 1,800 characters.
 
 These commands are permission-gated both at registration and at runtime. They do not create a VIP role, alter role permissions, or bypass Discord hierarchy.
 

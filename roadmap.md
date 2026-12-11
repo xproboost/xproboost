@@ -50,5 +50,6 @@
 - [x] Add Discord contract tests and document Gateway/account-linking boundaries.
 - [ ] Pass CI on feat/discord-command-restoration-20261212.
 - [ ] Validate commands on a staging Discord application/server before production release.
-- [ ] Implement secure Discord-to-Xpro account linking before /search and personalized /referral.
+- [x] Add /search handoff to authenticated admin orders/customers search with a prefilled query.
+- [ ] Implement secure Discord-to-Xpro account linking before personalized /referral.
 - [ ] Build a persistent Gateway worker for branded member-join messages and other real-time events.

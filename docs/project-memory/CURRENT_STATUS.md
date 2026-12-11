@@ -94,6 +94,15 @@ These changes are staged on separate branches and are not part of `main` or prod
 - The website preview creates only a local draft. Bot preview buttons only update local React state. No Supabase, Telegram Bot API, or Discord API calls are made by this route.
 - Added the new preview files to the repository's `lint:changed` quality-gate script and recorded the phase in `roadmap.md`.
 - Test-first evidence: initial PR CI failed TypeScript because the model module was intentionally not present yet (run 48894815224). After implementation, the first behavior run found a test fixture starting outside the catalog; the fixture was corrected.
-- On code commit `5eb19ca7813f3ae1f54e28d480e84470d7731fa5`, Xpro BOOST Quality Gate and Vite Build passed; npm audit, Project Memory Validation, and CodeQL passed. A later documentation-only commit is undergoing its own CI refresh.
-- Vercel produced a Ready preview at [the branch preview](https://xproboost-git-feat-experience-first-c37e18-xproboosts-projects.vercel.app/preview/experience). Automated visual inspection was not completed because the connected browser service reported insufficient credits; manual owner review is still required.
+- Latest code commit: `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245`. On this SHA, Xpro BOOST Quality Gate passed (TypeScript, ESLint, unit tests, production build); Vite Build, npm audit, and Project Memory Validation passed. CodeQL was still running at the time of this update.
+- The last Ready Vercel preview was produced before commit `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245`. Newer deployments hit Vercel's free daily deployment limit (>100 deployments), so the branch alias may still serve an earlier preview and must not be treated as the latest build. Latest preview code now uses bundled local artwork and supported catalog entries for PUBG Mobile, Mobile Legends: Bang Bang, and Free Fire. Automated visual inspection was not completed because the connected browser service reported insufficient credits; manual owner review remains required.
 - No production landing-page behavior, active bot Edge Function, database schema/data, secrets, webhook, payment, or live customer flow was changed. PR #131 remains Draft and unmerged.
+
+
+## Latest preview refinement — 2026-12-12
+
+- Replaced placeholder Valorant/League of Legends entries with games already present in the repository's local game asset registry: PUBG Mobile, Mobile Legends: Bang Bang, and Free Fire.
+- Added `GameImage` with bundled local game artwork to the website preview. The simulator and website still use local sample services only.
+- Improved in-preview navigation anchors and tab-panel accessibility; bot message line breaks now render as intended.
+- Added/updated tests to match the supported game IDs. Latest Quality Gate and Vite Build passed on `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245`; CodeQL remained in progress.
+- Latest Vercel deployment was rate-limited. The existing branch preview URL may show an earlier successful build until a new deployment is available.

@@ -47,3 +47,12 @@
 - Updated the quality-gate lint target and roadmap. No active bot function, Supabase object/data, production deployment, secret, webhook, or live order/payment path was changed.
 - On code commit `5eb19ca7813f3ae1f54e28d480e84470d7731fa5`, Xpro BOOST Quality Gate and Vite Build passed; npm audit, Project Memory Validation, and CodeQL passed. Latest documentation-only commit CI was pending at the time of this entry.
 - Vercel preview build reached Ready; visual owner approval remains outstanding.
+
+
+## 2026-12-12 — Preview catalog and navigation refinement
+
+- Aligned the sample game cards with the repository's bundled local media registry: PUBG Mobile, Mobile Legends: Bang Bang, and Free Fire.
+- Added local GameImage artwork to the preview, improved internal website navigation and tab accessibility, and corrected bot simulator message line breaks.
+- Updated preview navigation tests for the supported game identifiers.
+- Latest code SHA `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245`: Quality Gate and Vite Build passed; npm audit and Project Memory Validation passed; CodeQL was still running at the time of this update.
+- Vercel's newest preview deployments were blocked by the daily free deployment limit. Do not claim the current branch alias reflects this latest commit until a new Ready deployment is confirmed.

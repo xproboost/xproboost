@@ -58,3 +58,12 @@
 5. After UI approval, port approved interactions into `integrations/staged-functions/` and run Telegram/Discord contract tests. Keep active `supabase/functions/` untouched until a separate explicit release approval.
 6. Only after the website and bot behavior are approved, begin the database/auth/RLS/order/payment integration phase. Reconcile the work with PR #91 blockers before any database integration.
 7. Keep PR #131 Draft until the latest CI is green and the owner approves the preview. Do not merge, deploy production, apply migrations, or modify secrets/webhooks as part of this phase.
+
+
+## Preview deployment and final review — 12 Dec 2026
+
+- The branch preview URL is `https://xproboost-git-feat-experience-first-c37e18-xproboosts-projects.vercel.app/preview/experience`.
+- Vercel's latest deployment attempts were blocked by the free daily deployment limit. Treat the currently available preview URL as potentially stale; wait for deployment quota reset or agree on another preview host before asking for final visual approval.
+- Latest code commit `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245` passed Xpro BOOST Quality Gate and Vite Build; npm audit and Project Memory Validation passed. Confirm CodeQL result before changing PR #131 from Draft.
+- Current sample games use the existing local asset registry: PUBG Mobile, Mobile Legends: Bang Bang, and Free Fire. All labels/services remain demo data, not a live catalog.
+- Keep the sequence: owner approves UX → implement approved bot interactions in staged functions → test Telegram/Discord contracts → owner approves data integration → resolve PR #91 blockers → database/auth/RLS/order integration.

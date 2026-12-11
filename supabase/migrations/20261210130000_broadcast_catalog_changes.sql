@@ -1,12 +1,29 @@
 -- Broadcast a metadata-only invalidation after catalog mutations.
 -- Clients refetch through the existing RLS-protected catalog queries.
-CREATE OR REPLACE FUNCTION public.broadcast_catalog_change()
+-- Keep the trigger function in the non-exposed private schema.
+CREATE SCHEMA IF NOT EXISTS private;
+
+CREATE OR REPLACE FUNCTION private.broadcast_catalog_change()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  IF TG_TABLE_SCHEMA <> 'public'
+     OR TG_TABLE_NAME NOT IN (
+       'games',
+       'services',
+       'packages',
+       'payment_methods',
+       'dynamic_modifiers',
+       'discount_tiers',
+       'discount_coupons'
+     )
+     OR TG_OP NOT IN ('INSERT', 'UPDATE', 'DELETE') THEN
+    RAISE EXCEPTION 'broadcast_catalog_change invoked outside the catalog trigger contract';
+  END IF;
+
   PERFORM realtime.send(
     jsonb_build_object(
       'table', TG_TABLE_NAME,
@@ -22,7 +39,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.broadcast_catalog_change()
+REVOKE ALL ON FUNCTION private.broadcast_catalog_change()
   FROM PUBLIC, anon, authenticated, service_role;
 
 DO $$
@@ -47,7 +64,7 @@ BEGIN
       'CREATE TRIGGER catalog_change_broadcast
        AFTER INSERT OR UPDATE OR DELETE ON public.%I
        FOR EACH STATEMENT
-       EXECUTE FUNCTION public.broadcast_catalog_change()',
+       EXECUTE FUNCTION private.broadcast_catalog_change()',
       v_table
     );
   END LOOP;

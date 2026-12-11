@@ -235,21 +235,43 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       ]}
     );
   } else if (userType === "marketer") {
-    const { data: linkedBotUser } = await supabase.from("bot_users")
+    const { data: linkedBotUser, error: linkedBotUserError } = await supabase.from("bot_users")
       .select("linked_auth_user_id")
       .eq("id", botUserId)
       .maybeSingle();
+    if (linkedBotUserError || !linkedBotUser) {
+      console.error("Unable to load Telegram marketer identity:", linkedBotUserError?.message ?? "user not found");
+      throw new Error("Unable to verify marketer account identity");
+    }
+
     let isApprovedMarketer = false;
-    if (linkedBotUser?.linked_auth_user_id) {
-      const { data: marketerRole } = await supabase.from("user_roles")
+    if (linkedBotUser.linked_auth_user_id) {
+      const { data: marketerRole, error: marketerRoleError } = await supabase.from("user_roles")
         .select("user_id")
         .eq("user_id", linkedBotUser.linked_auth_user_id)
         .eq("role", "marketer")
         .maybeSingle();
+      if (marketerRoleError) {
+        console.error("Unable to verify marketer approval:", marketerRoleError.message);
+        throw new Error("Unable to verify marketer approval");
+      }
       isApprovedMarketer = Boolean(marketerRole);
     }
 
-    const code = `XP${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    // Reuse an existing referral code so repeating the registration callback
+    // cannot silently invalidate links already shared by the marketer.
+    const { data: existingReferral, error: existingReferralError } = await supabase
+      .from("referral_codes")
+      .select("code")
+      .eq("bot_user_id", botUserId)
+      .maybeSingle();
+    if (existingReferralError) {
+      console.error("Unable to load existing referral code:", existingReferralError.message);
+      throw new Error("Unable to load marketer referral code");
+    }
+
+    const code = existingReferral?.code ||
+      `XP${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
     const { error: referralCodeError } = await supabase.from("referral_codes").upsert({
       bot_user_id: botUserId,
       code,
@@ -258,6 +280,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
     }, { onConflict: "bot_user_id" });
 
     if (referralCodeError) {
+      console.error("Unable to save marketer referral code:", referralCodeError.message);
       return editMsg(chatId, msgId, "⚠️ تعذر إعداد كود الإحالة. حاول لاحقًا أو تواصل مع الدعم.", backBtn("menu_main"));
     }
 
@@ -296,10 +319,28 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 
 // ─── Check if user is admin ────────────────────────────
 async function isAdmin(botUserId: string): Promise<boolean> {
-  const { data: bu } = await supabase.from("bot_users").select("linked_auth_user_id").eq("id", botUserId).single();
+  const { data: bu, error: botUserError } = await supabase
+    .from("bot_users")
+    .select("linked_auth_user_id")
+    .eq("id", botUserId)
+    .maybeSingle();
+  if (botUserError) {
+    console.error("Unable to load Telegram administrator identity:", botUserError.message);
+    throw new Error("Unable to verify Telegram administrator identity");
+  }
   if (!bu?.linked_auth_user_id) return false;
-  const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
-  return !!role;
+
+  const { data: role, error: roleError } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", bu.linked_auth_user_id)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (roleError) {
+    console.error("Unable to verify Telegram administrator role:", roleError.message);
+    throw new Error("Unable to verify Telegram administrator role");
+  }
+  return Boolean(role);
 }
 
 
@@ -409,7 +450,15 @@ function getMenuKeyboard(userType: string, showAdmin = false) {
 }
 
 async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
-  const { data } = await supabase.from("kyc_verifications").select("status").eq("bot_user_id", botUserId).single();
+  const { data, error } = await supabase
+    .from("kyc_verifications")
+    .select("status")
+    .eq("bot_user_id", botUserId)
+    .maybeSingle();
+  if (error) {
+    console.error("Unable to load booster KYC status:", error.message);
+    throw new Error("Unable to load booster KYC status");
+  }
   return data?.status || null;
 }
 

@@ -119,7 +119,9 @@ const GuestOrderSection = ({ catalogRevision }: GuestOrderSectionProps) => {
 
         const serviceGameIds = new Set((serviceGamesRes.data || []).map((service) => service.game_id));
         setGames((gamesRes.data || []).filter((game) => serviceGameIds.has(game.id)));
-        setModifiers(modsRes.data || []);
+        const nextModifiers = modsRes.data || [];
+        setModifiers(nextModifiers);
+        setSelectedModifiers((current) => current.filter((id) => nextModifiers.some((modifier) => modifier.id === id)));
         setPaymentMethods((pmRes.data as any[]) || []);
       } catch {
         if (active) setCatalogError(true);
@@ -160,14 +162,15 @@ const GuestOrderSection = ({ catalogRevision }: GuestOrderSectionProps) => {
       setCouponCode("");
       return;
     }
-    if (
+    const pricingChanged =
       refreshedService.base_price !== selectedService.base_price ||
       refreshedService.difficulty_multiplier !== selectedService.difficulty_multiplier ||
-      refreshedService.commission_rate !== selectedService.commission_rate
-    ) {
+      refreshedService.commission_rate !== selectedService.commission_rate;
+
+    if (refreshedService !== selectedService) {
       setSelectedService(refreshedService);
-      setCouponData(null);
     }
+    if (pricingChanged) setCouponData(null);
   }, [services, serviceLoading, selectedService]);
 
   useEffect(() => {

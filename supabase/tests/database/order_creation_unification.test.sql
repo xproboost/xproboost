@@ -231,12 +231,14 @@ SELECT set_config(
   true
 );
 
+SELECT set_config('app.order_completion_rpc', 'on', true);
 UPDATE public.orders
 SET status = 'delivered'
 WHERE id = (
   SELECT order_id FROM public.order_request_idempotency
   WHERE request_id = '43500000-0000-4000-8000-000000000001'
 );
+SELECT set_config('app.order_completion_rpc', 'off', true);
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '43000000-0000-4000-8000-000000000001', true);

@@ -479,33 +479,37 @@ Deno.test("Telegram payment proof RPC ambiguity is verified before storage clean
 });
 
 
+
 Deno.test("Telegram conversation state reads fail closed when persistence is unavailable", () => {
   const start = source.indexOf("async function loadState");
-  const end = source.indexOf("\\n}", start) + 2;
+  const end = source.indexOf('\n}', start) + 2;
   const handler = source.slice(start, end);
-  if (!handler.includes(".maybeSingle()") || !handler.includes("if (error)") || !handler.includes("throw new Error(\\"Unable to load Telegram conversation state\\")")) {
+  if (!handler.includes(".maybeSingle()") || !handler.includes("if (error)") ||
+      !handler.includes('throw new Error("Unable to load Telegram conversation state")')) {
     throw new Error("Conversation state reads must distinguish an empty state from a database failure");
   }
 });
 
 Deno.test("Telegram conversation state writes and clears verify database results", () => {
   const saveStart = source.indexOf("async function saveState");
-  const saveEnd = source.indexOf("\\n}", saveStart) + 2;
+  const saveEnd = source.indexOf('\n}', saveStart) + 2;
   const clearStart = source.indexOf("async function clearPersistedState");
-  const clearEnd = source.indexOf("\\n}", clearStart) + 2;
+  const clearEnd = source.indexOf('\n}', clearStart) + 2;
   const save = source.slice(saveStart, saveEnd);
   const clear = source.slice(clearStart, clearEnd);
-  if (!save.includes("const { error }") || !save.includes("if (error)") || !save.includes("throw new Error(\\"Unable to persist Telegram conversation state\\"")) {
+  if (!save.includes("const { error }") || !save.includes("if (error)") ||
+      !save.includes("Unable to persist Telegram conversation state")) {
     throw new Error("Conversation state upserts must report persistence failures");
   }
-  if (!clear.includes("const { error }") || !clear.includes("if (error)") || clear.indexOf("delete userStates[chatId]") < clear.indexOf("if (error)")) {
+  if (!clear.includes("const { error }") || !clear.includes("if (error)") ||
+      clear.indexOf("delete userStates[chatId]") < clear.indexOf("if (error)")) {
     throw new Error("In-memory conversation state must be cleared only after persisted deletion succeeds");
   }
 });
 
 Deno.test("Telegram user creation never continues after an unverified lookup or insert", () => {
   const start = source.indexOf("async function ensureUser");
-  const end = source.indexOf("\\n}", start) + 2;
+  const end = source.indexOf('\n}', start) + 2;
   const handler = source.slice(start, end);
   for (const marker of [".maybeSingle()", "if (error)", "error: insertError", "error: recoveryError", "if (recoveryError || !concurrentUser)", "return concurrentUser"]) {
     if (!handler.includes(marker)) throw new Error("Telegram user creation reliability guard missing: " + marker);
@@ -514,7 +518,7 @@ Deno.test("Telegram user creation never continues after an unverified lookup or 
 
 Deno.test("Telegram account onboarding stops when the account type update fails", () => {
   const start = source.indexOf("async function setUserType");
-  const end = source.indexOf("\\n}", start) + 2;
+  const end = source.indexOf('\n}', start) + 2;
   const handler = source.slice(start, end);
   const update = handler.indexOf("const { data: updatedUser, error: updateError }");
   const guard = handler.indexOf("if (updateError || !updatedUser)");

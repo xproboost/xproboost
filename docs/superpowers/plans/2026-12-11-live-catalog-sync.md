@@ -32,7 +32,7 @@
 
 **Files:**
 - Create: `supabase/tests/database/catalog_realtime_broadcast.test.sql`
-- Create: `supabase/migrations/20261211180000_broadcast_catalog_changes.sql`
+- Create: `supabase/migrations/20261210130000_broadcast_catalog_changes.sql`
 
 **Interfaces:**
 - Produces: public Realtime topic `public:catalog`, event `catalog_changed`, payload keys `table` and `operation`.

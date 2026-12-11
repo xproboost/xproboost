@@ -126,6 +126,12 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "announce", description: "إرسال إعلان إلى قناة تحديثات الإدارة", default_member_permissions: "32", options: [
       { type: 3, name: "message", description: "نص الإعلان", required: true, min_length: 3, max_length: 1800 },
     ] },
+    { type: 1, name: "search", description: "بحث إداري عن طلب أو عميل", default_member_permissions: "32", options: [
+      { type: 3, name: "scope", description: "مكان البحث", required: true, choices: [
+        { name: "الطلبات", value: "orders" }, { name: "العملاء", value: "users" },
+      ] },
+      { type: 3, name: "query", description: "رقم الطلب أو اسم/معرف العميل", required: true, min_length: 2, max_length: 80 },
+    ] },
   ];
   for (const command of required) {
     const existingIndex = commands.findIndex((item) =>
@@ -2611,6 +2617,21 @@ Deno.serve(async (request: Request) => {
         if (messageText.trim().length < 3) return interactionMessage({ content: "اكتب نص إعلان لا يقل عن 3 أحرف." });
         EdgeRuntime.waitUntil(runAnnouncement(interaction, messageText));
         return json({ type: 5, data: { flags: EPHEMERAL } });
+      }
+      case "search": {
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /search متاح لمشرفي السيرفر فقط." });
+        const scope = String(getCommandOption(interaction, "scope") ?? "");
+        const query = String(getCommandOption(interaction, "query") ?? "").trim();
+        if ((scope !== "orders" && scope !== "users") || query.length < 2 || query.length > 80) {
+          return interactionMessage({ content: "بيانات البحث غير صالحة. اختر الطلبات أو العملاء وأدخل كلمتين على الأقل." });
+        }
+        const destination = scope === "orders" ? "/dashboard/orders" : "/dashboard/users";
+        const searchUrl = SITE_URL + destination + "?search=" + encodeURIComponent(query);
+        return interactionMessage({
+          embeds: [visualCard("🔎 XPRO BOOST • بحث إداري", "تم تجهيز بحث خاص في لوحة الإدارة. افتح الرابط وسجّل الدخول بحساب الإدارة لعرض النتائج.\n\nنوع البحث: " + (scope === "orders" ? "الطلبات" : "العملاء") + "\nعبارة البحث: " + cleanText(query, 80), 0x2980b9)],
+          components: [row(linkButton("فتح نتائج البحث الآمنة", searchUrl))],
+          allowed_mentions: { parse: [] },
+        });
       }
       default: return interactionMessage({ content: "الأمر غير معروف. استخدم /menu لفتح القائمة." });
     }

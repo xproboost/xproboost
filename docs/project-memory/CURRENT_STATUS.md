@@ -82,3 +82,20 @@ These changes are staged on separate branches and are not part of `main` or prod
 - PR #92 remains Draft/open; its four-file landing redesign has green original CI but is behind current main and still lacks visual QA because Vercel preview is protected by authentication.
 - PR #94 was retargeted to main after PR #88 merged. Its compare shows 83 commits ahead and 1 behind from the old merge base, with 31 changed files including inherited PR #88 changes. Do not merge this branch until it is rebuilt/rebased so the diff contains only KYC-specific changes, then re-run CI and review authorization tests.
 - No Supabase production migration, Edge Function deployment, webhook change, secret rotation, or production data mutation has been performed. The mainline CI is green; production release remains separate.
+
+
+## Live refresh — 2026-12-11: catalog sync release candidate
+
+- Current `main` is still `9f66d752a22ca0c51b086dd0bbe0a0359092fbfc`. The catalog synchronization work is not merged.
+- Final release-candidate PR: [PR #115](https://github.com/xproboost/xproboost/pull/115), branch `feat/live-catalog-broadcast-sync-rc2-dec2026`, head `54351f7578d0d5a9d8ef3d7852326053c5f78548`. PR is open, not merged.
+- All CI workflows passed on that implementation head: Xpro BOOST Quality Gate, Vite Build, Supabase Local Database Tests, CodeQL, Dependency Security Audit, and Project Memory Validation.
+- Local database suite: 125 pgTAP tests passed. The concurrent wallet-withdrawal test verified one accepted request, one rejected request, and one reservation only.
+- Vercel preview is READY at https://xproboost-kq4b8e7vi-xproboosts-projects.vercel.app. This preview branch has branch-scoped variables pointing to the development Supabase project only.
+- Development Supabase project `dmwvdyhmcgxzgcxhseur` is the project available through the Supabase connector. Eleven migrations were applied there in order, ending with `20261210132000_revoke_role_application_trigger_execute`. A no-op UPDATE against `public.games` incremented `public.catalog_revision.revision` from 0 to 1. The table is RLS-enabled, SELECT-only for clients, and included in `supabase_realtime`.
+- The initial Realtime Broadcast approach was abandoned after the development project logged `no partition of relation messages found for row` from `realtime.send`. The final design uses a read-only revision table and Postgres Changes; Supabase-managed Realtime partitions were not modified.
+- Security Advisor no longer flags `public.grant_approved_role_application()` as client-executable after migration `20261210132000`. Remaining warnings include intentional guest/public RPCs (`create_order`, `get_public_payment_methods`, `validate_coupon`), authenticated RPCs with in-function authorization, internal RLS tables with no client policies, and leaked-password protection disabled.
+- **Production Supabase is a different project:** Vercel production environment variables point to `epcohvyaqpooomyjxato`. The connected Supabase integration cannot access that project; only `dmwvdyhmcgxzgcxhseur` is listed/accessible. No production migration, production environment change, or production deployment was performed.
+- Important correction: the earlier counts showing 0 services/packages/payment methods/orders were read from the development project `dmwvdyhmcgxzgcxhseur`, not the production project. They must not be treated as production counts.
+- Production domain `xproboost.vercel.app` remains assigned to deployment `dpl_8gajwpvytVKEVs11SDvPFK1en3xY` (commit `9f66d752a22ca0c51b086dd0bbe0a0359092fbfc`). PR #115 is not deployed to production.
+- PRs #112, #113, and #114 were closed as superseded; PR #115 is the active release candidate.
+- Next release blocker: connect the Supabase account/project `epcohvyaqpooomyjxato` to the Supabase integration, then back up/review its schema and apply the ordered migration set before promoting the frontend.

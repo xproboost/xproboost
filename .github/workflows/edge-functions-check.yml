@@ -7,6 +7,7 @@ on:
       - main
       - security/telegram-mainline-hardening
       - feat/secure-order-lifecycle-dec2026
+      - integration/full-order-lifecycle-live-catalog-dec2026
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"

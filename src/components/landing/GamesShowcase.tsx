@@ -50,10 +50,11 @@ const filters: { key: FilterKey; label: string; icon?: React.ReactNode }[] = [
 
 interface GamesShowcaseProps {
   gameNames: string[];
+  catalogRevision: number;
   onScrollToOrder: () => void;
 }
 
-const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
+const GamesShowcase = ({ gameNames, catalogRevision, onScrollToOrder }: GamesShowcaseProps) => {
   const { format } = useCurrency();
   const [gamesData, setGamesData] = useState<GameWithServices[]>([]);
   const [query, setQuery] = useState("");
@@ -93,7 +94,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
       }
     };
     fetchGamesWithServices();
-  }, [gameNames]);
+  }, [gameNames, catalogRevision]);
 
   const filteredGames = useMemo(() => {
     let g = gamesData;
@@ -130,7 +131,7 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-3">
-          <Sparkles className="h-3 w-3" /> {gamesData.length} لعبة متاحة
+          <Sparkles className="h-3 w-3" /> {gamesData.filter((game) => game.serviceCount > 0).length} لعبة بخدمات مفعّلة
         </div>
         <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold mb-3">
           الألعاب <span className="text-primary text-glow">المدعومة</span>
@@ -370,12 +371,21 @@ const GamesShowcase = ({ gameNames, onScrollToOrder }: GamesShowcaseProps) => {
                           الخدمات
                           <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
                         </Link>
-                        <button
-                          onClick={onScrollToOrder}
-                          className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-all shadow-[0_4px_20px_hsl(var(--primary)/0.35)] hover:shadow-[0_6px_28px_hsl(var(--primary)/0.55)]"
-                        >
-                          <Zap className="h-3.5 w-3.5" /> اطلب الآن
-                        </button>
+                        {game.serviceCount > 0 ? (
+                          <button
+                            onClick={onScrollToOrder}
+                            className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-all shadow-[0_4px_20px_hsl(var(--primary)/0.35)] hover:shadow-[0_6px_28px_hsl(var(--primary)/0.55)]"
+                          >
+                            <Zap className="h-3.5 w-3.5" /> اطلب الآن
+                          </button>
+                        ) : (
+                          <span
+                            aria-label="لا توجد خدمات مفعّلة لهذه اللعبة حاليًا"
+                            className="inline-flex items-center justify-center rounded-lg border border-border/50 bg-muted/30 px-2 text-center text-[11px] font-semibold text-muted-foreground"
+                          >
+                            لا توجد خدمات مفعّلة
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

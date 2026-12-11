@@ -36,3 +36,16 @@
 - PR #94 was retargeted to main for inspection; the compare revealed inherited PR #88 changes due the squash-merge ancestry. It must be rebuilt to a KYC-only diff before merge consideration.
 - PR #92 remains blocked on visual QA because the Vercel preview requires authentication.
 - No production migrations, Edge Function deployments, webhook/secret changes, or production data changes were made.
+
+
+## 2026-12-11 — Live catalog synchronization release candidate
+
+- Created [PR #115](https://github.com/xproboost/xproboost/pull/115) with a read-only `public.catalog_revision` table, RLS SELECT-only grants, Realtime publication membership, and private statement-level triggers for catalog tables.
+- Added a typed Postgres Changes subscription, 150 ms debounce, tab-visibility refresh, and revision propagation to landing games, packages, order form, payment methods, and pricing.
+- Order form now reconciles removed/changed services, modifiers, and payment methods when catalog revision changes.
+- Replaced an initial Realtime Broadcast implementation after development testing showed Supabase `realtime.send` could not write because the managed messages table lacked a current partition. The final implementation does not modify Supabase-managed internal Realtime partitions.
+- Added direct EXECUTE revocation for the role-application trigger function; development Security Advisor no longer flags that trigger as publicly executable.
+- Applied the migration sequence to development Supabase project `dmwvdyhmcgxzgcxhseur` only. Verified a no-op catalog UPDATE increments revision from 0 to 1.
+- All CI passed on implementation commit `54351f7578d0d5a9d8ef3d7852326053c5f78548`; 125 pgTAP tests passed, including wallet-withdrawal concurrency verification.
+- Vercel preview READY at https://xproboost-kq4b8e7vi-xproboosts-projects.vercel.app with branch-scoped development Supabase variables.
+- Production release was deliberately held: Vercel production points to Supabase project `epcohvyaqpooomyjxato`, which is not accessible through the current Supabase connector. No production migration, environment change, or production deployment was performed.

@@ -1,11 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
 
-type RealtimeClient = Pick<SupabaseClient, "channel" | "removeChannel">;
+export type CatalogRealtimeClient = Pick<SupabaseClient, "channel" | "removeChannel">;
 
 export function subscribeToCatalogChanges(
+  client: CatalogRealtimeClient,
   onChange: () => void,
-  client: RealtimeClient = supabase,
 ): () => void {
   const channel = client.channel("public:catalog", {
     config: { private: false },

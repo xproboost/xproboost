@@ -124,11 +124,12 @@ The production interaction handler also registers these moderator commands:
 - `/vip member action`: grants or removes the existing `VIP` / `Xpro VIP` role. The role must exist exactly once, must not be managed, and must not carry elevated permissions. The bot still relies on Discord role hierarchy.
 - `/unban user_id`: removes a server ban by Discord user ID. Requires Ban Members.
 - `/announce message`: posts an official embed to the single unambiguous private staff-updates channel created by /setup. Mentions are disabled and the message is limited to 1,800 characters.
+- `/search scope query`: opens the authenticated admin orders or customers page with the query prefilled. Discord does not receive or expose private order/customer records; the website's admin role check remains authoritative.
 
 These commands are permission-gated both at registration and at runtime. They do not create a VIP role, alter role permissions, or bypass Discord hierarchy. Command synchronization also reconciles stale definitions and option schemas for matching command names while preserving unrelated commands already registered on the application.
 
 ## Features intentionally not claimed as complete
 
-- `/search` for customer/order records and personalized `/referral` codes are not exposed through Discord yet. They require a verified Discord-to-Xpro account link and narrowly scoped server-side data access; do not query private customer/order records with the public anon key or invent referral codes.
+- Personalized `/referral` codes are not exposed directly in Discord yet. That requires a verified Discord-to-Xpro account link and narrowly scoped server-side access; do not query private referral records with the public anon key or invent referral codes.
 - The existing HTTP interactions endpoint supports slash commands, buttons, select menus, and REST actions. It does **not** receive Gateway member-join events. Native Community Onboarding is configured by `/setup`, and the server provisions a `welcome-الترحيب` channel. Setup now assigns that channel as Discord's system channel only when the server has no system channel already; an existing system channel is preserved. This enables Discord's native join notification, not a custom personalized Xpro greeting. A branded per-member join message requires a separate persistent Gateway worker with the Guild Members intent and an always-on host.
 - `/setup` remains the server-structure and native-onboarding setup command. `/publish` remains the separate command for publishing/updating the public Xpro BOOST panel. Existing server content is preserved; setup does not delete or rename existing resources.

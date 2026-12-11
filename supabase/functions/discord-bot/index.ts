@@ -16,7 +16,7 @@ const corsHeaders = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const EPHEMERAL = 64;
-const SITE_URL = "https://xproboost.vercel.app";
+const SITE_URL = (Deno.env.get("PUBLIC_SITE_URL") || "https://xproboost.vercel.app").trim().replace(/\/+$/, "");
 const DISCORD_API = "https://discord.com/api/v10";
 const VIEW_CHANNEL = "1024";
 const SEND_MESSAGES = "2048";

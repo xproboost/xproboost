@@ -499,3 +499,13 @@ Deno.test("Discord generated moderation and role component IDs fit the 100-chara
     if (!source.includes(marker)) throw new Error("Missing generated component ID path: " + marker);
   }
 });
+
+
+Deno.test("Discord site links use configurable public site URL", () => {
+  if (!source.includes('Deno.env.get("PUBLIC_SITE_URL")')) {
+    throw new Error("Discord bot must read PUBLIC_SITE_URL for portable site links");
+  }
+  if (!source.includes('const SITE_URL = (Deno.env.get("PUBLIC_SITE_URL") || "https://xproboost.vercel.app")')) {
+    throw new Error("Discord bot must retain the temporary host only as a safe fallback");
+  }
+});

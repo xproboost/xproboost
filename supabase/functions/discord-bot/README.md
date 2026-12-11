@@ -113,3 +113,8 @@ Discord does not support a fully custom 3D interface inside bot messages. The bo
 3. Open the panel and test the catalog, help, and support-ticket buttons.
 4. As a server manager, open **إدارة السيرفر** to test overview, setup preview, channel tools, role tools, and member moderation.
 5. If a server action returns a permissions error, update the bot role permissions listed above. Do not grant Administrator as a workaround.
+
+
+## Public website URL
+
+Both Telegram and Discord Edge Functions use the `PUBLIC_SITE_URL` environment variable for website links. Until the final domain and hosting provider are selected, the code falls back to the temporary `https://xproboost.vercel.app` URL. When the permanent domain is ready, set `PUBLIC_SITE_URL` to the HTTPS origin (for example, `https://xproboost.com`) without changing bot source code.

@@ -582,3 +582,17 @@ Deno.test("Telegram booster menu does not treat KYC database errors as missing v
     throw new Error("KYC status database failures must be surfaced instead of reported as missing KYC");
   }
 });
+
+
+Deno.test("Telegram site links use configurable public site URL", () => {
+  if (!source.includes('Deno.env.get("PUBLIC_SITE_URL")')) {
+    throw new Error("Telegram bot must read PUBLIC_SITE_URL for portable site links");
+  }
+  const hardcodedLinks = source.split("\n").filter((line) =>
+    line.includes("https://xproboost.vercel.app") && !line.includes('Deno.env.get("PUBLIC_SITE_URL")')
+  );
+  if (hardcodedLinks.length) throw new Error("Telegram links still hardcode the temporary Vercel host");
+  for (const marker of ["${SITE_URL}/account/link-telegram", "${SITE_URL}/login?ref="]) {
+    if (!source.includes(marker)) throw new Error("Telegram configurable site link missing: " + marker);
+  }
+});

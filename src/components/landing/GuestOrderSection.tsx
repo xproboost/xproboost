@@ -133,16 +133,16 @@ const GuestOrderSection = () => {
     if (!selectedGame) { setServices([]); setServiceLoading(false); return; }
     setServices([]);
     setServiceLoading(true);
-    supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order")
-      .then(({ data, error }) => {
-        if (active) {
-          setServices(error ? [] : data || []);
-          setServiceLoading(false);
-        }
-      })
-      .catch(() => {
+    void (async () => {
+      try {
+        const { data, error } = await supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order");
+        if (active) setServices(error ? [] : data || []);
+      } catch {
+        if (active) setServices([]);
+      } finally {
         if (active) setServiceLoading(false);
-      });
+      }
+    })();
     return () => { active = false; };
   }, [selectedGame]);
 

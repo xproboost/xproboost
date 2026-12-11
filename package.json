@@ -12,11 +12,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b --pretty false",
-    "lint:changed": "eslint src/App.tsx src/contexts/AuthContext.tsx src/lib/roles.ts src/lib/roles.test.ts src/pages/TelegramLink.tsx src/pages/Login.tsx src/integrations/supabase/types.ts src/pages/Orders.tsx src/pages/booster/BoosterOrders.tsx src/pages/AdminMarketers.tsx src/pages/ClientOrder.tsx src/pages/ClientDashboard.tsx src/components/landing/GuestOrderSection.tsx src/lib/orderApi.ts src/lib/paymentMethods.ts src/lib/paymentMethods.test.ts src/pages/PaymentMethods.tsx src/pages/BotUsers.tsx"
+    "lint:changed": "eslint src/App.tsx src/contexts/AuthContext.tsx src/lib/roles.ts src/lib/roles.test.ts src/pages/TelegramLink.tsx src/pages/Login.tsx src/integrations/supabase/types.ts src/pages/BotUsers.tsx"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
-    "@lovable.dev/mcp-js": "^3.6.2",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-aspect-ratio": "^1.1.7",
@@ -70,8 +69,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-plugin-dev-server-bridge": "^1.0.2",
-    "@lovable.dev/vite-plugin-hmr-gate": "^1.8.3",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^22.16.5",
@@ -86,7 +83,6 @@
     "eslint-plugin-react-refresh": "^0.4.20",
     "globals": "^15.15.0",
     "jsdom": "^20.0.3",
-    "lovable-tagger": "^1.1.13",
     "postcss": "^8.5.6",
     "postgres": "^4.3.0",
     "tailwindcss": "^3.4.17",

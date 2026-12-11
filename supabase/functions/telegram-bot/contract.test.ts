@@ -713,3 +713,14 @@ Deno.test("Telegram coupon preview rounds the final total rather than prematurel
     throw new Error("Coupon preview rounding must match the database's final-total rounding semantics");
   }
 });
+
+
+Deno.test("Telegram quantity step labels fixed prices separately from per-unit prices", () => {
+  const start = source.indexOf("async function showOrderQuantity");
+  const end = source.indexOf('\nasync function ', start + 1);
+  const handler = source.slice(start, end);
+  if (!handler.includes('service.pricing_type === "fixed" ? "السعر الثابت" : "سعر الوحدة"') ||
+      !handler.includes("unitSuffix")) {
+    throw new Error("Fixed-price services must not be presented as per-unit pricing");
+  }
+});

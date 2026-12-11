@@ -68,6 +68,7 @@ const GuestOrderSection = () => {
   const [modifiers, setModifiers] = useState<any[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [orderRequestId, setOrderRequestId] = useState(() => crypto.randomUUID());
   const [orderComplete, setOrderComplete] = useState(false);
@@ -94,22 +95,47 @@ const GuestOrderSection = () => {
   const [completedOrderId, setCompletedOrderId] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([
-      supabase.from("games").select("*").eq("is_active", true).order("name"),
-      supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
-      supabase.rpc("get_public_payment_methods"),
-    ]).then(([gamesRes, modsRes, pmRes]) => {
-      setGames(gamesRes.data || []);
-      setModifiers(modsRes.data || []);
-      setPaymentMethods((pmRes.data as any[]) || []);
-      setLoading(false);
-    });
+    let active = true;
+    const loadOrderCatalog = async () => {
+      try {
+        const [gamesRes, serviceGamesRes, modsRes, pmRes] = await Promise.all([
+          supabase.from("games").select("*").eq("is_active", true).order("name"),
+          supabase.from("services").select("game_id").eq("is_active", true),
+          supabase.from("dynamic_modifiers").select("*").eq("is_active", true).order("sort_order"),
+          supabase.rpc("get_public_payment_methods"),
+        ]);
+
+        if (!active) return;
+        if (gamesRes.error || serviceGamesRes.error || pmRes.error) {
+          setCatalogError(true);
+          setLoading(false);
+          return;
+        }
+
+        const serviceGameIds = new Set((serviceGamesRes.data || []).map((service) => service.game_id));
+        setGames((gamesRes.data || []).filter((game) => serviceGameIds.has(game.id)));
+        setModifiers(modsRes.data || []);
+        setPaymentMethods((pmRes.data as any[]) || []);
+      } catch {
+        if (active) setCatalogError(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadOrderCatalog();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
+    let active = true;
     if (!selectedGame) { setServices([]); return; }
+    setServices([]);
     supabase.from("services").select("*").eq("game_id", selectedGame).eq("is_active", true).order("sort_order")
-      .then(({ data }) => setServices(data || []));
+      .then(({ data, error }) => {
+        if (active) setServices(error ? [] : data || []);
+      });
+    return () => { active = false; };
   }, [selectedGame]);
 
   const applyCoupon = async () => {
@@ -309,10 +335,44 @@ const GuestOrderSection = () => {
   };
 
   if (loading) return (
-    <div className="flex justify-center py-20">
+    <div className="flex justify-center py-20" role="status" aria-label="جارٍ تحميل كتالوج الطلب">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />
     </div>
   );
+
+  if (catalogError || games.length === 0 || paymentMethods.length === 0) {
+    const title = catalogError
+      ? "تعذّر تحميل خيارات الطلب"
+      : games.length === 0
+        ? "لا توجد خدمات متاحة للطلب حاليًا"
+        : "الطلبات متوقفة مؤقتًا";
+    const description = catalogError
+      ? "حدثت مشكلة أثناء تحميل الكتالوج أو وسائل الدفع. لم يتم إرسال أي طلب. حاول تحديث الصفحة أو تواصل مع الدعم."
+      : games.length === 0
+        ? "الألعاب التي لا تحتوي على خدمات نشطة لا تظهر كخيارات طلب. سنعرض الخدمات هنا تلقائيًا بعد تفعيلها."
+        : "لا توجد وسيلة دفع مفعّلة حاليًا، لذلك لا يمكن تأكيد طلب جديد. تواصل مع الدعم للاستفسار عن التوفر.";
+    return (
+      <section id="order" className="relative z-10 mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20" aria-live="polite">
+        <div className="glass-card rounded-2xl border border-primary/20 p-6 text-center shadow-[0_20px_70px_-35px_hsl(var(--primary)/0.35)] sm:p-10">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10">
+            {catalogError ? <AlertCircle className="h-8 w-8 text-primary" /> : <ShoppingCart className="h-8 w-8 text-primary" />}
+          </div>
+          <h3 className="mb-3 font-display text-xl font-black sm:text-2xl">{title}</h3>
+          <p className="mx-auto mb-6 max-w-xl text-sm leading-7 text-muted-foreground">{description}</p>
+          <div className="flex flex-col justify-center gap-3 sm:flex-row">
+            <Button variant="outline" onClick={() => window.location.reload()} className="border-primary/30">
+              إعادة المحاولة
+            </Button>
+            <Button asChild className="glow-primary">
+              <a href="https://t.me/XPROBOOSTBOT" target="_blank" rel="noopener noreferrer">
+                تواصل عبر تيليجرام
+              </a>
+            </Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const completedPaymentMethod = paymentMethods.find((method) => method.id === selectedPaymentMethod);
   const paymentDetails = completedPaymentMethod?.details && typeof completedPaymentMethod.details === "object"

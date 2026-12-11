@@ -669,3 +669,19 @@ Deno.test("Telegram quantity picker respects fixed, per-unit, range, and databas
     throw new Error("Fixed-price services must not multiply their base price by quantity");
   }
 });
+
+
+Deno.test("Telegram price preview uses database pricing defaults and cent rounding", () => {
+  const start = source.indexOf("function calcPrice");
+  const end = source.indexOf('\nasync function getDiscountForQuantity', start);
+  const handler = source.slice(start, end);
+  for (const marker of [
+    "Number(service.difficulty_multiplier ?? 1)",
+    "Number(service.commission_rate ?? 15)",
+    "roundCurrency(base + modAmt)",
+    "roundCurrency(subtotal * (discountPct / 100))",
+    "Math.max(preCouponTotal, 5)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Canonical price preview behavior missing: " + marker);
+  }
+});

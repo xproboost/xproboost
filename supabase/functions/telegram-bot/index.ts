@@ -11,7 +11,7 @@ const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const API = `https://api.telegram.org/bot${BOT_TOKEN}`;
-const SITE_URL = (Deno.env.get("PUBLIC_SITE_URL") || "https://xproboost.vercel.app").trim().replace(/\\/+$/, "");
+const SITE_URL = (Deno.env.get("PUBLIC_SITE_URL") || "https://xproboost.vercel.app").trim().replace(/\/+$/, "");
 
 // ─── State management (DB-backed for persistence across invocations) ──
 const userStates: Record<number, any> = {};

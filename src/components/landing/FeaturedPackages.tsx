@@ -26,7 +26,9 @@ const fadeUp = {
   }),
 };
 
-const FeaturedPackages = () => {
+interface FeaturedPackagesProps { catalogRevision: number; }
+
+const FeaturedPackages = ({ catalogRevision }: FeaturedPackagesProps) => {
   const { format } = useCurrency();
   const [packages, setPackages] = useState<PackageItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,7 @@ const FeaturedPackages = () => {
 
     void loadPackages();
     return () => { active = false; };
-  }, []);
+  }, [catalogRevision]);
 
   if (loading || packages.length === 0) return null;
 

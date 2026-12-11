@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 SELECT ok(
   to_regclass('public.catalog_revision') IS NOT NULL,
@@ -125,7 +125,7 @@ SELECT ok(EXISTS (
 
 SELECT ok(EXISTS (
   SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
-  JOIN pg_namespace n ON n.oid=n.oid
+  JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND c.relname='discount_tiers' AND t.tgname='catalog_revision_bump'
     AND t.tgfoid=to_regprocedure('private.bump_catalog_revision()')
     AND NOT t.tgisinternal AND (t.tgtype & 1) = 0
@@ -146,6 +146,11 @@ SELECT ok(
       AND NOT t.tgisinternal
   ),
   'legacy broadcast triggers are removed'
+);
+
+SELECT ok(
+  to_regprocedure('private.broadcast_catalog_change()') IS NULL,
+  'legacy broadcast trigger function is removed'
 );
 
 CREATE TEMP TABLE catalog_revision_before AS

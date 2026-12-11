@@ -531,7 +531,7 @@ Deno.test("Telegram account onboarding stops when the account type update fails"
 
 Deno.test("Telegram marketer onboarding fails closed when identity or approval lookups fail", () => {
   const start = source.indexOf('} else if (userType === "marketer")');
-  const end = source.indexOf('  } else {\\n    // Client', start);
+  const end = source.indexOf('  } else {\n    // Client', start);
   const handler = source.slice(start, end);
   for (const marker of [
     "error: linkedBotUserError",
@@ -547,7 +547,7 @@ Deno.test("Telegram marketer onboarding fails closed when identity or approval l
 
 Deno.test("Telegram marketer registration preserves existing referral codes across retries", () => {
   const start = source.indexOf('} else if (userType === "marketer")');
-  const end = source.indexOf('  } else {\\n    // Client', start);
+  const end = source.indexOf('  } else {\n    // Client', start);
   const handler = source.slice(start, end);
   if (!handler.includes('.select("code")') ||
       !handler.includes("const code = existingReferral?.code ||") ||

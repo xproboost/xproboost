@@ -96,3 +96,39 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Supabase connector currently lists only the development project. Production Supabase project configured in Vercel is not accessible through the connector. No production migrations, Edge Function deployments, environment-variable changes, or production data mutations have been performed.
 - Vercel deployment API rejected a new deployment with HTTP 402 because the account reached the 100-deployments/day limit; retry window reported as 24 hours. Last READY integration preview is an earlier commit `c8af0fea8ab764747a6f6785ae14a8d09dbabf21`, not the latest auth-decoupled head. Browser Use visual QA is also blocked by insufficient credits.
 - Release remains gated on production Supabase access, a reviewed backup/rollback plan, Vercel deployment quota resolution, and desktop/mobile visual QA.
+
+
+## Live refresh — 2026-12-11 continued engineering session
+
+This section supersedes earlier release-first instructions where they conflict with the owner's clarified priorities.
+
+### Operating contract
+
+- GitHub repository `xproboost/xproboost` is the canonical source of truth for all project code, migrations, bot functions, tests, and technical documentation.
+- Product completeness and code quality come before selecting a final hosting provider or domain. No final host/domain has been selected. Vercel is a temporary preview/fallback only; do not treat it as a required architecture dependency.
+- Do not deploy the website, promote an alias, apply production migrations, deploy production Edge Functions, change live webhooks/secrets, or perform financial/data mutations as a substitute for completing the product. Keep production unchanged until the full release plan is reviewed and explicitly authorized.
+- Protect existing working Telegram, Discord, email, database, and account integrations. Inspect before changing; never disconnect, delete, rotate, or replace working integrations speculatively.
+- Work in isolated branches and pull requests. Review the exact diff and all required CI before merging into the integration branch. Keep `main` unchanged until the product is complete and the owner explicitly approves the final release.
+- A feature is not complete because a screen or button exists. It must have a real backend path, authorization, persistence, error handling, auditability where relevant, and regression/end-to-end tests.
+- Prefer direct tool execution and repository automation. Do not ask the owner to run Termux commands unless an operation genuinely cannot be completed through available integrations.
+
+### Current GitHub evidence
+
+- `main` remains at `9f66d752a22ca0c51b086dd0bbe0a0359092fbfc`.
+- Integration branch: `integration/secure-order-lifecycle-main-sync`, head `881db6e91f5ae835718da015e5c502e47ab3467b`, **221 commits ahead and 0 behind** main.
+- [PR #103](https://github.com/xproboost/xproboost/pull/103) remains open and mergeable. Its latest head is `881db6e91f5ae835718da015e5c502e47ab3467b`. Seven current-head workflows were triggered and were in progress at this refresh; recheck their final conclusions before any later integration decision.
+- PR #118 merged into the integration branch to enable Telegram/Discord Edge Function checks for integration-branch pull requests.
+- PR #119 merged: Telegram state read/write/delete failures are surfaced, user creation recovers safely from concurrent registration, and account-type updates are verified.
+- PR #120 merged: marketer identity/approval lookup failures no longer silently downgrade approval checks; existing referral codes are reused across retries; new codes use cryptographically secure randomness; admin and KYC lookups fail closed.
+- PR #122 merged: Telegram and Discord website links now use `PUBLIC_SITE_URL`; the current Vercel URL remains only as a backward-compatible fallback until a final domain is chosen.
+- PR #124 merged: Telegram order creation now submits `selectedModifiers`, matching the modifier state shown in the order summary. Previously, the RPC payload read the wrong state property and silently sent an empty modifier list.
+- PRs #117, #121, and #123 were closed as superseded; their clean-base replacements were merged or retained as the active successor.
+- PR #119, #120, #122, and #124 each passed their required code, security, bot, build, and local database CI gates on their respective heads.
+- No production database migration, live Telegram/Discord function deployment, webhook/secret/environment change, production data mutation, or website deployment was performed in this session.
+
+### Hosting and release boundary
+
+- The permanent domain `xproBoost.com` is a future option, not a current dependency.
+- `PUBLIC_SITE_URL` is now the supported configuration point for bot website links. Until the final host/domain is chosen, the source fallback remains `https://xproboost.vercel.app`.
+- Vercel previously rejected deployment attempts due to its 100-deployments/day API quota (HTTP 402). Do not keep retrying deployments; hosting is intentionally deferred.
+- The current work is repository/product engineering, not a production release.

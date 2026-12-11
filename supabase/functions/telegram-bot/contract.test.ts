@@ -559,7 +559,7 @@ Deno.test("Telegram marketer registration preserves existing referral codes acro
 
 Deno.test("Telegram administrator checks distinguish lookup failures from missing roles", () => {
   const start = source.indexOf("async function isAdmin");
-  const end = source.indexOf("\\n}", start) + 2;
+  const end = source.indexOf('\n}', start) + 2;
   const handler = source.slice(start, end);
   for (const marker of [
     "error: botUserError",
@@ -574,7 +574,7 @@ Deno.test("Telegram administrator checks distinguish lookup failures from missin
 
 Deno.test("Telegram booster menu does not treat KYC database errors as missing verification", () => {
   const start = source.indexOf("async function getBoosterKycStatus");
-  const end = source.indexOf("\\n}", start) + 2;
+  const end = source.indexOf('\n}', start) + 2;
   const handler = source.slice(start, end);
   if (!handler.includes("const { data, error }") ||
       !handler.includes("if (error)") ||

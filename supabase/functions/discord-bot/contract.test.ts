@@ -21,7 +21,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const requiredEnd = source.indexOf("];", requiredStart);
   if (requiredStart < 0 || requiredEnd < 0) throw new Error("Required command registry not found");
   const required = new Set(
-    [...source.slice(requiredStart, requiredEnd).matchAll(/name:\s*["']([a-z-]+)["']/g)].map((match) => match[1]),
+    [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
   const legacyCommands = ["audit", "catalog", "help", "menu", "preferences", "publish", "setup", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
@@ -497,5 +497,103 @@ Deno.test("Discord generated moderation and role component IDs fit the 100-chara
     '"xpb_role_action:remove:" + roleId + ":" + selectedValue',
   ]) {
     if (!source.includes(marker)) throw new Error("Missing generated component ID path: " + marker);
+  }
+});
+
+
+Deno.test("restored admin slash commands are registered and routed", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  const registry = source.slice(requiredStart, requiredEnd);
+  const switchStart = source.indexOf("switch (interaction.data.name)");
+  const routes = source.slice(switchStart);
+  for (const name of ["admin", "stats", "vip", "unban", "announce"]) {
+    if (!registry.includes('name: "' + name + '"')) throw new Error("Missing command registration: " + name);
+    if (!routes.includes('case "' + name + '"')) throw new Error("Missing command route: " + name);
+  }
+  for (const marker of [
+    'default_member_permissions: "268435456"',
+    'default_member_permissions: "4"',
+    'default_member_permissions: "32"',
+    'hasPermission(interaction, 268435456n)',
+    'hasPermission(interaction, 4n)',
+    'allowed_mentions: { parse: [] }',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing security contract: " + marker);
+  }
+});
+
+Deno.test("VIP management refuses ambiguous, managed, or elevated roles", () => {
+  const start = source.indexOf("async function runVipRoleAction");
+  const end = source.indexOf("\nasync function runUnbanMember", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'matches.length !== 1',
+    'role.managed',
+    '(8n | 16n | 32n | 4n | 268435456n | 536870912n)',
+    'runRoleMembershipAction(interaction, action, String(role.id), userId)',
+  ]) {
+    if (!block.includes(marker)) throw new Error("VIP safety check missing: " + marker);
+  }
+});
+
+Deno.test("announcement publishing disables all mention parsing and targets the private staff-updates channel", () => {
+  const start = source.indexOf("async function runAnnouncement");
+  const end = source.indexOf("\nfunction adminMenu", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'normalizeDiscordResourceName(channel.name) === "staffupdates"',
+    'allowed_mentions: { parse: [] }',
+    '"/channels/" + String(target.id) + "/messages"',
+    '.slice(0, 1800)',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Announcement safety check missing: " + marker);
+  }
+});
+
+
+Deno.test("server setup configures the native welcome channel only when none is already set", () => {
+  const start = source.indexOf("async function ensureWelcomeSystemChannel");
+  const end = source.indexOf("\nasync function runServerSetup", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    'guild.system_channel_id',
+    'if (isSnowflake(String(guild.system_channel_id ?? "")))',
+    'matches.length !== 1',
+    '{ system_channel_id: String(matches[0].id) }',
+  ]) {
+    if (!block.includes(marker)) throw new Error("Welcome channel safety contract missing: " + marker);
+  }
+});
+
+
+Deno.test("unban requires a confirmation button bound to the requesting moderator", () => {
+  for (const marker of [
+    'customId.startsWith("xpb_unban_confirm:")',
+    'currentUserId !== requesterId',
+    '"xpb_unban_confirm:" + userId + ":" + requesterId',
+    'hasPermission(interaction, 4n)',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Unban confirmation guard missing: " + marker);
+  }
+  const snowflake = "18446744073709551615";
+  const customId = "xpb_unban_confirm:" + snowflake + ":" + snowflake;
+  if (customId.length > 100) throw new Error("Unban confirmation custom_id exceeds Discord limit");
+});
+
+
+Deno.test("command synchronization updates stale legacy option schemas while preserving unrelated commands", () => {
+  const start = source.indexOf("async function syncDiscordCommands");
+  const end = source.indexOf("\ntype Button", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    "stableCommandJson(commands[existingIndex]) !== stableCommandJson(command)",
+    "commands[existingIndex] = updated",
+    "stableCommandJson(guildCommands[existingIndex]) !== stableCommandJson(command)",
+    "guildCommands[existingIndex] = updated",
+    "dedupeDiscordCommandDefinitions(current.map(toCommandDefinition))",
+    "dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition))",
+  ]) {
+    if (!block.includes(marker)) throw new Error("Command reconciliation contract missing: " + marker);
   }
 });

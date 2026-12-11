@@ -36,3 +36,39 @@
 - PR #94 was retargeted to main for inspection; the compare revealed inherited PR #88 changes due the squash-merge ancestry. It must be rebuilt to a KYC-only diff before merge consideration.
 - PR #92 remains blocked on visual QA because the Vercel preview requires authentication.
 - No production migrations, Edge Function deployments, webhook/secret changes, or production data changes were made.
+
+
+## 2026-12-12 — Experience-first website and bot preview
+
+- Opened Draft [PR #131](https://github.com/xproboost/xproboost/pull/131) from `feat/experience-first-site-bots-20261212`.
+- Added a design brief and implementation plan for a local-only preview before database integration.
+- Added shared sample games/services, a pure bot navigation reducer, and unit tests for menu, catalog, selection, back, home, and local draft transitions.
+- Added responsive `/preview/experience` with website, Telegram, and Discord simulation modes.
+- Updated the quality-gate lint target and roadmap. No active bot function, Supabase object/data, production deployment, secret, webhook, or live order/payment path was changed.
+- On code commit `5eb19ca7813f3ae1f54e28d480e84470d7731fa5`, Xpro BOOST Quality Gate and Vite Build passed; npm audit, Project Memory Validation, and CodeQL passed. Latest documentation-only commit CI was pending at the time of this entry.
+- Vercel preview build reached Ready; visual owner approval remains outstanding.
+
+
+## 2026-12-12 — Preview catalog and navigation refinement
+
+- Aligned the sample game cards with the repository's bundled local media registry: PUBG Mobile, Mobile Legends: Bang Bang, and Free Fire.
+- Added local GameImage artwork to the preview, improved internal website navigation and tab accessibility, and corrected bot simulator message line breaks.
+- Updated preview navigation tests for the supported game identifiers.
+- Latest code SHA `4b3b8206bc38141df1fb2bdbfab09db9ffc4f245`: Quality Gate and Vite Build passed; npm audit and Project Memory Validation passed; CodeQL was still running at the time of this update.
+- Vercel's newest preview deployments were blocked by the daily free deployment limit. Do not claim the current branch alias reflects this latest commit until a new Ready deployment is confirmed.
+
+
+## 2026-12-12 — Bot navigation history hardening
+
+- Updated the shared website-independent bot preview reducer to keep a bounded 20-screen navigation history, so Back returns to the actual prior screen from help, support, account, and order flows.
+- Preserved the current draft and selected game/service when a user opens Help mid-flow and returns.
+- Added regression tests for cross-menu navigation, draft-context restoration, and history bounds. The suite now contains 10 navigation tests.
+- No live Telegram/Discord handler, database, webhook, secret, or production deployment was changed.
+
+
+## 2026-12-12 — Bot player-details step
+
+- Added a player identifier input to the Telegram and Discord order-preview flows, with a two-character minimum and an 80-character maximum.
+- The shared reducer refuses to create a draft until a valid player identifier is supplied, resets it when a different game or service is selected, and preserves it when navigating away and back.
+- Added regression coverage for missing/short identifiers and input length limits. The shared preview model now has 12 tests.
+- The website and bot previews remain local-only; no real order or message is created.

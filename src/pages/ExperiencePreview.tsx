@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import GameImage from "@/components/GameImage";
 import {
   createInitialBotPreviewState,
   getBotPreviewScreen,
@@ -119,7 +120,7 @@ function WebsitePreview() {
                   className={`mb-3 flex w-full items-center gap-4 rounded-2xl border p-4 text-right transition ${selectedGameId === game.id ? "border-red-400/60 bg-red-500/10" : "border-white/10 bg-white/[0.035] hover:border-white/25"}`}
                   dir="rtl"
                 >
-                  <span className={`flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br ${game.accent} text-3xl`}>{game.emoji}</span>
+                  <span className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${game.accent}`}><GameImage game={game.name} kind="icon" className="h-full w-full p-1" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-black text-white">{game.name}</span>
                     <span className="mt-1 block text-xs text-white/45">{game.subtitle}</span>
@@ -152,7 +153,7 @@ function WebsitePreview() {
               className={`rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 ${selectedGameId === game.id ? "border-red-400/60 bg-red-500/10" : "border-white/10 bg-white/[0.035] hover:border-white/25"}`}
               dir="rtl"
             >
-              <span className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${game.accent} text-2xl`}>{game.emoji}</span>
+              <GameImage game={game.name} kind="banner" className="mb-4 h-32 w-full rounded-xl border border-white/10" />
               <span className="block font-black text-white">{game.name}</span>
               <span className="mt-1 block text-xs text-white/45">{game.subtitle}</span>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-red-300">عرض الخدمات <ArrowLeft className="h-3 w-3" /></span>

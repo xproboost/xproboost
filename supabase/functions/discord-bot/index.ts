@@ -1912,7 +1912,7 @@ async function runBotHealthCheck(interaction: any) {
         const handled = new Set([
           "help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace",
           "setup", "audit", "publish", "support", "ticket", "health", "organize",
-          "admin", "stats", "vip", "unban", "announce", "search", "referral",
+          "admin", "stats", "vip", "unban", "announce", "search", "referral", "link", "link",
         ]);
         const unhandled = commandNames.filter((name) => !handled.has(name));
         const expected = [

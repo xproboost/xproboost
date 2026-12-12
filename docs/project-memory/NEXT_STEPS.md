@@ -67,3 +67,13 @@
 4. Re-run the Vercel deployment for the merged admin-search UI when the daily build quota allows; do not treat the successful Vite build as proof of a production website deployment.
 5. Scope a persistent Discord Gateway worker only if branded personalized member-join messages are still required.
 6. Consider direct in-Discord referral display only after a secure Discord-to-Xpro account-linking flow exists.
+
+
+## Shop and Discord completion queue — 12 Dec 2026
+
+1. Finish all required GitHub checks on the latest PR #137 head, including Supabase local database tests and CodeQL; fix any failure and rerun the complete suite.
+2. Review the final PR #137 diff, then merge only after all required checks pass. Verify the production Vercel deployment is READY for the merge commit and test `/shop` against the production catalog.
+3. Confirm that the connected Supabase Edge Function and Discord credentials belong to a separate test application and disposable test server before deploying the staged Discord bot. The existing dev function has credentials but its application/server isolation has not yet been independently confirmed.
+4. Configure `XPRO_SITE_URL` to the approved shop URL and `DISCORD_GUILD_ID` to the disposable test server in the test Supabase project; never reuse production secrets or guild ID for beta testing.
+5. Deploy the staged Discord function only to the confirmed test project, then test `/menu`, `/catalog`, the shop link, and existing permissions/commands. Keep the production Discord function untouched until a separate release approval.
+6. Verify that the production catalog has active services before calling the shop ready for purchases; do not seed fake prices or services to make the preview look populated.

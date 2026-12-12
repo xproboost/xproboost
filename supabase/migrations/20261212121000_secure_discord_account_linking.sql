@@ -136,19 +136,10 @@ BEGIN
 
     IF v_discord_bot_user.id IS NOT NULL
        AND v_discord_bot_user.id <> v_site_bot_user.id THEN
-      -- Never merge or discard an existing Discord profile with business history.
-      IF EXISTS (SELECT 1 FROM public.orders WHERE bot_user_id = v_discord_bot_user.id OR assigned_booster_id = v_discord_bot_user.id OR referred_by_bot_user_id = v_discord_bot_user.id)
-         OR EXISTS (SELECT 1 FROM public.wallets WHERE bot_user_id = v_discord_bot_user.id)
-         OR EXISTS (SELECT 1 FROM public.withdraw_requests WHERE bot_user_id = v_discord_bot_user.id)
-         OR EXISTS (SELECT 1 FROM public.kyc_verifications WHERE bot_user_id = v_discord_bot_user.id)
-         OR EXISTS (SELECT 1 FROM public.referral_codes WHERE bot_user_id = v_discord_bot_user.id)
-         OR EXISTS (SELECT 1 FROM public.referral_earnings WHERE referrer_bot_user_id = v_discord_bot_user.id)
-         OR EXISTS (SELECT 1 FROM public.booster_games WHERE bot_user_id = v_discord_bot_user.id) THEN
-        RAISE EXCEPTION 'discord_profile_requires_reconciliation'
-          USING ERRCODE = '55000';
-      END IF;
-
-      DELETE FROM public.bot_users WHERE id = v_discord_bot_user.id;
+      -- Do not merge or delete an existing Discord profile automatically.
+      -- Its foreign-key history may span tables added by later migrations.
+      RAISE EXCEPTION 'discord_profile_requires_reconciliation'
+        USING ERRCODE = '55000';
     END IF;
 
     UPDATE public.bot_users

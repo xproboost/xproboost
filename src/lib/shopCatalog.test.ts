@@ -8,7 +8,7 @@ describe("buildShopCatalog", () => {
     { id: "g3", name: "Inactive services game", description: null },
   ];
   const services = [
-    { id: "s1", game_id: "g1", name: "Rank", description: null, base_price: 12, min_price: null, service_type: "rank_boost" },
+    { id: "s1", game_id: "g1", name: "Rank", description: null, base_price: 12, min_price: 0, pricing_type: "fixed", service_type: "rank_boost" },
     { id: "s2", game_id: "g1", name: "Coaching", description: null, base_price: 20, min_price: 15, service_type: "coaching" },
     { id: "s3", game_id: "g2", name: "Top up", description: null, base_price: 4, min_price: null, service_type: "top_up" },
   ];
@@ -21,7 +21,7 @@ describe("buildShopCatalog", () => {
     expect(result[2].serviceCount).toBe(0);
   });
 
-  it("uses the lowest configured minimum or base price without inventing values", () => {
+  it("uses fixed base prices and dynamic minimums without inventing values", () => {
     const result = buildShopCatalog(games, services);
     expect(result[0].minPrice).toBe(12);
     expect(result[1].minPrice).toBe(4);

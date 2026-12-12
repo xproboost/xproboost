@@ -106,3 +106,14 @@ These changes are staged on separate branches and are not part of `main` or prod
 - No database migration, secret, Telegram webhook URL, Discord app credential, or production data was changed during deployment.
 - The Vite build and Quality Gate passed, but the Vercel preview was rate-limited by the daily build quota. The admin search UI is merged in GitHub but its deployed website visibility remains pending a successful site deployment.
 - The current Discord HTTP Interactions architecture supports a persistent welcome panel and native join notifications; custom personalized per-member join messages still require a separate persistent Gateway worker.
+
+
+## Live refresh — 2026-12-12 — Shop and Discord staged candidate
+
+- Current main at start of this work: `90df905200ca7182753c8952cdfa932fccbcdafe` (PR #136 merged).
+- Open PR #137: `feat/live-shop-experience-dec2026`; public shop route `/shop`, desktop/mobile navigation, live Supabase catalog aggregation, category filters/search/sort, and links into the existing game order flow.
+- PR #137 also updates only `integrations/staged-functions/discord-bot/` to sync the current bot source and add the new shop link to Discord's main menu and catalog. Production `supabase/functions/discord-bot/index.ts` remains unchanged in this PR.
+- Vercel preview deployment for head `247f8aa20fa8de916cb608f2886181c11ff4a17d` is READY at `https://xproboost-q1qy8q2hd-xproboosts-projects.vercel.app` (preview protected by Vercel Authentication).
+- Read-only inspection of the connected development Supabase project `dmwvdyhmcgxzgcxhseur` found 12 active games, 0 active services, and 0 total service rows. No sample records were inserted. The shop deliberately shows active games with an unavailable state and no price until services exist.
+- The Deno Discord contract tests, TypeScript, ESLint, Vite build, and several security/database workflows have been run on recent heads; the latest head's complete CI result must be recorded before merge.
+- No production migration, Edge Function deployment, Discord secret change, webhook change, or production data mutation was performed for PR #137.

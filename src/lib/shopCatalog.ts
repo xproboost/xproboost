@@ -38,5 +38,5 @@ export function buildShopCatalog(games: ShopGameRow[], services: ShopServiceRow[
       minPrice: prices.length ? Math.min(...prices) : null,
       serviceTypes: [...new Set(gameServices.map((service) => service.service_type || "other"))],
     };
-  }).filter((game) => game.serviceCount > 0);
+  });
 }

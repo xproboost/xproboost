@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Sun, Moon, Send, User, Gamepad2, Layers3 } from "lucide-react";
+import { Menu, X, Sun, Moon, Send, User, Gamepad2, Layers3, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes";
 import { useAuth } from "@/contexts/AuthContext";
@@ -68,6 +68,7 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
           </Link>
 
           <div className="hidden items-center gap-1 md:flex">
+            <Button asChild variant="ghost" size="sm" className="font-display text-muted-foreground hover:text-foreground"><Link to="/shop">المتجر</Link></Button>
             <Button variant="ghost" size="sm" onClick={goToOrder} className="font-display text-muted-foreground hover:text-foreground">
               اطلب الآن
             </Button>
@@ -157,6 +158,7 @@ const Navbar = ({ onScrollToOrder }: NavbarProps) => {
               </div>
 
               <div className="flex flex-1 flex-col gap-2">
+                <Button asChild variant="ghost" className="min-h-11 justify-start" onClick={closeMobileMenu}><Link to="/shop"><ShoppingBag className="ml-2 h-4 w-4" /> المتجر الجديد</Link></Button>
                 <Button variant="ghost" className="min-h-11 justify-start" onClick={goToOrder}>🛒 اطلب الآن</Button>
                 <Button asChild variant="ghost" className="min-h-11 justify-start" onClick={closeMobileMenu}>
                   <a href="#services"><Layers3 className="ml-2 h-4 w-4" /> الخدمات</a>

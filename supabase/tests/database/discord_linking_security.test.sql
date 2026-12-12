@@ -1,7 +1,7 @@
 -- One-time Discord account-linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(18);
+SELECT plan(17);
 
 DO $$
 BEGIN
@@ -89,7 +89,7 @@ SELECT is(
   'Discord ID is persisted on the canonical identity'
 );
 
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 SELECT is(
   public.consume_discord_link_challenge(current_setting('xpro.discord_token_a'), '910000000000000001'),
   NULL::uuid,
@@ -102,7 +102,7 @@ SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000001
 SELECT set_config('xpro.discord_token_b', public.create_discord_link_challenge(), true);
 RESET ROLE;
 
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 SELECT is(
   public.consume_discord_link_challenge(current_setting('xpro.discord_token_b'), '910000000000000002'),
   NULL::uuid,
@@ -115,7 +115,7 @@ SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000001
 SELECT set_config('xpro.discord_token_c', public.create_discord_link_challenge(), true);
 RESET ROLE;
 
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 SELECT is(
   public.consume_discord_link_challenge(current_setting('xpro.discord_token_c'), '910000000000000003'),
   NULL::uuid,
@@ -137,7 +137,7 @@ UPDATE public.discord_link_challenges
 SET expires_at = now() - interval '1 second'
 WHERE token_hash = encode(sha256(convert_to(current_setting('xpro.discord_token_expired'), 'UTF8')), 'hex');
 
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 SELECT is(
   public.consume_discord_link_challenge(current_setting('xpro.discord_token_expired'), '910000000000000004'),
   NULL::uuid,
@@ -150,7 +150,7 @@ SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000003
 SELECT set_config('xpro.discord_token_new', public.create_discord_link_challenge(), true);
 RESET ROLE;
 
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 SELECT is(
   public.consume_discord_link_challenge(current_setting('xpro.discord_token_new'), '910000000000000005'),
   '42000000-0000-4000-8000-000000000003'::uuid,

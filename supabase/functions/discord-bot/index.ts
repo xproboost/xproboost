@@ -263,7 +263,7 @@ function mainMenu(locale: "ar" | "en" = "ar") {
       row(button(en ? "🎫 Support ticket" : "🎫 فتح تذكرة دعم", "xpb_ticket", 3), button(en ? "🛠️ Server admin" : "🛠️ إدارة السيرفر", "xpb_admin")),
       row(button(en ? "⚙️ My preferences" : "⚙️ تخصيص تجربتي", "xpb_preferences")),
       row(button(en ? "🧭 My workspace" : "🧭 مساحة عملي", "xpb_workspace")),
-      row(linkButton(en ? "🌐 Open website" : "🌐 فتح الموقع", SITE_URL)),
+      row(linkButton(en ? "🛍️ Open new shop" : "🛍️ المتجر الجديد", SITE_URL + "/shop"), linkButton(en ? "🌐 Open website" : "🌐 فتح الموقع", SITE_URL)),
     ],
     allowed_mentions: { parse: [] },
   };
@@ -437,7 +437,7 @@ async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) 
   if (page + 1 < totalPages) navigation.push(button(en ? "Next ➡️" : "التالي ➡️", "xpb_catalog_page:" + (page + 1)));
   if (navigation.length) components.push(row(...navigation));
   components.push(row(button(en ? "🔄 Refresh games" : "🔄 تحديث الألعاب", "xpb_catalog_refresh:" + page)));
-  components.push(row(button(en ? "❓ Help" : "❓ المساعدة", "xpb_help"), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
+  components.push(row(linkButton(en ? "🛍️ Open shop" : "🛍️ فتح المتجر", SITE_URL + "/shop"), button(en ? "❓ Help" : "❓ المساعدة", "xpb_help"), button(en ? "🏠 Home" : "🏠 الرئيسية", "xpb_home")));
   return {
     embeds: [visualCard("🛍️ GAME CATALOG", options.length
       ? (en ? "Choose a game to view active services, prices, and details." : "اختر لعبة من القائمة لعرض الخدمات النشطة والأسعار والتفاصيل.")

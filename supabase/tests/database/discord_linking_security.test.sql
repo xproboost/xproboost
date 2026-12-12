@@ -1,7 +1,7 @@
 -- One-time Discord account-linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(17);
+SELECT plan(19);
 
 DO $$
 BEGIN
@@ -55,10 +55,16 @@ SELECT ok(
   'only authenticated users can create a Discord challenge'
 );
 SELECT ok(
-  has_function_privilege('service_role', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE')
-  AND NOT has_function_privilege('authenticated', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE'),
-  'only the service role can consume a challenge after Discord signature verification'
+  has_function_privilege('service_role', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE'),
+  'service role can execute the challenge-consumption RPC'
+);
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE'),
+  'anonymous role cannot execute the challenge-consumption RPC'
+);
+SELECT ok(
+  NOT has_function_privilege('authenticated', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE'),
+  'authenticated browser role cannot execute the challenge-consumption RPC'
 );
 
 SET LOCAL ROLE authenticated;

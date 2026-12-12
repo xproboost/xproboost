@@ -166,7 +166,7 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.consume_discord_link_challenge(text, text) FROM PUBLIC, authenticated;
+REVOKE ALL ON FUNCTION public.consume_discord_link_challenge(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.consume_discord_link_challenge(text, text) TO service_role;
 
 COMMENT ON TABLE public.discord_link_challenges IS

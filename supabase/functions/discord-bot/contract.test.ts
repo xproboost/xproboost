@@ -651,3 +651,37 @@ Deno.test("Discord /referral hands the member to their existing Telegram referra
     throw new Error("Discord must not read referral records without a verified Xpro account link.");
   }
 });
+
+
+Deno.test("staged Discord main menu and catalog link to the live XPRO BOOST shop", async () => {
+  const stagedSource = await Deno.readTextFile(
+    new URL("../../../integrations/staged-functions/discord-bot/index.ts", import.meta.url),
+  );
+  const mainMenuStart = stagedSource.indexOf("function mainMenu(");
+  const mainMenuEnd = stagedSource.indexOf("\nfunction helpTopicMessage", mainMenuStart);
+  const catalogStart = stagedSource.indexOf("async function getCatalogMessage(");
+  const catalogEnd = stagedSource.indexOf("\nasync function getGameMessage", catalogStart);
+  if (mainMenuStart < 0 || mainMenuEnd < 0 || catalogStart < 0 || catalogEnd < 0) {
+    throw new Error("Staged Discord shop navigation sections were not found");
+  }
+  const menu = stagedSource.slice(mainMenuStart, mainMenuEnd);
+  const catalog = stagedSource.slice(catalogStart, catalogEnd);
+  if (!menu.includes('SITE_URL + "/shop"')) throw new Error("Discord main menu is missing the shop link");
+  if (!catalog.includes('SITE_URL + "/shop"')) throw new Error("Discord catalog is missing the shop link");
+});
+
+
+Deno.test("staged Discord bot uses environment configuration and has no hard-coded guild target", async () => {
+  const stagedSource = await Deno.readTextFile(
+    new URL("../../../integrations/staged-functions/discord-bot/index.ts", import.meta.url),
+  );
+  if (!stagedSource.includes('Deno.env.get("DISCORD_GUILD_ID")')) {
+    throw new Error("Staged Discord bot must use DISCORD_GUILD_ID");
+  }
+  if (stagedSource.includes("1483786269208346644")) {
+    throw new Error("Staged Discord bot must not contain a hard-coded guild ID");
+  }
+  if (!stagedSource.includes('Deno.env.get("XPRO_SITE_URL")')) {
+    throw new Error("Staged Discord bot must use XPRO_SITE_URL");
+  }
+});

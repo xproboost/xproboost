@@ -66,3 +66,10 @@ Do not deploy this beta to the production Discord application or merge it to the
 2. The test bot uses isolated credentials and a disposable test server.
 3. Security checks and role hierarchy tests pass.
 4. The product owner approves the beta behavior and remaining boundaries.
+
+
+## متجر الموقع — تكامل Discord
+- زر «المتجر الجديد» في القائمة الرئيسية يفتح `XPRO_SITE_URL/shop`.
+- شاشة الكتالوج تحتوي على رابط مباشر للمتجر، وتبقى تفاصيل الخدمة والطلب على الموقع.
+- في بيئة الاختبار اضبط `XPRO_SITE_URL` على رابط معاينة الموقع الذي يستخدم مشروع Supabase التجريبي.
+- لا تعتبر ظهور الزر دليلاً على توافر المنتجات؛ يجب التحقق من وجود ألعاب وخدمات نشطة في قاعدة بيانات بيئة الاختبار.

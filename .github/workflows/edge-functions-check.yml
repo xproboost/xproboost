@@ -16,7 +16,6 @@ on:
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
-      - "integrations/staged-functions/discord-bot/**"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
 

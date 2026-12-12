@@ -699,7 +699,7 @@ Deno.test("Discord account linking command is registered, routed, and responds p
 
 Deno.test("Discord health diagnostics include the new account-linking command", () => {
   const start = source.indexOf("async function runBotHealthCheck");
-  const end = source.indexOf("\\nasync function runAdminOverview", start);
+  const end = source.indexOf("\nasync function runAdminOverview", start);
   const handler = source.slice(start, end);
   if (!handler.includes('"referral", "link"')) {
     throw new Error("Health diagnostics must list /link as an expected handled command");

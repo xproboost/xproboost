@@ -167,7 +167,7 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.consume_discord_link_challenge(text, text) FROM PUBLIC, authenticated;
-GRANT EXECUTE ON FUNCTION public.consume_discord_link_challenge(text, text) TO anon, service_role;
+GRANT EXECUTE ON FUNCTION public.consume_discord_link_challenge(text, text) TO service_role;
 
 COMMENT ON TABLE public.discord_link_challenges IS
   'Short-lived, one-time Discord account-link challenges. Raw tokens are never stored; only SHA-256 hashes are retained.';

@@ -674,7 +674,7 @@ Deno.test("Discord account linking command is registered, routed, and responds p
   const requiredStart = source.indexOf("const required: DiscordCommand[]");
   const requiredEnd = source.indexOf("];", requiredStart);
   const registry = source.slice(requiredStart, requiredEnd);
-  if (!registry.includes('name: "link"') || !registry.includes('name: "token"')) {
+  if (!registry.includes('name: "link"') || !registry.includes('name: "token"') || !registry.includes("contexts: [1]")) {
     throw new Error("The /link command must require a one-time token option");
   }
   const routeStart = source.indexOf('case "link":');
@@ -682,6 +682,7 @@ Deno.test("Discord account linking command is registered, routed, and responds p
   if (routeStart < 0 || routeEnd < 0) throw new Error("The /link command route is missing");
   const route = source.slice(routeStart, routeEnd);
   for (const marker of [
+    'if (interaction.guild_id)',
     'getCommandOption(interaction, "token")',
     'interaction.member?.user?.id ?? interaction.user?.id',
     'supabase.rpc("consume_discord_link_challenge"',

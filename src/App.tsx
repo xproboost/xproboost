@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/hooks/useCurrency";
 import Index from "./pages/Index";
+import Shop from "./pages/Shop";
 import GameDetail from "./pages/GameDetail";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -90,6 +91,7 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/shop" element={<Shop />} />
             <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/login" element={<Login />} />
             <Route path="/account/link-telegram" element={<ProtectedRoute><TelegramLink /></ProtectedRoute>} />

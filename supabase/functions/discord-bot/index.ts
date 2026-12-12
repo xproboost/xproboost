@@ -1899,9 +1899,20 @@ async function runBotHealthCheck(interaction: any) {
           .filter((command) => Number(command.type ?? 1) === 1)
           .map((command) => String(command.name ?? "").trim().toLowerCase())
           .filter(Boolean))].sort();
-        const handled = new Set(["help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "ticket", "health", "organize"]);
+        // Keep this inventory aligned with the slash-command switch below.
+        // Moderator commands were previously reported as "without handler" even
+        // though each one has a live dispatch case.
+        const handled = new Set([
+          "help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace",
+          "setup", "audit", "publish", "support", "ticket", "health", "organize",
+          "admin", "stats", "vip", "unban", "announce", "search", "referral",
+        ]);
         const unhandled = commandNames.filter((name) => !handled.has(name));
-        const expected = ["help", "catalog", "menu", "preferences", "workspace", "setup", "audit", "publish", "support", "health", "organize"];
+        const expected = [
+          "help", "catalog", "menu", "preferences", "workspace", "setup", "audit",
+          "publish", "support", "health", "organize", "admin", "stats", "vip",
+          "unban", "announce", "search", "referral",
+        ];
         const absent = expected.filter((name) => !commandNames.includes(name));
         commandStatus = [
           "مسجلة: " + commandNames.length,

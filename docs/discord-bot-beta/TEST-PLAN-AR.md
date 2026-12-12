@@ -13,6 +13,9 @@
 ### 1. Installation and command registration
 - [ ] Invite the test application with `bot` and `applications.commands`.
 - [ ] Configure the test Supabase Edge Function interaction URL and secrets.
+- Set `DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`, and `DISCORD_PUBLIC_KEY` to the test application's values only.
+- Set `DISCORD_GUILD_ID` to the disposable test server ID. If unset, guild-scoped command synchronization is skipped; never set it to the production server for beta testing.
+- Set `XPRO_SITE_URL` to the test website URL so buttons do not send testers to production.
 - [ ] Verify the signature check rejects invalid signatures and stale timestamps.
 - [ ] Run `/help`, then refresh the command picker.
 - [ ] Verify all 18 expected commands appear exactly once:

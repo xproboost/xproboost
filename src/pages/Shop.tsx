@@ -143,6 +143,12 @@ const Shop = () => {
           </div>
         </div>
 
+        {!loading && !error && totalServices === 0 && (
+          <div role="status" className="mt-6 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm leading-7 text-amber-700 dark:text-amber-200">
+            قاعدة بيانات بيئة المعاينة لا تحتوي حاليًا على خدمات نشطة. لم نضف منتجات أو أسعارًا تجريبية؛ ستظهر الخدمات تلقائيًا هنا عند تفعيلها من لوحة الإدارة.
+          </div>
+        )}
+
         {loading ? (
           <div className="flex min-h-64 items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /> جاري تحميل الألعاب والخدمات...</div>
         ) : error ? (

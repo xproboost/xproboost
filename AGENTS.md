@@ -2,7 +2,7 @@
 
 - Resolve game media through the typed local registry and GameImage; Vite owns URLs and responsive variants, avoiding runtime path/CDN failures.
 - Never fall back from secure create_order to client-priced guest_create_order; unavailable server contracts must fail closed.
-- Stage bot backend changes under integrations/staged-functions, not supabase/functions, until the owner approves shared-backend deployment; Cloud auto-deploy affects the published app too.
+- The owner has approved a single-mainline development model. Implement and maintain bot behavior in the canonical `supabase/functions/{discord-bot,telegram-bot}` handlers and their colocated tests. Do not add new feature work to `integrations/staged-functions`; treat existing staged copies as legacy migration inputs only, and remove them only after all required behavior is safely integrated and verified. Never deploy Edge Functions or change live webhooks/secrets without explicit release approval.
 - Authenticate admin integrations server-side with the existing roles table; no browser tokens or schema changes are needed for provider configuration.
 - Apply database changes through the Lovable Database migration tool; keep its generated Drizzle migration history with the project so applied changes remain traceable.
 

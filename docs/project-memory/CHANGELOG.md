@@ -77,3 +77,14 @@
 - Direct GET to the READY preview's root returned HTTP 200, while direct GET to /shop returned Vercel 404. This exposed a missing SPA fallback, not a React route failure.
 - Added a Vercel rewrite from client-side routes to /index.html in vercel.json, covering /shop, /game/:id, and other BrowserRouter routes while retaining the existing security headers.
 - A new Vercel build for the rewrite commit is currently blocked by the project's build-rate limit; the prior READY preview predates this routing fix and must not be used to claim the direct route is fixed.
+
+
+## 2026-12-12 — PR #137 merged; deployment blocked by Vercel quota
+
+- PR #137 merged to main as commit `86b63425d3dac42eed5fbe76fe4817e958f1658c`.
+- Added the live `/shop` storefront, responsive navigation, real Supabase catalog reads, pricing semantics, empty/unavailable states, and Vercel SPA rewrites for direct BrowserRouter routes.
+- Staged the current Discord bot source with shop links in its main menu and catalog, plus tests for environment configuration and no hard-coded guild ID. No Supabase Edge Function was deployed by this PR.
+- Post-merge Vite Build, Quality Gate, Project Memory Validation, Dependency Audit, Telegram/Discord Edge checks, CodeQL, and Supabase Local Database Tests all passed.
+- Production Vercel remains on the previous deployment because the Vercel API rejected a new deployment with HTTP 402 `api-deployments-free-per-day` (100 deployments/day; retry after 86400 seconds). No plan/billing settings were changed.
+- The production homepage currently reports 12 games and 118 active services. The new shop code is merged but not yet live until Vercel can deploy the new main commit.
+- Discord shop link is staged only. The connected Supabase project has an active Discord function v15, but its Discord application/guild isolation has not been independently confirmed; do not overwrite it until the owner confirms a separate test app/server or explicitly authorizes a production bot release.

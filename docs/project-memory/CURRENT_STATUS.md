@@ -117,3 +117,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Read-only inspection of the connected development Supabase project `dmwvdyhmcgxzgcxhseur` found 12 active games, 0 active services, and 0 total service rows. No sample records were inserted. The shop deliberately shows active games with an unavailable state and no price until services exist.
 - The Deno Discord contract tests, TypeScript, ESLint, Vite build, and several security/database workflows have been run on recent heads; the latest head's complete CI result must be recorded before merge.
 - No production migration, Edge Function deployment, Discord secret change, webhook change, or production data mutation was performed for PR #137.
+
+
+- Public production homepage inspection on 2026-12-12 reports 12 available games and 118 enabled services. This is a public frontend snapshot, not a direct query of the production database. The connected development Supabase project remains separate and has 12 active games but 0 service rows, so the preview intentionally shows unavailable service states rather than fabricated inventory.
+- Vercel preview deployment for the current code commit `247f8aa20fa8de916cb608f2886181c11ff4a17d` is READY, but the subsequent docs-only head's Vercel check is rate-limited. The production deployment still points to main commit `90df905200ca7182753c8952cdfa932fccbcdafe`.

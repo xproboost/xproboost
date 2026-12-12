@@ -1,0 +1,30 @@
+name: Discord Bot Tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/discord-bot/**"
+      - ".github/workflows/discord-bot-tests.yml"
+  push:
+    branches:
+      - "fix/discord-beta-main-reconciliation-dec2026"
+    paths:
+      - "supabase/functions/discord-bot/**"
+      - ".github/workflows/discord-bot-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  resource-identity:
+    name: Discord resource identity tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Run isolated helper tests
+        run: deno test supabase/functions/discord-bot/resource-identity.test.ts

@@ -82,3 +82,11 @@
 7. After Vercel build capacity is available, deploy the latest PR #137 head and verify direct GETs for /shop, /game/:id, and a protected dashboard route. The old preview's root succeeded but /shop returned 404 before the SPA rewrite; do not treat that old deployment as fixed.
 8. Confirm the production deployment after PR #137 merge and verify the shop reads the public production catalog (the live homepage currently reports 12 games and 118 active services).
 9. Keep the Discord function staged until the connected Edge Function is confirmed to use a separate test Discord application and disposable guild. Then deploy only to that test project and verify the shop link from /menu and /catalog.
+
+
+## Release blockers after PR #137 — 12 Dec 2026
+
+1. Restore Vercel deployment capacity (wait for the reported 24-hour reset or have the owner resolve the plan/billing limit). Then deploy main commit `86b63425d3dac42eed5fbe76fe4817e958f1658c` and verify direct `/shop` and `/game/:id` URLs return the app, not 404.
+2. Confirm the new production shop loads the existing production catalog (currently the public homepage reports 12 games and 118 active services), then test search, category filters, sorting, currency, and game-to-order navigation.
+3. Confirm whether the connected Supabase `discord-bot` function belongs to a separate test Discord application and disposable server. If it is production, do not overwrite it for beta testing. If a separate app/server exists, configure only test secrets `DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`, and `XPRO_SITE_URL`, then deploy the staged bot to that isolated test project.
+4. After test deployment, verify `/menu`, `/catalog`, the shop link, and existing command permissions. Keep production Discord deployment behind explicit release confirmation.

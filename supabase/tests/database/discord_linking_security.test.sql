@@ -1,7 +1,7 @@
 -- One-time Discord account-linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(17);
+SELECT plan(18);
 
 DO $$
 BEGIN
@@ -55,9 +55,10 @@ SELECT ok(
   'only authenticated users can create a Discord challenge'
 );
 SELECT ok(
-  has_function_privilege('anon', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE')
+  has_function_privilege('service_role', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE')
   AND NOT has_function_privilege('authenticated', 'public.consume_discord_link_challenge(text,text)', 'EXECUTE'),
-  'only the public token-consumer role can consume a challenge'
+  'only the service role can consume a challenge after Discord signature verification'
 );
 
 SET LOCAL ROLE authenticated;
@@ -69,7 +70,7 @@ SELECT ok(
 );
 RESET ROLE;
 
-SET LOCAL ROLE anon;
+SET LOCAL ROLE service_role;
 SELECT is(
   public.consume_discord_link_challenge(current_setting('xpro.discord_token_a'), '910000000000000001'),
   '42000000-0000-4000-8000-000000000001'::uuid,

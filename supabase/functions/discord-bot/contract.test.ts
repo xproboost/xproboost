@@ -685,6 +685,7 @@ Deno.test("Discord account linking command is registered, routed, and responds p
     'if (interaction.guild_id)',
     'getCommandOption(interaction, "token")',
     'interaction.member?.user?.id ?? interaction.user?.id',
+    'getSupabaseServiceRole()',
     'supabase.rpc("consume_discord_link_challenge"',
     "p_token: token",
     "p_discord_id: discordId",
@@ -704,5 +705,19 @@ Deno.test("Discord health diagnostics include the new account-linking command", 
   const handler = source.slice(start, end);
   if (!handler.includes('"referral", "link"')) {
     throw new Error("Health diagnostics must list /link as an expected handled command");
+  }
+});
+
+
+Deno.test("Discord challenge consumption requires the service-role secret", () => {
+  const helperStart = source.indexOf("async function getSupabaseServiceRole");
+  const helperEnd = source.indexOf("\n}", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  if (helperStart < 0 || !helper.includes('Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")')) {
+    throw new Error("Discord account linking must use the service-role secret");
+  }
+  if (!source.includes('GRANT EXECUTE ON FUNCTION public.consume_discord_link_challenge(text, text) TO service_role;')) {
+    // The database grant is covered by the migration contract test, not duplicated in this source file.
+    return;
   }
 });

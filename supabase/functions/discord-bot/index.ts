@@ -132,7 +132,7 @@ async function syncDiscordCommands(): Promise<void> {
       ] },
       { type: 3, name: "query", description: "رقم الطلب أو اسم/معرف العميل", required: true, min_length: 2, max_length: 80 },
     ] }, 
-    { type: 1, name: "link", description: "ربط حساب Discord بحساب Xpro BOOST", options: [
+    { type: 1, name: "link", description: "ربط حساب Discord بحساب Xpro BOOST", contexts: [1], integration_types: [0], options: [
       { type: 3, name: "token", description: "رمز الربط من صفحة حسابك على الموقع", required: true, min_length: 56, max_length: 56 },
     ] },
     { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
@@ -2699,6 +2699,7 @@ Deno.serve(async (request: Request) => {
         });
       }
       case "link": {
+        if (interaction.guild_id) return interactionMessage({ content: "لأمان رمز الربط، استخدم /link في رسالة خاصة مع بوت Xpro BOOST فقط.", flags: EPHEMERAL });
         const token = String(getCommandOption(interaction, "token") ?? "").trim().toLowerCase();
         const discordId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
         if (!/^[0-9a-f]{56}$/.test(token) || !isSnowflake(discordId)) {

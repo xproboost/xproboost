@@ -31,6 +31,13 @@ describe("buildShopCatalog", () => {
     expect(result[0].serviceTypes).toEqual(["rank_boost", "coaching"]);
   });
 
+  it("does not invent a zero price when every service has no configured price", () => {
+    const result = buildShopCatalog([games[0]], [
+      { id: "s4", game_id: "g1", name: "Quote only", description: null, base_price: null, min_price: null },
+    ]);
+    expect(result[0].minPrice).toBeNull();
+  });
+
   it("does not show a game when it has no active services", () => {
     expect(buildShopCatalog([games[2]], []).length).toBe(0);
   });

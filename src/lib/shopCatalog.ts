@@ -27,7 +27,7 @@ export function buildShopCatalog(games: ShopGameRow[], services: ShopServiceRow[
   return games.map((game) => {
     const gameServices = services.filter((service) => service.game_id === game.id);
     const prices = gameServices
-      .map((service) => service.min_price ?? service.base_price)
+      .map((service) => service.pricing_type === "fixed" ? service.base_price : service.min_price ?? service.base_price)
       .filter((value): value is number => value !== null && value !== undefined)
       .map(Number)
       .filter((price) => Number.isFinite(price) && price >= 0);

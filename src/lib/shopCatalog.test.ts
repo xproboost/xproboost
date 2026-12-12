@@ -38,7 +38,10 @@ describe("buildShopCatalog", () => {
     expect(result[0].minPrice).toBeNull();
   });
 
-  it("does not show a game when it has no active services", () => {
-    expect(buildShopCatalog([games[2]], []).length).toBe(0);
+  it("keeps active games visible when no service is configured and does not invent a price", () => {
+    const result = buildShopCatalog([games[2]], []);
+    expect(result).toHaveLength(1);
+    expect(result[0].serviceCount).toBe(0);
+    expect(result[0].minPrice).toBeNull();
   });
 });

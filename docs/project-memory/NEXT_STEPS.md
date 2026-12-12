@@ -77,3 +77,8 @@
 4. Configure `XPRO_SITE_URL` to the approved shop URL and `DISCORD_GUILD_ID` to the disposable test server in the test Supabase project; never reuse production secrets or guild ID for beta testing.
 5. Deploy the staged Discord function only to the confirmed test project, then test `/menu`, `/catalog`, the shop link, and existing permissions/commands. Keep the production Discord function untouched until a separate release approval.
 6. Verify that the production catalog has active services before calling the shop ready for purchases; do not seed fake prices or services to make the preview look populated.
+
+
+7. After Vercel build capacity is available, deploy the latest PR #137 head and verify direct GETs for /shop, /game/:id, and a protected dashboard route. The old preview's root succeeded but /shop returned 404 before the SPA rewrite; do not treat that old deployment as fixed.
+8. Confirm the production deployment after PR #137 merge and verify the shop reads the public production catalog (the live homepage currently reports 12 games and 118 active services).
+9. Keep the Discord function staged until the connected Edge Function is confirmed to use a separate test Discord application and disposable guild. Then deploy only to that test project and verify the shop link from /menu and /catalog.

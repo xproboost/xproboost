@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft, ArrowUpDown, CheckCircle2, Filter, Gamepad2, Loader2,
@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import GameImage from "@/components/GameImage";
+import xproLogo from "@/assets/xpro-logo.png";
 import CurrencyToggle from "@/components/CurrencyToggle";
 import { useCurrency } from "@/hooks/useCurrency";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ const Shop = () => {
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState<"popular" | "price" | "name">("popular");
 
-  const loadCatalog = async () => {
+  const loadCatalog = useCallback(async () => {
     setLoading(true);
     setError("");
     const [gamesResult, servicesResult] = await Promise.all([
@@ -51,9 +52,9 @@ const Shop = () => {
     }
     setGames(buildShopCatalog(gamesResult.data || [], servicesResult.data || []));
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => { void loadCatalog(); }, []);
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
 
   const visibleGames = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
@@ -83,8 +84,7 @@ const Shop = () => {
       <header className="relative z-10 border-b border-border/60 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link to="/" className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-black text-primary-foreground">X</span>
-            <span className="font-display text-lg font-black tracking-wider">XPRO <span className="text-primary">BOOST</span></span>
+            <img src={xproLogo} alt="XPRO BOOST" className="h-10 w-auto" />
           </Link>
           <div className="flex items-center gap-2">
             <CurrencyToggle />

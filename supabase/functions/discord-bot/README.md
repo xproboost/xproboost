@@ -98,7 +98,7 @@ Members can open **Preferences → ربط حساب Discord** or visit `/account/
 
 The handler validates the Discord Ed25519 request before it calls `consume_discord_link_challenge()`. The database stores only the SHA-256 token hash, expires challenges after 10 minutes, allows one active challenge per website account, and consumes each token once. The Discord ID is stored as a unique text Snowflake on the canonical `bot_users` identity. A Discord identity already linked to another account, or a website account already linked to a different Discord identity, is rejected. Ambiguous duplicate profiles are not merged or deleted automatically.
 
-The consumer RPC accepts only the high-entropy bearer token and a validated Discord Snowflake; the raw token is never stored or logged. The command response is ephemeral. Apply the migration and pass the local database security tests before deploying this function. No production migration or live bot deployment is performed by this PR.
+The consumer RPC is executable only by `service_role`; the bot calls it with `SUPABASE_SERVICE_ROLE_KEY` only after Discord Ed25519 signature and timestamp verification. It accepts the high-entropy bearer token and a validated Discord Snowflake; the raw token is never stored or logged. Configure `SUPABASE_SERVICE_ROLE_KEY` as a Supabase Edge Function secret before deploying the bot. Without it, account linking fails closed. The command response is ephemeral. Apply the migration and pass the local database security tests before deploying this function. No production migration or live bot deployment is performed by this PR.
 
 ## Security boundaries
 

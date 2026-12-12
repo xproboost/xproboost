@@ -154,7 +154,7 @@ const Shop = () => {
           <div className="mt-8 rounded-2xl border border-dashed border-border p-10 text-center">
             <Filter className="mx-auto h-8 w-8 text-muted-foreground" />
             <h2 className="mt-3 text-lg font-bold">لا توجد نتائج مطابقة</h2>
-            <p className="mt-2 text-sm text-muted-foreground">جرّب تغيير البحث أو نوع الخدمة.</p>
+            <p className="mt-2 text-sm text-muted-foreground">جرّب تغيير البحث أو نوع الخدمة. الألعاب التي لا تحتوي على خدمات نشطة ستظل ظاهرة دون سعر أو زر طلب.</p>
             <Button variant="outline" className="mt-4" onClick={() => { setQuery(""); setCategory("all"); }}>مسح الفلاتر</Button>
           </div>
         ) : (
@@ -175,7 +175,11 @@ const Shop = () => {
                   </div>
                   <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
                     <div><p className="text-[10px] text-muted-foreground">يبدأ من</p><p className="mt-1 font-black text-primary">{game.minPrice === null ? "السعر عند الطلب" : format(game.minPrice)}</p></div>
-                    <Button asChild className="gap-2"><Link to={`/game/${game.id}`}>عرض الخدمات <ArrowLeft className="h-4 w-4" /></Link></Button>
+                    {game.serviceCount > 0 ? (
+                      <Button asChild className="gap-2"><Link to={`/game/${game.id}`}>عرض الخدمات <ArrowLeft className="h-4 w-4" /></Link></Button>
+                    ) : (
+                      <Button variant="outline" disabled>لا توجد خدمات نشطة</Button>
+                    )}
                   </div>
                 </div>
               </article>

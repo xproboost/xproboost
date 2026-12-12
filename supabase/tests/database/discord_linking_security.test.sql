@@ -1,7 +1,7 @@
 -- One-time Discord account-linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(13);
+SELECT plan(15);
 
 DO $$
 BEGIN

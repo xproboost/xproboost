@@ -418,6 +418,12 @@ async function getSupabase() {
   if (!url || !anonKey) throw new Error("Supabase public configuration is missing");
   return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
+async function getSupabaseServiceRole() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) throw new Error("Supabase service-role configuration is missing");
+  return createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
 async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) {
   const en = locale === "en";
   const supabase = await getSupabase();
@@ -2705,7 +2711,7 @@ Deno.serve(async (request: Request) => {
         if (!/^[0-9a-f]{56}$/.test(token) || !isSnowflake(discordId)) {
           return interactionMessage({ content: "رمز الربط أو حساب Discord غير صالح. أنشئ رمزًا جديدًا من صفحة الربط بالموقع.", flags: EPHEMERAL });
         }
-        const supabase = await getSupabase();
+        const supabase = await getSupabaseServiceRole();
         const { data, error } = await supabase.rpc("consume_discord_link_challenge", {
           p_token: token,
           p_discord_id: discordId,

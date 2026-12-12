@@ -35,7 +35,7 @@ Xpro BOOST is a gaming-services platform spanning the web application, one exist
 ## Durable decision log
 
 - Keep the current Supabase project; no parallel project or paid database branch.
-- Bot backend changes remain staged under `integrations/staged-functions/` until the owner approves shared-backend deployment.
+- Owner decision (2026-12-12): use one canonical codebase on GitHub `main`. Bot behavior is developed and tested in `supabase/functions/discord-bot` and `supabase/functions/telegram-bot`; `integrations/staged-functions/` is legacy input only and must not receive new feature work. Preserve current production services until the complete release is explicitly approved.
 - Never promote UI-only assumptions into production claims. Server-side authorization and database invariants must enforce sensitive transitions.
 - No automatic role elevation from onboarding or client-side role selection.
 - Financial changes require atomic server-side operations, idempotency, append-only audit/ledger semantics, and isolated concurrency tests.

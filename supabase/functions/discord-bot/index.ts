@@ -132,6 +132,9 @@ async function syncDiscordCommands(): Promise<void> {
       ] },
       { type: 3, name: "query", description: "رقم الطلب أو اسم/معرف العميل", required: true, min_length: 2, max_length: 80 },
     ] }, 
+    { type: 1, name: "link", description: "ربط حساب Discord بحساب Xpro BOOST", options: [
+      { type: 3, name: "token", description: "رمز الربط من صفحة حسابك على الموقع", required: true, min_length: 56, max_length: 56 },
+    ] },
     { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
   ];
   for (const command of required) {
@@ -335,7 +338,7 @@ async function getPreferencesMessage(interaction: any) {
   ];
   return {
     embeds: [visualCard(isEnglish ? "⚙️ YOUR XPRO PROFILE" : "⚙️ ملفك وإعداداتك", lines.join("\n"), 0x5865f2)],
-    components: [row(button(isEnglish ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), button(isEnglish ? "❓ Help" : "❓ المساعدة", "xpb_help"))],
+    components: [row(linkButton("🔗 ربط حساب Discord", SITE_URL + "/account/link-discord"), button(isEnglish ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), button(isEnglish ? "❓ Help" : "❓ المساعدة", "xpb_help"))],
     allowed_mentions: { parse: [] },
   };
 }
@@ -2693,6 +2696,29 @@ Deno.serve(async (request: Request) => {
           embeds: [visualCard("🔎 XPRO BOOST • بحث إداري", "تم تجهيز بحث خاص في لوحة الإدارة. افتح الرابط وسجّل الدخول بحساب الإدارة لعرض النتائج.\n\nنوع البحث: " + (scope === "orders" ? "الطلبات" : "العملاء") + "\nعبارة البحث: " + cleanText(query, 80), 0x2980b9)],
           components: [row(linkButton("فتح نتائج البحث الآمنة", searchUrl))],
           allowed_mentions: { parse: [] },
+        });
+      }
+      case "link": {
+        const token = String(getCommandOption(interaction, "token") ?? "").trim().toLowerCase();
+        const discordId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+        if (!/^[0-9a-f]{56}$/.test(token) || !isSnowflake(discordId)) {
+          return interactionMessage({ content: "رمز الربط أو حساب Discord غير صالح. أنشئ رمزًا جديدًا من صفحة الربط بالموقع.", flags: EPHEMERAL });
+        }
+        const supabase = await getSupabase();
+        const { data, error } = await supabase.rpc("consume_discord_link_challenge", {
+          p_token: token,
+          p_discord_id: discordId,
+        });
+        if (error) {
+          console.error("Discord account linking RPC failed:", error.code ?? "unknown");
+          return interactionMessage({ content: "تعذر إكمال الربط الآن. أنشئ رمزًا جديدًا وحاول مرة أخرى.", flags: EPHEMERAL });
+        }
+        if (!data) {
+          return interactionMessage({ content: "الرمز منتهي أو مستخدم أو مرتبط بحساب آخر. أنشئ رمزًا جديدًا من الموقع.", flags: EPHEMERAL });
+        }
+        return interactionMessage({
+          content: "✅ تم ربط حساب Discord بحساب Xpro BOOST بنجاح. استخدم نفس حساب الموقع لمتابعة خدماتك وطلباتك.",
+          flags: EPHEMERAL,
         });
       }
       case "referral":

@@ -121,3 +121,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 
 - Public production homepage inspection on 2026-12-12 reports 12 available games and 118 enabled services. This is a public frontend snapshot, not a direct query of the production database. The connected development Supabase project remains separate and has 12 active games but 0 service rows, so the preview intentionally shows unavailable service states rather than fabricated inventory.
 - Vercel preview deployment for the current code commit `247f8aa20fa8de916cb608f2886181c11ff4a17d` is READY, but the subsequent docs-only head's Vercel check is rate-limited. The production deployment still points to main commit `90df905200ca7182753c8952cdfa932fccbcdafe`.
+
+
+- Direct-route smoke test against the earlier READY preview: / returned HTTP 200; /shop returned HTTP 404. Root cause was missing Vercel SPA fallback in vercel.json.
+- PR #137 now adds a rewrite from /(.*) to /index.html while preserving existing security headers. This must be verified by a new Vercel deployment; the current preview build is blocked by the Vercel build-rate limit.

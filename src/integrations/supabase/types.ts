@@ -1449,6 +1449,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_admin_dashboard_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

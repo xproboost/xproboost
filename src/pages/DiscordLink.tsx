@@ -52,7 +52,7 @@ export default function DiscordLink() {
             </div>
             <CardTitle className="text-2xl">ربط Discord بحساب Xpro BOOST</CardTitle>
             <CardDescription className="text-sm leading-7">
-              أنشئ الرمز من جلسة الموقع المسجلة، ثم أدخله في أمر /link داخل بوت Xpro BOOST في Discord.
+              أنشئ الرمز من جلسة الموقع المسجلة، ثم افتح رسالة خاصة مع بوت Xpro BOOST وأدخله في أمر /link هناك. لا تستخدم الرمز داخل أي قناة عامة.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -67,14 +67,14 @@ export default function DiscordLink() {
             </Button>
             {token && (
               <div className="space-y-3 rounded-xl border border-primary/30 p-4">
-                <p className="text-sm font-semibold">أدخل الرمز في أمر /link داخل Discord:</p>
+                <p className="text-sm font-semibold">أدخل الرمز في رسالة خاصة مع بوت Xpro BOOST:</p>
                 <div dir="ltr" className="break-all rounded-lg bg-muted p-3 font-mono text-sm tracking-wider">{token}</div>
                 <Button onClick={copyToken} variant="outline" className="w-full gap-2">
                   <Copy className="h-4 w-4" /> نسخ الرمز
                 </Button>
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Check className="h-4 w-4 text-emerald-500" />
-                  بعد نجاح الأمر سيتم ربط حساب Discord الحالي بحساب الموقع مرة واحدة.
+                  يعمل أمر الربط في الرسائل الخاصة فقط، وبعد نجاحه سيتم ربط حساب Discord الحالي بحساب الموقع مرة واحدة.
                 </p>
               </div>
             )}

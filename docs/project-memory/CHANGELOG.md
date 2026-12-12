@@ -70,3 +70,10 @@
 - PR #137 contains the shop and staged Discord changes. Vercel preview deployment is READY; automated checks are running on the latest head.
 - The connected development Supabase project currently reports 12 active games and 0 services. The preview therefore displays the active games without fabricated service availability or prices; production catalog visibility must be verified after the production site deployment.
 - Browser visual QA through the metered browser session was unavailable due insufficient Browser Use credits; Vercel build completed successfully. The preview is protected by Vercel Authentication.
+
+
+## 2026-12-12 — Vercel direct-route fix
+
+- Direct GET to the READY preview's root returned HTTP 200, while direct GET to /shop returned Vercel 404. This exposed a missing SPA fallback, not a React route failure.
+- Added a Vercel rewrite from client-side routes to /index.html in vercel.json, covering /shop, /game/:id, and other BrowserRouter routes while retaining the existing security headers.
+- A new Vercel build for the rewrite commit is currently blocked by the project's build-rate limit; the prior READY preview predates this routing fix and must not be used to claim the direct route is fixed.

@@ -153,8 +153,8 @@ BEGIN
         updated_at = now()
     WHERE id = v_discord_bot_user.id;
   ELSE
-    INSERT INTO public.bot_users (telegram_id, discord_id, linked_auth_user_id)
-    VALUES (NULL, p_discord_id, v_user_id);
+    INSERT INTO public.bot_users (telegram_id, discord_id, first_name, user_type, linked_auth_user_id)
+    VALUES (NULL, p_discord_id, 'Discord User', 'client', v_user_id);
   END IF;
 
   UPDATE public.discord_link_challenges

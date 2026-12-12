@@ -16,7 +16,7 @@ const corsHeaders = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const EPHEMERAL = 64;
-const SITE_URL = "https://xproboost.vercel.app";
+const SITE_URL = Deno.env.get("XPRO_SITE_URL")?.trim() || "https://xproboost.vercel.app";
 const DISCORD_API = "https://discord.com/api/v10";
 const VIEW_CHANNEL = "1024";
 const SEND_MESSAGES = "2048";
@@ -157,18 +157,22 @@ async function syncDiscordCommands(): Promise<void> {
     console.info("Discord commands synchronized; existing global commands preserved.");
   }
 
-  // Always check guild commands, even when the global command list is already complete.
-  // Register /audit at guild scope as well, so it appears immediately in Xpro BOOST
-  // instead of depending on Discord's global-command propagation/cache delay.
-  const guildId = "1483786269208346644";
+  // Guild-scoped registration is optional and must be explicitly configured.
+  // This prevents a deployment from silently targeting a hard-coded production server.
+  const guildId = Deno.env.get("DISCORD_GUILD_ID")?.trim() ?? "";
+  if (!guildId) {
+    console.info("Discord guild command synchronization skipped: DISCORD_GUILD_ID is not configured.");
+    return;
+  }
+  if (!/^\d{17,20}$/.test(guildId)) {
+    throw new Error("Discord guild command synchronization skipped: DISCORD_GUILD_ID is invalid.");
+  }
   const guildEndpoint = DISCORD_API + "/applications/" + applicationId + "/guilds/" + guildId + "/commands";
   const guildCurrentResponse = await fetch(guildEndpoint, { headers });
   if (!guildCurrentResponse.ok) throw new Error("Discord guild command list failed (" + guildCurrentResponse.status + ")");
   const guildCurrent = await guildCurrentResponse.json() as Record<string, unknown>[];
   const guildCommands = dedupeDiscordCommandDefinitions(guildCurrent.map(toCommandDefinition));
   let guildChanged = guildCommands.length !== guildCurrent.length;
-  // Mirror the complete supported command set into this guild so new commands
-  // become available immediately instead of waiting for global propagation.
   const guildRequired: DiscordCommand[] = required;
   for (const command of guildRequired) {
     const existingIndex = guildCommands.findIndex((item) =>

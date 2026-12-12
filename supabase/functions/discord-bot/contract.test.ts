@@ -669,3 +669,19 @@ Deno.test("staged Discord main menu and catalog link to the live XPRO BOOST shop
   if (!menu.includes('SITE_URL + "/shop"')) throw new Error("Discord main menu is missing the shop link");
   if (!catalog.includes('SITE_URL + "/shop"')) throw new Error("Discord catalog is missing the shop link");
 });
+
+
+Deno.test("staged Discord bot uses environment configuration and has no hard-coded guild target", async () => {
+  const stagedSource = await Deno.readTextFile(
+    new URL("../../../integrations/staged-functions/discord-bot/index.ts", import.meta.url),
+  );
+  if (!stagedSource.includes('Deno.env.get("DISCORD_GUILD_ID")')) {
+    throw new Error("Staged Discord bot must use DISCORD_GUILD_ID");
+  }
+  if (stagedSource.includes("1483786269208346644")) {
+    throw new Error("Staged Discord bot must not contain a hard-coded guild ID");
+  }
+  if (!stagedSource.includes('Deno.env.get("XPRO_SITE_URL")')) {
+    throw new Error("Staged Discord bot must use XPRO_SITE_URL");
+  }
+});

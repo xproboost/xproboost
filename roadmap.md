@@ -55,3 +55,16 @@
 - [x] Add Telegram /referral and Discord /referral handoff to the existing personal referral record.
 - [ ] Implement secure Discord-to-Xpro account linking before displaying referral codes directly inside Discord.
 - [ ] Build a persistent Gateway worker for branded member-join messages and other real-time events.
+
+
+## Production bot release — 2026-12-12
+
+- [x] Deploy Discord Edge Function version 15 to Supabase (ACTIVE).
+- [x] Deploy Telegram Edge Function version 3 to Supabase (ACTIVE).
+- [x] Preserve existing JWT verification settings; no secrets, webhook URLs, or database migrations changed.
+- [x] Observe successful Discord HTTP 200 responses after deployment with no error-like function log entries in the inspected window.
+- [ ] Complete real Discord command verification with role-appropriate test accounts.
+- [ ] Complete a real Telegram /referral message test.
+- [ ] Deploy the merged admin-search UI after Vercel daily build quota recovers.
+- [ ] Build a persistent Gateway worker for personalized join messages if required.
+- [ ] Add secure Discord account linking before displaying personal referral codes directly in Discord.

@@ -49,3 +49,12 @@
 - PR #132 merged the Discord moderator command restoration into main; no production Edge Function deployment or live Discord command sync was performed by that PR.
 - Follow-up branch adds /search as a safe handoff to authenticated admin orders/customers search, prefilled from the Discord command.
 - Added Telegram /referral to display the sender's own referral code and Discord /referral as a safe handoff to that Telegram experience.
+
+
+## 2026-12-12 — Production bot deployment
+
+- Deployed discord-bot version 15 to Supabase; status ACTIVE and verify_jwt=false preserved.
+- Deployed telegram-bot version 3 to Supabase; status ACTIVE and verify_jwt=false preserved.
+- Verified 20 Discord function POST requests returned HTTP 200 with zero error-like log entries in the inspected window.
+- Confirmed the deployment did not apply database migrations or modify secrets/webhook URLs.
+- Recorded remaining live verification: send Telegram /referral, test the Discord moderator commands in the Xpro BOOST server, and deploy the merged admin-search UI after Vercel build quota recovers.

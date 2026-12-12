@@ -57,3 +57,13 @@
 4. Keep direct in-Discord referral-code display deferred until account linking and a least-privilege server-side access contract are implemented; /referral currently hands off to the Telegram command, which displays the linked Telegram account's own code.
 5. Scope a persistent Gateway worker for branded join messages and other real-time events; do not claim those events are handled by the HTTP Edge Function.
 6. Do not deploy or synchronize commands to the live Discord application until the feature branch passes CI and a staging/test server validation is complete.
+
+
+## Post-deployment verification — 12 Dec 2026
+
+1. In the Xpro BOOST Discord server, verify /admin, /stats, /vip, /unban, /announce, /search, and /referral with appropriately permissioned test accounts.
+2. Run /setup once from a server administrator account if the welcome panel is not already present; verify that an existing system channel remains unchanged and no duplicate welcome panel is posted.
+3. Send /referral to the Telegram bot from a registered account and confirm the correct personal referral code/link is returned.
+4. Re-run the Vercel deployment for the merged admin-search UI when the daily build quota allows; do not treat the successful Vite build as proof of a production website deployment.
+5. Scope a persistent Discord Gateway worker only if branded personalized member-join messages are still required.
+6. Consider direct in-Discord referral display only after a secure Discord-to-Xpro account-linking flow exists.

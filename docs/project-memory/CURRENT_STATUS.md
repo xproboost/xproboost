@@ -94,3 +94,15 @@ These changes are staged on separate branches and are not part of `main` or prod
 - /search is a permission-gated handoff to authenticated admin orders/users search with a prefilled query; Discord never receives private order/customer records. Discord /referral opens the existing Telegram bot, where the new Telegram /referral command shows the current Telegram account's code and link. Displaying the code directly in Discord still requires verified Discord-to-Xpro account linking.
 - A branded per-member join message is not possible from the current HTTP Interactions endpoint alone; it requires a separate persistent Discord Gateway worker. The existing endpoint does not subscribe to member-join events.
 - Changes are isolated to the feature branch. No production Edge Function deployment, Discord command sync, server action, Supabase migration, secret, webhook, order, or payment was changed by this branch.
+
+
+## Production bot deployment — 2026-12-12
+
+- Deployed the merged mainline Discord Edge Function to the connected Xpro BOOST Supabase project: discord-bot version 15, status ACTIVE, verify_jwt=false.
+- Deployed the merged mainline Telegram Edge Function: telegram-bot version 3, status ACTIVE, verify_jwt=false.
+- Discord mainline now contains 18 registered slash-command definitions: help, catalog, menu, preferences, workspace, setup, audit, publish, support, health, organize, admin, stats, vip, unban, announce, search, and referral.
+- After the Discord deployment, the function logs showed 20 POST requests with HTTP 200 and zero error-like log entries in the inspected 30-minute window. This confirms the endpoint responded successfully; it does not independently prove every command's end-user behavior.
+- Telegram version 3 is active and includes the /referral command. No post-deployment Telegram webhook request was observed during the log check, so a real Telegram message test remains outstanding.
+- No database migration, secret, Telegram webhook URL, Discord app credential, or production data was changed during deployment.
+- The Vite build and Quality Gate passed, but the Vercel preview was rate-limited by the daily build quota. The admin search UI is merged in GitHub but its deployed website visibility remains pending a successful site deployment.
+- The current Discord HTTP Interactions architecture supports a persistent welcome panel and native join notifications; custom personalized per-member join messages still require a separate persistent Gateway worker.

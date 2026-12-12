@@ -326,23 +326,13 @@ Deno.test("Discord bot health uses inherited everyone and administrator permissi
 
 
 
-Deno.test("staged Discord bot exposes the support slash command and keeps its manifest aligned", async () => {
-  const stagedSource = await Deno.readTextFile(
-    new URL("../../../integrations/staged-functions/discord-bot/index.ts", import.meta.url),
-  );
-  const manifestText = await Deno.readTextFile(
-    new URL("../../../integrations/staged-functions/discord-bot/commands.json", import.meta.url),
-  );
-  const manifest = JSON.parse(manifestText) as Array<{ name?: string }>;
-  const requiredStart = stagedSource.indexOf("const required: DiscordCommand[]");
-  const requiredEnd = stagedSource.indexOf("];", requiredStart);
-  if (requiredStart < 0 || requiredEnd < 0) throw new Error("Staged Discord command registry not found");
-  const required = stagedSource.slice(requiredStart, requiredEnd);
-  if (!required.includes('name: "support"')) throw new Error("Staged /support command is not registered");
-  if (!stagedSource.includes('case "support":')) throw new Error("Staged /support command has no interaction route");
-  if (!manifest.some((command) => command.name === "support")) {
-    throw new Error("Staged Discord command manifest is missing /support");
-  }
+Deno.test("canonical production Discord bot registers and routes the support slash command", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  if (requiredStart < 0 || requiredEnd < 0) throw new Error("Canonical Discord command registry not found");
+  const required = source.slice(requiredStart, requiredEnd);
+  if (!required.includes('name: "support"')) throw new Error("Canonical /support command is not registered");
+  if (!source.includes('case "support":')) throw new Error("Canonical /support command has no interaction route");
 });
 
 

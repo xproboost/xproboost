@@ -94,7 +94,7 @@ Tickets are private to the requester, the bot, and the configured non-administra
 
 ## Website account linking
 
-Members can open **Preferences → ربط حساب Discord** or visit `/account/link-discord` while signed in to the website. The page creates a random one-time token through the authenticated `create_discord_link_challenge()` RPC. The member enters that token in `/link token:<code>` in Discord.
+Members can open **Preferences → ربط حساب Discord** or visit `/account/link-discord` while signed in to the website. The page creates a random one-time token through the authenticated `create_discord_link_challenge()` RPC. The member enters that token in `/link token:<code>` in a private DM with the bot. The global command is registered for the bot-DM context only; the handler also rejects guild-channel invocations. This prevents exposing the bearer token in a public server channel.
 
 The handler validates the Discord Ed25519 request before it calls `consume_discord_link_challenge()`. The database stores only the SHA-256 token hash, expires challenges after 10 minutes, allows one active challenge per website account, and consumes each token once. The Discord ID is stored as a unique text Snowflake on the canonical `bot_users` identity. A Discord identity already linked to another account, or a website account already linked to a different Discord identity, is rejected. Ambiguous duplicate profiles are not merged or deleted automatically.
 

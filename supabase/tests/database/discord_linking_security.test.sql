@@ -1,7 +1,7 @@
 -- One-time Discord account-linking security regression tests.
 -- Runs only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(15);
+SELECT plan(17);
 
 DO $$
 BEGIN
@@ -12,7 +12,9 @@ BEGIN
     ('42000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated',
      'discord-link-a@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
     ('42000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated',
-     'discord-link-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
+     'discord-link-b@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
+    ('42000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated',
+     'discord-link-c@example.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
   INSERT INTO public.bot_users (telegram_id, discord_id, first_name, user_type, linked_auth_user_id)
   VALUES
@@ -141,6 +143,25 @@ SELECT is(
   'expired challenge cannot link a Discord account'
 );
 RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '42000000-0000-4000-8000-000000000003', true);
+SELECT set_config('xpro.discord_token_new', public.create_discord_link_challenge(), true);
+RESET ROLE;
+
+SET LOCAL ROLE anon;
+SELECT is(
+  public.consume_discord_link_challenge(current_setting('xpro.discord_token_new'), '910000000000000005'),
+  '42000000-0000-4000-8000-000000000003'::uuid,
+  'a new Discord-only account can be created from a valid challenge'
+);
+RESET ROLE;
+
+SELECT is(
+  (SELECT user_type FROM public.bot_users WHERE linked_auth_user_id = '42000000-0000-4000-8000-000000000003'),
+  'client',
+  'new Discord-only identity receives the safe client account type'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

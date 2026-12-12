@@ -23,7 +23,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const required = new Set(
     [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
-  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "menu", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
+  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "link", "menu", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
   if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
   const switchStart = source.indexOf("switch (interaction.data.name)");
@@ -666,5 +666,54 @@ Deno.test("canonical Discord bot uses environment configuration and has no hard-
   }
   if (!source.includes('Deno.env.get("XPRO_SITE_URL")')) {
     throw new Error("Canonical Discord bot must use XPRO_SITE_URL");
+  }
+});
+
+
+Deno.test("Discord account linking command is registered, routed, and responds privately", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  const registry = source.slice(requiredStart, requiredEnd);
+  if (!registry.includes('name: "link"') || !registry.includes('name: "token"') || !registry.includes("contexts: [1]")) {
+    throw new Error("The /link command must require a one-time token option");
+  }
+  const routeStart = source.indexOf('case "link":');
+  const routeEnd = source.indexOf('case "referral":', routeStart);
+  if (routeStart < 0 || routeEnd < 0) throw new Error("The /link command route is missing");
+  const route = source.slice(routeStart, routeEnd);
+  for (const marker of [
+    'if (interaction.guild_id)',
+    'getCommandOption(interaction, "token")',
+    'interaction.member?.user?.id ?? interaction.user?.id',
+    'getSupabaseServiceRole()',
+    'supabase.rpc("consume_discord_link_challenge"',
+    "p_token: token",
+    "p_discord_id: discordId",
+    "flags: EPHEMERAL",
+  ]) {
+    if (!route.includes(marker)) throw new Error("Discord account-linking security contract missing: " + marker);
+  }
+  if (!source.includes('SITE_URL + "/account/link-discord"')) {
+    throw new Error("The authenticated Discord-linking page must be reachable from member preferences");
+  }
+});
+
+
+Deno.test("Discord health diagnostics include the new account-linking command", () => {
+  const start = source.indexOf("async function runBotHealthCheck");
+  const end = source.indexOf("\nasync function runAdminOverview", start);
+  const handler = source.slice(start, end);
+  if (!handler.includes('"referral", "link"')) {
+    throw new Error("Health diagnostics must list /link as an expected handled command");
+  }
+});
+
+
+Deno.test("Discord challenge consumption requires the service-role secret", () => {
+  const helperStart = source.indexOf("async function getSupabaseServiceRole");
+  const helperEnd = source.indexOf("\n}", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  if (helperStart < 0 || !helper.includes('Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")')) {
+    throw new Error("Discord account linking must use the service-role secret");
   }
 });

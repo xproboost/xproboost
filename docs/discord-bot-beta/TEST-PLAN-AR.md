@@ -18,8 +18,9 @@
 - Set `XPRO_SITE_URL` to the test website URL so buttons do not send testers to production.
 - [ ] Verify the signature check rejects invalid signatures and stale timestamps.
 - [ ] Run `/help`, then refresh the command picker.
-- [ ] Verify all 18 expected commands appear exactly once:
-  `/help`, `/catalog`, `/menu`, `/preferences`, `/workspace`, `/setup`, `/audit`, `/publish`, `/support`, `/health`, `/organize`, `/admin`, `/stats`, `/vip`, `/unban`, `/announce`, `/search`, `/referral`.
+- [ ] Verify `/link` is available only in a private DM with the bot; do not test with a token in a server channel.
+- [ ] Verify all 19 expected commands appear exactly once:
+  `/help`, `/catalog`, `/menu`, `/preferences`, `/workspace`, `/setup`, `/audit`, `/publish`, `/support`, `/health`, `/organize`, `/admin`, `/stats`, `/vip`, `/unban`, `/announce`, `/search`, `/referral`, `/link`.
 
 ### 2. Member experience
 - [ ] Open the main menu and navigate back from every screen.

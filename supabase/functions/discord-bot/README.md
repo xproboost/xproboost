@@ -37,6 +37,7 @@ The slash commands are fallback entry points:
 - `/menu`: open the interactive menu.
 - `/help`: open the help center.
 - `/catalog`: open the game/service catalog.
+- `/link token:<code>`: link the current Discord identity to the signed-in Xpro BOOST account using a short-lived, one-time website challenge.
 - `/setup`: open the safe server setup preview.
 - `/publish`: publish the reusable public panel in the current channel.
 
@@ -90,6 +91,14 @@ Existing channels and roles are not deleted, renamed, moved, or edited. Existing
 ## Support tickets
 
 Tickets are private to the requester, the bot, and the configured non-administrative support/staff role. The bot prevents a member from opening a second ticket while their existing ticket remains open. Tickets are not auto-deleted; staff should close them manually after resolving the issue.
+
+## Website account linking
+
+Members can open **Preferences → ربط حساب Discord** or visit `/account/link-discord` while signed in to the website. The page creates a random one-time token through the authenticated `create_discord_link_challenge()` RPC. The member enters that token in `/link token:<code>` in a private DM with the bot. The global command is registered for the bot-DM context only; the handler also rejects guild-channel invocations. This prevents exposing the bearer token in a public server channel.
+
+The handler validates the Discord Ed25519 request before it calls `consume_discord_link_challenge()`. The database stores only the SHA-256 token hash, expires challenges after 10 minutes, allows one active challenge per website account, and consumes each token once. The Discord ID is stored as a unique text Snowflake on the canonical `bot_users` identity. A Discord identity already linked to another account, or a website account already linked to a different Discord identity, is rejected. Ambiguous duplicate profiles are not merged or deleted automatically.
+
+The consumer RPC is executable only by `service_role`; the bot calls it with `SUPABASE_SERVICE_ROLE_KEY` only after Discord Ed25519 signature and timestamp verification. It accepts the high-entropy bearer token and a validated Discord Snowflake; the raw token is never stored or logged. Supabase Edge Functions provide the legacy `SUPABASE_SERVICE_ROLE_KEY` environment variable by default. Verify it is available in the project's function runtime; if it is absent, account linking fails closed. Never paste the key into source control or expose it to the browser. The command response is ephemeral. Apply the migration and pass the local database security tests before deploying this function. No production migration or live bot deployment is performed by this PR.
 
 ## Security boundaries
 

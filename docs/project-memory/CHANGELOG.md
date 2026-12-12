@@ -58,3 +58,15 @@
 - Verified 20 Discord function POST requests returned HTTP 200 with zero error-like log entries in the inspected window.
 - Confirmed the deployment did not apply database migrations or modify secrets/webhook URLs.
 - Recorded remaining live verification: send Telegram /referral, test the Discord moderator commands in the Xpro BOOST server, and deploy the merged admin-search UI after Vercel build quota recovers.
+
+
+## 2026-12-12 — Live shop and Discord shop handoff
+
+- Built a new public `/shop` route using the active `games` and `services` tables; the page includes search, service-type filters, sorting, currency display, responsive cards, and safe loading/error/empty states.
+- Added the store entry to desktop and mobile navigation. Each available game links to the existing `/game/:id` order flow; no duplicate checkout or pricing logic was introduced.
+- Kept active games visible when no active services exist, and prevented missing prices from being rendered as zero. No demo catalog, prices, or service records were inserted.
+- Synced the staged Discord function with the current mainline source and added `/shop` links to its main menu and catalog. The production Edge Function was not changed or deployed by this work.
+- Added contract tests for staged shop links, `DISCORD_GUILD_ID`, `XPRO_SITE_URL`, and absence of the former hard-coded guild ID.
+- PR #137 contains the shop and staged Discord changes. Vercel preview deployment is READY; automated checks are running on the latest head.
+- The connected development Supabase project currently reports 12 active games and 0 services. The preview therefore displays the active games without fabricated service availability or prices; production catalog visibility must be verified after the production site deployment.
+- Browser visual QA through the metered browser session was unavailable due insufficient Browser Use credits; Vercel build completed successfully. The preview is protected by Vercel Authentication.

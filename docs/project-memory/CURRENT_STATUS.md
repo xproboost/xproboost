@@ -125,3 +125,15 @@ These changes are staged on separate branches and are not part of `main` or prod
 
 - Direct-route smoke test against the earlier READY preview: / returned HTTP 200; /shop returned HTTP 404. Root cause was missing Vercel SPA fallback in vercel.json.
 - PR #137 now adds a rewrite from /(.*) to /index.html while preserving existing security headers. This must be verified by a new Vercel deployment; the current preview build is blocked by the Vercel build-rate limit.
+
+
+## Live refresh — 2026-12-12 after PR #137 merge
+
+- Current main commit: `86b63425d3dac42eed5fbe76fe4817e958f1658c` (PR #137 merged).
+- Main contains `src/pages/Shop.tsx`, `src/lib/shopCatalog.ts`, `/shop` route, desktop/mobile navigation, and `vercel.json` rewrite to `/index.html` for SPA paths.
+- Main contains staged Discord candidate under `integrations/staged-functions/discord-bot/` with shop links in main menu/catalog and Deno contract coverage. Production `supabase/functions/discord-bot/index.ts` was not modified by PR #137.
+- Post-merge CI all passed: Vite Build #48949247538, Quality Gate #48949247531, Project Memory Validation #48949247529, Dependency Audit #48949247507, Telegram/Discord Edge Checks #48949247530, CodeQL #48949247524, and Supabase Local Database Tests #48949247541.
+- Vercel production still serves commit `90df905200ca7182753c8952cdfa932fccbcdafe`; latest production deployment record is still `dpl_HNAUjz6M33ELejaNvPX6mBunKLQc`. The deployment API rejected a new production deployment with HTTP 402 `api-deployments-free-per-day`, retry-after 86400 seconds. Vercel CLI is not installed in the execution environment and no CLI token is available; do not attempt another account/plan workaround.
+- Public production homepage snapshot reports 12 games and 118 enabled services. The connected development Supabase project has 12 active games and 0 service rows, so preview intentionally shows no fake prices/services.
+- Direct route test against the earlier READY preview found `/` HTTP 200 and `/shop` HTTP 404 before the SPA rewrite. The rewrite is merged, but cannot be verified on a fresh deployment until Vercel deployment capacity is restored.
+- The connected Supabase project has Discord Edge Function version 15 ACTIVE. Its application and guild cannot be confirmed as isolated test resources; no new bot deployment or command sync was performed.

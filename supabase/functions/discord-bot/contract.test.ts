@@ -716,8 +716,4 @@ Deno.test("Discord challenge consumption requires the service-role secret", () =
   if (helperStart < 0 || !helper.includes('Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")')) {
     throw new Error("Discord account linking must use the service-role secret");
   }
-  if (!source.includes('GRANT EXECUTE ON FUNCTION public.consume_discord_link_challenge(text, text) TO service_role;')) {
-    // The database grant is covered by the migration contract test, not duplicated in this source file.
-    return;
-  }
 });

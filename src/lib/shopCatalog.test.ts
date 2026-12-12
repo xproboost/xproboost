@@ -13,11 +13,12 @@ describe("buildShopCatalog", () => {
     { id: "s3", game_id: "g2", name: "Top up", description: null, base_price: 4, min_price: null, service_type: "top_up" },
   ];
 
-  it("groups only active services under their actual game and excludes empty games", () => {
+  it("groups active services under their actual game and retains games without active services", () => {
     const result = buildShopCatalog(games, services);
-    expect(result.map((game) => game.id)).toEqual(["g1", "g2"]);
+    expect(result.map((game) => game.id)).toEqual(["g1", "g2", "g3"]);
     expect(result[0].serviceCount).toBe(2);
     expect(result[1].services[0].id).toBe("s3");
+    expect(result[2].serviceCount).toBe(0);
   });
 
   it("uses the lowest configured minimum or base price without inventing values", () => {

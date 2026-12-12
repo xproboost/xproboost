@@ -23,7 +23,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const required = new Set(
     [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
-  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "menu", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
+  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "link", "menu", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
   if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
   const switchStart = source.indexOf("switch (interaction.data.name)");
@@ -666,5 +666,32 @@ Deno.test("canonical Discord bot uses environment configuration and has no hard-
   }
   if (!source.includes('Deno.env.get("XPRO_SITE_URL")')) {
     throw new Error("Canonical Discord bot must use XPRO_SITE_URL");
+  }
+});
+
+
+Deno.test("Discord account linking command is registered, routed, and responds privately", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  const registry = source.slice(requiredStart, requiredEnd);
+  if (!registry.includes('name: "link"') || !registry.includes('name: "token"')) {
+    throw new Error("The /link command must require a one-time token option");
+  }
+  const routeStart = source.indexOf('case "link":');
+  const routeEnd = source.indexOf('case "referral":', routeStart);
+  if (routeStart < 0 || routeEnd < 0) throw new Error("The /link command route is missing");
+  const route = source.slice(routeStart, routeEnd);
+  for (const marker of [
+    'getCommandOption(interaction, "token")',
+    'interaction.member?.user?.id ?? interaction.user?.id',
+    'supabase.rpc("consume_discord_link_challenge"',
+    "p_token: token",
+    "p_discord_id: discordId",
+    "flags: EPHEMERAL",
+  ]) {
+    if (!route.includes(marker)) throw new Error("Discord account-linking security contract missing: " + marker);
+  }
+  if (!source.includes('SITE_URL + "/account/link-discord"')) {
+    throw new Error("The authenticated Discord-linking page must be reachable from member preferences");
   }
 });

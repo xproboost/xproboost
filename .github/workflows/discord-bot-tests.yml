@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - "fix/discord-beta-main-reconciliation-dec2026"
+      - "feat/discord-unified-orders-dec2026"
     paths:
       - "supabase/functions/discord-bot/**"
       - ".github/workflows/discord-bot-tests.yml"
@@ -26,5 +27,7 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Run Discord interaction contract tests
+        run: deno test --allow-read=supabase/functions/discord-bot supabase/functions/discord-bot/contract.test.ts
       - name: Run isolated helper tests
         run: deno test supabase/functions/discord-bot/resource-identity.test.ts

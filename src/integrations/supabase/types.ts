@@ -1449,6 +1449,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      create_discord_link_challenge: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      consume_discord_link_challenge: {
+        Args: { p_discord_id: string; p_token: string }
+        Returns: string | null
+      }
       get_admin_dashboard_metrics: {
         Args: Record<PropertyKey, never>
         Returns: Json

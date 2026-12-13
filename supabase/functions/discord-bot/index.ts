@@ -132,6 +132,9 @@ async function syncDiscordCommands(): Promise<void> {
       ] },
       { type: 3, name: "query", description: "رقم الطلب أو اسم/معرف العميل", required: true, min_length: 2, max_length: 80 },
     ] }, 
+    { type: 1, name: "link", description: "ربط حساب Discord بحساب Xpro BOOST", contexts: [1], integration_types: [0], options: [
+      { type: 3, name: "token", description: "رمز الربط من صفحة حسابك على الموقع", required: true, min_length: 56, max_length: 56 },
+    ] },
     { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
   ];
   for (const command of required) {
@@ -335,7 +338,7 @@ async function getPreferencesMessage(interaction: any) {
   ];
   return {
     embeds: [visualCard(isEnglish ? "⚙️ YOUR XPRO PROFILE" : "⚙️ ملفك وإعداداتك", lines.join("\n"), 0x5865f2)],
-    components: [row(button(isEnglish ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), button(isEnglish ? "❓ Help" : "❓ المساعدة", "xpb_help"))],
+    components: [row(linkButton("🔗 ربط حساب Discord", SITE_URL + "/account/link-discord"), button(isEnglish ? "🏠 Home" : "🏠 الرئيسية", "xpb_home"), button(isEnglish ? "❓ Help" : "❓ المساعدة", "xpb_help"))],
     allowed_mentions: { parse: [] },
   };
 }
@@ -414,6 +417,12 @@ async function getSupabase() {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!url || !anonKey) throw new Error("Supabase public configuration is missing");
   return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+async function getSupabaseServiceRole() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) throw new Error("Supabase service-role configuration is missing");
+  return createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) {
   const en = locale === "en";
@@ -1909,13 +1918,13 @@ async function runBotHealthCheck(interaction: any) {
         const handled = new Set([
           "help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace",
           "setup", "audit", "publish", "support", "ticket", "health", "organize",
-          "admin", "stats", "vip", "unban", "announce", "search", "referral",
+          "admin", "stats", "vip", "unban", "announce", "search", "referral", "link",
         ]);
         const unhandled = commandNames.filter((name) => !handled.has(name));
         const expected = [
           "help", "catalog", "menu", "preferences", "workspace", "setup", "audit",
           "publish", "support", "health", "organize", "admin", "stats", "vip",
-          "unban", "announce", "search", "referral",
+          "unban", "announce", "search", "referral", "link",
         ];
         const absent = expected.filter((name) => !commandNames.includes(name));
         commandStatus = [
@@ -2693,6 +2702,30 @@ Deno.serve(async (request: Request) => {
           embeds: [visualCard("🔎 XPRO BOOST • بحث إداري", "تم تجهيز بحث خاص في لوحة الإدارة. افتح الرابط وسجّل الدخول بحساب الإدارة لعرض النتائج.\n\nنوع البحث: " + (scope === "orders" ? "الطلبات" : "العملاء") + "\nعبارة البحث: " + cleanText(query, 80), 0x2980b9)],
           components: [row(linkButton("فتح نتائج البحث الآمنة", searchUrl))],
           allowed_mentions: { parse: [] },
+        });
+      }
+      case "link": {
+        if (interaction.guild_id) return interactionMessage({ content: "لأمان رمز الربط، استخدم /link في رسالة خاصة مع بوت Xpro BOOST فقط.", flags: EPHEMERAL });
+        const token = String(getCommandOption(interaction, "token") ?? "").trim().toLowerCase();
+        const discordId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
+        if (!/^[0-9a-f]{56}$/.test(token) || !isSnowflake(discordId)) {
+          return interactionMessage({ content: "رمز الربط أو حساب Discord غير صالح. أنشئ رمزًا جديدًا من صفحة الربط بالموقع.", flags: EPHEMERAL });
+        }
+        const supabase = await getSupabaseServiceRole();
+        const { data, error } = await supabase.rpc("consume_discord_link_challenge", {
+          p_token: token,
+          p_discord_id: discordId,
+        });
+        if (error) {
+          console.error("Discord account linking RPC failed:", error.code ?? "unknown");
+          return interactionMessage({ content: "تعذر إكمال الربط الآن. أنشئ رمزًا جديدًا وحاول مرة أخرى.", flags: EPHEMERAL });
+        }
+        if (!data) {
+          return interactionMessage({ content: "الرمز منتهي أو مستخدم أو مرتبط بحساب آخر. أنشئ رمزًا جديدًا من الموقع.", flags: EPHEMERAL });
+        }
+        return interactionMessage({
+          content: "✅ تم ربط حساب Discord بحساب Xpro BOOST بنجاح. استخدم نفس حساب الموقع لمتابعة خدماتك وطلباتك.",
+          flags: EPHEMERAL,
         });
       }
       case "referral":

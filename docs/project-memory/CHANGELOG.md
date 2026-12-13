@@ -88,3 +88,13 @@
 - Production Vercel remains on the previous deployment because the Vercel API rejected a new deployment with HTTP 402 `api-deployments-free-per-day` (100 deployments/day; retry after 86400 seconds). No plan/billing settings were changed.
 - The production homepage currently reports 12 games and 118 active services. The new shop code is merged but not yet live until Vercel can deploy the new main commit.
 - Discord shop link is staged only. The connected Supabase project has an active Discord function v15, but its Discord application/guild isolation has not been independently confirmed; do not overwrite it until the owner confirms a separate test app/server or explicitly authorizes a production bot release.
+ 
+
+## 2026-12-13 — GitHub-first standalone preparation
+
+- Confirmed the complete source tree of the current Lovable-owned project commit was already present in GitHub `main` (506 tree entries); no fresh export or parallel repository was needed.
+- Created `chore/github-first-standalone-prep` and removed editor-only build dependencies, editor-generated artifacts, the provider-specific generated MCP endpoint, and Bun lockfiles. npm `package-lock.json` remains the canonical dependency lock.
+- Made Telegram website links configurable through server-only `PUBLIC_APP_URL`; the existing Vercel alias remains the fallback until a final domain is selected.
+- Made the AI engine use an OpenAI-compatible endpoint configured by server-only `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`. It fails closed with HTTP 503 until the owner configures a provider.
+- Changed Drizzle to read `DATABASE_URL` and added an Arabic GitHub-first setup guide.
+- No database, domain, DNS, deployment, Edge Function, webhook, secret, or production data was changed. Validation is pending CI on the PR.

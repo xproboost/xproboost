@@ -2698,7 +2698,6 @@ Deno.serve(async (request: Request) => {
       if (customId.startsWith("xpo_select:")) {
         const [, ownerId, pageText] = customId.split(":");
         const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
-        const page = Number(pageText);
         if (!isSnowflake(ownerId ?? "") || currentUserId !== ownerId) {
           return interactionMessage({ content: "🔒 هذه القائمة خاصة بصاحب الحساب الذي بدأ الطلب." });
         }

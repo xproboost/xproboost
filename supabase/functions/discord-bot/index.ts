@@ -2392,7 +2392,7 @@ async function getDiscordOrderList(interaction: any, page: number): Promise<Reco
   }
 
   const query = () => supabase.from("orders")
-    .select("id,status,created_at,final_price,packages(name),services(name)", { count: "exact" })
+    .select("id,status,created_at,final_price,quantity,packages(name),services(name)", { count: "exact" })
     .eq("bot_user_id", botUser.id)
     .order("created_at", { ascending: false });
   let { data: orders, error: ordersError, count } = await query()
@@ -2431,7 +2431,7 @@ async function getDiscordOrderList(interaction: any, page: number): Promise<Reco
     const itemName = cleanText(packageName || serviceName || "خدمة Xpro BOOST", 65);
     const orderId = String(order.id ?? "").slice(0, 8).toUpperCase();
     const status = DISCORD_ORDER_STATUS_LABELS[String(order.status)] || "قيد المراجعة";
-    return "• **#" + orderId + "** — " + itemName + "\n  " + status + " | " + usd(order.final_price) + " | " + formatDiscordOrderDate(order.created_at);
+    return "• **#" + orderId + "** — " + itemName + "\n  الكمية: " + cleanText(order.quantity, 12) + " | " + status + " | " + usd(order.final_price) + " | " + formatDiscordOrderDate(order.created_at);
   });
   const options = orders.map((order: any) => {
     const packageName = discordOrderRelationName(order.packages);
@@ -2478,7 +2478,7 @@ async function getDiscordOrderDetail(interaction: any, orderId: string, page: nu
   }
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id,status,created_at,final_price,packages(name),services(name)")
+    .select("id,status,created_at,final_price,quantity,packages(name),services(name)")
     .eq("id", orderId)
     .eq("bot_user_id", botUser.id)
     .maybeSingle();
@@ -2501,6 +2501,7 @@ async function getDiscordOrderDetail(interaction: any, orderId: string, page: nu
     embeds: [visualCard("📦 تفاصيل الطلب #" + reference, "راجع حالة طلبك وتفاصيل الخدمة. هذه الصفحة للعرض فقط.", 0x2980b9, [
       { name: "الخدمة / الباقة", value: cleanText(packageName || serviceName || "خدمة Xpro BOOST", 100), inline: true },
       { name: "الحالة", value: status, inline: true },
+      { name: "الكمية", value: cleanText(order.quantity, 12), inline: true },
       { name: "السعر النهائي", value: usd(order.final_price), inline: true },
       { name: "تاريخ الطلب", value: formatDiscordOrderDate(order.created_at), inline: true },
     ])],

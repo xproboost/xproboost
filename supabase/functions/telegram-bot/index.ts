@@ -6,6 +6,7 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
+const PUBLIC_APP_URL = (Deno.env.get("PUBLIC_APP_URL") ?? "${PUBLIC_APP_URL}").replace(/\/+$/, "");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -198,10 +199,10 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `تم إنشاء كود الإحالة الخاص بك:\n` +
       `📋 الكود: <code>${code}</code>\n` +
       `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\n` +
-      `🌐 رابط الموقع: https://xproboost.vercel.app/login?ref=${code}\n\n` +
+      `🌐 رابط الموقع: ${PUBLIC_APP_URL}/login?ref=${code}\n\n` +
       `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
       `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
-      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: `${PUBLIC_APP_URL}/account/link-telegram` }]] }
     );
   } else {
     // Client
@@ -213,7 +214,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `📋 متابعة طلباتك\n` +
       `💬 التواصل مع فريق الدعم\n\n` +
       `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
-      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
+      { inline_keyboard: [[{ text: "🔗 ربط حساب الموقع", url: `${PUBLIC_APP_URL}/account/link-telegram` }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
     );
   }
 }
@@ -2582,7 +2583,7 @@ function helpMessageText() {
     `👤 الحساب والإعدادات — إدارة ملفك وتفضيلاتك.\n` +
     `🛡️ الأمان — حماية حسابك وبياناتك.\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
-    `🌐 الموقع: xproboost.lovable.app`;
+    `🌐 الموقع: ${PUBLIC_APP_URL}`;
 }
 
 function helpKeyboard() {
@@ -2866,7 +2867,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     await clearPersistedState(chatId);
     await send(chatId,
       "🔐 لأمان حسابك، تم إيقاف الربط باستخدام البريد الإلكتروني. سجّل الدخول إلى الموقع وأنشئ رابط ربط مؤقتًا من صفحة ربط Telegram.",
-      { inline_keyboard: [[{ text: "🔗 فتح صفحة الربط الآمن", url: "https://xproboost.vercel.app/account/link-telegram" }]] }
+      { inline_keyboard: [[{ text: "🔗 فتح صفحة الربط الآمن", url: `${PUBLIC_APP_URL}/account/link-telegram` }]] }
     );
   }
   if (userStates[chatId]) await saveState(chatId);
@@ -3259,7 +3260,7 @@ Deno.serve(async (req) => {
             ? "⚠️ حساب Telegram يحتوي على بيانات سابقة مرتبطة به. لم يتم حذف أو نقل أي سجل؛ يلزم مراجعة الدعم قبل إتمام الربط."
             : "⚠️ رابط الربط غير صالح أو منتهي أو مستخدم من قبل. أنشئ رابطًا جديدًا من حسابك على الموقع.";
           await send(message.chat.id, messageText,
-            { inline_keyboard: [[{ text: "🔐 إنشاء رابط جديد", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("💬 الدعم", "menu_chat")]] }
+            { inline_keyboard: [[{ text: "🔐 إنشاء رابط جديد", url: `${PUBLIC_APP_URL}/account/link-telegram` }], [inlineBtn("💬 الدعم", "menu_chat")]] }
           );
           return new Response("OK", { headers: corsHeaders });
         }
@@ -4058,7 +4059,7 @@ const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_us
       else if (data === "settings_link") {
         await editMsg(chatId, msgId,
           `🔗 <b>ربط الحساب بالموقع</b>\n\nلأمان حسابك، لا ترسل بريدك إلى البوت. افتح صفحة الربط وأنت مسجل الدخول، ثم استخدم الرابط المؤقت هنا:`,
-          { inline_keyboard: [[{ text: "🔐 فتح صفحة الربط الآمن", url: "https://xproboost.vercel.app/account/link-telegram" }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
+          { inline_keyboard: [[{ text: "🔐 فتح صفحة الربط الآمن", url: `${PUBLIC_APP_URL}/account/link-telegram` }], [inlineBtn("🏠 القائمة الرئيسية", "menu_main")]] }
         );
       }
       else if (data === "settings_become_seller") { await becomeSeller(chatId, msgId, cbUser.id); }

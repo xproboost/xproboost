@@ -773,7 +773,7 @@ Deno.test("Discord customer order center paginates with an exact count and owner
   for (const marker of [
     'select("id,status,created_at,final_price,packages(name),services(name)", { count: "exact" })',
     '.eq("bot_user_id", botUser.id)',
-    '.range(page * DISCORD_ORDER_PAGE_SIZE, (page + 1) * DISCORD_ORDER_PAGE_SIZE - 1)',
+    '.range(requestedPage * DISCORD_ORDER_PAGE_SIZE, (requestedPage + 1) * DISCORD_ORDER_PAGE_SIZE - 1)',
     '"xpb_orders_page:" + discordId + ":"',
     '"xpb_orders_select:" + discordId + ":"',
     'selectMenu(',
@@ -791,7 +791,7 @@ Deno.test("Discord order detail revalidates component owner and scopes the selec
   for (const marker of [
     'currentUserId !== ownerId',
     'if (interaction.guild_id)',
-    'getDiscordOrderDetail(interaction, selectedValue)',
+    'getDiscordOrderDetail(interaction, selectedValue, page)',
     'getDiscordOrderList(interaction, page)',
   ]) {
     if (!router.includes(marker)) throw new Error("Order component owner guard missing: " + marker);

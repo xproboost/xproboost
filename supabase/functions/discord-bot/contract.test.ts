@@ -797,7 +797,7 @@ Deno.test("Discord order detail revalidates component owner and scopes the selec
     if (!router.includes(marker)) throw new Error("Order component owner guard missing: " + marker);
   }
   const helperStart = source.indexOf("async function getDiscordOrderDetail");
-  const helperEnd = source.indexOf("\nfunction interactionMessage", helperStart);
+  const helperEnd = source.indexOf("\nconst DISCORD_CHECKOUT_PAGE_SIZE", helperStart);
   if (helperStart < 0 || helperEnd < 0) throw new Error("Order detail helper is missing");
   const helper = source.slice(helperStart, helperEnd);
   for (const marker of [

@@ -2359,6 +2359,17 @@ function formatDiscordOrderDate(value: unknown): string {
     : new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(date);
 }
 
+function discordOrderRelationName(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    const first = value[0];
+    return first && typeof first === "object" ? String((first as Record<string, unknown>).name ?? "") || undefined : undefined;
+  }
+  return value && typeof value === "object"
+    ? String((value as Record<string, unknown>).name ?? "") || undefined
+    : undefined;
+}
+
+
 async function getDiscordOrderList(interaction: any, page: number): Promise<Record<string, unknown>> {
   if (interaction.guild_id) return { content: "🔒 مركز الطلبات يعمل في الرسائل الخاصة فقط." };
   const discordId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
@@ -2415,8 +2426,8 @@ async function getDiscordOrderList(interaction: any, page: number): Promise<Reco
   }
 
   const lines = orders.map((order: any) => {
-    const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
-    const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+    const packageName = discordOrderRelationName(order.packages);
+    const serviceName = discordOrderRelationName(order.services);
     const itemName = cleanText(packageName || serviceName || "خدمة Xpro BOOST", 65);
     const orderId = String(order.id ?? "").slice(0, 8).toUpperCase();
     const status = DISCORD_ORDER_STATUS_LABELS[String(order.status)] || "قيد المراجعة";

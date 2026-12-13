@@ -2658,7 +2658,7 @@ async function createDiscordCheckoutOrder(interaction: any, customId: string): P
       { name: "السعر النهائي", value: usd(result.final_price), inline: true },
       { name: "الحالة", value: "بانتظار الدفع", inline: true },
     ])],
-    components: [row(linkButton("💳 متابعة الدفع وتفاصيل الطلب", SITE_URL + "/account"), linkButton("🌐 حسابي", SITE_URL + "/account"))],
+    components: [row(linkButton("💳 متابعة الدفع وتفاصيل الطلب", SITE_URL + "/account"))],
     allowed_mentions: { parse: [] },
   };
 }
@@ -2696,7 +2696,7 @@ Deno.serve(async (request: Request) => {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
       if (customId.startsWith("xpo_select:")) {
-        const [, ownerId, pageText] = customId.split(":");
+        const [, ownerId] = customId.split(":");
         const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
         if (!isSnowflake(ownerId ?? "") || currentUserId !== ownerId) {
           return interactionMessage({ content: "🔒 هذه القائمة خاصة بصاحب الحساب الذي بدأ الطلب." });

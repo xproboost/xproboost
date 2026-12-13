@@ -19,10 +19,15 @@
 - [ ] Verify the signature check rejects invalid signatures and stale timestamps.
 - [ ] Run `/help`, then refresh the command picker.
 - [ ] Verify `/link` is available only in a private DM with the bot; do not test with a token in a server channel.
-- [ ] Verify all 19 expected commands appear exactly once:
-  `/help`, `/catalog`, `/menu`, `/preferences`, `/workspace`, `/setup`, `/audit`, `/publish`, `/support`, `/health`, `/organize`, `/admin`, `/stats`, `/vip`, `/unban`, `/announce`, `/search`, `/referral`, `/link`.
+- [ ] Verify all 20 expected commands appear exactly once:
+  `/help`, `/catalog`, `/menu`, `/preferences`, `/workspace`, `/setup`, `/audit`, `/publish`, `/support`, `/health`, `/organize`, `/admin`, `/stats`, `/vip`, `/unban`, `/announce`, `/search`, `/referral`, `/link`, `/orders`.
 
 ### 2. Member experience
+- [ ] Link a disposable test Discord account to a test website account using the one-time /link flow.
+- [ ] Run /orders in a direct message; verify only the linked account's latest 10 orders appear.
+- [ ] Run /orders from a server channel; verify the bot refuses and directs the member to a private DM.
+- [ ] Run /orders with an unlinked test account; verify no order data is returned and a safe account-linking link is shown.
+- [ ] Verify order output contains only a short order reference, service/package name, status, date, and amount; no customer contact or payment proof.
 - [ ] Open the main menu and navigate back from every screen.
 - [ ] Open help topics and confirm all buttons respond privately.
 - [ ] Browse catalog pages, game cards, service cards, and refresh controls.
@@ -58,7 +63,7 @@
 - This Edge Function is an HTTP interactions handler, not a persistent Discord Gateway client.
 - Ordinary message monitoring, personalized join events, voice-state events, and continuous anti-spam require a separate always-on Gateway worker.
 - `/referral` currently hands off to Telegram; direct Discord referral details require verified Discord-to-Xpro account linking.
-- Order creation, payments, wallet operations, and private customer records are not implemented in this Discord interaction handler. Do not represent them as available until an authenticated backend workflow is implemented and tested.
+- /orders is a read-only, private-DM view for a linked Discord account. Order creation, payments, wallet operations, and administrative customer-record details remain unavailable in Discord until separately implemented through authenticated backend workflows and tested.
 
 ## Release gate
 

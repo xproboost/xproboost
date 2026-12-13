@@ -731,7 +731,7 @@ Deno.test("Discord /orders is registered for private bot DMs and is routed", () 
   if (routeStart < 0 || routeEnd < 0) throw new Error("/orders route is missing");
   const route = source.slice(routeStart, routeEnd);
   const listStart = source.indexOf("async function getDiscordOrderList");
-  const listEnd = source.indexOf("\\nasync function getDiscordOrderDetail", listStart);
+  const listEnd = source.indexOf("\nasync function getDiscordOrderDetail", listStart);
   if (listStart < 0 || listEnd < 0) throw new Error("Private order list helper is missing");
   const list = source.slice(listStart, listEnd);
   for (const marker of [
@@ -780,7 +780,7 @@ Deno.test("Discord customer order center paginates with an exact count and owner
   ]) {
     if (!helper.includes(marker)) throw new Error("Order pagination contract missing: " + marker);
   }
-  if (!helper.includes("DISCORD_ORDER_PAGE_SIZE = 5")) throw new Error("Order page size must be five");
+  if (!source.includes("const DISCORD_ORDER_PAGE_SIZE = 5")) throw new Error("Order page size must be five");
 });
 
 Deno.test("Discord order detail revalidates component owner and scopes the selected order to that owner", () => {

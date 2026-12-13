@@ -26,5 +26,7 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Run Discord interaction contract tests
+        run: deno test supabase/functions/discord-bot/contract.test.ts
       - name: Run isolated helper tests
         run: deno test supabase/functions/discord-bot/resource-identity.test.ts

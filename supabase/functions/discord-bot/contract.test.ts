@@ -730,23 +730,27 @@ Deno.test("Discord /orders is registered for private bot DMs and is routed", () 
   const routeEnd = source.indexOf('case "referral":', routeStart);
   if (routeStart < 0 || routeEnd < 0) throw new Error("/orders route is missing");
   const route = source.slice(routeStart, routeEnd);
+  const listStart = source.indexOf("async function getDiscordOrderList");
+  const listEnd = source.indexOf("\\nasync function getDiscordOrderDetail", listStart);
+  if (listStart < 0 || listEnd < 0) throw new Error("Private order list helper is missing");
+  const list = source.slice(listStart, listEnd);
   for (const marker of [
     "if (interaction.guild_id)",
     'from("bot_users").select("id").eq("discord_id", discordId).maybeSingle()',
     'from("orders")',
     '.eq("bot_user_id", botUser.id)',
     '.order("created_at", { ascending: false })',
-    ".limit(10)",
+    '.range(',
     "flags: EPHEMERAL",
     'SITE_URL + "/account/link-discord"',
     'allowed_mentions: { parse: [] }',
   ]) {
-    if (!route.includes(marker)) throw new Error("Private order tracking contract missing: " + marker);
+    if (!route.includes(marker) && !list.includes(marker)) throw new Error("Private order tracking contract missing: " + marker);
   }
   for (const forbidden of ["payment_proof_url", "guest_contact", "guest_name", "service_role_key"]) {
-    if (route.includes(forbidden)) throw new Error("/orders must not expose private field: " + forbidden);
+    if (route.includes(forbidden) || list.includes(forbidden)) throw new Error("/orders must not expose private field: " + forbidden);
   }
-  if (route.includes('.from("orders").insert') || route.includes('.from("orders").update')) {
+  if (list.includes('.from("orders").insert') || list.includes('.from("orders").update')) {
     throw new Error("/orders must remain read-only");
   }
 });

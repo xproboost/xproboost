@@ -7,7 +7,6 @@
 - GitHub هو مصدر الكود الوحيد؛ لا يعتمد البناء على محرر خارجي.
 - إعداد قاعدة بيانات جديدة أو ربط دومين مخصص مؤجل لمرحلة مستقلة بموافقة المالك.
 
-
 - Repository: https://github.com/xproboost/xproboost
 - Default branch: `main`
 - Supabase project ref: `dmwvdyhmcgxzgcxhseur`

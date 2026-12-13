@@ -92,7 +92,7 @@
 
 ## 2026-12-13 — GitHub-first standalone preparation
 
-- Confirmed the complete source tree of the current Lovable-owned project commit was already present in GitHub `main` (506 tree entries); no fresh export or parallel repository was needed.
+- Confirmed the complete source tree of the current project source commit was already present in GitHub `main` (506 tree entries); no fresh export or parallel repository was needed.
 - Created `chore/github-first-standalone-prep` and removed editor-only build dependencies, editor-generated artifacts, the provider-specific generated MCP endpoint, and Bun lockfiles. npm `package-lock.json` remains the canonical dependency lock.
 - Made Telegram website links configurable through server-only `PUBLIC_APP_URL`; the existing Vercel alias remains the fallback until a final domain is selected.
 - Made the AI engine use an OpenAI-compatible endpoint configured by server-only `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`. It fails closed with HTTP 503 until the owner configures a provider.

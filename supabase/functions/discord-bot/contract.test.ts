@@ -753,7 +753,7 @@ Deno.test("Discord /orders is registered for private bot DMs and is routed", () 
 
 Deno.test("Discord health diagnostics include the private order tracking command", () => {
   const start = source.indexOf("async function runBotHealthCheck");
-  const end = source.indexOf("\\nasync function runAdminOverview", start);
+  const end = source.indexOf("async function runAdminOverview", start);
   const handler = source.slice(start, end);
   if (!handler.includes('"referral", "link", "orders"')) {
     throw new Error("Health diagnostics must include /orders");

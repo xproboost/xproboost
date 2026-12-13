@@ -6,8 +6,14 @@
 
 - الموقع: https://xproboost.vercel.app
 - GitHub: https://github.com/xproboost/xproboost
-- Lovable: https://lovable.dev/projects/950a446e-5b14-42e6-8956-9a93bbb53dd0
 - Supabase project: `dmwvdyhmcgxzgcxhseur`
+
+## مصدر المشروع
+
+- GitHub هو مصدر الكود الوحيد والمعتمد: https://github.com/xproboost/xproboost
+- يشمل المستودع تطبيق الويب، الأصول، لوحات العميل والإدارة والمعزز والمسوق والموظف، ووظائف Discord وTelegram والاختبارات والتوثيق.
+- لا يعتمد تشغيل واجهة الويب على محرر أو منصة بناء خارجية.
+- إعدادات قاعدة البيانات والدومين ومفاتيح الخدمات تُضاف لاحقًا عبر متغيرات البيئة والأسرار؛ لا تُحفظ داخل Git.
 
 ## الحالة التشغيلية المعروفة
 

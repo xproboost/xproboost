@@ -730,23 +730,27 @@ Deno.test("Discord /orders is registered for private bot DMs and is routed", () 
   const routeEnd = source.indexOf('case "referral":', routeStart);
   if (routeStart < 0 || routeEnd < 0) throw new Error("/orders route is missing");
   const route = source.slice(routeStart, routeEnd);
+  const listStart = source.indexOf("async function getDiscordOrderList");
+  const listEnd = source.indexOf("\nasync function getDiscordOrderDetail", listStart);
+  if (listStart < 0 || listEnd < 0) throw new Error("Private order list helper is missing");
+  const list = source.slice(listStart, listEnd);
   for (const marker of [
     "if (interaction.guild_id)",
     'from("bot_users").select("id").eq("discord_id", discordId).maybeSingle()',
     'from("orders")',
     '.eq("bot_user_id", botUser.id)',
     '.order("created_at", { ascending: false })',
-    ".limit(10)",
+    '.range(',
     "flags: EPHEMERAL",
     'SITE_URL + "/account/link-discord"',
     'allowed_mentions: { parse: [] }',
   ]) {
-    if (!route.includes(marker)) throw new Error("Private order tracking contract missing: " + marker);
+    if (!route.includes(marker) && !list.includes(marker)) throw new Error("Private order tracking contract missing: " + marker);
   }
   for (const forbidden of ["payment_proof_url", "guest_contact", "guest_name", "service_role_key"]) {
-    if (route.includes(forbidden)) throw new Error("/orders must not expose private field: " + forbidden);
+    if (route.includes(forbidden) || list.includes(forbidden)) throw new Error("/orders must not expose private field: " + forbidden);
   }
-  if (route.includes('.from("orders").insert') || route.includes('.from("orders").update')) {
+  if (list.includes('.from("orders").insert') || list.includes('.from("orders").update')) {
     throw new Error("/orders must remain read-only");
   }
 });
@@ -758,4 +762,73 @@ Deno.test("Discord health diagnostics include the private order tracking command
   if (!handler.includes('"referral", "link", "orders"')) {
     throw new Error("Health diagnostics must include /orders");
   }
+});
+
+
+Deno.test("Discord customer order center paginates with an exact count and owner-bound controls", () => {
+  const helperStart = source.indexOf("async function getDiscordOrderList");
+  const helperEnd = source.indexOf("\nasync function getDiscordOrderDetail", helperStart);
+  if (helperStart < 0 || helperEnd < 0) throw new Error("Paginated order-list helper is missing");
+  const helper = source.slice(helperStart, helperEnd);
+  for (const marker of [
+    'select("id,status,created_at,final_price,quantity,packages(name),services(name)", { count: "exact" })',
+    '.eq("bot_user_id", botUser.id)',
+    '.range(requestedPage * DISCORD_ORDER_PAGE_SIZE, (requestedPage + 1) * DISCORD_ORDER_PAGE_SIZE - 1)',
+    '"xpb_orders_page:" + discordId + ":"',
+    '"xpb_orders_select:" + discordId + ":"',
+    'selectMenu(',
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Order pagination contract missing: " + marker);
+  }
+  if (!source.includes("const DISCORD_ORDER_PAGE_SIZE = 5")) throw new Error("Order page size must be five");
+});
+
+Deno.test("Discord order detail revalidates component owner and scopes the selected order to that owner", () => {
+  const routerStart = source.indexOf('if (customId.startsWith("xpb_orders_page:")');
+  const routerEnd = source.indexOf('if (customId === "xpb_preferences")', routerStart);
+  if (routerStart < 0 || routerEnd < 0) throw new Error("Private order component router is missing");
+  const router = source.slice(routerStart, routerEnd);
+  for (const marker of [
+    'currentUserId !== ownerId',
+    'if (interaction.guild_id)',
+    'getDiscordOrderDetail(interaction, selectedValue, page)',
+    'getDiscordOrderList(interaction, page)',
+  ]) {
+    if (!router.includes(marker)) throw new Error("Order component owner guard missing: " + marker);
+  }
+  const helperStart = source.indexOf("async function getDiscordOrderDetail");
+  const helperEnd = source.indexOf("\nfunction interactionMessage", helperStart);
+  if (helperStart < 0 || helperEnd < 0) throw new Error("Order detail helper is missing");
+  const helper = source.slice(helperStart, helperEnd);
+  for (const marker of [
+    '.from("orders")',
+    '.eq("id", orderId)',
+    '.eq("bot_user_id", botUser.id)',
+    '{ name: "الكمية", value: cleanText(order.quantity, 12), inline: true }',
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Order detail ownership query missing: " + marker);
+  }
+  for (const forbidden of ["payment_proof_url", "guest_contact", "guest_name", "commission", "booster_profit", "notes"]) {
+    if (helper.includes(forbidden)) throw new Error("Order detail must not expose private field: " + forbidden);
+  }
+});
+
+Deno.test("Discord order center handles stale pages, stale order selections, and retains DM-only read-only behavior", () => {
+  const listStart = source.indexOf("async function getDiscordOrderList");
+  const detailStart = source.indexOf("async function getDiscordOrderDetail", listStart);
+  const detailEnd = source.indexOf("\nfunction interactionMessage", detailStart);
+  const list = source.slice(listStart, detailStart);
+  const detail = source.slice(detailStart, detailEnd);
+  for (const marker of ["Math.max(0", "Math.min(", "لا توجد طلبات"]) {
+    if (!list.includes(marker)) throw new Error("Stale/empty page handling missing: " + marker);
+  }
+  if (!detail.includes("لم يعد هذا الطلب متاحاً")) throw new Error("Stale order selection must be handled safely");
+  if (detail.includes('.from("orders").insert') || detail.includes('.from("orders").update')) {
+    throw new Error("Order center must remain read-only");
+  }
+  const routeStart = source.indexOf('case "orders":');
+  const routeEnd = source.indexOf('case "referral":', routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  if (!route.includes("getDiscordOrderList(interaction, 0)")) throw new Error("/orders must open the first page");
+  if (!route.includes("interaction.guild_id")) throw new Error("/orders must remain DM-only");
 });

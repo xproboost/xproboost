@@ -6,6 +6,5 @@ Disallow: /booster/
 Disallow: /employee/
 Disallow: /marketer/
 Disallow: /dashboard/
-Disallow: /.lovable/
 
 Sitemap: https://xproboost.vercel.app/sitemap.xml

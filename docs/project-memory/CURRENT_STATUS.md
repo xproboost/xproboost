@@ -137,3 +137,14 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Public production homepage snapshot reports 12 games and 118 enabled services. The connected development Supabase project has 12 active games and 0 service rows, so preview intentionally shows no fake prices/services.
 - Direct route test against the earlier READY preview found `/` HTTP 200 and `/shop` HTTP 404 before the SPA rewrite. The rewrite is merged, but cannot be verified on a fresh deployment until Vercel deployment capacity is restored.
 - The connected Supabase project has Discord Edge Function version 15 ACTIVE. Its application and guild cannot be confirmed as isolated test resources; no new bot deployment or command sync was performed.
+ 
+
+## 2026-12-13 — GitHub-first standalone preparation (in progress)
+
+- Verified the Lovable project source commit `8799bfeb02409f9a3e35ed20df33fda9231aefdb` is also the GitHub `main` HEAD at the start of this work. The repository tree contains 506 entries; the website, assets, dashboards, bot sources, tests, workflows, and documentation are already versioned in GitHub.
+- Created branch `chore/github-first-standalone-prep` from that main commit. Work is scoped to making the repository independent from the editor platform and preparing environment documentation.
+- Removed editor-only build dependencies and generated editor artifacts, including the generated provider-specific MCP Edge Function. Removed Bun lockfiles; npm `package-lock.json` is the canonical lockfile and does not contain those editor-only dependencies.
+- Replaced the Telegram bot's editor-hosted URL with configurable `PUBLIC_APP_URL` (defaults to the existing Vercel alias until the owner selects a final domain).
+- Replaced the AI engine's vendor-specific gateway with configurable OpenAI-compatible `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`. The endpoint returns HTTP 503 when these are not configured; no provider account or secret was connected.
+- Changed Drizzle migration tooling to use `DATABASE_URL` and added `docs/GITHUB_FIRST_SETUP_AR.md` plus environment placeholders.
+- No database was provisioned or modified, no migrations were applied, no domain/DNS was changed, and no website or Edge Function was deployed. The branch and its CI checks remain pending review.

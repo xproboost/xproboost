@@ -141,7 +141,7 @@ These changes are staged on separate branches and are not part of `main` or prod
 
 ## 2026-12-13 — GitHub-first standalone preparation (in progress)
 
-- Verified the Lovable project source commit `8799bfeb02409f9a3e35ed20df33fda9231aefdb` is also the GitHub `main` HEAD at the start of this work. The repository tree contains 506 entries; the website, assets, dashboards, bot sources, tests, workflows, and documentation are already versioned in GitHub.
+- Verified the project source commit `8799bfeb02409f9a3e35ed20df33fda9231aefdb` is also the GitHub `main` HEAD at the start of this work. The repository tree contains 506 entries; the website, assets, dashboards, bot sources, tests, workflows, and documentation are already versioned in GitHub.
 - Created branch `chore/github-first-standalone-prep` from that main commit. Work is scoped to making the repository independent from the editor platform and preparing environment documentation.
 - Removed editor-only build dependencies and generated editor artifacts, including the generated provider-specific MCP Edge Function. Removed Bun lockfiles; npm `package-lock.json` is the canonical lockfile and does not contain those editor-only dependencies.
 - Replaced the Telegram bot's editor-hosted URL with configurable `PUBLIC_APP_URL` (defaults to the existing Vercel alias until the owner selects a final domain).

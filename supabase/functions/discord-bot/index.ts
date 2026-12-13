@@ -1925,7 +1925,7 @@ async function runBotHealthCheck(interaction: any) {
         const expected = [
           "help", "catalog", "menu", "preferences", "workspace", "setup", "audit",
           "publish", "support", "health", "organize", "admin", "stats", "vip",
-          "unban", "announce", "search", "referral", "link",
+          "unban", "announce", "search", "referral", "link", "orders",
         ];
         const absent = expected.filter((name) => !commandNames.includes(name));
         commandStatus = [

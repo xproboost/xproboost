@@ -136,6 +136,7 @@ async function syncDiscordCommands(): Promise<void> {
       { type: 3, name: "token", description: "رمز الربط من صفحة حسابك على الموقع", required: true, min_length: 56, max_length: 56 },
     ] },
     { type: 1, name: "orders", description: "عرض آخر طلباتك المرتبطة بحساب Xpro BOOST", contexts: [1], integration_types: [0] },
+    { type: 1, name: "order", description: "إنشاء طلب خدمة من داخل Discord", contexts: [1], integration_types: [0] },
     { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
   ];
   for (const command of required) {
@@ -2513,6 +2514,155 @@ async function getDiscordOrderDetail(interaction: any, orderId: string, page: nu
   };
 }
 
+
+const DISCORD_CHECKOUT_PAGE_SIZE = 25;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function getDiscordCheckoutCatalog(discordId: string, requestedPage = 0): Promise<Record<string, unknown>> {
+  if (!isSnowflake(discordId)) return { content: "تعذر التحقق من حساب Discord." };
+  const admin = await getSupabaseServiceRole();
+  const { data: linkedUser, error: linkError } = await admin
+    .from("bot_users").select("linked_auth_user_id").eq("discord_id", discordId).maybeSingle();
+  if (linkError) throw linkError;
+  if (!linkedUser?.linked_auth_user_id) {
+    return {
+      embeds: [visualCard("🔗 اربط حسابك أولاً", "لإنشاء طلبات مرتبطة بحسابك وحمايتها، اربط Discord بحساب Xpro BOOST أولاً. رمز الربط صالح لفترة قصيرة ويُستخدم مرة واحدة.", 0xe67e22)],
+      components: [row(linkButton("ربط حسابي على الموقع", SITE_URL + "/account/link-discord"))],
+      allowed_mentions: { parse: [] },
+    };
+  }
+
+  const pageSize = DISCORD_CHECKOUT_PAGE_SIZE;
+  const supabase = await getSupabase();
+  const { data: services, error, count } = await supabase.from("services")
+    .select("id,name,description,base_price,pricing_type,unit_label,games(name)", { count: "exact" })
+    .eq("is_active", true).order("name")
+    .range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1);
+  if (error) throw error;
+  const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+  const page = Math.max(0, Math.min(Number.isInteger(requestedPage) ? requestedPage : 0, totalPages - 1));
+  if (page !== requestedPage) return getDiscordCheckoutCatalog(discordId, page);
+
+  const options = (services ?? []).map((service: any) => {
+    const game = Array.isArray(service.games) ? service.games[0] : service.games;
+    return {
+      label: cleanText(service.name, 95),
+      value: String(service.id),
+      description: cleanText((game?.name ? game.name + " • " : "") + usd(service.base_price), 100),
+    };
+  });
+  const components: ActionRow[] = [];
+  if (options.length) components.push(row(selectMenu("xpo_select:" + discordId + ":" + page, "اختر الخدمة التي تريد طلبها", options)));
+  const navigation: Button[] = [];
+  if (page > 0) navigation.push(button("⬅️ السابق", "xpo_page:" + discordId + ":" + (page - 1)));
+  if (page + 1 < totalPages) navigation.push(button("التالي ➡️", "xpo_page:" + discordId + ":" + (page + 1)));
+  if (navigation.length) components.push(row(...navigation));
+  components.push(row(button("🔄 تحديث الخدمات", "xpo_page:" + discordId + ":" + page)));
+  return {
+    embeds: [visualCard("🛒 إنشاء طلب جديد", options.length
+      ? "اختر خدمة نشطة. سيتم التحقق من توفرها وإعادة احتساب السعر داخل قاعدة البيانات قبل إنشاء الطلب."
+      : "لا توجد خدمات نشطة متاحة للطلب حالياً.", 0x16a085, [
+        { name: "صفحة الخدمات", value: (page + 1) + " / " + totalPages, inline: true },
+        { name: "الخدمات المتاحة", value: String(count ?? 0), inline: true },
+      ])],
+    components,
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function getDiscordCheckoutConfirmation(discordId: string, serviceId: string): Promise<Record<string, unknown>> {
+  if (!isSnowflake(discordId) || !UUID_PATTERN.test(serviceId)) return { content: "اختيار الخدمة غير صالح. افتح /order من جديد." };
+  const admin = await getSupabaseServiceRole();
+  const { data: linkedUser, error: linkError } = await admin
+    .from("bot_users").select("linked_auth_user_id").eq("discord_id", discordId).maybeSingle();
+  if (linkError) throw linkError;
+  if (!linkedUser?.linked_auth_user_id) {
+    return {
+      content: "حساب Discord غير مربوط بحساب Xpro BOOST. اربط حسابك أولاً ثم أعد المحاولة.",
+      components: [row(linkButton("🔗 ربط حسابي", SITE_URL + "/account/link-discord"))],
+      allowed_mentions: { parse: [] },
+    };
+  }
+
+  const supabase = await getSupabase();
+  const { data: service, error } = await supabase.from("services")
+    .select("id,name,description,base_price,pricing_type,unit_label,games(name)")
+    .eq("id", serviceId).eq("is_active", true).maybeSingle();
+  if (error) throw error;
+  if (!service) return { content: "هذه الخدمة لم تعد متاحة. افتح /order واختر خدمة نشطة." };
+
+  // A fresh UUID is generated once per confirmation view and carried through the
+  // confirmation button so Discord retries replay the same database request.
+  const requestId = crypto.randomUUID();
+  const game = Array.isArray(service.games) ? service.games[0] : service.games;
+  const customId = "xpo:" + discordId + ":" + serviceId + ":" + requestId;
+  return {
+    embeds: [visualCard("تأكيد الطلب", "راجع تفاصيل الخدمة ثم أكد الإنشاء. الكمية الافتراضية في الإصدار الأول هي 1، والسعر النهائي يعاد احتسابه من قاعدة البيانات عند التأكيد.", 0x16a085, [
+      { name: "اللعبة", value: cleanText(game?.name || "—", 100), inline: true },
+      { name: "الخدمة", value: cleanText(service.name, 100), inline: true },
+      { name: "الكمية", value: "1", inline: true },
+      { name: "السعر الأساسي", value: usd(service.base_price), inline: true },
+      { name: "التسعير", value: cleanText(service.pricing_type, 40), inline: true },
+    ])],
+    components: [
+      row(button("✅ تأكيد وإنشاء الطلب", customId, 3), button("↩️ اختيار خدمة أخرى", "xpo_page:" + discordId + ":0")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function createDiscordCheckoutOrder(interaction: any, customId: string): Promise<Record<string, unknown>> {
+  const parts = customId.split(":");
+  const ownerId = parts[1] ?? "";
+  const serviceId = parts[2] ?? "";
+  const requestId = parts[3] ?? "";
+  const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+  if (!isSnowflake(ownerId) || currentUserId !== ownerId) {
+    return { content: "🔒 هذا التأكيد خاص بصاحب الطلب الذي بدأ العملية." };
+  }
+  if (interaction.guild_id) return { content: "لأمان الطلبات، افتح البوت في رسالة خاصة واستخدم /order." };
+  if (!UUID_PATTERN.test(serviceId) || !UUID_PATTERN.test(requestId)) {
+    return { content: "بيانات تأكيد الطلب غير صالحة. ابدأ طلباً جديداً باستخدام /order." };
+  }
+
+  const admin = await getSupabaseServiceRole();
+  const { data, error } = await admin.rpc("create_order_from_discord", {
+    p_discord_id: ownerId,
+    p_service_id: serviceId,
+    p_quantity: 1,
+    p_selected_modifiers: [],
+    p_coupon_code: null,
+    p_payment_method_id: null,
+    p_notes: null,
+    p_request_id: requestId,
+  });
+  if (error) {
+    if (String(error.message ?? "").includes("discord_account_not_linked")) {
+      return {
+        content: "حساب Discord غير مربوط أو لم يعد مرتبطاً بحسابك. اربط حسابك ثم أعد المحاولة.",
+        components: [row(linkButton("🔗 ربط حسابي", SITE_URL + "/account/link-discord"))],
+        allowed_mentions: { parse: [] },
+      };
+    }
+    if (String(error.message ?? "").includes("service_unavailable")) {
+      return { content: "الخدمة لم تعد متاحة. افتح /order واختر خدمة نشطة." };
+    }
+    console.error("Discord checkout RPC failed:", error.code ?? "unknown");
+    return { content: "تعذر إنشاء الطلب الآن. لم يتم تأكيد إنشاء طلب جديد؛ حاول مرة أخرى من /order." };
+  }
+  const result = data as { order_id?: string; final_price?: number; replayed?: boolean } | null;
+  if (!result?.order_id) return { content: "لم نتلق تأكيداً من نظام الطلبات. افتح /orders للتحقق قبل إعادة المحاولة." };
+  return {
+    embeds: [visualCard(result.replayed ? "📦 طلبك موجود بالفعل" : "✅ تم إنشاء طلبك", "تم تسجيل طلبك بنجاح في نظام Xpro BOOST الموحد.", 0x16a085, [
+      { name: "رقم الطلب", value: String(result.order_id).slice(0, 8).toUpperCase(), inline: true },
+      { name: "السعر النهائي", value: usd(result.final_price), inline: true },
+      { name: "الحالة", value: "بانتظار الدفع", inline: true },
+    ])],
+    components: [row(linkButton("💳 متابعة الدفع وتفاصيل الطلب", SITE_URL + "/account"), linkButton("🌐 حسابي", SITE_URL + "/account"))],
+    allowed_mentions: { parse: [] },
+  };
+}
+
 function interactionMessage(payload: Record<string, unknown>) {
   return json({ type: 4, data: { ...payload, flags: EPHEMERAL } });
 }
@@ -2545,6 +2695,32 @@ Deno.serve(async (request: Request) => {
     if (interaction.type === 3) {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
+      if (customId.startsWith("xpo_select:")) {
+        const [, ownerId, pageText] = customId.split(":");
+        const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+        const page = Number(pageText);
+        if (!isSnowflake(ownerId ?? "") || currentUserId !== ownerId) {
+          return interactionMessage({ content: "🔒 هذه القائمة خاصة بصاحب الحساب الذي بدأ الطلب." });
+        }
+        if (interaction.guild_id) return interactionMessage({ content: "لأمان الطلبات، استخدم /order في الرسائل الخاصة." });
+        if (!UUID_PATTERN.test(selectedValue)) return interactionMessage({ content: "اختيار الخدمة غير صالح. افتح /order من جديد." });
+        return componentResponse(interaction, await getDiscordCheckoutConfirmation(ownerId, selectedValue));
+      }
+      if (customId.startsWith("xpo_page:")) {
+        const [, ownerId, pageText] = customId.split(":");
+        const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+        const page = Number(pageText);
+        if (!isSnowflake(ownerId ?? "") || currentUserId !== ownerId) {
+          return interactionMessage({ content: "🔒 هذه القائمة خاصة بصاحب الحساب الذي بدأ الطلب." });
+        }
+        if (interaction.guild_id || !Number.isInteger(page) || page < 0 || page > 10000) {
+          return interactionMessage({ content: "افتح /order في الرسائل الخاصة لبدء طلب جديد." });
+        }
+        return componentResponse(interaction, await getDiscordCheckoutCatalog(ownerId, page));
+      }
+      if (customId.startsWith("xpo:")) {
+        return componentResponse(interaction, await createDiscordCheckoutOrder(interaction, customId));
+      }
       if (customId.startsWith("xpb_orders_page:") || customId.startsWith("xpb_orders_select:") || customId.startsWith("xpb_orders_back:")) {
         const [action, ownerId, pageText] = customId.split(":");
         const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
@@ -2922,6 +3098,11 @@ Deno.serve(async (request: Request) => {
           content: "✅ تم ربط حساب Discord بحساب Xpro BOOST بنجاح. استخدم نفس حساب الموقع لمتابعة خدماتك وطلباتك.",
           flags: EPHEMERAL,
         });
+      }
+      case "order": {
+        if (interaction.guild_id) return interactionMessage({ content: "لأمان الطلبات، افتح البوت في رسالة خاصة واستخدم /order." });
+        const discordId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+        return interactionMessage(await getDiscordCheckoutCatalog(discordId, 0));
       }
       case "orders": {
         if (interaction.guild_id) return interactionMessage({ content: "🔒 لحماية خصوصية طلباتك، استخدم /orders في رسالة خاصة مع بوت Xpro BOOST.", flags: EPHEMERAL });

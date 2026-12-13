@@ -2434,8 +2434,8 @@ async function getDiscordOrderList(interaction: any, page: number): Promise<Reco
     return "• **#" + orderId + "** — " + itemName + "\n  " + status + " | " + usd(order.final_price) + " | " + formatDiscordOrderDate(order.created_at);
   });
   const options = orders.map((order: any) => {
-    const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
-    const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+    const packageName = discordOrderRelationName(order.packages);
+    const serviceName = discordOrderRelationName(order.services);
     const orderId = String(order.id ?? "");
     return {
       label: ("#" + orderId.slice(0, 8).toUpperCase() + " • " + cleanText(packageName || serviceName || "طلب Xpro BOOST", 70)).slice(0, 100),
@@ -2493,8 +2493,8 @@ async function getDiscordOrderDetail(interaction: any, orderId: string, page: nu
       allowed_mentions: { parse: [] },
     };
   }
-  const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
-  const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+  const packageName = discordOrderRelationName(order.packages);
+  const serviceName = discordOrderRelationName(order.services);
   const status = DISCORD_ORDER_STATUS_LABELS[String(order.status)] || "قيد المراجعة";
   const reference = String(order.id ?? "").slice(0, 8).toUpperCase();
   return {

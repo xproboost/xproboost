@@ -771,7 +771,7 @@ Deno.test("Discord customer order center paginates with an exact count and owner
   if (helperStart < 0 || helperEnd < 0) throw new Error("Paginated order-list helper is missing");
   const helper = source.slice(helperStart, helperEnd);
   for (const marker of [
-    'select("id,status,created_at,final_price,packages(name),services(name)", { count: "exact" })',
+    'select("id,status,created_at,final_price,quantity,packages(name),services(name)", { count: "exact" })',
     '.eq("bot_user_id", botUser.id)',
     '.range(requestedPage * DISCORD_ORDER_PAGE_SIZE, (requestedPage + 1) * DISCORD_ORDER_PAGE_SIZE - 1)',
     '"xpb_orders_page:" + discordId + ":"',
@@ -804,6 +804,7 @@ Deno.test("Discord order detail revalidates component owner and scopes the selec
     '.from("orders")',
     '.eq("id", orderId)',
     '.eq("bot_user_id", botUser.id)',
+    '{ name: "الكمية", value: cleanText(order.quantity, 12), inline: true }',
   ]) {
     if (!helper.includes(marker)) throw new Error("Order detail ownership query missing: " + marker);
   }

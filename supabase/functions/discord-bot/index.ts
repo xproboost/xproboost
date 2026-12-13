@@ -2380,9 +2380,8 @@ async function getDiscordOrderList(interaction: any, page: number): Promise<Reco
     };
   }
 
-  const orderSelection = 'id,status,created_at,final_price,packages(name),services(name)';
   const query = () => supabase.from("orders")
-    .select(orderSelection, { count: "exact" })
+    .select("id,status,created_at,final_price,packages(name),services(name)", { count: "exact" })
     .eq("bot_user_id", botUser.id)
     .order("created_at", { ascending: false });
   let { data: orders, error: ordersError, count } = await query()

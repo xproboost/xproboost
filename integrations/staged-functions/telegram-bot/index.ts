@@ -6,6 +6,7 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
+const PUBLIC_APP_URL = (Deno.env.get("PUBLIC_APP_URL") ?? "https://xproboost.vercel.app").replace(/\/+$/, "");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -153,7 +154,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `تم إنشاء كود الإحالة الخاص بك:\n` +
       `📋 الكود: <code>${code}</code>\n` +
       `🔗 رابط البوت: https://t.me/XproBOOST_Bot?start=ref_${code}\n` +
-      `🌐 رابط الموقع: https://xproboost.lovable.app/login?ref=${code}\n\n` +
+      `🌐 رابط الموقع: ${PUBLIC_APP_URL}/login?ref=${code}\n\n` +
       `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
       `هل تريد ربط حسابك بالموقع؟ أرسل الإيميل المسجل به:`,
       { inline_keyboard: [[inlineBtn("⏭️ تخطي الربط", "skip_link")]] }
@@ -2492,7 +2493,7 @@ function showHelp(chatId: number, msgId: number) {
     `⚖️ <b>النزاعات</b> — فتح ومتابعة النزاعات\n` +
     `⚙️ <b>الإعدادات</b> — ربط الحساب والتحويل\n\n` +
     `📞 الدعم: @XproBOOST_Support\n` +
-    `🌐 الموقع: xproboost.lovable.app`,
+    `🌐 الموقع: ${PUBLIC_APP_URL}`,
     backBtn("menu_main")
   );
 }
@@ -2770,7 +2771,7 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
       );
     } else {
       await clearPersistedState(chatId);
-      await send(chatId, `⚠️ لم يتم العثور على حساب بهذا الإيميل.\n\nتأكد من التسجيل أولاً في الموقع:\n🌐 https://xproboost.lovable.app/login`,
+      await send(chatId, `⚠️ لم يتم العثور على حساب بهذا الإيميل.\n\nتأكد من التسجيل أولاً في الموقع:\n🌐 ${PUBLIC_APP_URL}/login`,
         { inline_keyboard: [[inlineBtn("🔄 محاولة أخرى", "settings_link"), inlineBtn("⏭️ تخطي", "skip_link")]] }
       );
     }

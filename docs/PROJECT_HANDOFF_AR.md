@@ -4,9 +4,11 @@
 
 ## المستودع والبيئات
 
+- GitHub هو مصدر الكود الوحيد؛ لا يعتمد البناء على محرر خارجي.
+- إعداد قاعدة بيانات جديدة أو ربط دومين مخصص مؤجل لمرحلة مستقلة بموافقة المالك.
+
 - Repository: https://github.com/xproboost/xproboost
 - Default branch: `main`
-- Lovable project: https://lovable.dev/projects/950a446e-5b14-42e6-8956-9a93bbb53dd0
 - Supabase project ref: `dmwvdyhmcgxzgcxhseur`
 - Production site: https://xproboost.vercel.app
 

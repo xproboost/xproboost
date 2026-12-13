@@ -90,3 +90,13 @@
 2. Confirm the new production shop loads the existing production catalog (currently the public homepage reports 12 games and 118 active services), then test search, category filters, sorting, currency, and game-to-order navigation.
 3. Confirm whether the connected Supabase `discord-bot` function belongs to a separate test Discord application and disposable server. If it is production, do not overwrite it for beta testing. If a separate app/server exists, configure only test secrets `DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`, and `XPRO_SITE_URL`, then deploy the staged bot to that isolated test project.
 4. After test deployment, verify `/menu`, `/catalog`, the shop link, and existing command permissions. Keep production Discord deployment behind explicit release confirmation.
+ 
+
+## GitHub-first standalone preparation — 13 Dec 2026
+
+1. Review the open PR for `chore/github-first-standalone-prep`; inspect the full diff, especially Telegram URL interpolation and the generic AI endpoint configuration.
+2. Run npm clean install, TypeScript, ESLint, Vitest, Vite build, and all applicable Deno/Edge Function workflows. Confirm the npm lockfile remains consistent after editor-only dependencies were removed.
+3. Search the entire repository for remaining editor-platform references, hard-coded editor URLs, and credentials or project identifiers that do not belong in source control. Distinguish intentional historical documentation from runtime dependencies.
+4. Do not merge or deploy this branch until CI and review pass. Do not publish Edge Functions or modify current webhook/secrets.
+5. After the owner chooses the database provider/project, create a separate development environment, review schema/RLS/migrations, and connect the app only after explicit approval.
+6. After the owner chooses the final domain, set `PUBLIC_APP_URL`, hosting domain/DNS, OAuth redirect URLs, and sitemap/canonical metadata in a separate release task.

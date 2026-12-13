@@ -1430,6 +1430,35 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_discord_link_challenge: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      create_telegram_link_challenge: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_admin_dashboard_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      process_withdrawal: {
+        Args: {
+          _admin_note?: string | null
+          _decision: string
+          _withdrawal_id: string
+        }
+        Returns: { already_processed: boolean }
+      }
+      request_withdrawal: {
+        Args: {
+          _amount: number
+          _payment_details: string
+          _payment_method: string
+          _request_id: string
+        }
+        Returns: { already_processed: boolean }
+      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {

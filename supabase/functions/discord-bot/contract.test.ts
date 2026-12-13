@@ -852,7 +852,7 @@ Deno.test("Discord /order creates checkout only through the protected shared ord
     if (!source.includes(marker)) throw new Error("Missing secure Discord checkout contract: " + marker);
   }
   const checkoutStart = source.indexOf("async function createDiscordCheckoutOrder");
-  const checkoutEnd = source.indexOf("\\nfunction interactionMessage", checkoutStart);
+  const checkoutEnd = source.indexOf("\nfunction interactionMessage", checkoutStart);
   const checkout = source.slice(checkoutStart, checkoutEnd);
   if (checkout.includes('.from("orders").insert') || checkout.includes('.from("orders").upsert')) {
     throw new Error("Discord checkout must never write directly to orders");

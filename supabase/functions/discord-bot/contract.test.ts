@@ -717,3 +717,45 @@ Deno.test("Discord challenge consumption requires the service-role secret", () =
     throw new Error("Discord account linking must use the service-role secret");
   }
 });
+
+
+Deno.test("Discord /orders is registered for private bot DMs and is routed", () => {
+  const registryStart = source.indexOf("const required: DiscordCommand[]");
+  const registryEnd = source.indexOf("];", registryStart);
+  const registry = source.slice(registryStart, registryEnd);
+  if (!registry.includes('name: "orders"') || !registry.includes('contexts: [1]')) {
+    throw new Error("/orders must be registered for bot DMs only");
+  }
+  const routeStart = source.indexOf('case "orders":');
+  const routeEnd = source.indexOf('case "referral":', routeStart);
+  if (routeStart < 0 || routeEnd < 0) throw new Error("/orders route is missing");
+  const route = source.slice(routeStart, routeEnd);
+  for (const marker of [
+    "if (interaction.guild_id)",
+    'from("bot_users").select("id").eq("discord_id", discordId).maybeSingle()',
+    'from("orders")',
+    '.eq("bot_user_id", botUser.id)',
+    '.order("created_at", { ascending: false })',
+    ".limit(10)",
+    "flags: EPHEMERAL",
+    'SITE_URL + "/account/link-discord"',
+    'allowed_mentions: { parse: [] }',
+  ]) {
+    if (!route.includes(marker)) throw new Error("Private order tracking contract missing: " + marker);
+  }
+  for (const forbidden of ["payment_proof_url", "guest_contact", "guest_name", "service_role_key"]) {
+    if (route.includes(forbidden)) throw new Error("/orders must not expose private field: " + forbidden);
+  }
+  if (route.includes('.from("orders").insert') || route.includes('.from("orders").update')) {
+    throw new Error("/orders must remain read-only");
+  }
+});
+
+Deno.test("Discord health diagnostics include the private order tracking command", () => {
+  const start = source.indexOf("async function runBotHealthCheck");
+  const end = source.indexOf("async function runAdminOverview", start);
+  const handler = source.slice(start, end);
+  if (!handler.includes('"referral", "link", "orders"')) {
+    throw new Error("Health diagnostics must include /orders");
+  }
+});

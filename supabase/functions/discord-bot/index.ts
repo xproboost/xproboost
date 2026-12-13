@@ -135,6 +135,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "link", description: "ربط حساب Discord بحساب Xpro BOOST", contexts: [1], integration_types: [0], options: [
       { type: 3, name: "token", description: "رمز الربط من صفحة حسابك على الموقع", required: true, min_length: 56, max_length: 56 },
     ] },
+    { type: 1, name: "orders", description: "عرض آخر طلباتك المرتبطة بحساب Xpro BOOST", contexts: [1], integration_types: [0] },
     { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
   ];
   for (const command of required) {
@@ -1918,13 +1919,13 @@ async function runBotHealthCheck(interaction: any) {
         const handled = new Set([
           "help", "catalog", "catalog-الكتالوج", "menu", "preferences", "workspace",
           "setup", "audit", "publish", "support", "ticket", "health", "organize",
-          "admin", "stats", "vip", "unban", "announce", "search", "referral", "link",
+          "admin", "stats", "vip", "unban", "announce", "search", "referral", "link", "orders",
         ]);
         const unhandled = commandNames.filter((name) => !handled.has(name));
         const expected = [
           "help", "catalog", "menu", "preferences", "workspace", "setup", "audit",
           "publish", "support", "health", "organize", "admin", "stats", "vip",
-          "unban", "announce", "search", "referral", "link",
+          "unban", "announce", "search", "referral", "link", "orders",
         ];
         const absent = expected.filter((name) => !commandNames.includes(name));
         commandStatus = [
@@ -2726,6 +2727,65 @@ Deno.serve(async (request: Request) => {
         return interactionMessage({
           content: "✅ تم ربط حساب Discord بحساب Xpro BOOST بنجاح. استخدم نفس حساب الموقع لمتابعة خدماتك وطلباتك.",
           flags: EPHEMERAL,
+        });
+      }
+      case "orders": {
+        if (interaction.guild_id) return interactionMessage({ content: "🔒 لحماية خصوصية طلباتك، استخدم /orders في رسالة خاصة مع بوت Xpro BOOST.", flags: EPHEMERAL });
+        const discordId = String(interaction.user?.id ?? "");
+        if (!isSnowflake(discordId)) return interactionMessage({ content: "تعذر التحقق من حساب Discord. حاول مرة أخرى.", flags: EPHEMERAL });
+        const supabase = await getSupabaseServiceRole();
+        const { data: botUser, error: userError } = await supabase
+          .from("bot_users").select("id").eq("discord_id", discordId).maybeSingle();
+        if (userError) {
+          console.error("Discord order lookup profile failed:", userError.code ?? "unknown");
+          return interactionMessage({ content: "تعذر تحميل طلباتك الآن. حاول مرة أخرى لاحقاً.", flags: EPHEMERAL });
+        }
+        if (!botUser?.id) {
+          return interactionMessage({
+            content: "حساب Discord غير مربوط بحساب Xpro BOOST. اربط حسابك أولاً من صفحة الحساب بالموقع، ثم استخدم /orders.",
+            components: [row(linkButton("🔗 ربط حسابي بالموقع", SITE_URL + "/account/link-discord"))],
+            flags: EPHEMERAL,
+            allowed_mentions: { parse: [] },
+          });
+        }
+        const { data: orders, error: ordersError } = await supabase
+          .from("orders")
+          .select("id,status,created_at,final_price,packages(name),services(name)")
+          .eq("bot_user_id", botUser.id)
+          .order("created_at", { ascending: false })
+          .limit(10);
+        if (ordersError) {
+          console.error("Discord order lookup failed:", ordersError.code ?? "unknown");
+          return interactionMessage({ content: "تعذر تحميل طلباتك الآن. حاول مرة أخرى لاحقاً.", flags: EPHEMERAL });
+        }
+        if (!orders?.length) {
+          return interactionMessage({
+            embeds: [visualCard("📦 طلباتي", "لا توجد طلبات مرتبطة بحسابك حتى الآن. يمكنك تصفح الخدمات من المتجر.", 0x2980b9)],
+            components: [row(linkButton("🛍️ فتح المتجر", SITE_URL + "/shop"))],
+            flags: EPHEMERAL,
+            allowed_mentions: { parse: [] },
+          });
+        }
+        const statusLabels: Record<string, string> = {
+          pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ",
+          delivered: "تم التسليم", completed: "مكتمل", cancelled: "ملغي",
+        };
+        const lines = orders.map((order: any) => {
+          const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
+          const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+          const itemName = cleanText(packageName || serviceName || "خدمة Xpro BOOST", 70);
+          const orderId = String(order.id ?? "").slice(0, 8).toUpperCase();
+          const status = statusLabels[String(order.status)] || "قيد المراجعة";
+          const date = order.created_at
+            ? new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(order.created_at))
+            : "—";
+          return "• **#" + orderId + "** — " + itemName + "\n  الحالة: " + status + " | " + usd(order.final_price) + " | " + date;
+        });
+        return interactionMessage({
+          embeds: [visualCard("📦 طلباتي • آخر " + orders.length + " طلبات", lines.join("\n\n"), 0x2980b9)],
+          components: [row(linkButton("🌐 فتح حسابي على الموقع", SITE_URL + "/account"))],
+          flags: EPHEMERAL,
+          allowed_mentions: { parse: [] },
         });
       }
       case "referral":

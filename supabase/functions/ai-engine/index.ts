@@ -125,7 +125,7 @@ serve(async (req) => {
       const gameName = order.packages?.games?.name || "Unknown";
       const serviceName = order.services?.name || order.packages?.name || "Unknown";
 
-      const aiResponse = await fetch("${AI_API_BASE_URL}/chat/completions", {
+      const aiResponse = await fetch(`${AI_API_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${AI_API_KEY}`,
@@ -254,7 +254,7 @@ Rank these boosters from best to worst fit. For each, give a score (0-100) and b
 
       const disputedEscrows = (escrows || []).filter((e: any) => e.status === "disputed");
 
-      const aiResponse = await fetch("${AI_API_BASE_URL}/chat/completions", {
+      const aiResponse = await fetch(`${AI_API_BASE_URL}/chat/completions`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${AI_API_KEY}`,

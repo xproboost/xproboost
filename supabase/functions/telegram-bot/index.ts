@@ -6,7 +6,7 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
-const PUBLIC_APP_URL = (Deno.env.get("PUBLIC_APP_URL") ?? "${PUBLIC_APP_URL}").replace(/\/+$/, "");
+const PUBLIC_APP_URL = (Deno.env.get("PUBLIC_APP_URL") ?? "https://xproboost.vercel.app").replace(/\/+$/, "");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);

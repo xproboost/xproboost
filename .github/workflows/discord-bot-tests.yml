@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - "fix/discord-beta-main-reconciliation-dec2026"
+      - "feat/discord-unified-orders-dec2026"
     paths:
       - "supabase/functions/discord-bot/**"
       - ".github/workflows/discord-bot-tests.yml"

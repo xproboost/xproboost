@@ -2535,8 +2535,8 @@ async function getDiscordCheckoutCatalog(discordId: string, requestedPage = 0): 
   const pageSize = DISCORD_CHECKOUT_PAGE_SIZE;
   const supabase = await getSupabase();
   const { data: services, error, count } = await supabase.from("services")
-    .select("id,name,description,base_price,pricing_type,unit_label,games(name)", { count: "exact" })
-    .eq("is_active", true).order("name")
+    .select("id,name,description,base_price,pricing_type,unit_label,games!inner(name)", { count: "exact" })
+    .eq("is_active", true).eq("games.is_active", true).order("name")
     .range(requestedPage * pageSize, (requestedPage + 1) * pageSize - 1);
   if (error) throw error;
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
@@ -2586,8 +2586,8 @@ async function getDiscordCheckoutConfirmation(discordId: string, serviceId: stri
 
   const supabase = await getSupabase();
   const { data: service, error } = await supabase.from("services")
-    .select("id,name,description,base_price,pricing_type,unit_label,games(name)")
-    .eq("id", serviceId).eq("is_active", true).maybeSingle();
+    .select("id,name,description,base_price,pricing_type,unit_label,games!inner(name)")
+    .eq("id", serviceId).eq("is_active", true).eq("games.is_active", true).maybeSingle();
   if (error) throw error;
   if (!service) return { content: "هذه الخدمة لم تعد متاحة. افتح /order واختر خدمة نشطة." };
 

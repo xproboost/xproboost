@@ -2340,6 +2340,168 @@ async function runCloseSupportTicket(interaction: any) {
   }
 }
 
+const DISCORD_ORDER_PAGE_SIZE = 5;
+
+const DISCORD_ORDER_STATUS_LABELS: Record<string, string> = {
+  pending_payment: "بانتظار الدفع",
+  new: "جديد",
+  in_progress: "قيد التنفيذ",
+  delivered: "تم التسليم",
+  completed: "مكتمل",
+  cancelled: "ملغي",
+};
+
+function formatDiscordOrderDate(value: unknown): string {
+  if (!value) return "—";
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(date);
+}
+
+async function getDiscordOrderList(interaction: any, page: number): Promise<Record<string, unknown>> {
+  if (interaction.guild_id) return { content: "🔒 مركز الطلبات يعمل في الرسائل الخاصة فقط." };
+  const discordId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+  if (!isSnowflake(discordId)) return { content: "تعذر التحقق من حساب Discord. حاول مرة أخرى." };
+
+  const requestedPage = Number.isInteger(page) ? Math.max(0, page) : 0;
+  const supabase = await getSupabaseServiceRole();
+  const { data: botUser, error: userError } = await supabase
+    .from("bot_users").select("id").eq("discord_id", discordId).maybeSingle();
+  if (userError) {
+    console.error("Discord order lookup profile failed:", userError.code ?? "unknown");
+    return { content: "تعذر تحميل طلباتك الآن. حاول مرة أخرى لاحقاً." };
+  }
+  if (!botUser?.id) {
+    return {
+      content: "حساب Discord غير مربوط بحساب Xpro BOOST. اربط حسابك أولاً من صفحة الحساب بالموقع، ثم استخدم /orders.",
+      components: [row(linkButton("🔗 ربط حسابي بالموقع", SITE_URL + "/account/link-discord"))],
+      allowed_mentions: { parse: [] },
+    };
+  }
+
+  const orderSelection = 'id,status,created_at,final_price,packages(name),services(name)';
+  const query = () => supabase.from("orders")
+    .select(orderSelection, { count: "exact" })
+    .eq("bot_user_id", botUser.id)
+    .order("created_at", { ascending: false });
+  let { data: orders, error: ordersError, count } = await query()
+    .range(requestedPage * DISCORD_ORDER_PAGE_SIZE, (requestedPage + 1) * DISCORD_ORDER_PAGE_SIZE - 1);
+  if (ordersError) {
+    console.error("Discord order lookup failed:", ordersError.code ?? "unknown");
+    return { content: "تعذر تحميل طلباتك الآن. حاول مرة أخرى لاحقاً." };
+  }
+
+  const totalOrders = count ?? orders?.length ?? 0;
+  const lastPage = Math.max(0, Math.ceil(totalOrders / DISCORD_ORDER_PAGE_SIZE) - 1);
+  const safePage = Math.min(requestedPage, lastPage);
+  if (safePage !== requestedPage) {
+    const retry = await query().range(
+      safePage * DISCORD_ORDER_PAGE_SIZE,
+      (safePage + 1) * DISCORD_ORDER_PAGE_SIZE - 1,
+    );
+    if (retry.error) {
+      console.error("Discord order page refresh failed:", retry.error.code ?? "unknown");
+      return { content: "تعذر تحديث صفحة الطلبات الآن. حاول مرة أخرى لاحقاً." };
+    }
+    orders = retry.data;
+  }
+
+  if (!orders?.length) {
+    return {
+      embeds: [visualCard("📦 مركز طلباتي", "لا توجد طلبات مرتبطة بحسابك حتى الآن. يمكنك تصفح الخدمات من المتجر.", 0x2980b9)],
+      components: [row(linkButton("🛍️ فتح المتجر", SITE_URL + "/shop"))],
+      allowed_mentions: { parse: [] },
+    };
+  }
+
+  const lines = orders.map((order: any) => {
+    const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
+    const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+    const itemName = cleanText(packageName || serviceName || "خدمة Xpro BOOST", 65);
+    const orderId = String(order.id ?? "").slice(0, 8).toUpperCase();
+    const status = DISCORD_ORDER_STATUS_LABELS[String(order.status)] || "قيد المراجعة";
+    return "• **#" + orderId + "** — " + itemName + "\n  " + status + " | " + usd(order.final_price) + " | " + formatDiscordOrderDate(order.created_at);
+  });
+  const options = orders.map((order: any) => {
+    const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
+    const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+    const orderId = String(order.id ?? "");
+    return {
+      label: ("#" + orderId.slice(0, 8).toUpperCase() + " • " + cleanText(packageName || serviceName || "طلب Xpro BOOST", 70)).slice(0, 100),
+      value: orderId,
+      description: (DISCORD_ORDER_STATUS_LABELS[String(order.status)] || "قيد المراجعة").slice(0, 100),
+    };
+  }).filter((option: { value: string }) => /^[A-Za-z0-9_-]{1,64}$/.test(option.value));
+
+  const components: ActionRow[] = [];
+  if (options.length) components.push(row(selectMenu(
+    "xpb_orders_select:" + discordId + ":" + safePage,
+    "اختر طلباً لعرض تفاصيله",
+    options,
+  )));
+  const navigation: Button[] = [];
+  if (safePage > 0) navigation.push(button("⬅️ السابق", "xpb_orders_page:" + discordId + ":" + (safePage - 1)));
+  if (safePage < lastPage) navigation.push(button("التالي ➡️", "xpb_orders_page:" + discordId + ":" + (safePage + 1)));
+  if (navigation.length) components.push(row(...navigation));
+  components.push(row(linkButton("🌐 فتح حسابي على الموقع", SITE_URL + "/account")));
+  return {
+    embeds: [visualCard(
+      "📦 مركز طلباتي",
+      lines.join("\n\n") + "\n\nالصفحة " + (safePage + 1) + " من " + (lastPage + 1) + " • إجمالي الطلبات: " + totalOrders,
+      0x2980b9,
+    )],
+    components,
+    allowed_mentions: { parse: [] },
+  };
+}
+
+async function getDiscordOrderDetail(interaction: any, orderId: string, page: number): Promise<Record<string, unknown>> {
+  if (interaction.guild_id) return { content: "🔒 مركز الطلبات يعمل في الرسائل الخاصة فقط." };
+  const discordId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+  if (!isSnowflake(discordId)) return { content: "تعذر التحقق من حساب Discord. حاول مرة أخرى." };
+  const supabase = await getSupabaseServiceRole();
+  const { data: botUser, error: userError } = await supabase
+    .from("bot_users").select("id").eq("discord_id", discordId).maybeSingle();
+  if (userError || !botUser?.id) {
+    return { content: "تعذر التحقق من الحساب المرتبط. افتح /orders وحاول مرة أخرى." };
+  }
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("id,status,created_at,final_price,packages(name),services(name)")
+    .eq("id", orderId)
+    .eq("bot_user_id", botUser.id)
+    .maybeSingle();
+  if (orderError) {
+    console.error("Discord order detail lookup failed:", orderError.code ?? "unknown");
+    return { content: "تعذر تحميل تفاصيل الطلب الآن. حاول مرة أخرى لاحقاً." };
+  }
+  if (!order) {
+    return {
+      content: "لم يعد هذا الطلب متاحاً أو لا يخص حسابك. حدّث قائمة الطلبات وحاول مرة أخرى.",
+      components: [row(button("↩️ الرجوع إلى طلباتي", "xpb_orders_back:" + discordId + ":" + Math.max(0, page)))],
+      allowed_mentions: { parse: [] },
+    };
+  }
+  const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
+  const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
+  const status = DISCORD_ORDER_STATUS_LABELS[String(order.status)] || "قيد المراجعة";
+  const reference = String(order.id ?? "").slice(0, 8).toUpperCase();
+  return {
+    embeds: [visualCard("📦 تفاصيل الطلب #" + reference, "راجع حالة طلبك وتفاصيل الخدمة. هذه الصفحة للعرض فقط.", 0x2980b9, [
+      { name: "الخدمة / الباقة", value: cleanText(packageName || serviceName || "خدمة Xpro BOOST", 100), inline: true },
+      { name: "الحالة", value: status, inline: true },
+      { name: "السعر النهائي", value: usd(order.final_price), inline: true },
+      { name: "تاريخ الطلب", value: formatDiscordOrderDate(order.created_at), inline: true },
+    ])],
+    components: [
+      row(button("↩️ الرجوع إلى طلباتي", "xpb_orders_back:" + discordId + ":" + Math.max(0, page))),
+      row(linkButton("🌐 فتح حسابي على الموقع", SITE_URL + "/account")),
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+
 function interactionMessage(payload: Record<string, unknown>) {
   return json({ type: 4, data: { ...payload, flags: EPHEMERAL } });
 }
@@ -2372,6 +2534,27 @@ Deno.serve(async (request: Request) => {
     if (interaction.type === 3) {
       const customId = String(interaction.data?.custom_id ?? "");
       const selectedValue = Array.isArray(interaction.data?.values) ? String(interaction.data.values[0] ?? "") : "";
+      if (customId.startsWith("xpb_orders_page:") || customId.startsWith("xpb_orders_select:") || customId.startsWith("xpb_orders_back:")) {
+        const [action, ownerId, pageText] = customId.split(":");
+        const currentUserId = String(interaction.user?.id ?? interaction.member?.user?.id ?? "");
+        const page = Number(pageText);
+        if (!isSnowflake(ownerId ?? "") || currentUserId !== ownerId) {
+          return interactionMessage({ content: "🔒 هذا التفاعل خاص بصاحب الحساب الذي فتح مركز الطلبات." });
+        }
+        if (interaction.guild_id) {
+          return interactionMessage({ content: "🔒 مركز الطلبات يعمل في الرسائل الخاصة فقط." });
+        }
+        if (!Number.isInteger(page) || page < 0 || page > 10000) {
+          return interactionMessage({ content: "رقم صفحة الطلبات غير صالح. افتح /orders من جديد." });
+        }
+        if (action === "xpb_orders_select") {
+          if (!selectedValue || selectedValue.length > 64 || !/^[A-Za-z0-9_-]+$/.test(selectedValue)) {
+            return interactionMessage({ content: "اختيار الطلب غير صالح. افتح /orders من جديد." });
+          }
+          return componentResponse(interaction, await getDiscordOrderDetail(interaction, selectedValue, page));
+        }
+        return componentResponse(interaction, await getDiscordOrderList(interaction, page));
+      }
       if (customId.startsWith("xpb_unban_confirm:")) {
         const [, targetUserId, requesterId] = customId.split(":");
         const currentUserId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
@@ -2731,62 +2914,7 @@ Deno.serve(async (request: Request) => {
       }
       case "orders": {
         if (interaction.guild_id) return interactionMessage({ content: "🔒 لحماية خصوصية طلباتك، استخدم /orders في رسالة خاصة مع بوت Xpro BOOST.", flags: EPHEMERAL });
-        const discordId = String(interaction.user?.id ?? "");
-        if (!isSnowflake(discordId)) return interactionMessage({ content: "تعذر التحقق من حساب Discord. حاول مرة أخرى.", flags: EPHEMERAL });
-        const supabase = await getSupabaseServiceRole();
-        const { data: botUser, error: userError } = await supabase
-          .from("bot_users").select("id").eq("discord_id", discordId).maybeSingle();
-        if (userError) {
-          console.error("Discord order lookup profile failed:", userError.code ?? "unknown");
-          return interactionMessage({ content: "تعذر تحميل طلباتك الآن. حاول مرة أخرى لاحقاً.", flags: EPHEMERAL });
-        }
-        if (!botUser?.id) {
-          return interactionMessage({
-            content: "حساب Discord غير مربوط بحساب Xpro BOOST. اربط حسابك أولاً من صفحة الحساب بالموقع، ثم استخدم /orders.",
-            components: [row(linkButton("🔗 ربط حسابي بالموقع", SITE_URL + "/account/link-discord"))],
-            flags: EPHEMERAL,
-            allowed_mentions: { parse: [] },
-          });
-        }
-        const { data: orders, error: ordersError } = await supabase
-          .from("orders")
-          .select("id,status,created_at,final_price,packages(name),services(name)")
-          .eq("bot_user_id", botUser.id)
-          .order("created_at", { ascending: false })
-          .limit(10);
-        if (ordersError) {
-          console.error("Discord order lookup failed:", ordersError.code ?? "unknown");
-          return interactionMessage({ content: "تعذر تحميل طلباتك الآن. حاول مرة أخرى لاحقاً.", flags: EPHEMERAL });
-        }
-        if (!orders?.length) {
-          return interactionMessage({
-            embeds: [visualCard("📦 طلباتي", "لا توجد طلبات مرتبطة بحسابك حتى الآن. يمكنك تصفح الخدمات من المتجر.", 0x2980b9)],
-            components: [row(linkButton("🛍️ فتح المتجر", SITE_URL + "/shop"))],
-            flags: EPHEMERAL,
-            allowed_mentions: { parse: [] },
-          });
-        }
-        const statusLabels: Record<string, string> = {
-          pending_payment: "بانتظار الدفع", new: "جديد", in_progress: "قيد التنفيذ",
-          delivered: "تم التسليم", completed: "مكتمل", cancelled: "ملغي",
-        };
-        const lines = orders.map((order: any) => {
-          const packageName = Array.isArray(order.packages) ? order.packages[0]?.name : order.packages?.name;
-          const serviceName = Array.isArray(order.services) ? order.services[0]?.name : order.services?.name;
-          const itemName = cleanText(packageName || serviceName || "خدمة Xpro BOOST", 70);
-          const orderId = String(order.id ?? "").slice(0, 8).toUpperCase();
-          const status = statusLabels[String(order.status)] || "قيد المراجعة";
-          const date = order.created_at
-            ? new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(order.created_at))
-            : "—";
-          return "• **#" + orderId + "** — " + itemName + "\n  الحالة: " + status + " | " + usd(order.final_price) + " | " + date;
-        });
-        return interactionMessage({
-          embeds: [visualCard("📦 طلباتي • آخر " + orders.length + " طلبات", lines.join("\n\n"), 0x2980b9)],
-          components: [row(linkButton("🌐 فتح حسابي على الموقع", SITE_URL + "/account"))],
-          flags: EPHEMERAL,
-          allowed_mentions: { parse: [] },
-        });
+        return interactionMessage(await getDiscordOrderList(interaction, 0));
       }
       case "referral":
         return interactionMessage({

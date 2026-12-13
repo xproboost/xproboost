@@ -1430,37 +1430,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      confirm_order_completion: {
-        Args: {
-          _actor_bot_user_id: string
-          _order_id: string
-          _request_id: string
-        }
-        Returns: {
-          already_processed: boolean
-          amount: number
-          balance_after?: number
-          ledger_entry_id?: string
-          order_id: string
-          status: string
-        }
-      }
-      create_telegram_link_challenge: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      create_discord_link_challenge: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      consume_discord_link_challenge: {
-        Args: { p_discord_id: string; p_token: string }
-        Returns: string | null
-      }
-      get_admin_dashboard_metrics: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
       get_booster_assigned_orders: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1530,33 +1499,6 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
-      }
-      process_withdrawal: {
-        Args: {
-          _admin_note?: string | null
-          _decision: string
-          _withdrawal_id: string
-        }
-        Returns: {
-          already_processed: boolean
-          status: string
-          withdrawal_id: string
-        }
-      }
-      request_withdrawal: {
-        Args: {
-          _amount: number
-          _payment_details: string
-          _payment_method: string
-          _request_id: string
-        }
-        Returns: {
-          already_processed: boolean
-          amount: number
-          request_id: string
-          status: string
-          withdrawal_id: string
-        }
       }
       validate_coupon: {
         Args: { _base_amount: number; _code: string }

@@ -23,7 +23,7 @@ Deno.test("legacy production slash commands remain registered and routed", () =>
   const required = new Set(
     [...source.slice(requiredStart, requiredEnd).matchAll(/^\s{4}\{ type: 1, name:\s*["']([a-z-]+)["']/gm)].map((match) => match[1]),
   );
-  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "link", "menu", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
+  const legacyCommands = ["admin", "announce", "audit", "catalog", "help", "link", "menu", "order", "orders", "preferences", "publish", "referral", "search", "setup", "stats", "unban", "vip", "workspace"];
   const missing = legacyCommands.filter((name) => !required.has(name));
   if (missing.length) throw new Error("Legacy commands removed from registry: " + missing.join(", "));
   const switchStart = source.indexOf("switch (interaction.data.name)");
@@ -831,4 +831,37 @@ Deno.test("Discord order center handles stale pages, stale order selections, and
   const route = source.slice(routeStart, routeEnd);
   if (!route.includes("getDiscordOrderList(interaction, 0)")) throw new Error("/orders must open the first page");
   if (!route.includes("interaction.guild_id")) throw new Error("/orders must remain DM-only");
+});
+
+
+Deno.test("Discord /order creates checkout only through the protected shared order RPC", () => {
+  const commandStart = source.indexOf('name: "order", description: "إنشاء طلب خدمة من داخل Discord"');
+  const routeStart = source.indexOf('case "order":');
+  if (commandStart < 0 || routeStart < 0) throw new Error("Discord /order registration or route is missing");
+  for (const marker of [
+    'customId.startsWith("xpo_select:")',
+    'customId.startsWith("xpo_page:")',
+    'customId.startsWith("xpo:")',
+    'admin.rpc("create_order_from_discord"',
+    'p_discord_id: ownerId',
+    'p_request_id: requestId',
+    'currentUserId !== ownerId',
+    'linked_auth_user_id',
+    'crypto.randomUUID()',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing secure Discord checkout contract: " + marker);
+  }
+  const checkoutStart = source.indexOf("async function createDiscordCheckoutOrder");
+  const checkoutEnd = source.indexOf("\\n}\\n", checkoutStart);
+  const checkout = source.slice(checkoutStart, checkoutEnd);
+  if (checkout.includes('.from("orders").insert') || checkout.includes('.from("orders").upsert')) {
+    throw new Error("Discord checkout must never write directly to orders");
+  }
+});
+
+Deno.test("Discord checkout confirmation custom IDs remain within Discord's 100-character limit", () => {
+  const marker = 'const customId = "xpo:" + discordId + ":" + serviceId + ":" + requestId;';
+  if (!source.includes(marker)) throw new Error("Checkout confirmation ID format changed unexpectedly");
+  // Maximum Discord snowflake (20) + two UUIDs (36 each) + three separators/prefix = 98.
+  if (4 + 20 + 1 + 36 + 1 + 36 > 100) throw new Error("Checkout confirmation custom_id exceeds Discord's limit");
 });

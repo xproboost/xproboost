@@ -14,7 +14,7 @@
 5. Investigate the failed mainline Supabase Local Database Tests run recorded in `CURRENT_STATUS.md`; reproduce and document root cause before any production change.
 6. Finish the secure unified order lifecycle: customer payment confirmation, booster offers/claiming, assignment, work start, delivery, review, cancellation, and idempotent synchronization across all channels. Use trusted atomic server-side transitions only. Track in [XPR-3](https://linear.app/x-pro-boost/issue/XPR-3).
 7. Design and test the append-only financial ledger, atomic wallet/withdrawal operations, reconciliation, refunds, and settlement concurrency. Track in [XPR-4](https://linear.app/x-pro-boost/issue/XPR-4).
-8. Complete Discord and Telegram interactive controls while preserving existing command names and callback compatibility. Fix duplicate channel/category creation, command registration drift, and button state handling. Stage backend function changes under `integrations/staged-functions/`. Track in [XPR-6](https://linear.app/x-pro-boost/issue/XPR-6).
+8. Complete Discord and Telegram interactive controls while preserving existing command names and callback compatibility. Fix duplicate channel/category creation, command registration drift, and button state handling. Implement and test bot behavior only in the canonical `supabase/functions/discord-bot/` and `supabase/functions/telegram-bot/` handlers. The legacy `integrations/staged-functions/` tree was removed in PR #143. Track in [XPR-6](https://linear.app/x-pro-boost/issue/XPR-6).
 9. Audit Supabase RLS, grants, SECURITY DEFINER functions, and storage access with regression tests. Do not change production grants by name alone. Track in [XPR-7](https://linear.app/x-pro-boost/issue/XPR-7).
 10. Configure privacy-safe PostHog monitoring only after masking/redaction is verified; exclude KYC, credentials, payment data, and game-account evidence. Track in [XPR-8](https://linear.app/x-pro-boost/issue/XPR-8).
 
@@ -104,8 +104,16 @@
 
 ## Consolidation follow-up — 14 Dec 2026
 
-1. Complete remote branch hygiene after reviewing the live branch/PR inventory. Delete only branches whose pull requests were merged directly into `main`; retain `main`, all `backup/*` branches, open-PR branches, and any branch whose code is not proven integrated.
+1. COMPLETED 2026-12-14: remote branch hygiene. 85 merged-PR branches were deleted after exact SHA validation; seven backup branches and `main` were retained. Two transient network failures were retried and both refs were confirmed absent.
 2. Do not re-merge PR #140 (Discord customer order center), PR #141 (GitHub-first standalone preparation), or PR #142 (Discord unified order checkout): all three are already merged into `main`.
 3. Review the Vercel production status after the deployment-storage quota is resolved. The previously observed Usage page showed Deployment Storage at 11.19 GB / 10 GB; preserve the currently serving domain alias and working production deployment until the new main deployment is verified.
 4. Perform real website, Discord, and Telegram user-journey checks after a successful deployment. CI success alone does not prove production integrations or bot interactions work.
 5. Keep database migrations, production Edge Function deployments, webhook changes, secrets, financial actions, and customer-data changes behind explicit release approval.
+
+
+## Follow-up after branch cleanup — 14 Dec 2026
+
+1. Complete the standalone identity cleanup proposed in `chore/finalize-github-first-identity-20261214`: use the product package name in npm metadata and remove stale editor-hosted social-image references without guessing the final domain or inventing a replacement image.
+2. Keep the Vercel canonical URL and Open Graph URL on the current Vercel alias until the owner selects and configures the final domain; then update canonical, sitemap, OAuth redirects, and `PUBLIC_APP_URL` together.
+3. After this PR's CI passes, merge only through the normal reviewed PR process. No production deployment or backend changes are included.
+4. Resume end-to-end site, Discord, and Telegram user-journey verification only after the current production deployment and bot release boundaries are re-confirmed.

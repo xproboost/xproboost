@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { canSeeAdminNavPath } from "@/lib/adminPermissions";
 import { motion } from "framer-motion";
 import MobileTabBar from "@/components/mobile/MobileTabBar";
 import {
@@ -102,7 +103,12 @@ const navGroups: NavGroup[] = [
 ];
 
 const DashboardLayout = ({ children }: { children: ReactNode }) => {
-  const { signOut } = useAuth();
+  const { signOut, roles, adminAccess, adminAccessStatus } = useAuth();
+  const visibleNavGroups = navGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) =>
+      canSeeAdminNavPath(item.path, adminAccess, adminAccessStatus, roles.includes("admin"))
+    ) }))
+    .filter((group) => group.items.length > 0);
   const location = useLocation();
 
   const SidebarContent = () => (
@@ -112,7 +118,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
         <CurrencyToggle className="mr-auto" />
       </div>
       <nav className="flex-1 overflow-y-auto p-3 space-y-4">
-        {navGroups.map((group) => (
+        {visibleNavGroups.map((group) => (
           <div key={group.title}>
             <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
               {group.title}

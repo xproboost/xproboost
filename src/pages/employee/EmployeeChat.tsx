@@ -28,6 +28,7 @@ const EmployeeChat = () => {
               <ChatRoomList
                 onSelectRoom={(id, title) => setSelectedRoom({ id, title })}
                 selectedRoomId={selectedRoom?.id}
+                filterByRole="assigned"
               />
             </CardContent>
           </Card>

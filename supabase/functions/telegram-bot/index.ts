@@ -3384,19 +3384,29 @@ Deno.serve(async (req) => {
     let isAdminUser = false;
     if (body.action) {
       // Action endpoints: internal secret OR authenticated admin/employee/booster.
+      // Central Super Admin access is authoritative even when legacy has_role() is stale.
       let allowed = isInternalCall;
       if (!allowed && authHeader?.startsWith("Bearer ")) {
         const token = authHeader.slice("Bearer ".length);
         const authClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!);
         const { data: ud, error: authError } = await authClient.auth.getUser(token);
         if (!authError && ud?.user) {
-          const checks = await Promise.all([
-            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "admin" }),
-            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "employee" }),
-            supabase.rpc("has_role", { _user_id: ud.user.id, _role: "booster" }),
+          const [checks, centralAccessResult] = await Promise.all([
+            Promise.all([
+              supabase.rpc("has_role", { _user_id: ud.user.id, _role: "admin" }),
+              supabase.rpc("has_role", { _user_id: ud.user.id, _role: "employee" }),
+              supabase.rpc("has_role", { _user_id: ud.user.id, _role: "booster" }),
+            ]),
+            supabase.from("admin_access")
+              .select("access_level, is_active")
+              .eq("user_id", ud.user.id)
+              .maybeSingle(),
           ]);
-          isAdminUser = checks[0]?.data === true;
-          allowed = checks.some((check: any) => check?.data === true);
+          const centralSuperAdmin = !centralAccessResult.error &&
+            centralAccessResult.data?.is_active === true &&
+            centralAccessResult.data?.access_level === "super_admin";
+          isAdminUser = checks[0]?.data === true || centralSuperAdmin;
+          allowed = checks.some((check: any) => check?.data === true) || centralSuperAdmin;
         }
       }
       if (!allowed) {

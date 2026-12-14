@@ -747,6 +747,23 @@ Deno.test("Telegram limited-admin permissions cannot fall back to a legacy full-
 });
 
 
+Deno.test("Telegram action endpoints accept active central Super Admin access when legacy has_role is stale", () => {
+  const start = source.indexOf("let isAdminUser = false;");
+  const end = source.indexOf("\n    } else {", start);
+  if (start < 0 || end < 0) throw new Error("Telegram action authorization block is missing");
+  const block = source.slice(start, end);
+  for (const marker of [
+    '.from("admin_access")',
+    '.select("access_level, is_active")',
+    'centralAccessResult.data?.is_active === true',
+    'centralAccessResult.data?.access_level === "super_admin"',
+    "isAdminUser = checks[0]?.data === true || centralSuperAdmin;",
+    "allowed = checks.some((check: any) => check?.data === true) || centralSuperAdmin;",
+  ]) {
+    if (!block.includes(marker)) throw new Error("Central Super Admin authorization contract missing: " + marker);
+  }
+});
+
 Deno.test("Telegram Limited Admin can open a scope-filtered admin panel without dashboard scope", () => {
   for (const marker of [
     "async function hasAnyAdminPermission(botUserId: string): Promise<boolean>",

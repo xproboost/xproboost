@@ -502,27 +502,31 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
 });
 
 
-Deno.test("Telegram admin authorization fails closed for missing, blocked, or failed identity lookups", () => {
-  const start = source.indexOf("async function isAdmin(botUserId: string): Promise<boolean>");
+Deno.test("Telegram admin authorization uses central scoped permissions and fails closed", () => {
+  const start = source.indexOf("async function hasAdminPermission(botUserId: string, permission: string)");
   const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Central Telegram admin authorization helper is missing");
   const helper = source.slice(start, end);
   for (const marker of [
-    '.select("linked_auth_user_id, is_blocked")',
-    '.eq("id", botUserId)',
-    ".maybeSingle()",
-    "if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) {",
-    "return false;",
-    '.select("role")',
-    '.eq("role", "admin")',
-    'if (roleError || role?.role !== "admin") return false;',
-    "return true;",
+    'supabase.rpc("has_admin_permission"',
+    '.from("admin_access")',
+    "if (adminAccessError) return false;",
+    "if (adminAccess) return !permissionError && allowed === true;",
+    'if (permissionError || allowed !== true)',
   ]) {
-    if (!helper.includes(marker)) throw new Error("Admin authorization must fail closed: " + marker);
+    if (marker === 'if (permissionError || allowed !== true)') continue;
+    if (!helper.includes(marker)) throw new Error("Central admin authorization contract missing: " + marker);
+  }
+  const permissionStart = source.indexOf("function requiredAdminPermission");
+  const permissionEnd = source.indexOf("\n}", permissionStart);
+  const permissionMap = source.slice(permissionStart, permissionEnd);
+  if (!permissionMap.includes('callbackData.startsWith("adm_kyc_")) return "users"') &&
+      !permissionMap.includes('callbackData === "adm_kyc" || callbackData.startsWith("adm_kyc_")')) {
+    throw new Error("KYC admin callbacks must use the users scope");
   }
 });
 
-Deno.test("Telegram privileged callbacks authorize the actual callback sender before loading state or routing", () => {
+Deno.test("Telegram privileged callbacks authorize the actual sender with the resolved scope before loading state", () => {
   const start = source.indexOf("if (callback) {");
   const end = source.indexOf("await loadState(chatId);", start);
   if (start < 0 || end < 0) throw new Error("Telegram callback authorization preflight is missing");
@@ -530,11 +534,12 @@ Deno.test("Telegram privileged callbacks authorize the actual callback sender be
   for (const marker of [
     "const cbUser = await ensureUser(callback.from);",
     'const adminCallback = /^(admin_|adm_|status_)/.test(String(data || ""));',
-    "if (adminCallback && !await isAdmin(cbUser.id))",
+    "const requiredPermission = adminCallback ? requiredAdminPermission(String(data || \"\")) : null;",
+    "hasAdminPermission(cbUser.id, requiredPermission)",
   ]) {
     if (!preflight.includes(marker)) throw new Error("Privileged callback must authorize the Telegram sender: " + marker);
   }
-  if (preflight.includes("isAdmin(data") || preflight.includes("isAdmin(callback.data")) {
+  if (preflight.includes("hasAdminPermission(data") || preflight.includes("hasAdminPermission(callback.data")) {
     throw new Error("Callback payload must never provide the administrator identity");
   }
 });

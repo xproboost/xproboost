@@ -109,3 +109,13 @@
 3. Review the Vercel production status after the deployment-storage quota is resolved. The previously observed Usage page showed Deployment Storage at 11.19 GB / 10 GB; preserve the currently serving domain alias and working production deployment until the new main deployment is verified.
 4. Perform real website, Discord, and Telegram user-journey checks after a successful deployment. CI success alone does not prove production integrations or bot interactions work.
 5. Keep database migrations, production Edge Function deployments, webhook changes, secrets, financial actions, and customer-data changes behind explicit release approval.
+
+
+## Live execution order — 2026-12-14
+
+1. Review and owner-approve [PR #147](https://github.com/xproboost/xproboost/pull/147). It contains the duplicate migration-version repair, the email/Telegram-ID Limited Admin grant path, and the Telegram scoped-permission fallback fix. Do not merge automatically.
+2. After merge, the owner must explicitly select the target environment and approve applying `20261214104000_grant_limited_admin_by_telegram_id.sql`. Do not apply it to production based only on PR approval or CI.
+3. After a separately approved Edge Function release, securely link the owner's Telegram account to the website identity, then verify the Telegram admin panel with real-user tests. Link Discord separately; no linked bot identities were present during the latest read-only inspection.
+4. Continue central `admin_access` permission parity for Discord and remaining website operations in a separate reviewed slice. Keep Discord guild moderation permissions distinct from central Xpro BOOST admin permissions.
+5. Review the Supabase Security Advisor warnings for SECURITY DEFINER RPC execution grants and the disabled leaked-password protection setting. Distinguish intentional guarded RPCs from real exposure; do not change production grants or Auth settings without explicit approval.
+6. Refresh and update XPR-6 with the approved Super Admin/Limited Admin scope and the final PR/CI evidence. Keep PR #146 separate until its stale branch is reconciled against current main.

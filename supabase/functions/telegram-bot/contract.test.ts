@@ -611,7 +611,7 @@ Deno.test("Telegram admin list filters reject malformed values instead of broade
     if (!handler.includes("if (!allowedFilters.has(filter))")) {
       throw new Error("Malformed admin filter must be rejected by " + fn);
     }
-    if (handler.includes("allowedFilters.has(filter) ? filter : \\"all\\"")) {
+    if (handler.includes("allowedFilters.has(filter) ? filter")) {
       throw new Error("Malformed admin filter must not broaden to all records in " + fn);
     }
   }

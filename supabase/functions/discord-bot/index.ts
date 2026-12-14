@@ -112,8 +112,7 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "support", description: "فتح تذكرة دعم خاصة بفريق Xpro BOOST" },
     { type: 1, name: "health", description: "فحص اتصال البوت وصلاحياته في السيرفر", default_member_permissions: "32" },
     { type: 1, name: "organize", description: "معاينة ترتيب القنوات ونقل المؤهل منها بعد التأكيد", default_member_permissions: "32" },
-    { type: 1, name: "admin", description: "أدوات إدارة سيرفر Discord", default_member_permissions: "32" },
-    { type: 1, name: "control", description: "مركز إدارة Xpro BOOST حسب صلاحيات حسابك المرتبط" },
+    { type: 1, name: "admin", description: "فتح لوحة تحكم مشرفي Xpro BOOST", default_member_permissions: "32" },
     { type: 1, name: "stats", description: "عرض إحصائيات سيرفر Xpro BOOST", default_member_permissions: "32" },
     { type: 1, name: "vip", description: "تعيين أو سحب رتبة VIP من عضو", default_member_permissions: "268435456", options: [
       { type: 6, name: "member", description: "العضو المستهدف", required: true },
@@ -124,10 +123,10 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "unban", description: "رفع الحظر عن مستخدم باستخدام Discord ID", default_member_permissions: "4", options: [
       { type: 3, name: "user_id", description: "Discord User ID", required: true, min_length: 17, max_length: 20 },
     ] },
-    { type: 1, name: "announce", description: "إرسال إعلان إلى قناة تحديثات الإدارة", options: [
+    { type: 1, name: "announce", description: "إرسال إعلان إلى قناة تحديثات الإدارة", default_member_permissions: "32", options: [
       { type: 3, name: "message", description: "نص الإعلان", required: true, min_length: 3, max_length: 1800 },
     ] },
-    { type: 1, name: "search", description: "بحث إداري عن طلب أو عميل", options: [
+    { type: 1, name: "search", description: "بحث إداري عن طلب أو عميل", default_member_permissions: "32", options: [
       { type: 3, name: "scope", description: "مكان البحث", required: true, choices: [
         { name: "الطلبات", value: "orders" }, { name: "العملاء", value: "users" },
       ] },
@@ -426,86 +425,6 @@ async function getSupabaseServiceRole() {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceRoleKey) throw new Error("Supabase service-role configuration is missing");
   return createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-const XPRO_ADMIN_SCOPES = [
-  "dashboard", "orders", "users", "support",
-  "broadcast", "analytics", "withdrawals", "catalog",
-] as const;
-type XproAdminScope = typeof XPRO_ADMIN_SCOPES[number];
-
-async function getLinkedDiscordAdminUserId(interaction: any): Promise<string | null> {
-  const discordId = String(interaction.member?.user?.id ?? interaction.user?.id ?? "");
-  if (!isSnowflake(discordId)) return null;
-  try {
-    const supabase = await getSupabaseServiceRole();
-    const { data, error } = await supabase.from("bot_users")
-      .select("linked_auth_user_id,is_blocked")
-      .eq("discord_id", discordId)
-      .maybeSingle();
-    if (error || !data || data.is_blocked || !data.linked_auth_user_id) return null;
-    return String(data.linked_auth_user_id);
-  } catch (error) {
-    console.error("Discord admin identity lookup failed:", error instanceof Error ? error.name : "unknown");
-    return null;
-  }
-}
-
-async function hasXproAdminPermission(interaction: any, permission: XproAdminScope): Promise<boolean> {
-  if (!XPRO_ADMIN_SCOPES.includes(permission)) return false;
-  const userId = await getLinkedDiscordAdminUserId(interaction);
-  if (!userId) return false;
-  try {
-    const supabase = await getSupabaseServiceRole();
-    const { data, error } = await supabase.rpc("has_admin_permission", {
-      p_permission: permission,
-      p_user_id: userId,
-    });
-    return !error && data === true;
-  } catch (error) {
-    console.error("Discord central admin permission check failed:", error instanceof Error ? error.name : "unknown");
-    return false;
-  }
-}
-
-async function getXproAdminControlMessage(interaction: any): Promise<Record<string, unknown>> {
-  const userId = await getLinkedDiscordAdminUserId(interaction);
-  if (!userId) {
-    return {
-      embeds: [visualCard("🔗 ربط حساب الإدارة", "اربط حساب Discord بحساب Xpro BOOST من الموقع أولاً. لن تُمنح أي صلاحية إدارية اعتماداً على رتب Discord وحدها.", 0xe67e22)],
-      components: [row(linkButton("🔗 ربط حسابي", SITE_URL + "/account/link-discord"))],
-      allowed_mentions: { parse: [] },
-    };
-  }
-  const supabase = await getSupabaseServiceRole();
-  const results = await Promise.all(XPRO_ADMIN_SCOPES.map(async (permission) => {
-    const { data, error } = await supabase.rpc("has_admin_permission", {
-      p_permission: permission,
-      p_user_id: userId,
-    });
-    return { permission, allowed: !error && data === true };
-  }));
-  const granted = results.filter((item) => item.allowed).map((item) => item.permission);
-  if (!granted.length) {
-    return {
-      embeds: [visualCard("🔒 لا توجد صلاحيات إدارة", "الحساب المرتبط لا يملك صلاحيات Xpro BOOST الإدارية النشطة. تواصل مع Super Admin إذا كنت تحتاج صلاحية.", 0xe67e22)],
-      allowed_mentions: { parse: [] },
-    };
-  }
-  const labels: Record<string, string> = {
-    dashboard: "لوحة التحكم", orders: "الطلبات", users: "المستخدمون", support: "الدعم",
-    broadcast: "الإعلانات", analytics: "التحليلات", withdrawals: "السحوبات", catalog: "الكتالوج",
-  };
-  const fields = granted.map((scope) => ({
-    name: "✅ " + labels[scope],
-    value: "`" + scope + "`",
-    inline: true,
-  }));
-  return {
-    embeds: [visualCard("🛡️ XPRO BOOST • مركز الإدارة", "تم التحقق من حساب Discord المرتبط عبر صلاحيات Xpro BOOST المركزية. الصلاحيات المعروضة فقط هي المفعّلة لهذا الحساب.", 0x2980b9, fields)],
-    components: [row(linkButton("فتح لوحة الإدارة بالموقع", SITE_URL + "/dashboard"))],
-    allowed_mentions: { parse: [] },
-  };
 }
 async function getCatalogMessage(locale: "ar" | "en" = "ar", requestedPage = 0) {
   const en = locale === "en";
@@ -3109,8 +3028,6 @@ Deno.serve(async (request: Request) => {
       case "admin":
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /admin متاح لمشرفي السيرفر فقط." });
         return interactionMessage(adminMenu());
-      case "control":
-        return interactionMessage(await getXproAdminControlMessage(interaction));
       case "stats":
         if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /stats متاح لمشرفي السيرفر فقط." });
         EdgeRuntime.waitUntil(runAdminOverview(interaction));
@@ -3136,18 +3053,15 @@ Deno.serve(async (request: Request) => {
         });
       }
       case "announce": {
-        if (!interaction.guild_id) return interactionMessage({ content: "أمر /announce يعمل داخل سيرفر Xpro BOOST فقط." });
-        if (!(await hasXproAdminPermission(interaction, "broadcast"))) return interactionMessage({ content: "غير مصرح لك بالإعلانات. اربط حسابك بالموقع وتأكد من تفعيل صلاحية broadcast." });
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /announce متاح لمشرفي السيرفر فقط." });
         const messageText = String(getCommandOption(interaction, "message") ?? "");
         if (messageText.trim().length < 3) return interactionMessage({ content: "اكتب نص إعلان لا يقل عن 3 أحرف." });
         EdgeRuntime.waitUntil(runAnnouncement(interaction, messageText));
         return json({ type: 5, data: { flags: EPHEMERAL } });
       }
       case "search": {
+        if (!interaction.guild_id || !hasServerManagementPermission(interaction)) return interactionMessage({ content: "أمر /search متاح لمشرفي السيرفر فقط." });
         const scope = String(getCommandOption(interaction, "scope") ?? "");
-        const permission: XproAdminScope | null = scope === "orders" ? "orders" : scope === "users" ? "users" : null;
-        if (!permission) return interactionMessage({ content: "نطاق البحث غير صالح." });
-        if (!(await hasXproAdminPermission(interaction, permission))) return interactionMessage({ content: "غير مصرح لك بهذا البحث. اربط حسابك بالموقع وتأكد من تفعيل صلاحية " + permission + "." });
         const query = String(getCommandOption(interaction, "query") ?? "").trim();
         if ((scope !== "orders" && scope !== "users") || query.length < 2 || query.length > 80) {
           return interactionMessage({ content: "بيانات البحث غير صالحة. اختر الطلبات أو العملاء وأدخل كلمتين على الأقل." });

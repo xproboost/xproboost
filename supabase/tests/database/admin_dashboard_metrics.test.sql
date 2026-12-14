@@ -40,6 +40,9 @@ BEGIN
   INSERT INTO public.user_roles (user_id, role)
   VALUES (v_admin, 'admin'::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
+  INSERT INTO public.admin_access (user_id, access_level, permissions, is_active)
+  VALUES (v_admin, 'limited_admin', '{"dashboard":true}'::jsonb, true),
+         (v_client, 'limited_admin', '{"users":true}'::jsonb, true);
 
   INSERT INTO public.bot_users (id, telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES
@@ -81,7 +84,7 @@ SELECT throws_ok(
   $$SELECT public.get_admin_dashboard_metrics()$$,
   '42501',
   'Administrator access required',
-  'signed-in non-admin cannot read admin dashboard metrics'
+  'limited admin without dashboard scope cannot read dashboard metrics'
 );
 
 SELECT set_config('request.jwt.claim.sub', '61000000-0000-4000-8000-000000000001', true);

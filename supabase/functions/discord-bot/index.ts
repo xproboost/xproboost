@@ -1,4 +1,4 @@
-import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { applyDiscordButtonOverridesToRows, getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
@@ -293,27 +293,7 @@ async function mainMenu(locale: "ar" | "en" = "ar") {
     allowed_mentions: { parse: [] },
   };
   const overrides = await getPublishedButtonOverrides(await getSupabaseServiceRole(), "discord");
-  const configuredRows = (payload.components ?? []).map((actionRow: any, index: number) => {
-    const components = (actionRow.components ?? []).map((component: any) => {
-      const override = overrides.get(String(component.custom_id ?? ""));
-      if (!override) return component;
-      if (!override.enabled) return null;
-      return { ...component, label: override.label };
-    }).filter(Boolean);
-    const orders = components
-      .map((component: any) => overrides.get(String(component.custom_id ?? ""))?.order)
-      .filter((order: unknown): order is number => Number.isInteger(order));
-    return { actionRow: { ...actionRow, components }, index, order: orders.length ? Math.min(...orders) : null };
-  }).filter((entry: any) => entry.actionRow.components.length > 0);
-  const sortableRows = configuredRows.filter((entry: any) => entry.order !== null);
-  if (sortableRows.length > 1) {
-    const sortedRows = [...sortableRows].sort((a: any, b: any) => a.order - b.order || a.index - b.index);
-    let cursor = 0;
-    for (let index = 0; index < configuredRows.length; index++) {
-      if (configuredRows[index].order !== null) configuredRows[index] = sortedRows[cursor++];
-    }
-  }
-  payload.components = configuredRows.map((entry: any) => entry.actionRow);
+  payload.components = applyDiscordButtonOverridesToRows(payload.components ?? [], overrides);
   return payload;
 }
 function helpTopicMessage(topic: string, locale: "ar" | "en" = "ar") {

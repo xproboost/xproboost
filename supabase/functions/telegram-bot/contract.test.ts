@@ -480,10 +480,11 @@ Deno.test("Telegram admin authorization fails closed for missing, blocked, or fa
   const helper = source.slice(start, end);
   for (const marker of [
     '.select("linked_auth_user_id, is_blocked")',
-    '.eq("id", botUserId).maybeSingle()',
+    '.eq("id", botUserId)',
+    ".maybeSingle()",
     "if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) return false;",
     '.select("role")',
-    '.eq("role", "admin").maybeSingle()',
+    '.eq("role", "admin")',
     'if (roleError || role?.role !== "admin") return false;',
     "return true;",
   ]) {

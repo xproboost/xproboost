@@ -64,3 +64,73 @@ export async function getPublishedCommandOverrides(
     return new Map();
   }
 }
+
+
+export type TelegramButtonLike = { callback_data?: string; text?: string };
+export type DiscordButtonLike = { custom_id?: string; label?: string };
+export type DiscordActionRowLike<T extends DiscordButtonLike> = { components: T[] };
+
+export function applyTelegramButtonOverridesToKeyboard<T extends TelegramButtonLike>(
+  keyboard: { inline_keyboard: T[][] },
+  overrides: ReadonlyMap<string, PublishedButtonOverride>,
+): { inline_keyboard: T[][] } {
+  const originalRows = keyboard.inline_keyboard;
+  const entries = originalRows.flatMap((items, rowIndex) => items.map((item, columnIndex) => ({
+    item, rowIndex, columnIndex, override: overrides.get(String(item.callback_data ?? "")),
+  })));
+  const canReorder = entries.length > 1 && entries.every((entry) => Number.isInteger(entry.override?.order));
+  const ordered = canReorder
+    ? [...entries].sort((a, b) => (a.override!.order! - b.override!.order!) || (a.rowIndex - b.rowIndex) || (a.columnIndex - b.columnIndex))
+    : entries;
+  const active = ordered.flatMap(({ item, override }) => {
+    if (override && !override.enabled) return [];
+    return [override ? { ...item, text: override.label } : item];
+  });
+  if (!canReorder) {
+    const rows = originalRows.map((items) => items.flatMap((item) => {
+      const override = overrides.get(String(item.callback_data ?? ""));
+      if (override && !override.enabled) return [];
+      return [override ? { ...item, text: override.label } : item];
+    })).filter((items) => items.length > 0);
+    return { inline_keyboard: rows };
+  }
+  const rows: T[][] = [];
+  let offset = 0;
+  for (const originalRow of originalRows) {
+    if (offset >= active.length) break;
+    const width = Math.max(1, originalRow.length);
+    rows.push(active.slice(offset, offset + width));
+    offset += width;
+  }
+  while (offset < active.length) {
+    rows.push(active.slice(offset, offset + 2));
+    offset += 2;
+  }
+  return { inline_keyboard: rows.filter((items) => items.length > 0) };
+}
+
+export function applyDiscordButtonOverridesToRows<T extends DiscordButtonLike, R extends DiscordActionRowLike<T>>(
+  rows: R[],
+  overrides: ReadonlyMap<string, PublishedButtonOverride>,
+): R[] {
+  const configuredRows = rows.map((actionRow, index) => {
+    const components = actionRow.components.flatMap((component) => {
+      const override = overrides.get(String(component.custom_id ?? ""));
+      if (override && !override.enabled) return [];
+      return [override ? { ...component, label: override.label } : component];
+    });
+    const orders = components
+      .map((component) => overrides.get(String(component.custom_id ?? ""))?.order)
+      .filter((order): order is number => Number.isInteger(order));
+    return { actionRow: { ...actionRow, components } as R, index, order: orders.length ? Math.min(...orders) : null };
+  }).filter((entry) => entry.actionRow.components.length > 0);
+  const sortableRows = configuredRows.filter((entry) => entry.order !== null);
+  if (sortableRows.length > 1) {
+    const sortedRows = [...sortableRows].sort((a, b) => a.order! - b.order! || a.index - b.index);
+    let cursor = 0;
+    for (let index = 0; index < configuredRows.length; index++) {
+      if (configuredRows[index].order !== null) configuredRows[index] = sortedRows[cursor++];
+    }
+  }
+  return configuredRows.map((entry) => entry.actionRow);
+}

@@ -38,6 +38,7 @@ const Orders = () => {
   const { format } = useCurrency();
   const [orders, setOrders] = useState<any[]>([]);
   const [boosters, setBoosters] = useState<any[]>([]);
+  const [employees, setEmployees] = useState<Array<{ user_id: string; display_name: string }>>([]);
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("all");
   const [searchParams] = useSearchParams();
@@ -99,6 +100,12 @@ const Orders = () => {
     else setBoosters(data || []);
   }, []);
 
+  const fetchEmployees = useCallback(async () => {
+    const { data, error } = await supabase.rpc("list_assignable_employees");
+    if (error) toast({ title: "تعذر تحميل قائمة الموظفين", description: error.message, variant: "destructive" });
+    else setEmployees(data || []);
+  }, []);
+
   const fetchRatings = useCallback(async () => {
     const { data, error } = await supabase.from("booster_ratings").select("order_id, rating");
     if (error) {
@@ -113,8 +120,9 @@ const Orders = () => {
   useEffect(() => {
     void fetchOrders();
     void fetchBoosters();
+    void fetchEmployees();
     void fetchRatings();
-  }, [fetchOrders, fetchBoosters, fetchRatings]);
+  }, [fetchOrders, fetchBoosters, fetchEmployees, fetchRatings]);
 
   useEffect(() => {
     setSearch(searchParams.get("search") ?? "");
@@ -174,6 +182,22 @@ const Orders = () => {
     setBusyOrderId(null);
     const failedNotifications = notificationResults.filter(r => r.status === "rejected" || (r.status === "fulfilled" && Boolean(r.value?.error))).length;
     toast({ title: "تم تحديث حالة الطلب", description: failedNotifications ? "تم تحديث الطلب، لكن تعذر إرسال بعض الإشعارات." : "تم تحديث الطلب وإرسال الإشعارات." });
+    void fetchOrders();
+  };
+
+  const assignEmployee = async (orderId: string, employeeUserId: string) => {
+    if (busyOrderId) return;
+    setBusyOrderId(orderId);
+    const { error } = await supabase.rpc("assign_employee_to_order", {
+      p_order_id: orderId,
+      p_employee_user_id: employeeUserId === "none" ? null : employeeUserId,
+    });
+    setBusyOrderId(null);
+    if (error) {
+      toast({ title: "تعذر إسناد الطلب", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "تم تحديث إسناد الموظف", description: "تم تسجيل عملية الإسناد في سجل المراجعة." });
     void fetchOrders();
   };
 
@@ -350,6 +374,7 @@ const Orders = () => {
                   <TableHead>الإثبات</TableHead>
                   <TableHead>الحالة</TableHead>
                   <TableHead>المعزز</TableHead>
+                  <TableHead>الموظف المسؤول</TableHead>
                   <TableHead>التقييم</TableHead>
                   <TableHead>التاريخ</TableHead>
                   <TableHead>إجراءات</TableHead>
@@ -358,7 +383,7 @@ const Orders = () => {
               <TableBody>
                 {filteredOrders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
                       {search.trim() ? "لا توجد نتائج تطابق البحث" : "لا توجد طلبات"}
                     </TableCell>
                   </TableRow>
@@ -417,6 +442,23 @@ const Orders = () => {
                             </SelectContent>
                           </Select>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          value={order.assigned_employee_id || "none"}
+                          disabled={busyOrderId !== null}
+                          onValueChange={(value) => void assignEmployee(order.id, value)}
+                        >
+                          <SelectTrigger className="w-36 h-8 text-xs">
+                            <SelectValue placeholder="تعيين موظف" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">غير مسند</SelectItem>
+                            {employees.map(employee => (
+                              <SelectItem key={employee.user_id} value={employee.user_id}>{employee.display_name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell>
                         {ratings[order.id] ? (

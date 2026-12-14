@@ -65,6 +65,46 @@ VALUES
   ('discord', '{"schemaVersion":1,"buttons":[],"commands":[]}'::jsonb)
 ON CONFLICT (platform) DO NOTHING;
 
+ALTER TABLE public.bot_ui_configurations
+  ADD COLUMN IF NOT EXISTS published_config jsonb NOT NULL DEFAULT '{"schemaVersion":1,"buttons":[],"commands":[]}'::jsonb
+    CHECK (jsonb_typeof(published_config) = 'object'),
+  ADD COLUMN IF NOT EXISTS published_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS published_at timestamptz;
+
+UPDATE public.bot_ui_configurations
+SET config = CASE platform
+  WHEN 'telegram' THEN '{"schemaVersion":1,"buttons":[
+    {"id":"menu_new_order","label":"📦 طلب تعزيز جديد","action":"menu_new_order","enabled":true,"order":0},
+    {"id":"menu_my_orders","label":"📋 طلباتي","action":"menu_my_orders","enabled":true,"order":1},
+    {"id":"menu_client_wallet","label":"💰 محفظتي","action":"menu_client_wallet","enabled":true,"order":2},
+    {"id":"menu_chat","label":"💬 الدعم والمحادثات","action":"menu_chat","enabled":true,"order":3},
+    {"id":"menu_services","label":"🎮 الخدمات والأسعار","action":"menu_services","enabled":true,"order":4},
+    {"id":"menu_marketplace","label":"🏪 سوق الحسابات","action":"menu_marketplace","enabled":true,"order":5},
+    {"id":"menu_settings","label":"⚙️ الإعدادات","action":"menu_settings","enabled":true,"order":6},
+    {"id":"menu_help","label":"ℹ️ المساعدة","action":"menu_help","enabled":true,"order":7},
+    {"id":"menu_my_games","label":"🎮 ألعابي","action":"menu_my_games","enabled":true,"order":8},
+    {"id":"menu_achievements","label":"📊 إنجازاتي","action":"menu_achievements","enabled":true,"order":9},
+    {"id":"menu_wallet","label":"💰 محفظتي","action":"menu_wallet","enabled":true,"order":10},
+    {"id":"menu_auctions","label":"🏆 المزادات","action":"menu_auctions","enabled":true,"order":11},
+    {"id":"menu_kyc_status","label":"🔑 حالة التحقق","action":"menu_kyc_status","enabled":true,"order":12},
+    {"id":"menu_my_referrals","label":"📢 إحالاتي","action":"menu_my_referrals","enabled":true,"order":13},
+    {"id":"menu_referral_earnings","label":"💰 أرباح التسويق","action":"menu_referral_earnings","enabled":true,"order":14},
+    {"id":"menu_sell_account","label":"📝 عرض حساب للبيع","action":"menu_sell_account","enabled":true,"order":15},
+    {"id":"admin_panel","label":"🛡️ لوحة تحكم الأدمن","action":"admin_panel","enabled":true,"order":16}
+  ],"commands":[]}'::jsonb
+  WHEN 'discord' THEN '{"schemaVersion":1,"buttons":[
+    {"id":"xpb_catalog","label":"🎮 الكتالوج","action":"xpb_catalog","enabled":true,"order":0},
+    {"id":"xpb_help","label":"❓ المساعدة","action":"xpb_help","enabled":true,"order":1},
+    {"id":"xpb_ticket","label":"🎫 فتح تذكرة دعم","action":"xpb_ticket","enabled":true,"order":2},
+    {"id":"xpb_admin","label":"🛠️ إدارة السيرفر","action":"xpb_admin","enabled":true,"order":3},
+    {"id":"xpb_preferences","label":"⚙️ تخصيص تجربتي","action":"xpb_preferences","enabled":true,"order":4},
+    {"id":"xpb_workspace","label":"🧭 مساحة عملي","action":"xpb_workspace","enabled":true,"order":5}
+  ],"commands":[]}'::jsonb
+  ELSE config END
+WHERE platform IN ('telegram','discord');
+
+UPDATE public.bot_ui_configurations SET published_config = config WHERE published_at IS NULL;
+
 -- Extend the existing limited-admin allowlist for the new dedicated bot scope.
 CREATE OR REPLACE FUNCTION public.grant_limited_admin(p_email text, p_permissions jsonb)
 RETURNS uuid

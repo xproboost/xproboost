@@ -1,4 +1,4 @@
-import { getPublishedButtonOverrides } from "../_shared/bot-ui-config.ts";
+import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
@@ -3306,15 +3306,20 @@ async function ensureTelegramCommands() {
   if (telegramCommandsChecked) return;
   telegramCommandsChecked = true;
   try {
-    const result = await tg("setMyCommands", {
-      commands: [
-        { command: "start", description: "بدء البوت أو فتح حسابك" },
-        { command: "menu", description: "فتح القائمة الرئيسية" },
-        { command: "help", description: "مركز المساعدة والدعم" },
-        { command: "status", description: "تشخيص البوت — للإدارة فقط" },
-        { command: "referral", description: "عرض كود الإحالة والإحالات الخاصة بك" },
-      ],
+    const defaults = [
+      { command: "start", description: "بدء البوت أو فتح حسابك" },
+      { command: "menu", description: "فتح القائمة الرئيسية" },
+      { command: "help", description: "مركز المساعدة والدعم" },
+      { command: "status", description: "تشخيص البوت — للإدارة فقط" },
+      { command: "referral", description: "عرض كود الإحالة والإحالات الخاصة بك" },
+    ];
+    const overrides = await getPublishedCommandOverrides(supabase, "telegram");
+    const commands = defaults.flatMap((item) => {
+      const override = overrides.get(item.command);
+      if (override && !override.enabled) return [];
+      return [{ ...item, description: override?.description ?? item.description }];
     });
+    const result = await tg("setMyCommands", { commands });
     if (!result?.ok) {
       telegramCommandsChecked = false;
       console.warn("[ensureTelegramCommands] Telegram command menu could not be synchronized.");

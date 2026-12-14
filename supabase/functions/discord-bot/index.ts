@@ -1,3 +1,4 @@
+import { getPublishedButtonOverrides } from "../_shared/bot-ui-config.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
   dedupeDiscordCommandDefinitions,
@@ -254,9 +255,9 @@ async function getMemberLocale(interaction: any): Promise<"ar" | "en"> {
   return roles.some((role: any) => role.name === "Xpro • English | الإنجليزية" && memberRoleIds.includes(String(role.id))) ? "en" : "ar";
 }
 
-function mainMenu(locale: "ar" | "en" = "ar") {
+async function mainMenu(locale: "ar" | "en" = "ar") {
   const en = locale === "en";
-  return {
+  const payload: Record<string, any> = {
     embeds: [visualCard("✦ XPRO BOOST • COMMAND CENTER",
       en ? "Your gaming and services hub. Choose a destination below for a faster, simpler experience." : "منصة الألعاب والخدمات في مكان واحد. اختار وجهتك من الأزرار بالأسفل واستمتع بتجربة سهلة وسريعة.",
       0x6d5dfc, [
@@ -273,6 +274,17 @@ function mainMenu(locale: "ar" | "en" = "ar") {
     ],
     allowed_mentions: { parse: [] },
   };
+  const overrides = await getPublishedButtonOverrides(await getSupabaseServiceRole(), "discord");
+  payload.components = (payload.components ?? []).map((actionRow: any) => ({
+    ...actionRow,
+    components: (actionRow.components ?? []).map((component: any) => {
+      const override = overrides.get(String(component.custom_id ?? ""));
+      if (!override) return component;
+      if (!override.enabled) return null;
+      return { ...component, label: override.label };
+    }).filter(Boolean),
+  })).filter((actionRow: any) => actionRow.components.length > 0);
+  return payload;
 }
 function helpTopicMessage(topic: string, locale: "ar" | "en" = "ar") {
   const en = locale === "en";
@@ -1590,7 +1602,7 @@ async function runPublishMenu(interaction: any) {
       )
     );
     const message = existingPanel
-      ? await discordApi("/channels/" + channelId + "/messages/" + existingPanel.id, "PATCH", mainMenu())
+      ? await discordApi("/channels/" + channelId + "/messages/" + existingPanel.id, "PATCH", await mainMenu())
       : await discordApi("/channels/" + channelId + "/messages", "POST", mainMenu());
     const messageUrl = "https://discord.com/channels/" + guildId + "/" + channelId + "/" + String(message.id ?? existingPanel.id);
     await editOriginalInteraction(interaction, {
@@ -2838,7 +2850,7 @@ Deno.serve(async (request: Request) => {
       }
       if (customId === "xpb_preferences") return componentResponse(interaction, await getPreferencesMessage(interaction));
       if (customId === "xpb_workspace") return componentResponse(interaction, await getWorkspaceMessage(interaction));
-      if (customId === "xpb_home") return componentResponse(interaction, mainMenu(await getMemberLocale(interaction)));
+      if (customId === "xpb_home") return componentResponse(interaction, await mainMenu(await getMemberLocale(interaction)));
       if (customId === "xpb_help") return componentResponse(interaction, helpMenu(await getMemberLocale(interaction)));
       if (customId === "xpb_help_orders" || customId === "xpb_help_account" || customId === "xpb_help_safety") {
         return componentResponse(interaction, helpTopicMessage(customId.replace("xpb_help_", ""), await getMemberLocale(interaction)));

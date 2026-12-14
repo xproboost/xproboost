@@ -629,3 +629,33 @@ Deno.test("Telegram admin KYC page callback rejects malformed and out-of-range p
     throw new Error("Invalid KYC pagination payload must be rejected rather than reset to page one");
   }
 });
+
+
+Deno.test("Telegram admin home reports aggregate query failures instead of showing false zero counts", () => {
+  const start = source.indexOf("async function showAdminPanel");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin home handler is missing");
+  const panel = source.slice(start, end);
+  if (!panel.includes("if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error)")) {
+    throw new Error("Admin home must detect aggregate query failures");
+  }
+  if (!panel.includes("تعذر تحميل لوحة الإدارة")) {
+    throw new Error("Admin home must report unavailable aggregate metrics");
+  }
+});
+
+Deno.test("Telegram admin user detail selects minimal fields and escapes user-controlled HTML", () => {
+  const start = source.indexOf("async function adminUserDetail");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin user detail handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.select("id, first_name, last_name, username, telegram_id, user_type, is_blocked, created_at")',
+    "escapeTelegramHtml(user.first_name",
+    "escapeTelegramHtml(user.last_name",
+    "escapeTelegramHtml(user.username",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin user detail privacy/HTML contract missing: " + marker);
+  }
+  if (handler.includes('.select("*")')) throw new Error("Admin user detail must not select all user columns");
+});

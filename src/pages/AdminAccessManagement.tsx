@@ -83,7 +83,7 @@ export default function AdminAccessManagement() {
     const activePermissions = Object.fromEntries(Object.entries(permissions).filter(([, value]) => value));
     const normalizedEmail = email.trim();
     const normalizedTelegramId = telegramId.trim();
-    const validTelegramId = /^[1-9]\\d{4,18}$/.test(normalizedTelegramId) &&
+    const validTelegramId = /^[1-9]\d{4,18}$/.test(normalizedTelegramId) &&
       (normalizedTelegramId.length < 19 || normalizedTelegramId <= "9223372036854775807");
 
     if (addMethod === "email" && !normalizedEmail) {

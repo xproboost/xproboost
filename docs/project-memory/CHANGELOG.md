@@ -106,3 +106,12 @@
 - Removed the duplicate staged Discord/Telegram source tree; retained canonical handlers and colocated tests under `supabase/functions/`.
 - Updated the root README to document the canonical sources, current test commands, and separation between code merge and production release.
 - All PR checks passed, including CodeQL and the Xpro BOOST Quality Gate. No production services, databases, secrets, webhooks, or deployments were changed.
+
+
+## 2026-12-14 — Approved Telegram admin panel design and plan
+
+- Owner selected expansion of the existing Telegram bot admin panel; a separate admin bot was explicitly not chosen.
+- Added the approved design at `docs/superpowers/specs/2026-12-14-telegram-admin-panel-design.md`.
+- Added the TDD implementation plan at `docs/superpowers/plans/2026-12-14-telegram-admin-panel-expansion.md`.
+- Saved both documents on `feat/telegram-admin-panel-expansion-20261214`, based on main. This is documentation only; no product code, tests, production services, schema, secrets, webhooks, or deployments were changed.
+- Next gate: owner reviews and approves the plan before implementation.

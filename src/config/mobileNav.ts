@@ -2,7 +2,7 @@ import {
   LayoutDashboard, ShoppingCart, Wallet, MessageCircle, MoreHorizontal,
   Trophy, Users, CreditCard, Gamepad2, BarChart2, Package, Zap,
   Calculator, Crown, Store, Gavel, AlertTriangle, Send, Brain,
-  Megaphone, ShieldCheck, Shield, ClipboardList, Star, Tag, Ticket, UserCheck,
+  Megaphone, ShieldCheck, Shield, ClipboardList, Star, Tag, Ticket,
   Link as LinkIcon, DollarSign, UserCheck, Home, Bot,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";

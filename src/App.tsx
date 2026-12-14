@@ -31,6 +31,7 @@ import AIEngine from "./pages/AIEngine";
 import AdminChat from "./pages/AdminChat";
 import RoleManagement from "./pages/RoleManagement";
 import AdminAccessManagement from "./pages/AdminAccessManagement";
+import BotControl from "./pages/BotControl";
 import AdminMarketers from "./pages/AdminMarketers";
 import AdminKYC from "./pages/AdminKYC";
 import ActivityLogs from "./pages/ActivityLogs";
@@ -162,6 +163,7 @@ const App = () => (
             <Route path="/dashboard/chat" element={<ProtectedRoute adminScope="support"><AdminChat /></ProtectedRoute>} />
             <Route path="/dashboard/roles" element={<ProtectedRoute adminScope="dashboard"><RoleManagement /></ProtectedRoute>} />
             <Route path="/dashboard/admin-access" element={<ProtectedRoute superAdminOnly><AdminAccessManagement /></ProtectedRoute>} />
+            <Route path="/dashboard/bot-control" element={<ProtectedRoute adminScope="bots"><BotControl /></ProtectedRoute>} />
             <Route path="/dashboard/marketers" element={<ProtectedRoute adminScope="users"><AdminMarketers /></ProtectedRoute>} />
             <Route path="/dashboard/kyc" element={<ProtectedRoute adminScope="users"><AdminKYC /></ProtectedRoute>} />
             <Route path="/dashboard/activity-logs" element={<ProtectedRoute adminScope="analytics"><ActivityLogs /></ProtectedRoute>} />

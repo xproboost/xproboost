@@ -105,26 +105,19 @@ SELECT is(
   'users-scoped admin can read activity logs'
 );
 
-SELECT is(
-  (WITH changed AS (
-    UPDATE public.activity_logs SET details = 'tampered'
-    WHERE id = '63100000-0000-4000-8000-000000000001'
-    RETURNING 1
-  ) SELECT count(*)::integer FROM changed),
-  0,
+SELECT throws_ok(
+  $$UPDATE public.activity_logs SET details = 'tampered'
+    WHERE id = '63100000-0000-4000-8000-000000000001'$$,
+  '42501',
   'users-scoped admin cannot update an existing log'
 );
 
-SELECT is(
-  (WITH removed AS (
-    DELETE FROM public.activity_logs
-    WHERE id = '63100000-0000-4000-8000-000000000001'
-    RETURNING 1
-  ) SELECT count(*)::integer FROM removed),
-  0,
+SELECT throws_ok(
+  $$DELETE FROM public.activity_logs
+    WHERE id = '63100000-0000-4000-8000-000000000001'$$,
+  '42501',
   'users-scoped admin cannot delete an existing log'
 );
-
 SELECT set_config('request.jwt.claim.sub', '63000000-0000-4000-8000-000000000002', true);
 SELECT set_config('request.jwt.claims', '{"sub":"63000000-0000-4000-8000-000000000002","role":"authenticated","email":"activity-analytics@example.invalid"}', true);
 

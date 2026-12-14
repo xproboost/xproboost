@@ -1,7 +1,7 @@
 -- Employee access must be limited to explicitly assigned orders and support rooms.
 -- Run only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(25);
+SELECT plan(26);
 
 DO $$
 DECLARE
@@ -165,6 +165,7 @@ SELECT is(
   '62423000-0000-4000-8000-000000000002'::uuid,
   'Booster assignment stores the validated booster account'
 );
+SELECT is((SELECT count(*)::integer FROM public.order_assignment_audit), 2, 'Booster assignment is also recorded in the assignment audit');
 
 SELECT set_config('request.jwt.claim.sub', '62420000-0000-4000-8000-000000000006', true);
 SELECT is((SELECT count(*)::integer FROM public.orders), 2, 'Client retains access to their own orders');
@@ -178,7 +179,7 @@ SELECT lives_ok(
   )$q$,
   'Super Admin can unassign an employee through the audited RPC'
 );
-SELECT is((SELECT count(*)::integer FROM public.order_assignment_audit), 2, 'Unassignment is also audited');
+SELECT is((SELECT count(*)::integer FROM public.order_assignment_audit), 3, 'Employee unassignment is also audited');
 
 RESET ROLE;
 ROLLBACK;

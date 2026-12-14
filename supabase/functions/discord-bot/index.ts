@@ -1,4 +1,5 @@
 import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
   dedupeDiscordCommandDefinitions,
@@ -17,7 +18,7 @@ const corsHeaders = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const EPHEMERAL = 64;
-const SITE_URL = Deno.env.get("XPRO_SITE_URL")?.trim() || "https://xproboost.vercel.app";
+const SITE_URL = normalizePublicSiteUrl(Deno.env.get("XPRO_SITE_URL"));
 const DISCORD_API = "https://discord.com/api/v10";
 const VIEW_CHANNEL = "1024";
 const SEND_MESSAGES = "2048";

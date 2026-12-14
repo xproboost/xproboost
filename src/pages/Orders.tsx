@@ -95,7 +95,7 @@ const Orders = () => {
   }, [filter]);
 
   const fetchBoosters = useCallback(async () => {
-    const { data, error } = await supabase.from("bot_users").select("id, username, first_name").eq("is_blocked", false).order("first_name");
+    const { data, error } = await supabase.rpc("list_assignable_boosters");
     if (error) toast({ title: "تعذر تحميل قائمة المعززين", description: error.message, variant: "destructive" });
     else setBoosters(data || []);
   }, []);
@@ -211,11 +211,7 @@ const Orders = () => {
       .eq("id", orderId)
       .single();
 
-    const { data: boosterData } = await supabase
-      .from("bot_users")
-      .select("telegram_id, username, first_name")
-      .eq("id", boosterId)
-      .single();
+    const boosterData = boosters.find((booster) => booster.id === boosterId);
 
     const { error } = await supabase
       .from("orders")

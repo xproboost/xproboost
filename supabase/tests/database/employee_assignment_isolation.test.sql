@@ -1,7 +1,7 @@
 -- Employee access must be limited to explicitly assigned orders and support rooms.
 -- Run only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(17);
+SELECT plan(20);
 
 DO $$
 DECLARE
@@ -100,6 +100,13 @@ SELECT throws_ok(
   NULL,
   'Employee cannot reassign an order through direct table updates'
 );
+SELECT throws_ok(
+  $q$UPDATE public.orders SET status = 'in_progress'
+    WHERE id = '62424000-0000-4000-8000-000000000001'$q$,
+  '42501',
+  NULL,
+  'Employee cannot change order status without an authorized workflow'
+);
 
 SELECT set_config('request.jwt.claim.sub', '62420000-0000-4000-8000-000000000003', true);
 SELECT is((SELECT count(*)::integer FROM public.orders), 0, 'Dashboard-only Limited Admin cannot read orders');
@@ -122,6 +129,18 @@ SELECT is(
   'Orders-scope Limited Admin can assign an employee through the audited RPC'
 );
 SELECT is((SELECT count(*)::integer FROM public.order_assignment_audit), 1, 'Employee assignment is written to the audit table');
+SELECT lives_ok(
+  $q$UPDATE public.orders SET status = 'in_progress'
+    WHERE id = '62424000-0000-4000-8000-000000000001'$q$,
+  'Orders-scope Limited Admin can update an operational order status'
+);
+SELECT throws_ok(
+  $q$UPDATE public.orders SET final_price = 999
+    WHERE id = '62424000-0000-4000-8000-000000000001'$q$,
+  '42501',
+  NULL,
+  'Orders-scope Limited Admin cannot change financial columns directly'
+);
 
 SELECT set_config('request.jwt.claim.sub', '62420000-0000-4000-8000-000000000006', true);
 SELECT is((SELECT count(*)::integer FROM public.orders), 2, 'Client retains access to their own orders');

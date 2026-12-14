@@ -160,3 +160,20 @@ These changes are staged on separate branches and are not part of `main` or prod
 - The GitHub main tree was re-read after merge: no `integrations/staged-functions/` paths remain; both canonical bot handlers and tests remain present.
 - No production deployment was performed. The merged commit's Vercel status was still pending at the time of this refresh.
 - Remote branch cleanup remains outstanding: the repository has a large branch backlog. Only branches confirmed merged directly into `main` should be deleted automatically; retain `main`, `backup/*`, open-PR branches, and unmerged/uncertain branches until their unique changes are reviewed.
+
+
+## Live execution evidence — 2026-12-14
+
+- Verified current `main` baseline at `e7eafd5f4121bcdb165cf0f3332ee4948c73f98d`.
+- Open PR [#147](https://github.com/xproboost/xproboost/pull/147), branch `fix/unique-supabase-migration-versions-dec2026`, was compared directly with current main: 15 commits ahead, 0 behind, 7 changed files. Implementation head verified at `2d23d5241c265f68618230a52268b15a0f098274`; PR remains unmerged.
+- Root cause of the mainline Supabase Local Database Tests failure was confirmed from run 49227928857: two files shared migration version `20261214102000`, causing `schema_migrations_pkey` duplicate-key failure. PR #147 removes the duplicate file and adds a CI uniqueness guard.
+- PR #147 stages the Super Admin-only Telegram-ID grant RPC, the existing website admin form's email/Telegram-ID choice, and a fail-closed authorization correction so a centrally managed Limited Admin cannot use a legacy `user_roles.admin` row to bypass scoped permissions.
+- Limited Admin scopes remain selectable in the existing admin page: dashboard, orders, users, support, broadcast, analytics, withdrawals, and catalog.
+- CI for implementation head `2d23d5241c265f68618230a52268b15a0f098274` passed: Telegram/Discord Edge Function Checks #513 (49257612876), Vite Build #892 (49257612837), Xpro BOOST Quality Gate #428 (49257612826), Dependency Security Audit #833 (49257612950), Project Memory Validation #325 (49257612886), Supabase Local Database Tests #385 (49257612847), and CodeQL Security Analysis #833 (49257612916).
+- Supabase local database evidence: 9 pgTAP files / 152 tests passed; the isolated wallet race test accepted exactly one withdrawal request, rejected one, and created exactly one reservation. These tests used disposable local data only.
+- Read-only production inspection confirmed the central owner Super Admin record is active. At inspection time, no Telegram or Discord bot account was linked to that auth identity. This means the Telegram/Discord admin surfaces still require secure account linking before live access can be verified.
+- The new migration `20261214104000_grant_limited_admin_by_telegram_id.sql` exists only in PR #147. No production migration was applied, no Edge Function was deployed, and no live webhook, token, secret, customer data, or financial state was changed.
+- PR #146 remains open and Draft on a branch that was 13 commits behind and 29 commits ahead of main at inspection. Do not merge it over the newer mainline; PR #147 is based directly on current main.
+
+- Explicit limitation: the website `AuthContext` and `ProtectedRoute` still resolve admin access from legacy `user_roles`; website route-level Limited Admin enforcement and the underlying per-scope data-policy/RLS audit are not complete. The new management form and Telegram authorization do not make website Limited Admin access production-ready.
+- Discord still uses its separate guild moderation permission model; central `admin_access` parity for Discord is not implemented. Keep those permission systems distinct.

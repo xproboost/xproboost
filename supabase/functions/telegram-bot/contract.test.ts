@@ -500,3 +500,26 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
     if (!source.includes(marker)) throw new Error("Telegram referral command contract missing: " + marker);
   }
 });
+
+Deno.test("Telegram limited-admin permissions cannot fall back to a legacy full-admin role", () => {
+  const start = source.indexOf("async function hasAdminPermission");
+  const end = source.indexOf("function requiredAdminPermission", start);
+  const block = source.slice(start, end);
+  const accessRecordCheck = block.indexOf('.from("admin_access")');
+  const legacyRoleFallback = block.indexOf('.from("user_roles")');
+
+  if (start < 0 || end < 0 || accessRecordCheck < 0 || legacyRoleFallback < 0) {
+    throw new Error("Telegram admin authorization must distinguish centrally managed access from legacy roles");
+  }
+  if (accessRecordCheck > legacyRoleFallback) {
+    throw new Error("The central admin_access record must be checked before considering legacy admin roles");
+  }
+  for (const marker of [
+    "if (adminAccessError) return false;",
+    "if (adminAccess) return !permissionError && allowed === true;",
+  ]) {
+    if (!block.includes(marker)) {
+      throw new Error("Centrally managed admin accounts must fail closed and never bypass scoped permissions: " + marker);
+    }
+  }
+});

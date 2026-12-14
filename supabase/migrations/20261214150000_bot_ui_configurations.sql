@@ -105,6 +105,30 @@ WHERE platform IN ('telegram','discord');
 
 UPDATE public.bot_ui_configurations SET published_config = config WHERE published_at IS NULL;
 
+
+UPDATE public.bot_ui_configurations
+SET config = jsonb_set(config, '{commands}', CASE platform
+  WHEN 'telegram' THEN '[
+    {"id":"menu","description":"فتح القائمة الرئيسية","enabled":true},
+    {"id":"help","description":"مركز المساعدة والدعم","enabled":true},
+    {"id":"referral","description":"عرض كود الإحالة والإحالات الخاصة بك","enabled":true},
+    {"id":"status","description":"تشخيص البوت — للإدارة فقط","enabled":true}
+  ]'::jsonb
+  WHEN 'discord' THEN '[
+    {"id":"help","description":"عرض المساعدة والدعم","enabled":true},
+    {"id":"catalog","description":"تصفح الألعاب والخدمات والأسعار","enabled":true},
+    {"id":"menu","description":"فتح القائمة التفاعلية الرئيسية","enabled":true},
+    {"id":"preferences","description":"عرض وتخصيص اللغة والألعاب ونوع العضوية","enabled":true},
+    {"id":"workspace","description":"فتح مساحة العمل الخاصة بنوع عضويتك","enabled":true},
+    {"id":"support","description":"فتح تذكرة دعم خاصة بفريق Xpro BOOST","enabled":true},
+    {"id":"control","description":"مركز إدارة Xpro BOOST حسب صلاحيات حسابك المرتبط","enabled":true},
+    {"id":"stats","description":"عرض إحصائيات سيرفر Xpro BOOST","enabled":true}
+  ]'::jsonb
+  ELSE '[]'::jsonb END)
+WHERE platform IN ('telegram','discord');
+
+UPDATE public.bot_ui_configurations SET published_config = config WHERE published_at IS NULL;
+
 -- Extend the existing limited-admin allowlist for the new dedicated bot scope.
 CREATE OR REPLACE FUNCTION public.grant_limited_admin(p_email text, p_permissions jsonb)
 RETURNS uuid

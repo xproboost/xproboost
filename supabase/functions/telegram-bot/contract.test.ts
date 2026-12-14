@@ -745,3 +745,30 @@ Deno.test("Telegram limited-admin permissions cannot fall back to a legacy full-
     }
   }
 });
+
+
+Deno.test("Telegram Limited Admin can open a scope-filtered admin panel without dashboard scope", () => {
+  for (const marker of [
+    "async function hasAnyAdminPermission(botUserId: string): Promise<boolean>",
+    'if (callbackData === "admin_panel") return "__any_admin__";',
+    'if (permission === "__any_admin__") return hasAnyAdminPermission(botUserId);',
+    "const [canDashboard, canAnalytics, canOrders, canUsers, canBroadcast, canWithdrawals]",
+    "if (canDashboard) {",
+    "if (canOrders) keyboard.push",
+    "if (canUsers) {",
+    "if (canBroadcast) keyboard.push",
+    "if (canWithdrawals) keyboard.push",
+  ]) {
+    if (!source.includes(marker)) throw new Error("Scope-aware Telegram admin panel contract missing: " + marker);
+  }
+});
+
+Deno.test("Telegram admin panel aggregate metrics are queried only with dashboard scope", () => {
+  const start = source.indexOf("async function showAdminPanel");
+  const end = source.indexOf("\\n}", start);
+  const panel = source.slice(start, end);
+  const metricsStart = panel.indexOf("const [ordersRes, usersRes, pendingRes, disputesRes, pendingKycRes]");
+  if (metricsStart < 0 || panel.indexOf("if (canDashboard) {") > metricsStart) {
+    throw new Error("Admin dashboard metrics must remain inside the dashboard-scope branch");
+  }
+});

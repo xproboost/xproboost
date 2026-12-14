@@ -1,4 +1,5 @@
 import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
@@ -7,7 +8,7 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
-const PUBLIC_APP_URL = (Deno.env.get("PUBLIC_APP_URL") ?? "https://xproboost.vercel.app").replace(/\/+$/, "");
+const PUBLIC_APP_URL = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);

@@ -4306,7 +4306,7 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         if (Number.isInteger(page) && page >= 1 && page <= 100) {
           await adminShowKycQueue(chatId, msgId, filter, page);
         } else {
-          return editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
+          await editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
         }
       }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }

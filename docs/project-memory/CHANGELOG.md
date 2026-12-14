@@ -98,3 +98,11 @@
 - Made the AI engine use an OpenAI-compatible endpoint configured by server-only `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`. It fails closed with HTTP 503 until the owner configures a provider.
 - Changed Drizzle to read `DATABASE_URL` and added an Arabic GitHub-first setup guide.
 - No database, domain, DNS, deployment, Edge Function, webhook, secret, or production data was changed. Validation is pending CI on the PR.
+
+
+## 2026-12-14 — Single canonical bot source
+
+- Merged PR #143 (`chore: remove legacy staged bot copies`) into `main` at `8a4f3881c1b4fc80bf39f5eed3ee067e3d92e595`.
+- Removed the duplicate staged Discord/Telegram source tree; retained canonical handlers and colocated tests under `supabase/functions/`.
+- Updated the root README to document the canonical sources, current test commands, and separation between code merge and production release.
+- All PR checks passed, including CodeQL and the Xpro BOOST Quality Gate. No production services, databases, secrets, webhooks, or deployments were changed.

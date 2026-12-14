@@ -100,3 +100,12 @@
 4. Do not merge or deploy this branch until CI and review pass. Do not publish Edge Functions or modify current webhook/secrets.
 5. After the owner chooses the database provider/project, create a separate development environment, review schema/RLS/migrations, and connect the app only after explicit approval.
 6. After the owner chooses the final domain, set `PUBLIC_APP_URL`, hosting domain/DNS, OAuth redirect URLs, and sitemap/canonical metadata in a separate release task.
+
+
+## Consolidation follow-up — 14 Dec 2026
+
+1. Complete remote branch hygiene after reviewing the live branch/PR inventory. Delete only branches whose pull requests were merged directly into `main`; retain `main`, all `backup/*` branches, open-PR branches, and any branch whose code is not proven integrated.
+2. Do not re-merge PR #140 (Discord customer order center), PR #141 (GitHub-first standalone preparation), or PR #142 (Discord unified order checkout): all three are already merged into `main`.
+3. Review the Vercel production status after the deployment-storage quota is resolved. The previously observed Usage page showed Deployment Storage at 11.19 GB / 10 GB; preserve the currently serving domain alias and working production deployment until the new main deployment is verified.
+4. Perform real website, Discord, and Telegram user-journey checks after a successful deployment. CI success alone does not prove production integrations or bot interactions work.
+5. Keep database migrations, production Edge Function deployments, webhook changes, secrets, financial actions, and customer-data changes behind explicit release approval.

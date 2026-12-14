@@ -148,3 +148,15 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Replaced the AI engine's vendor-specific gateway with configurable OpenAI-compatible `AI_API_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`. The endpoint returns HTTP 503 when these are not configured; no provider account or secret was connected.
 - Changed Drizzle migration tooling to use `DATABASE_URL` and added `docs/GITHUB_FIRST_SETUP_AR.md` plus environment placeholders.
 - No database was provisioned or modified, no migrations were applied, no domain/DNS was changed, and no website or Edge Function was deployed. The branch and its CI checks remain pending review.
+
+
+## 2026-12-14 — Canonical bot consolidation
+
+- PR #143 was squash-merged into `main` as commit `8a4f3881c1b4fc80bf39f5eed3ee067e3d92e595`.
+- Removed the complete legacy `integrations/staged-functions/` tree (staged Discord/Telegram handlers, staged Discord command JSON, duplicate resource helper, and outdated operations note).
+- Canonical Discord and Telegram sources remain under `supabase/functions/{discord-bot,telegram-bot}/`, with their contract tests and Discord resource-identity tests intact. No canonical handler, migration, secret, webhook, deployment, or production data was changed by this cleanup.
+- Function inventory comparison found no Discord functions present only in the staged copy. The staged Telegram copy contained legacy withdrawal handlers that are intentionally absent from the canonical bot; these were not reintroduced because sensitive wallet actions must remain fail-closed and atomic.
+- PR #143 checks passed: Xpro BOOST Quality Gate, Vite Build, Dependency Security Audit, Project Memory Validation, CodeQL, TypeScript/lint/unit tests, and Node 22 build.
+- The GitHub main tree was re-read after merge: no `integrations/staged-functions/` paths remain; both canonical bot handlers and tests remain present.
+- No production deployment was performed. The merged commit's Vercel status was still pending at the time of this refresh.
+- Remote branch cleanup remains outstanding: the repository has a large branch backlog. Only branches confirmed merged directly into `main` should be deleted automatically; retain `main`, `backup/*`, open-PR branches, and unmerged/uncertain branches until their unique changes are reviewed.

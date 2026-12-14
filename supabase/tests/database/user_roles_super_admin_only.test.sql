@@ -51,7 +51,7 @@ SELECT lives_ok(
 );
 SELECT throws_ok(
   $q$INSERT INTO public.user_roles(id, user_id, role)
-    VALUES ('62410000-0000-4000-8000-000000000004', '62400000-0000-4000-8000-000000000004', 'admin')$,
+    VALUES ('62410000-0000-4000-8000-000000000004', '62400000-0000-4000-8000-000000000004', 'admin')$q$,
   '42501',
   NULL,
   'Limited Admin cannot insert an admin role'

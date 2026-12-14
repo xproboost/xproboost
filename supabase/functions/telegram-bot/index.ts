@@ -4467,19 +4467,6 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
           await editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
         }
       }
-      else if (data === "adm_kyc") { await adminShowKycQueue(chatId, msgId); }
-      else if (data.startsWith("adm_kyc_f_")) { await adminShowKycQueue(chatId, msgId, data.slice("adm_kyc_f_".length)); }
-      else if (data.startsWith("adm_kyc_p_")) {
-        const payload = data.slice("adm_kyc_p_".length);
-        const separator = payload.lastIndexOf("_");
-        const filter = separator >= 0 ? payload.slice(0, separator) : "all";
-        const page = separator >= 0 ? Number(payload.slice(separator + 1)) : 1;
-        if (Number.isInteger(page) && page >= 1 && page <= 100) {
-          await adminShowKycQueue(chatId, msgId, filter, page);
-        } else {
-          await editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
-        }
-      }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 
       if (userStates[chatId]) await saveState(chatId);

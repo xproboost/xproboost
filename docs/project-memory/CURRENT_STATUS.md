@@ -160,3 +160,13 @@ These changes are staged on separate branches and are not part of `main` or prod
 - The GitHub main tree was re-read after merge: no `integrations/staged-functions/` paths remain; both canonical bot handlers and tests remain present.
 - No production deployment was performed. The merged commit's Vercel status was still pending at the time of this refresh.
 - Remote branch cleanup remains outstanding: the repository has a large branch backlog. Only branches confirmed merged directly into `main` should be deleted automatically; retain `main`, `backup/*`, open-PR branches, and unmerged/uncertain branches until their unique changes are reviewed.
+
+
+## 2026-12-14 — Branch hygiene and standalone audit
+
+- Completed remote branch cleanup after exact merged-PR head SHA matching and per-branch validation. Deleted 85 merged branches; retained `main` and seven backup branches. Final two transient network failures were retried and both refs were confirmed absent (GitHub 404).
+- Verified `main` remained at `9c0492d19c1efd17228ce1166069966b1ae2f7f4` during cleanup. The branch inventory after deletion contained 77 branches, including the seven preserved backups.
+- Re-read the full GitHub main tree (492 paths; not truncated): canonical Discord and Telegram handlers/tests remain under `supabase/functions/`; `integrations/staged-functions/` is absent.
+- Standalone audit found no Lovable-named files, no Lovable package dependency, and no `lovable-tagger` entry. The root package name still used the generic starter identifier and the HTML social-image tags referenced an old GPT Engineer upload host; a focused cleanup is proposed in this PR.
+- Main commit `9c0492d19c1efd17228ce1166069966b1ae2f7f4` has successful Project Memory Validation, Xpro BOOST Quality Gate, Dependency Security Audit, Vite Build, and CodeQL workflows. The latest Supabase Local Database Tests and Telegram/Discord Edge checks shown in Actions belong to an earlier commit; they must not be represented as checks on this main SHA.
+- No production deployment, database migration, Edge Function deployment, webhook change, or secret change was performed.

@@ -2089,27 +2089,86 @@ async function showAchievements(chatId: number, msgId: number, botUserId: string
 async function showAdminPanel(chatId: number, msgId: number, botUserId: string) {
   if (!await isAdmin(botUserId)) return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("menu_main"));
 
-  const [ordersRes, usersRes, pendingRes, disputesRes] = await Promise.all([
+  const [ordersRes, usersRes, pendingRes, disputesRes, pendingKycRes] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase.from("bot_users").select("id", { count: "exact", head: true }),
     supabase.from("withdraw_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
+    supabase.from("kyc_verifications").select("bot_user_id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
 
-  const text = `🛡️ <b>لوحة تحكم الأدمن</b>\n\n` +
+  const text = `🛡️ <b>مركز إدارة Xpro BOOST</b>\n\n` +
     `📦 الطلبات: <b>${ordersRes.count || 0}</b>\n` +
     `👥 المستخدمين: <b>${usersRes.count || 0}</b>\n` +
+    `🔑 تحقق قيد المراجعة: <b>${pendingKycRes.count || 0}</b>\n` +
     `💳 سحوبات معلقة: <b>${pendingRes.count || 0}</b>\n` +
     `⚖️ نزاعات مفتوحة: <b>${disputesRes.count || 0}</b>`;
 
   await editMsg(chatId, msgId, text, {
     inline_keyboard: [
+      [inlineBtn("📊 نظرة عامة", "adm_stats")],
       [inlineBtn("📦 إدارة الطلبات", "adm_orders"), inlineBtn("👥 إدارة المستخدمين", "adm_users")],
+      [inlineBtn("🎮 طلبات المعززين", "adm_users_f_booster"), inlineBtn("⏳ طلبات الانضمام", "adm_users_f_pending")],
+      [inlineBtn("🔑 مراجعة حالات التحقق", "adm_kyc")],
       [inlineBtn("📢 رسالة جماعية", "adm_broadcast"), inlineBtn("💳 طلبات السحب", "adm_withdrawals")],
-      [inlineBtn("📊 إحصائيات", "adm_stats")],
+      [inlineBtn("🔄 تحديث المركز", "admin_panel")],
       [inlineBtn("🏠 الرئيسية", "menu_main")],
     ],
   });
+}
+// ─── Admin: KYC status queue (metadata only) ──────────
+async function adminShowKycQueue(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
+  const PAGE_SIZE = 6;
+  const allowedFilters = new Set(["all", "pending", "approved", "rejected"]);
+  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  const page = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
+
+  let query = supabase.from("kyc_verifications")
+    .select("bot_user_id, status, bot_user:bot_user_id(first_name, username)", { count: "exact" })
+    .order("bot_user_id", { ascending: true });
+  if (safeFilter !== "all") query = query.eq("status", safeFilter);
+
+  const result = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  if (result.error) {
+    console.error("Admin KYC queue query failed:", result.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل حالات التحقق حالياً. حاول مرة أخرى.", {
+      inline_keyboard: [
+        [inlineBtn("🔄 إعادة المحاولة", `adm_kyc_p_${safeFilter}_${page}`)],
+        [inlineBtn("🔙 لوحة التحكم", "admin_panel")],
+      ],
+    });
+  }
+
+  const rows = result.data || [];
+  const total = result.count ?? 0;
+  const statusLabels: Record<string, string> = {
+    pending: "⏳ قيد المراجعة",
+    approved: "✅ معتمد",
+    rejected: "❌ مرفوض",
+  };
+  let text = `🔑 <b>حالات التحقق (KYC)</b>\n`;
+  text += `الصفحة <b>${page}</b> • إجمالي النتائج: <b>${total}</b>\n\n`;
+  if (!rows.length) text += "لا توجد طلبات تحقق بهذا التصنيف.\n";
+  rows.forEach((row: any, index: number) => {
+    const user = relationOne(row.bot_user);
+    const label = user?.username ? `@${escapeTelegramHtml(user.username)}` : escapeTelegramHtml(user?.first_name || "مستخدم");
+    text += `${(page - 1) * PAGE_SIZE + index + 1}. <b>${label}</b> — ${statusLabels[row.status] || "حالة غير معروفة"}\n`;
+  });
+
+  const buttons: any[][] = [
+    [
+      inlineBtn("⏳ قيد المراجعة", "adm_kyc_f_pending"),
+      inlineBtn("✅ معتمد", "adm_kyc_f_approved"),
+      inlineBtn("❌ مرفوض", "adm_kyc_f_rejected"),
+    ],
+    [inlineBtn("📋 الكل", "adm_kyc"), inlineBtn("🔄 تحديث", `adm_kyc_p_${safeFilter}_${page}`)],
+  ];
+  const nav: any[] = [];
+  if (page > 1) nav.push(inlineBtn("⬅️ السابق", `adm_kyc_p_${safeFilter}_${page - 1}`));
+  if (rows.length === PAGE_SIZE && page < 100) nav.push(inlineBtn("التالي ➡️", `adm_kyc_p_${safeFilter}_${page + 1}`));
+  if (nav.length) buttons.push(nav);
+  buttons.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: buttons });
 }
 
 // ─── Admin: Orders ─────────────────────────────────────
@@ -4207,6 +4266,19 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
       else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
       else if (data.startsWith("adm_wd_approve_") || data.startsWith("adm_wd_reject_")) {
         await editMsg(chatId, msgId, "⚠️ معالجة السحب متوقفة مؤقتًا. لم يتم تغيير حالة الطلب أو رصيد المحفظة.", backBtn("adm_withdrawals"));
+      }
+      else if (data === "adm_kyc") { await adminShowKycQueue(chatId, msgId); }
+      else if (data.startsWith("adm_kyc_f_")) { await adminShowKycQueue(chatId, msgId, data.slice("adm_kyc_f_".length)); }
+      else if (data.startsWith("adm_kyc_p_")) {
+        const payload = data.slice("adm_kyc_p_".length);
+        const separator = payload.lastIndexOf("_");
+        const filter = separator >= 0 ? payload.slice(0, separator) : "all";
+        const page = separator >= 0 ? Number(payload.slice(separator + 1)) : 1;
+        if (Number.isInteger(page) && page >= 1 && page <= 100) {
+          await adminShowKycQueue(chatId, msgId, filter, page);
+        } else {
+          await adminShowKycQueue(chatId, msgId, filter, 1);
+        }
       }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 

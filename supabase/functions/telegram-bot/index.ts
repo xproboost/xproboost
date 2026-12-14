@@ -1,4 +1,4 @@
-import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { applyTelegramButtonOverridesToKeyboard, getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -431,18 +431,9 @@ async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
   return data?.status || null;
 }
 
-function applyTelegramButtonOverrides(keyboard: any, overrides: Map<string, { id: string; label: string; enabled: boolean }>) {
+function applyTelegramButtonOverrides(keyboard: any, overrides: Map<string, { id: string; label: string; enabled: boolean; order?: number }>) {
   if (!keyboard || !Array.isArray(keyboard.inline_keyboard)) return keyboard;
-  const rows = keyboard.inline_keyboard.map((items: any[]) => items
-    .map((item) => {
-      const override = overrides.get(String(item?.callback_data ?? ""));
-      if (!override) return item;
-      if (!override.enabled) return null;
-      return { ...item, text: override.label };
-    })
-    .filter(Boolean));
-  keyboard.inline_keyboard = rows.filter((items: any[]) => items.length > 0);
-  return keyboard;
+  return applyTelegramButtonOverridesToKeyboard(keyboard, overrides);
 }
 
 async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {

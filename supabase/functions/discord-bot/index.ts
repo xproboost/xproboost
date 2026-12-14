@@ -1,4 +1,4 @@
-import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { applyDiscordButtonOverridesToRows, getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
@@ -293,15 +293,7 @@ async function mainMenu(locale: "ar" | "en" = "ar") {
     allowed_mentions: { parse: [] },
   };
   const overrides = await getPublishedButtonOverrides(await getSupabaseServiceRole(), "discord");
-  payload.components = (payload.components ?? []).map((actionRow: any) => ({
-    ...actionRow,
-    components: (actionRow.components ?? []).map((component: any) => {
-      const override = overrides.get(String(component.custom_id ?? ""));
-      if (!override) return component;
-      if (!override.enabled) return null;
-      return { ...component, label: override.label };
-    }).filter(Boolean),
-  })).filter((actionRow: any) => actionRow.components.length > 0);
+  payload.components = applyDiscordButtonOverridesToRows(payload.components ?? [], overrides);
   return payload;
 }
 function helpTopicMessage(topic: string, locale: "ar" | "en" = "ar") {

@@ -33,3 +33,33 @@ export async function getPublishedButtonOverrides(
     return new Map();
   }
 }
+
+export type PublishedCommandOverride = { id: string; description: string; enabled: boolean };
+
+const ALLOWED_COMMANDS: Record<"telegram" | "discord", ReadonlySet<string>> = {
+  telegram: new Set(["menu","help","referral","status"]),
+  discord: new Set(["help","catalog","menu","preferences","workspace","support","control","stats"]),
+};
+
+export async function getPublishedCommandOverrides(
+  client: any,
+  platform: "telegram" | "discord",
+): Promise<Map<string, PublishedCommandOverride>> {
+  try {
+    const { data, error } = await client.from("bot_ui_configurations")
+      .select("published_config").eq("platform", platform).maybeSingle();
+    if (error || !data?.published_config || typeof data.published_config !== "object") return new Map();
+    const commands = Array.isArray(data.published_config.commands) ? data.published_config.commands : [];
+    const result = new Map<string, PublishedCommandOverride>();
+    for (const item of commands.slice(0, 40)) {
+      if (!item || typeof item !== "object") continue;
+      const id = String(item.id ?? "");
+      const description = String(item.description ?? "").trim();
+      if (!ALLOWED_COMMANDS[platform].has(id) || !description || description.length > 100 || typeof item.enabled !== "boolean") continue;
+      result.set(id, { id, description, enabled: item.enabled });
+    }
+    return result;
+  } catch {
+    return new Map();
+  }
+}

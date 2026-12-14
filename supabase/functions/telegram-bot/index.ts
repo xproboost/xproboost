@@ -221,10 +221,30 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 
 // ─── Check if user is admin ────────────────────────────
 async function isAdmin(botUserId: string): Promise<boolean> {
-  const { data: bu } = await supabase.from("bot_users").select("linked_auth_user_id").eq("id", botUserId).single();
-  if (!bu?.linked_auth_user_id) return false;
-  const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
-  return !!role;
+  if (typeof botUserId !== "string" || !botUserId.trim()) return false;
+
+  const { data: botUser, error: botUserError } = await supabase
+    .from("bot_users")
+    .select("linked_auth_user_id, is_blocked")
+    .eq("id", botUserId)
+    .maybeSingle();
+
+  // Missing links, blocked bot accounts, duplicate rows, and database failures
+  // must never grant administrator access.
+  if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) {
+    return false;
+  }
+
+  const { data: role, error: roleError } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", botUser.linked_auth_user_id)
+    .eq("role", "admin")
+    .maybeSingle();
+
+  // Resolve the central role on every call so revoked/stale roles fail closed.
+  if (roleError || role?.role !== "admin") return false;
+  return true;
 }
 
 

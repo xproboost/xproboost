@@ -106,3 +106,13 @@
 - Removed the duplicate staged Discord/Telegram source tree; retained canonical handlers and colocated tests under `supabase/functions/`.
 - Updated the root README to document the canonical sources, current test commands, and separation between code merge and production release.
 - All PR checks passed, including CodeQL and the Xpro BOOST Quality Gate. No production services, databases, secrets, webhooks, or deployments were changed.
+
+
+## 2026-12-14 — Unified admin access and migration repair
+
+- Confirmed the mainline Supabase local reset failure was caused by two migration files sharing version `20261214102000`; removed the duplicate and added an automated migration-version uniqueness check.
+- Added a Super Admin-only Telegram-ID Limited Admin grant RPC that resolves only an existing, unblocked Telegram identity linked to a website auth account, then reuses the canonical Limited Admin grant path.
+- Updated the existing website admin-management screen to support both email and Telegram ID while retaining the eight selectable permission scopes.
+- Closed a Telegram privilege-escalation path: centrally managed admin records now take precedence over legacy `user_roles.admin`; database lookup failures fail closed.
+- Added pgTAP coverage for Telegram-ID grants and a Telegram contract test for legacy-role escalation. On implementation head `2d23d5241c265f68618230a52268b15a0f098274`, all seven required CI workflows passed; local DB suite reported 152 pgTAP tests passing and the wallet concurrency invariant passed.
+- Opened PR #147 against current main. The new migration remains staged in GitHub only; no production migration, Edge Function deployment, webhook/secret change, or live data mutation was performed.

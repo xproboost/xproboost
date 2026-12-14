@@ -268,7 +268,7 @@ Deno.test("Telegram admin withdrawal pagination is bounded, stable, and reports 
   const handler = source.slice(start, end);
   for (const marker of [
     'Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)))',
-    '.select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })',
+    '.select("id, amount, status, payment_method, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })',
     '.order("created_at", { ascending: true }).order("id", { ascending: true })',
     '.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)',
     'if (initial.error)',
@@ -658,4 +658,15 @@ Deno.test("Telegram admin user detail selects minimal fields and escapes user-co
     if (!handler.includes(marker)) throw new Error("Admin user detail privacy/HTML contract missing: " + marker);
   }
   if (handler.includes('.select("*")')) throw new Error("Admin user detail must not select all user columns");
+});
+
+
+Deno.test("Telegram admin withdrawal monitoring never selects or renders private payment details", () => {
+  const start = source.indexOf("async function adminShowWithdrawals");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin withdrawal handler is missing");
+  const handler = source.slice(start, end);
+  if (handler.includes("payment_details")) {
+    throw new Error("Admin Telegram withdrawal list must not select private payment details");
+  }
 });

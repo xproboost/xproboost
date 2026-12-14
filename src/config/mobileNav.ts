@@ -3,7 +3,7 @@ import {
   Trophy, Users, CreditCard, Gamepad2, BarChart2, Package, Zap,
   Calculator, Crown, Store, Gavel, AlertTriangle, Send, Brain,
   Megaphone, ShieldCheck, Shield, ClipboardList, Star, Tag, Ticket,
-  Link as LinkIcon, DollarSign, UserCheck, Home,
+  Link as LinkIcon, DollarSign, UserCheck, Home, Bot,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -73,6 +73,7 @@ export const secondaryNav: Record<RoleKey, NavItem[]> = {
     { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
     { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
     { label: "صلاحيات الإدارة", icon: ShieldCheck, path: "/dashboard/admin-access" },
+    { label: "مركز تحكم البوتات", icon: Bot, path: "/dashboard/bot-control" },
     { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
     { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
   ],

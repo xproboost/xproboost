@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { primaryNav, moreItem, type RoleKey } from "@/config/mobileNav";
+import { useAuth } from "@/contexts/AuthContext";
+import { canSeeAdminNavPath } from "@/lib/adminPermissions";
+import { primaryNav, secondaryNav, moreItem, type RoleKey } from "@/config/mobileNav";
 import MobileMoreDrawer from "./MobileMoreDrawer";
 
 interface Props {
@@ -11,9 +13,12 @@ interface Props {
 
 const MobileTabBar = ({ role }: Props) => {
   const { pathname } = useLocation();
+  const { roles, adminAccess, adminAccessStatus } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const items = primaryNav[role] ?? [];
-  const allItems = [...items, moreItem];
+  const canSee = (path: string) => role !== "admin" || canSeeAdminNavPath(path, adminAccess, adminAccessStatus, roles.includes("admin"));
+  const items = (primaryNav[role] ?? []).filter((item) => canSee(item.path));
+  const hasSecondary = role !== "admin" || (secondaryNav[role] ?? []).some((item) => canSee(item.path));
+  const allItems = [...items, ...(hasSecondary ? [moreItem] : [])];
 
   return (
     <>

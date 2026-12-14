@@ -17,7 +17,7 @@ const MobileTabBar = ({ role }: Props) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const canSee = (path: string) => role !== "admin" || canSeeAdminNavPath(path, adminAccess, adminAccessStatus, roles.includes("admin"));
   const items = (primaryNav[role] ?? []).filter((item) => canSee(item.path));
-  const hasSecondary = role !== "admin" || (secondaryNav[role] ?? []).some((item) => canSee(item.path));
+  const hasSecondary = (secondaryNav[role] ?? []).some((item) => canSee(item.path));
   const allItems = [...items, ...(hasSecondary ? [moreItem] : [])];
 
   return (

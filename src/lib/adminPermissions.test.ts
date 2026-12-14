@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_PERMISSION_SCOPES, canAccessAdminScope, isSuperAdminAccess } from "./adminPermissions";
+import { ADMIN_PERMISSION_SCOPES, canAccessAdminScope, canSeeAdminNavPath, isSuperAdminAccess } from "./adminPermissions";
 
 const activeLimited = {
   accessLevel: "limited_admin" as const,

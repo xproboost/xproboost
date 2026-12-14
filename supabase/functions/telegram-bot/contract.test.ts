@@ -625,7 +625,7 @@ Deno.test("Telegram admin KYC page callback rejects malformed and out-of-range p
   if (!route.includes("Number.isInteger(page) && page >= 1 && page <= 100")) {
     throw new Error("KYC pagination must validate its page bounds");
   }
-  if (!route.includes("return editMsg(chatId, msgId, \"❌ بيانات الصفحة غير صالحة.\"")) {
+  if (!route.includes("await editMsg(chatId, msgId, \"❌ بيانات الصفحة غير صالحة.\"")) {
     throw new Error("Invalid KYC pagination payload must be rejected rather than reset to page one");
   }
 });

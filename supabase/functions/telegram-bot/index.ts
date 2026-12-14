@@ -2120,7 +2120,8 @@ async function showAdminPanel(chatId: number, msgId: number, botUserId: string) 
 async function adminShowKycQueue(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 6;
   const allowedFilters = new Set(["all", "pending", "approved", "rejected"]);
-  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  if (!allowedFilters.has(filter)) return editMsg(chatId, msgId, "❌ تصنيف التحقق غير صالح.", backBtn("admin_panel"));
+  const safeFilter = filter;
   const page = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
 
   let query = supabase.from("kyc_verifications")
@@ -2175,7 +2176,8 @@ async function adminShowKycQueue(chatId: number, msgId: number, filter = "all", 
 async function adminShowOrders(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 5;
   const allowedFilters = new Set(["all", "pending_payment", "new", "in_progress", "completed"]);
-  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  if (!allowedFilters.has(filter)) return editMsg(chatId, msgId, "❌ تصنيف الطلبات غير صالح.", backBtn("admin_panel"));
+  const safeFilter = filter;
   const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
 
   let query = supabase.from("orders")
@@ -2417,7 +2419,8 @@ async function adminConfirmAssign(chatId: number, msgId: number, orderId: string
 async function adminShowUsers(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 8;
   const allowedFilters = new Set(["all", "booster", "client", "marketer", "seller", "pending"]);
-  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  if (!allowedFilters.has(filter)) return editMsg(chatId, msgId, "❌ تصنيف المستخدمين غير صالح.", backBtn("admin_panel"));
+  const safeFilter = filter;
   const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
 
   const loadPage = async (page: number) => {
@@ -4276,8 +4279,13 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
       else if (data === "adm_users") { await adminShowUsers(chatId, msgId); }
       else if (data.startsWith("adm_users_f_")) { await adminShowUsers(chatId, msgId, data.replace("adm_users_f_", "")); }
       else if (data.startsWith("adm_users_p_")) {
-        const parts = data.replace("adm_users_p_", "").split("_");
-        await adminShowUsers(chatId, msgId, parts[0], parseInt(parts[1]));
+        const match = data.match(/^adm_users_p_(all|booster|client|marketer|seller|pending)_(\\d{1,3})$/);
+        const page = match ? Number(match[2]) : NaN;
+        if (match && Number.isInteger(page) && page >= 1 && page <= 100) {
+          await adminShowUsers(chatId, msgId, match[1], page);
+        } else {
+          await editMsg(chatId, msgId, "❌ بيانات صفحة المستخدمين غير صالحة.", backBtn("admin_panel"));
+        }
       }
       else if (data.startsWith("adm_user_block_")) { await adminToggleBlock(chatId, msgId, data.replace("adm_user_block_", "")); }
       else if (data.startsWith("adm_user_msg_")) { await adminSendMsgPrompt(chatId, msgId, data.replace("adm_user_msg_", "")); }
@@ -4298,7 +4306,7 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         if (Number.isInteger(page) && page >= 1 && page <= 100) {
           await adminShowKycQueue(chatId, msgId, filter, page);
         } else {
-          await adminShowKycQueue(chatId, msgId, filter, 1);
+          return editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
         }
       }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }

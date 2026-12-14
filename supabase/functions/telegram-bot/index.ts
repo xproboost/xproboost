@@ -2833,9 +2833,13 @@ async function handleTextMessage(chatId: number, from: any, text: string, botUse
     await clearPersistedState(chatId);
     return send(chatId, "انتهت الجلسة لعدم تطابق صاحب المحادثة. ابدأ من جديد عبر /menu.");
   }
-  if ((state.step === "admin_send_msg" || state.step === "admin_broadcast") && !await isAdmin(botUser.id)) {
-    await clearPersistedState(chatId);
-    return send(chatId, "🚫 انتهت جلسة الإدارة. هذه الوظيفة متاحة للأدمن فقط.");
+  if (state.step === "admin_send_msg" || state.step === "admin_broadcast") {
+    const requiredStatePermission = state.step === "admin_send_msg" ? "users" : "broadcast";
+    if (!state.actorBotUserId || state.actorBotUserId !== botUser.id ||
+        !await hasAdminPermission(botUser.id, requiredStatePermission)) {
+      await clearPersistedState(chatId);
+      return send(chatId, "🚫 انتهت صلاحية جلسة الإدارة أو لا تملك الصلاحية المطلوبة.");
+    }
   }
 
   // Chat with admin

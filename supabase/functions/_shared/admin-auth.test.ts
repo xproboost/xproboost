@@ -57,3 +57,25 @@ Deno.test("manage-users destructive action requires central Super Admin and pres
     throw new Error("manage-users must preserve referral earnings before account deletion");
   }
 });
+
+Deno.test("AI requests contain pseudonymous booster references, not direct identity fields", async () => {
+  const source = await Deno.readTextFile(new URL("../ai-engine/index.ts", import.meta.url));
+  const matchStart = source.indexOf('if (action === "match_booster")');
+  const fraudStart = source.indexOf('if (action === "fraud_scan")');
+  if (matchStart < 0 || fraudStart < 0) throw new Error("AI actions are missing");
+  const match = source.slice(matchStart, fraudStart);
+  if (!match.includes("booster_ref: { type: \"string\" }")) throw new Error("AI matching must use pseudonymous booster references");
+  if (!match.includes("boosterIdentity.get(String(item?.booster_ref ?? \"\"))")) throw new Error("AI matching must map only known references back to real accounts");
+  if (match.includes("telegram_id") || match.includes("total_earnings") || match.includes("name: b.bot_users")) {
+    throw new Error("AI matching must not send direct contact or earnings data to the provider");
+  }
+
+  const fraud = source.slice(fraudStart);
+  if (fraud.includes('.select("*")') || fraud.includes("bot_users(username, first_name, telegram_id)") ||
+      fraud.includes("order_id: o.id") || fraud.includes("user: o.bot_users")) {
+    throw new Error("Fraud scan must not load or send unnecessary identity/payment fields");
+  }
+  if (!fraud.includes("account_ref: accountRef(o.bot_user_id)")) {
+    throw new Error("Fraud scan must send pseudonymous account references");
+  }
+});

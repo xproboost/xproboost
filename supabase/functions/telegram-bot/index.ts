@@ -1,3 +1,4 @@
+import { getPublishedButtonOverrides } from "../_shared/bot-ui-config.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
@@ -429,6 +430,20 @@ async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
   return data?.status || null;
 }
 
+function applyTelegramButtonOverrides(keyboard: any, overrides: Map<string, { id: string; label: string; enabled: boolean }>) {
+  if (!keyboard || !Array.isArray(keyboard.inline_keyboard)) return keyboard;
+  const rows = keyboard.inline_keyboard.map((items: any[]) => items
+    .map((item) => {
+      const override = overrides.get(String(item?.callback_data ?? ""));
+      if (!override) return item;
+      if (!override.enabled) return null;
+      return { ...item, text: override.label };
+    })
+    .filter(Boolean));
+  keyboard.inline_keyboard = rows.filter((items: any[]) => items.length > 0);
+  return keyboard;
+}
+
 async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {
   const typeLabels: Record<string, string> = { booster: "معزز 🎮", client: "عميل 👤", marketer: "مسوّق 📢", seller: "بائع 🏪" };
   const showAdmin = botUserId ? await isAdmin(botUserId) : false;
@@ -460,7 +475,7 @@ async function sendMainMenu(chatId: number, name: string, userType: string, botU
     `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n` +
     (showAdmin ? `🛡️ <b>صلاحيات الأدمن مفعّلة</b>\n` : "") +
     `\nاختر من القائمة:`,
-    getMenuKeyboard(userType, showAdmin)
+    applyTelegramButtonOverrides(getMenuKeyboard(userType, showAdmin), await getPublishedButtonOverrides(supabase, "telegram"))
   );
 }
 

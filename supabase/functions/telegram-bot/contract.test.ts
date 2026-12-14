@@ -663,7 +663,7 @@ Deno.test("Telegram admin user detail selects minimal fields and escapes user-co
 
 Deno.test("Telegram admin withdrawal monitoring never selects or renders private payment details", () => {
   const start = source.indexOf("async function adminShowWithdrawals");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin withdrawal handler is missing");
   const handler = source.slice(start, end);
   if (handler.includes("payment_details")) {

@@ -247,6 +247,35 @@ WITH CHECK (
 REVOKE UPDATE ON TABLE public.chat_messages FROM PUBLIC, anon, authenticated;
 GRANT UPDATE (is_read) ON TABLE public.chat_messages TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.list_assignable_boosters()
+RETURNS TABLE (id uuid, telegram_id bigint, username text, first_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL
+     OR NOT (
+       public.is_super_admin(auth.uid())
+       OR public.has_admin_permission('orders', auth.uid())
+     ) THEN
+    RAISE EXCEPTION 'Orders administration permission required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT bu.id, bu.telegram_id, bu.username, bu.first_name
+  FROM public.bot_users AS bu
+  WHERE bu.user_type = 'booster'
+    AND bu.is_blocked = false
+  ORDER BY coalesce(bu.username, bu.first_name, bu.id::text);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.list_assignable_boosters() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_assignable_boosters() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.list_assignable_employees()
 RETURNS TABLE (user_id uuid, display_name text)
 LANGUAGE plpgsql

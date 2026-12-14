@@ -19,7 +19,7 @@ BEGIN
   VALUES (v_user_id, ''booster''::public.app_role), (v_admin_id, ''admin''::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
   INSERT INTO public.admin_access (user_id, access_level, permissions, is_active)
-  VALUES (v_admin_id, 'limited_admin', '{"withdrawals":true}'::jsonb, true);
+  VALUES (v_admin_id, ''limited_admin'', ''{"withdrawals":true}''::jsonb, true);
 
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES (910000001, ''wallet_test_booster'', ''Wallet Test'', ''booster'', v_user_id)

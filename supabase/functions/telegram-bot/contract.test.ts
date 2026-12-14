@@ -633,7 +633,7 @@ Deno.test("Telegram admin KYC page callback rejects malformed and out-of-range p
 
 Deno.test("Telegram admin home reports aggregate query failures instead of showing false zero counts", () => {
   const start = source.indexOf("async function showAdminPanel");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin home handler is missing");
   const panel = source.slice(start, end);
   if (!panel.includes("if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error)")) {
@@ -646,7 +646,7 @@ Deno.test("Telegram admin home reports aggregate query failures instead of showi
 
 Deno.test("Telegram admin user detail selects minimal fields and escapes user-controlled HTML", () => {
   const start = source.indexOf("async function adminUserDetail");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin user detail handler is missing");
   const handler = source.slice(start, end);
   for (const marker of [

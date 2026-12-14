@@ -475,7 +475,7 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
 
 Deno.test("Telegram admin authorization fails closed for missing, blocked, or failed identity lookups", () => {
   const start = source.indexOf("async function isAdmin(botUserId: string): Promise<boolean>");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Central Telegram admin authorization helper is missing");
   const helper = source.slice(start, end);
   for (const marker of [
@@ -484,7 +484,7 @@ Deno.test("Telegram admin authorization fails closed for missing, blocked, or fa
     "if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) return false;",
     '.select("role")',
     '.eq("role", "admin").maybeSingle()',
-    "if (roleError || role?.role !== \\"admin\\") return false;",
+    'if (roleError || role?.role !== "admin") return false;',
     "return true;",
   ]) {
     if (!helper.includes(marker)) throw new Error("Admin authorization must fail closed: " + marker);
@@ -511,7 +511,7 @@ Deno.test("Telegram privileged callbacks authorize the actual callback sender be
 
 Deno.test("Telegram admin home exposes existing monitoring plus booster and KYC queues", () => {
   const start = source.indexOf("async function showAdminPanel");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin home handler is missing");
   const panel = source.slice(start, end);
   for (const marker of [
@@ -528,7 +528,7 @@ Deno.test("Telegram admin home exposes existing monitoring plus booster and KYC 
 
 Deno.test("Telegram admin KYC queue is status-only, bounded, and never selects private media", () => {
   const start = source.indexOf("async function adminShowKycQueue");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin KYC queue handler is missing");
   const handler = source.slice(start, end);
   for (const marker of [

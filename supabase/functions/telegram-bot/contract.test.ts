@@ -166,6 +166,35 @@ Deno.test("Telegram admin order pagination retains callback routes and adds a re
   }
 });
 
+Deno.test("Telegram admin callbacks enforce permission-specific access from the linked website identity", () => {
+  for (const marker of [
+    'async function hasAdminPermission(botUserId: string, permission: string)',
+    'supabase.rpc("has_admin_permission"',
+    'function requiredAdminPermission(callbackData: string)',
+    'callbackData.startsWith("adm_orders")',
+    'callbackData.startsWith("adm_users_")',
+    'callbackData === "adm_broadcast"',
+    'callbackData.startsWith("adm_wd_")',
+    'callbackData === "adm_stats"',
+    'const requiredPermission = adminCallback ? requiredAdminPermission(String(data || "")) : null',
+    'await hasAdminPermission(cbUser.id, requiredPermission)',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing Telegram granular admin permission contract: " + marker);
+  }
+});
+
+Deno.test("Telegram admin text workflows re-check permission and actor identity before execution", () => {
+  for (const marker of [
+    'activeState.step === "admin_send_msg" ? "users" : "broadcast"',
+    'activeState.actorBotUserId !== cbUser.id',
+    'await hasAdminPermission(actorBotUserId, "users")',
+    'await hasAdminPermission(actorBotUserId, "broadcast")',
+    'String(actor.telegram_id) !== String(chatId)',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Missing Telegram admin workflow reauthorization: " + marker);
+  }
+});
+
 Deno.test("Telegram admin order pagination parses underscore-containing status filters safely", () => {
   const route = source.indexOf('data.startsWith("adm_orders_p_")');
   const routeEnd = source.indexOf('else if (data.startsWith("adm_order_status_"))', route);

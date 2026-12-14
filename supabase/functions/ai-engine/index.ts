@@ -96,7 +96,7 @@ serve(async (req) => {
       // Fetch the order
       const { data: order } = await supabase
         .from("orders")
-        .select("*, packages(name, game_id, games(name)), services(name, service_type)")
+        .select("final_price, packages(name, game_id, games(name)), services(name, service_type)")
         .eq("id", order_id)
         .single();
 

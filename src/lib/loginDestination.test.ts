@@ -18,6 +18,14 @@ describe("resolveLoginDestination", () => {
     })).toBe("/dashboard/orders");
   });
 
+  it("routes an analytics-only Limited Admin to an analytics-protected page", () => {
+    expect(resolveLoginDestination([], {
+      accessLevel: "limited_admin",
+      permissions: { analytics: true },
+      isActive: true,
+    })).toBe("/dashboard/profits");
+  });
+
   it("does not grant an inactive central admin access based on the central record", () => {
     expect(resolveLoginDestination(["client"], {
       accessLevel: "super_admin",

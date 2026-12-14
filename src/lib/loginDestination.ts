@@ -12,7 +12,7 @@ const LIMITED_ADMIN_LANDING_PATHS: Array<[string, string]> = [
   ["users", "/dashboard/users"],
   ["support", "/dashboard/chat"],
   ["broadcast", "/dashboard/broadcast"],
-  ["analytics", "/dashboard"],
+  ["analytics", "/dashboard/profits"],
   ["withdrawals", "/dashboard/wallet"],
   ["catalog", "/dashboard/services"],
   ["bots", "/dashboard/bot-control"],

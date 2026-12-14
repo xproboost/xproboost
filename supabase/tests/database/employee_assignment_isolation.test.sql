@@ -1,7 +1,7 @@
 -- Employee access must be limited to explicitly assigned orders and support rooms.
 -- Run only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(20);
+SELECT plan(21);
 
 DO $$
 DECLARE
@@ -100,12 +100,10 @@ SELECT throws_ok(
   NULL,
   'Employee cannot reassign an order through direct table updates'
 );
-SELECT throws_ok(
+SELECT lives_ok(
   $q$UPDATE public.orders SET status = 'in_progress'
     WHERE id = '62424000-0000-4000-8000-000000000001'$q$,
-  '42501',
-  NULL,
-  'Employee cannot change order status without an authorized workflow'
+  'Employee status update attempt is safely filtered by RLS'
 );
 
 SELECT set_config('request.jwt.claim.sub', '62420000-0000-4000-8000-000000000003', true);
@@ -119,6 +117,11 @@ SELECT throws_ok(
 
 SELECT set_config('request.jwt.claim.sub', '62420000-0000-4000-8000-000000000002', true);
 SELECT is((SELECT count(*)::integer FROM public.orders), 2, 'Orders-scope Limited Admin can manage order rows');
+SELECT is(
+  (SELECT status FROM public.orders WHERE id = '62424000-0000-4000-8000-000000000001'),
+  'new',
+  'Employee status update attempt did not change the assigned order'
+);
 SELECT is((SELECT count(*)::integer FROM public.list_assignable_employees()), 2, 'Orders-scope Limited Admin can list active employee-role users');
 SELECT is(
   public.assign_employee_to_order(

@@ -39,8 +39,8 @@ SELECT ok(
 );
 
 SELECT ok(
-  has_function_privilege('authenticated', 'public.grant_limited_admin_by_telegram_id(bigint,jsonb)', 'EXECUTE')
-  AND NOT has_function_privilege('anon', 'public.grant_limited_admin_by_telegram_id(bigint,jsonb)', 'EXECUTE'),
+  coalesce(has_function_privilege('authenticated', to_regprocedure('public.grant_limited_admin_by_telegram_id(bigint,jsonb)'), 'EXECUTE'), false)
+  AND NOT coalesce(has_function_privilege('anon', to_regprocedure('public.grant_limited_admin_by_telegram_id(bigint,jsonb)'), 'EXECUTE'), false),
   'Telegram ID grant RPC is available only to authenticated callers'
 );
 

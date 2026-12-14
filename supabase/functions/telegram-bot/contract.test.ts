@@ -195,6 +195,24 @@ Deno.test("Telegram admin text workflows re-check permission and actor identity 
   }
 });
 
+Deno.test("Telegram text admin sessions enforce the exact scope and the initiating Telegram identity", () => {
+  const start = source.indexOf("async function handleTextMessage(");
+  const route = source.indexOf("// Admin: send message to user", start);
+  if (start < 0 || route < 0) throw new Error("Telegram text-message admin workflow is missing");
+  const preflight = source.slice(start, route);
+  for (const marker of [
+    'state.step === "admin_send_msg" ? "users" : "broadcast"',
+    "state.actorBotUserId !== botUser.id",
+    "hasAdminPermission(botUser.id, requiredStatePermission)",
+    "await clearPersistedState(chatId)",
+  ]) {
+    if (!preflight.includes(marker)) throw new Error("Text admin-session scope/identity guard missing: " + marker);
+  }
+  if (preflight.includes("!await isAdmin(botUser.id)")) {
+    throw new Error("Text admin sessions must not require dashboard scope for users/broadcast-only admins");
+  }
+});
+
 Deno.test("Telegram admin order pagination parses underscore-containing status filters safely", () => {
   const route = source.indexOf('data.startsWith("adm_orders_p_")');
   const routeEnd = source.indexOf('else if (data.startsWith("adm_order_status_"))', route);

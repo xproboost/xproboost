@@ -4,7 +4,7 @@ import CurrencyToggle from "@/components/CurrencyToggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion } from "framer-motion";
 import {
-  LayoutDashboard, ShoppingCart, Users, Activity, UserCheck, LogOut, MessageCircle,
+  LayoutDashboard, ShoppingCart, Activity, LogOut, MessageCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,6 @@ import MobileTabBar from "@/components/mobile/MobileTabBar";
 const navItems = [
   { label: "الرئيسية", icon: LayoutDashboard, path: "/employee" },
   { label: "الطلبات", icon: ShoppingCart, path: "/employee/orders" },
-  { label: "المعززين", icon: UserCheck, path: "/employee/boosters" },
-  { label: "العملاء", icon: Users, path: "/employee/clients" },
   { label: "النشاط", icon: Activity, path: "/employee/activity" },
   { label: "المحادثات", icon: MessageCircle, path: "/employee/chat" },
 ];

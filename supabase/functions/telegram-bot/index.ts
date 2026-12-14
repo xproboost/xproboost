@@ -220,11 +220,40 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 }
 
 // ─── Check if user is admin ────────────────────────────
+async function hasAdminPermission(botUserId: string, permission: string): Promise<boolean> {
+  const { data: bu, error: botUserError } = await supabase
+    .from("bot_users").select("linked_auth_user_id").eq("id", botUserId).maybeSingle();
+  if (botUserError || !bu?.linked_auth_user_id) return false;
+
+  const { data: allowed, error: permissionError } = await supabase.rpc("has_admin_permission", {
+    p_permission: permission,
+    p_user_id: bu.linked_auth_user_id,
+  });
+  if (!permissionError && allowed === true) return true;
+
+  // Preserve existing full administrators during rollout; limited admins never
+  // receive this legacy fallback unless they also hold the old admin role.
+  const { data: legacyRole, error: legacyError } = await supabase
+    .from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").maybeSingle();
+  return !legacyError && !!legacyRole;
+}
+
+function requiredAdminPermission(callbackData: string): string | null {
+  if (callbackData === "admin_panel") return "dashboard";
+  if (callbackData.startsWith("adm_orders") || callbackData.startsWith("adm_order") ||
+      callbackData.startsWith("adm_os_") || callbackData.startsWith("adm_as_") ||
+      callbackData.startsWith("adm_assign_")) return "orders";
+  if (callbackData === "adm_users" || callbackData.startsWith("adm_users_") ||
+      callbackData.startsWith("adm_user_")) return "users";
+  if (callbackData === "adm_broadcast") return "broadcast";
+  if (callbackData === "adm_withdrawals" || callbackData.startsWith("adm_wd_")) return "withdrawals";
+  if (callbackData === "adm_stats") return "analytics";
+  if (callbackData.startsWith("status_")) return "dashboard";
+  return callbackData.startsWith("admin_") ? "dashboard" : null;
+}
+
 async function isAdmin(botUserId: string): Promise<boolean> {
-  const { data: bu } = await supabase.from("bot_users").select("linked_auth_user_id").eq("id", botUserId).single();
-  if (!bu?.linked_auth_user_id) return false;
-  const { data: role } = await supabase.from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").single();
-  return !!role;
+  return hasAdminPermission(botUserId, "dashboard");
 }
 
 
@@ -2415,8 +2444,8 @@ async function adminToggleBlock(chatId: number, msgId: number, userId: string) {
   await adminUserDetail(chatId, msgId, userId);
 }
 
-async function adminSendMsgPrompt(chatId: number, msgId: number, userId: string) {
-  userStates[chatId] = { step: "admin_send_msg", targetUserId: userId };
+async function adminSendMsgPrompt(chatId: number, msgId: number, userId: string, actorBotUserId: string) {
+  userStates[chatId] = { step: "admin_send_msg", targetUserId: userId, actorBotUserId };
   await saveState(chatId);
   await editMsg(chatId, msgId, `📩 <b>إرسال رسالة</b>\n\nاكتب الرسالة التي تريد إرسالها لهذا المستخدم:`);
 }
@@ -2425,7 +2454,16 @@ async function adminSendMsg(chatId: number, text: string) {
   const state = userStates[chatId];
   if (!state || state.step !== "admin_send_msg") return;
 
-  const { targetUserId } = state;
+  const { targetUserId, actorBotUserId } = state;
+  if (!actorBotUserId || !await hasAdminPermission(actorBotUserId, "users")) {
+    await clearPersistedState(chatId);
+    return send(chatId, "🚫 انتهت صلاحية تنفيذ هذه العملية.");
+  }
+  const { data: actor } = await supabase.from("bot_users").select("telegram_id").eq("id", actorBotUserId).maybeSingle();
+  if (!actor?.telegram_id || String(actor.telegram_id) !== String(chatId)) {
+    await clearPersistedState(chatId);
+    return send(chatId, "🚫 تعذر التحقق من هوية المشرف.");
+  }
   delete userStates[chatId];
   await clearPersistedState(chatId);
 
@@ -2439,8 +2477,8 @@ async function adminSendMsg(chatId: number, text: string) {
 }
 
 // ─── Admin: Broadcast ──────────────────────────────────
-async function adminBroadcastPrompt(chatId: number, msgId: number) {
-  userStates[chatId] = { step: "admin_broadcast" };
+async function adminBroadcastPrompt(chatId: number, msgId: number, actorBotUserId: string) {
+  userStates[chatId] = { step: "admin_broadcast", actorBotUserId };
   await saveState(chatId);
   await editMsg(chatId, msgId, `📢 <b>رسالة جماعية</b>\n\nاكتب الرسالة التي تريد إرسالها لجميع المستخدمين:`);
 }
@@ -2448,6 +2486,16 @@ async function adminBroadcastPrompt(chatId: number, msgId: number) {
 async function adminSendBroadcast(chatId: number, text: string) {
   const state = userStates[chatId];
   if (!state || state.step !== "admin_broadcast") return;
+  const actorBotUserId = state.actorBotUserId;
+  if (!actorBotUserId || !await hasAdminPermission(actorBotUserId, "broadcast")) {
+    await clearPersistedState(chatId);
+    return send(chatId, "🚫 انتهت صلاحية تنفيذ الإرسال الجماعي.");
+  }
+  const { data: actor } = await supabase.from("bot_users").select("telegram_id").eq("id", actorBotUserId).maybeSingle();
+  if (!actor?.telegram_id || String(actor.telegram_id) !== String(chatId)) {
+    await clearPersistedState(chatId);
+    return send(chatId, "🚫 تعذر التحقق من هوية المشرف.");
+  }
   delete userStates[chatId];
   await clearPersistedState(chatId);
 
@@ -3465,8 +3513,9 @@ Deno.serve(async (req) => {
       }
 
       const adminCallback = /^(admin_|adm_|status_)/.test(String(data || ""));
-      if (adminCallback && !await isAdmin(cbUser.id)) {
-        await answerCb(callback.id, "🚫 هذا الإجراء متاح للإدارة فقط.");
+      const requiredPermission = adminCallback ? requiredAdminPermission(String(data || "")) : null;
+      if (adminCallback && (!requiredPermission || !await hasAdminPermission(cbUser.id, requiredPermission))) {
+        await answerCb(callback.id, "🚫 لا تملك الصلاحية المطلوبة لهذا الإجراء.");
         return new Response("OK", { headers: corsHeaders });
       }
 
@@ -3477,10 +3526,14 @@ Deno.serve(async (req) => {
         await answerCb(callback.id, "انتهت الجلسة. ابدأ من جديد عبر /menu.");
         return new Response("OK", { headers: corsHeaders });
       }
-      if ((activeState?.step === "admin_send_msg" || activeState?.step === "admin_broadcast") && !await isAdmin(cbUser.id)) {
-        await clearPersistedState(chatId);
-        await answerCb(callback.id, "🚫 للإدمن فقط");
-        return new Response("OK", { headers: corsHeaders });
+      if (activeState?.step === "admin_send_msg" || activeState?.step === "admin_broadcast") {
+        const requiredStatePermission = activeState.step === "admin_send_msg" ? "users" : "broadcast";
+        if (!await hasAdminPermission(cbUser.id, requiredStatePermission) ||
+            activeState.actorBotUserId !== cbUser.id) {
+          await clearPersistedState(chatId);
+          await answerCb(callback.id, "🚫 انتهت صلاحية العملية أو لا تملك صلاحيتها.");
+          return new Response("OK", { headers: corsHeaders });
+        }
       }
       // Acknowledge each valid callback exactly once, after authorization and session checks.
       await answerCb(callback.id);
@@ -4180,9 +4233,9 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
         await adminShowUsers(chatId, msgId, parts[0], parseInt(parts[1]));
       }
       else if (data.startsWith("adm_user_block_")) { await adminToggleBlock(chatId, msgId, data.replace("adm_user_block_", "")); }
-      else if (data.startsWith("adm_user_msg_")) { await adminSendMsgPrompt(chatId, msgId, data.replace("adm_user_msg_", "")); }
+      else if (data.startsWith("adm_user_msg_")) { await adminSendMsgPrompt(chatId, msgId, data.replace("adm_user_msg_", ""), cbUser.id); }
       else if (data.startsWith("adm_user_")) { await adminUserDetail(chatId, msgId, data.replace("adm_user_", "")); }
-      else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId); }
+      else if (data === "adm_broadcast") { await adminBroadcastPrompt(chatId, msgId, cbUser.id); }
       else if (data === "adm_withdrawals") { await adminShowWithdrawals(chatId, msgId); }
       else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
       else if (data.startsWith("adm_wd_approve_") || data.startsWith("adm_wd_reject_")) {

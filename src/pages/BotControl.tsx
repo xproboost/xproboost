@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Bot, MessageCircle, RefreshCw, Save, ShieldAlert, Plus, Trash2 } from "lucide-react";
+import { Bot, MessageCircle, RefreshCw, Save, ShieldAlert, Trash2 } from "lucide-react";
 
 type Platform = "telegram" | "discord";
 type ButtonConfig = { id: string; label: string; action: string; enabled: boolean; order: number };
 type CommandConfig = { id: string; description: string; enabled: boolean };
 type BotConfig = { schemaVersion: 1; buttons: ButtonConfig[]; commands: CommandConfig[] };
-type ConfigRow = { platform: Platform; config: BotConfig; version: number; updated_at: string };
+type ConfigRow = { platform: Platform; config: BotConfig; version: number; updated_at: string; published_at: string | null };
 
 const EMPTY: BotConfig = { schemaVersion: 1, buttons: [], commands: [] };
 const safeConfig = (value: unknown): BotConfig => {
@@ -49,7 +49,7 @@ export default function BotControl() {
     }
     setAuthorized(true);
     const { data, error } = await (supabase as any).from("bot_ui_configurations")
-      .select("platform,config,version,updated_at")
+      .select("platform,config,version,updated_at,published_at")
       .order("platform", { ascending: true });
     if (error) {
       toast.error("تعذر تحميل إعدادات البوتات. تأكد من تطبيق تحديث قاعدة البيانات.");
@@ -111,10 +111,6 @@ export default function BotControl() {
     await load();
   };
 
-  const addButton = () => {
-    const id = `custom_button_${Date.now().toString(36)}`;
-    updateConfig({ ...config, buttons: [...config.buttons, { id, label: "زر جديد", action: "help", enabled: true, order: config.buttons.length }] });
-  };
   const addCommand = () => {
     const id = `custom_command_${Date.now().toString(36)}`;
     updateConfig({ ...config, commands: [...config.commands, { id, description: "وصف الأمر", enabled: true }] });

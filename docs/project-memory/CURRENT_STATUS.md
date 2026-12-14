@@ -174,3 +174,6 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Read-only production inspection confirmed the central owner Super Admin record is active. At inspection time, no Telegram or Discord bot account was linked to that auth identity. This means the Telegram/Discord admin surfaces still require secure account linking before live access can be verified.
 - The new migration `20261214104000_grant_limited_admin_by_telegram_id.sql` exists only in PR #147. No production migration was applied, no Edge Function was deployed, and no live webhook, token, secret, customer data, or financial state was changed.
 - PR #146 remains open and Draft on a branch that was 13 commits behind and 29 commits ahead of main at inspection. Do not merge it over the newer mainline; PR #147 is based directly on current main.
+
+- Explicit limitation: the website `AuthContext` and `ProtectedRoute` still resolve admin access from legacy `user_roles`; website route-level Limited Admin enforcement and the underlying per-scope data-policy/RLS audit are not complete. The new management form and Telegram authorization do not make website Limited Admin access production-ready.
+- Discord still uses its separate guild moderation permission model; central `admin_access` parity for Discord is not implemented. Keep those permission systems distinct.

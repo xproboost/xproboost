@@ -1869,7 +1869,9 @@ async function runUnbanMember(interaction: any, userId: string) {
 async function runAnnouncement(interaction: any, messageText: string) {
   try {
     const guildId = String(interaction.guild_id ?? "");
-    if (!isSnowflake(guildId) || !hasServerManagementPermission(interaction)) throw new Error("Missing server management permission");
+    if (!isSnowflake(guildId) || !(await hasXproAdminPermission(interaction, "broadcast"))) {
+      throw new Error("Missing central broadcast permission");
+    }
     const message = String(messageText ?? "").replace(/\r/g, "").trim().slice(0, 1800);
     if (message.length < 3) throw new Error("Announcement text is too short");
     const channels = await discordApi("/guilds/" + guildId + "/channels");

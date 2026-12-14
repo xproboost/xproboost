@@ -1603,7 +1603,7 @@ async function runPublishMenu(interaction: any) {
     );
     const message = existingPanel
       ? await discordApi("/channels/" + channelId + "/messages/" + existingPanel.id, "PATCH", await mainMenu())
-      : await discordApi("/channels/" + channelId + "/messages", "POST", mainMenu());
+      : await discordApi("/channels/" + channelId + "/messages", "POST", await mainMenu());
     const messageUrl = "https://discord.com/channels/" + guildId + "/" + channelId + "/" + String(message.id ?? existingPanel.id);
     await editOriginalInteraction(interaction, {
       content: existingPanel ? "♻️ تم تحديث لوحة Xpro BOOST الموجودة بدلاً من نشر نسخة مكررة." : "✅ تم نشر لوحة Xpro BOOST في القناة الحالية.",
@@ -3083,7 +3083,7 @@ Deno.serve(async (request: Request) => {
 
     if (interaction.type !== 2 || !interaction.data?.name) return interactionMessage({ content: "نوع التفاعل غير مدعوم." });
     switch (interaction.data.name) {
-      case "menu": return interactionMessage(mainMenu(await getMemberLocale(interaction)));
+      case "menu": return interactionMessage(await mainMenu(await getMemberLocale(interaction)));
       case "preferences": return interactionMessage(await getPreferencesMessage(interaction));
       case "workspace": return interactionMessage(await getWorkspaceMessage(interaction));
       case "help": return interactionMessage(helpMenu(await getMemberLocale(interaction)));

@@ -507,3 +507,53 @@ Deno.test("Telegram privileged callbacks authorize the actual callback sender be
     throw new Error("Callback payload must never provide the administrator identity");
   }
 });
+
+
+Deno.test("Telegram admin home exposes existing monitoring plus booster and KYC queues", () => {
+  const start = source.indexOf("async function showAdminPanel");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin home handler is missing");
+  const panel = source.slice(start, end);
+  for (const marker of [
+    'inlineBtn("📊 نظرة عامة", "adm_stats")',
+    'inlineBtn("🎮 طلبات المعززين", "adm_users_f_booster")',
+    'inlineBtn("🔑 مراجعة حالات التحقق", "adm_kyc")',
+    'inlineBtn("📦 إدارة الطلبات", "adm_orders")',
+    'inlineBtn("👥 إدارة المستخدمين", "adm_users")',
+    'inlineBtn("📢 رسالة جماعية", "adm_broadcast")',
+  ]) {
+    if (!panel.includes(marker)) throw new Error("Admin navigation entry missing: " + marker);
+  }
+});
+
+Deno.test("Telegram admin KYC queue is status-only, bounded, and never selects private media", () => {
+  const start = source.indexOf("async function adminShowKycQueue");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin KYC queue handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.select("bot_user_id, status, bot_user:bot_user_id(first_name, username)", { count: "exact" })',
+    '.order("bot_user_id", { ascending: true })',
+    '.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)',
+    "adm_kyc_p_${safeFilter}_${page}",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("KYC queue must be safe and paginated: " + marker);
+  }
+  for (const privateField of ["id_photo_url", "selfie_photo_url", "email", "full_name"]) {
+    if (handler.includes(privateField)) throw new Error("KYC queue must not expose private field: " + privateField);
+  }
+});
+
+Deno.test("Telegram admin KYC filters and pagination are routed only through privileged admin callbacks", () => {
+  for (const marker of [
+    'data === "adm_kyc"',
+    'data.startsWith("adm_kyc_f_")',
+    'data.startsWith("adm_kyc_p_")',
+    "await adminShowKycQueue(chatId, msgId",
+  ]) {
+    if (!source.includes(marker)) throw new Error("Admin KYC callback route missing: " + marker);
+  }
+  if (!source.includes('const adminCallback = /^(admin_|adm_|status_)/')) {
+    throw new Error("KYC callbacks must remain within the central admin authorization boundary");
+  }
+});

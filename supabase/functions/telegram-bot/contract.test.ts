@@ -471,3 +471,39 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
     if (!source.includes(marker)) throw new Error("Telegram referral command contract missing: " + marker);
   }
 });
+
+
+Deno.test("Telegram admin authorization fails closed for missing, blocked, or failed identity lookups", () => {
+  const start = source.indexOf("async function isAdmin(botUserId: string): Promise<boolean>");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Central Telegram admin authorization helper is missing");
+  const helper = source.slice(start, end);
+  for (const marker of [
+    '.select("linked_auth_user_id, is_blocked")',
+    '.eq("id", botUserId).maybeSingle()',
+    "if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) return false;",
+    '.select("role")',
+    '.eq("role", "admin").maybeSingle()',
+    "if (roleError || role?.role !== \\"admin\\") return false;",
+    "return true;",
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Admin authorization must fail closed: " + marker);
+  }
+});
+
+Deno.test("Telegram privileged callbacks authorize the actual callback sender before loading state or routing", () => {
+  const start = source.indexOf("if (callback) {");
+  const end = source.indexOf("await loadState(chatId);", start);
+  if (start < 0 || end < 0) throw new Error("Telegram callback authorization preflight is missing");
+  const preflight = source.slice(start, end);
+  for (const marker of [
+    "const cbUser = await ensureUser(callback.from);",
+    'const adminCallback = /^(admin_|adm_|status_)/.test(String(data || ""));',
+    "if (adminCallback && !await isAdmin(cbUser.id))",
+  ]) {
+    if (!preflight.includes(marker)) throw new Error("Privileged callback must authorize the Telegram sender: " + marker);
+  }
+  if (preflight.includes("isAdmin(data") || preflight.includes("isAdmin(callback.data")) {
+    throw new Error("Callback payload must never provide the administrator identity");
+  }
+});

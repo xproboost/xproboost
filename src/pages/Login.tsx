@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { resolvePrimaryRole } from "@/lib/roles";
+import { resolveLoginDestination } from "@/lib/loginDestination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,14 +55,27 @@ const Login = () => {
       const { data: userResult, error: userError } = await supabase.auth.getUser();
       if (userError || !userResult.user) throw userError || new Error("تعذر التحقق من جلسة الدخول.");
 
-      const { data: roleRows, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userResult.user.id);
-      if (rolesError) throw rolesError;
+      const [roleResult, adminAccessResult] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", userResult.user.id),
+        (supabase as any).from("admin_access")
+          .select("access_level, permissions, is_active")
+          .eq("user_id", userResult.user.id)
+          .maybeSingle(),
+      ]);
+      if (adminAccessResult.error) throw adminAccessResult.error;
+      const adminAccessRow = adminAccessResult.data;
+      if (roleResult.error && adminAccessRow?.is_active !== true) throw roleResult.error;
 
-      const primaryRole = resolvePrimaryRole((roleRows || []).map((row) => row.role));
-      navigateByRole(primaryRole || "client");
+      const destination = resolveLoginDestination(
+        (roleResult.data || []).map((row) => row.role),
+        adminAccessRow ? {
+          accessLevel: adminAccessRow.access_level,
+          permissions: adminAccessRow.permissions ?? {},
+          isActive: adminAccessRow.is_active === true,
+        } : null,
+      );
+      if (safeNext) window.location.href = safeNext;
+      else navigate(destination);
     } catch (error: unknown) {
       toast({ title: "خطأ", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {

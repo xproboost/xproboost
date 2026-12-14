@@ -10,6 +10,8 @@ interface AuthContextType {
   loading: boolean;
   role: AppRole | null;
   roles: AppRole[];
+  adminAccess: { accessLevel: "super_admin" | "limited_admin"; permissions: Record<string, boolean>; isActive: boolean } | null;
+  adminAccessStatus: "loading" | "ready" | "error";
   signOut: () => Promise<void>;
 }
 
@@ -19,6 +21,8 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   role: null,
   roles: [],
+  adminAccess: null,
+  adminAccessStatus: "loading",
   signOut: async () => {},
 });
 
@@ -30,25 +34,57 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<AppRole | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
+  const [adminAccess, setAdminAccess] = useState<AuthContextType["adminAccess"]>(null);
+  const [adminAccessStatus, setAdminAccessStatus] = useState<AuthContextType["adminAccessStatus"]>("loading");
   const roleRequest = useRef(0);
 
   const fetchRole = async (userId: string, request: number) => {
-    const { data, error } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
+    type AdminAccessRow = {
+      access_level: "super_admin" | "limited_admin";
+      permissions: Record<string, boolean> | null;
+      is_active: boolean;
+    };
+    type AdminAccessReader = {
+      from: (table: "admin_access") => {
+        select: (columns: "access_level, permissions, is_active") => {
+          eq: (column: "user_id", value: string) => {
+            maybeSingle: () => Promise<{ data: AdminAccessRow | null; error: unknown | null }>;
+          };
+        };
+      };
+    };
+    const adminAccessReader = supabase as unknown as AdminAccessReader;
+    const [roleResult, adminResult] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", userId),
+      adminAccessReader.from("admin_access")
+        .select("access_level, permissions, is_active")
+        .eq("user_id", userId)
+        .maybeSingle(),
+    ]);
 
     if (request !== roleRequest.current) return;
-    if (error) {
+    if (roleResult.error) {
       setRole(null);
       setRoles([]);
-      setLoading(false);
-      return;
+    } else {
+      const assignedRoles = resolveAssignedRoles((roleResult.data || []).map((entry) => entry.role));
+      setRoles(assignedRoles);
+      setRole(resolvePrimaryRole(assignedRoles));
     }
 
-    const assignedRoles = resolveAssignedRoles((data || []).map((entry) => entry.role));
-    setRoles(assignedRoles);
-    setRole(resolvePrimaryRole(assignedRoles));
+    // Central admin lookup errors must never fall back to legacy admin privileges.
+    if (adminResult.error) {
+      setAdminAccess(null);
+      setAdminAccessStatus("error");
+    } else {
+      const row = adminResult.data;
+      setAdminAccess(row ? {
+        accessLevel: row.access_level,
+        permissions: row.permissions ?? {},
+        isActive: row.is_active === true,
+      } : null);
+      setAdminAccessStatus("ready");
+    }
     setLoading(false);
   };
 
@@ -59,6 +95,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(session?.user ?? null);
       setRole(null);
       setRoles([]);
+      setAdminAccess(null);
+      setAdminAccessStatus(session?.user ? "loading" : "ready");
       setLoading(!!session?.user);
       if (session?.user) setTimeout(() => { void fetchRole(session.user.id, request); }, 0);
     };
@@ -77,10 +115,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await supabase.auth.signOut();
     setRole(null);
     setRoles([]);
+    setAdminAccess(null);
+    setAdminAccessStatus("ready");
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, role, roles, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, role, roles, adminAccess, adminAccessStatus, signOut }}>
       {children}
     </AuthContext.Provider>
   );

@@ -43,8 +43,6 @@ export default function AdminAccessManagement() {
   const [admins, setAdmins] = useState<AdminRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [email, setEmail] = useState("");
-  const [telegramId, setTelegramId] = useState("");
-  const [addMethod, setAddMethod] = useState<"email" | "telegram">("email");
   const [permissions, setPermissions] = useState<Record<string, boolean>>({ orders: true });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -81,42 +79,25 @@ export default function AdminAccessManagement() {
   const grant = async (event: FormEvent) => {
     event.preventDefault();
     const activePermissions = Object.fromEntries(Object.entries(permissions).filter(([, value]) => value));
-    const normalizedEmail = email.trim();
-    const normalizedTelegramId = telegramId.trim();
-    const validTelegramId = /^[1-9]\d{4,18}$/.test(normalizedTelegramId) &&
-      (normalizedTelegramId.length < 19 || normalizedTelegramId <= "9223372036854775807");
-
-    if (addMethod === "email" && !normalizedEmail) {
-      return toast.error("اكتب بريد حساب مسجل بالفعل في الموقع.");
-    }
-    if (addMethod === "telegram" && !validTelegramId) {
-      return toast.error("اكتب Telegram ID رقميًا صحيحًا.");
-    }
+    if (!email.trim()) return toast.error("اكتب بريد حساب مسجل بالفعل في الموقع.");
     if (Object.keys(activePermissions).length === 0) return toast.error("اختر صلاحية واحدة على الأقل.");
-
     setSaving(true);
-    const rpcName = addMethod === "email" ? "grant_limited_admin" : "grant_limited_admin_by_telegram_id";
-    const rpcArgs = addMethod === "email"
-      ? { p_email: normalizedEmail, p_permissions: activePermissions }
-      : { p_telegram_id: normalizedTelegramId, p_permissions: activePermissions };
-    const { error } = await (supabase as any).rpc(rpcName, rpcArgs);
+    const { error } = await (supabase as any).rpc("grant_limited_admin", {
+      p_email: email.trim(),
+      p_permissions: activePermissions,
+    });
     setSaving(false);
-
     if (error) {
-      const message = error.message?.includes("telegram_account_not_linked")
-        ? "حساب Telegram غير مربوط بحساب موقع. يجب إتمام الربط الآمن أولًا."
-        : error.message?.includes("auth_user_not_found")
-          ? "لا يوجد حساب مسجل بهذا البريد. اطلب منه إنشاء حساب بالموقع أولًا."
-          : error.message?.includes("super_admin_required")
-            ? "هذه العملية متاحة للمالك فقط."
-            : "تعذر منح الصلاحيات. راجع بيانات الحساب وحاول مرة أخرى.";
+      const message = error.message?.includes("auth_user_not_found")
+        ? "لا يوجد حساب مسجل بهذا البريد. اطلب منه إنشاء حساب بالموقع أولًا."
+        : error.message?.includes("super_admin_required")
+          ? "هذه العملية متاحة للمالك فقط."
+          : "تعذر منح الصلاحيات. راجع البريد وحاول مرة أخرى.";
       toast.error(message);
       return;
     }
-
     toast.success("تم منح صلاحيات الأدمن المحدود وتسجيل العملية.");
     setEmail("");
-    setTelegramId("");
     await load();
   };
 
@@ -155,25 +136,10 @@ export default function AdminAccessManagement() {
         <CardContent>
           <form onSubmit={grant} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">طريقة إضافة الأدمن</label>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant={addMethod === "email" ? "default" : "outline"} onClick={() => setAddMethod("email")}>البريد الإلكتروني</Button>
-                <Button type="button" size="sm" variant={addMethod === "telegram" ? "default" : "outline"} onClick={() => setAddMethod("telegram")}>Telegram ID</Button>
-              </div>
+              <label className="text-sm font-medium" htmlFor="limited-admin-email">بريد حساب موجود بالموقع</label>
+              <Input id="limited-admin-email" type="email" dir="ltr" placeholder="admin@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <p className="text-xs text-muted-foreground">لا يتم إنشاء حساب جديد ولا استخدام اسم Telegram كهوية. يجب أن يسجل الشخص حسابه أولًا.</p>
             </div>
-            {addMethod === "email" ? (
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="limited-admin-email">بريد حساب موجود بالموقع</label>
-                <Input id="limited-admin-email" type="email" dir="ltr" placeholder="admin@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                <p className="text-xs text-muted-foreground">يجب أن يكون الحساب مسجلًا بالفعل في الموقع. لا يتم إنشاء حساب جديد.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="limited-admin-telegram-id">Telegram ID</label>
-                <Input id="limited-admin-telegram-id" type="text" inputMode="numeric" dir="ltr" maxLength={19} placeholder="123456789" value={telegramId} onChange={(e) => setTelegramId(e.target.value.replace(/[^0-9]/g, ""))} required />
-                <p className="text-xs text-muted-foreground">يجب ربط حساب Telegram بحساب الموقع أولًا من خلال رابط الربط الآمن. لا نعتمد على اسم المستخدم أو الاسم الظاهر.</p>
-              </div>
-            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {permissionOptions.map((item) => <label key={item.key} className="flex items-center gap-2 rounded-lg border p-3 text-sm">
                 <Checkbox checked={permissions[item.key] === true} onCheckedChange={(checked) => togglePermission(item.key, checked === true)} />

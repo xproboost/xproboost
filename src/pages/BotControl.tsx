@@ -111,10 +111,6 @@ export default function BotControl() {
     await load();
   };
 
-  const addCommand = () => {
-    const id = `custom_command_${Date.now().toString(36)}`;
-    updateConfig({ ...config, commands: [...config.commands, { id, description: "وصف الأمر", enabled: true }] });
-  };
 
   if (authorized === false) return <DashboardLayout><Card><CardContent className="p-8 text-center space-y-3">
     <ShieldAlert className="mx-auto h-10 w-10 text-destructive" />
@@ -144,14 +140,14 @@ export default function BotControl() {
           <p className="text-xs text-muted-foreground">الوظائف مرتبطة بأزرار موجودة ومعتمدة داخل البوت. لا يمكن إضافة Callback أو وظيفة عشوائية من لوحة الموقع.</p>
         </CardContent>
       </Card>
-      <Card><CardHeader><CardTitle>أوامر البوت</CardTitle></CardHeader><CardContent className="space-y-4">
+      <Card><CardHeader><CardTitle>أوامر البوت المعتمدة</CardTitle></CardHeader><CardContent className="space-y-4">
         {config.commands.map((command, index) => <div key={command.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_2fr_auto_auto]">
-          <Input aria-label="اسم الأمر" value={command.id} maxLength={32} onChange={(event) => updateConfig({ ...config, commands: config.commands.map((item, i) => i === index ? { ...item, id: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32) } : item) })} />
+          <Input aria-label="اسم الأمر" value={command.id} maxLength={32} disabled />
           <Input aria-label="وصف الأمر" value={command.description} maxLength={100} onChange={(event) => updateConfig({ ...config, commands: config.commands.map((item, i) => i === index ? { ...item, description: event.target.value } : item) })} />
           <Button size="sm" variant={command.enabled ? "default" : "outline"} onClick={() => updateConfig({ ...config, commands: config.commands.map((item, i) => i === index ? { ...item, enabled: !item.enabled } : item) })}>{command.enabled ? "مفعل" : "معطل"}</Button>
           <Button size="icon" variant="ghost" aria-label="حذف الأمر من المسودة" onClick={() => updateConfig({ ...config, commands: config.commands.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></Button>
         </div>)}
-        <Button variant="outline" onClick={addCommand}><Plus className="ml-2 h-4 w-4" /> إضافة أمر للمسودة</Button>
+        <p className="text-xs text-muted-foreground">يمكن تخصيص وصف وإظهار الأوامر الموجودة فقط؛ لا يتم إنشاء أوامر تنفيذ جديدة من لوحة الموقع.</p>
       </CardContent></Card>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
         <p className="text-sm text-muted-foreground">احفظ التعديلات كمسودة أولاً، ثم انشرها لتطبيق تخصيص أسماء الأزرار وإظهارها على القوائم المدعومة. لا يضيف النشر وظائف جديدة.</p>

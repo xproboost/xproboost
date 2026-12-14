@@ -745,3 +745,34 @@ Deno.test("Telegram limited-admin permissions cannot fall back to a legacy full-
     }
   }
 });
+
+Deno.test("Telegram admin notifications follow central permission scopes and fail closed", () => {
+  const start = source.indexOf("async function sendToAdmins(");
+  const end = source.indexOf("\n}", start);
+  const helper = source.slice(start, end);
+  for (const marker of [
+    '.from("admin_access")',
+    '.select("user_id, access_level, permissions, is_active")',
+    "if (accessError)",
+    'row.access_level === "super_admin"',
+    'row.permissions?.[permission] === true',
+    "const centralUserIds = new Set",
+    "!centralUserIds.has(id)",
+    '.from("user_roles")',
+    '.eq("is_blocked", false)',
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Scoped admin notification contract missing: " + marker);
+  }
+  for (const marker of [
+    '`💬 <b>رسالة من عميل</b>',
+    '`🔔 <b>طلب تحقق جديد (KYC)</b>',
+    '`📩 <b>طلب تغيير نوع حساب</b>',
+  ]) {
+    const at = source.indexOf(marker);
+    const callStart = source.lastIndexOf("await sendToAdmins(", at);
+    const callEnd = source.indexOf(");", at);
+    if (at < 0 || callStart < 0 || callEnd < 0 || !source.slice(callStart, callEnd).includes('"users"')) {
+      throw new Error("User/KYC notifications must require the users scope: " + marker);
+    }
+  }
+});

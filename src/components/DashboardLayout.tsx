@@ -85,6 +85,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
       { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
+      { label: "صلاحيات الإدارة", icon: ShieldCheck, path: "/dashboard/admin-access" },
       { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
       { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
     ],

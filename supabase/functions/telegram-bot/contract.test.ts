@@ -561,7 +561,7 @@ Deno.test("Telegram admin KYC filters and pagination are routed only through pri
 
 Deno.test("Telegram admin statistics use bounded aggregate queries and do not load wallet or revenue rows", () => {
   const start = source.indexOf("async function adminShowStats");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin statistics handler is missing");
   const handler = source.slice(start, end);
   for (const marker of [
@@ -579,7 +579,7 @@ Deno.test("Telegram admin statistics use bounded aggregate queries and do not lo
 
 Deno.test("Telegram admin user list validates filters, bounds pages, orders deterministically, and escapes names", () => {
   const start = source.indexOf("async function adminShowUsers");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   if (start < 0 || end < 0) throw new Error("Admin user list handler is missing");
   const handler = source.slice(start, end);
   for (const marker of [

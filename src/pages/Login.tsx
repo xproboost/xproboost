@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { resolvePrimaryRole } from "@/lib/roles";
+import { resolveLoginDestination } from "@/lib/loginDestination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,8 +61,23 @@ const Login = () => {
         .eq("user_id", userResult.user.id);
       if (rolesError) throw rolesError;
 
-      const primaryRole = resolvePrimaryRole((roleRows || []).map((row) => row.role));
-      navigateByRole(primaryRole || "client");
+      const { data: adminAccessRow, error: adminAccessError } = await (supabase as any)
+        .from("admin_access")
+        .select("access_level, permissions, is_active")
+        .eq("user_id", userResult.user.id)
+        .maybeSingle();
+      if (adminAccessError) throw adminAccessError;
+
+      const destination = resolveLoginDestination(
+        (roleRows || []).map((row) => row.role),
+        adminAccessRow ? {
+          accessLevel: adminAccessRow.access_level,
+          permissions: adminAccessRow.permissions ?? {},
+          isActive: adminAccessRow.is_active === true,
+        } : null,
+      );
+      if (safeNext) window.location.href = safeNext;
+      else navigate(destination);
     } catch (error: unknown) {
       toast({ title: "خطأ", description: error instanceof Error ? error.message : "حدث خطأ غير متوقع.", variant: "destructive" });
     } finally {

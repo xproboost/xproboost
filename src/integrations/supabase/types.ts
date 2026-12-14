@@ -873,6 +873,7 @@ export type Database = {
       orders: {
         Row: {
           assigned_booster_id: string | null
+          assigned_employee_id: string | null
           base_amount: number
           booster_profit: number
           bot_user_id: string
@@ -900,6 +901,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assigned_booster_id?: string | null
+          assigned_employee_id?: string | null
           base_amount?: number
           booster_profit?: number
           bot_user_id: string
@@ -926,6 +928,7 @@ export type Database = {
         }
         Update: {
           assigned_booster_id?: string | null
+          assigned_employee_id?: string | null
           base_amount?: number
           booster_profit?: number
           bot_user_id?: string
@@ -951,6 +954,14 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "orders_assigned_employee_id_fkey"
+            columns: ["assigned_employee_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+            referencedSchema: "auth"
+          },
           {
             foreignKeyName: "orders_assigned_booster_id_fkey"
             columns: ["assigned_booster_id"]
@@ -1430,6 +1441,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assign_employee_to_order: {
+        Args: { p_employee_user_id: string | null; p_order_id: string }
+        Returns: string
+      }
+      list_assignable_employees: {
+        Args: Record<PropertyKey, never>
+        Returns: { display_name: string; user_id: string }[]
+      }
       create_discord_link_challenge: {
         Args: Record<PropertyKey, never>
         Returns: string

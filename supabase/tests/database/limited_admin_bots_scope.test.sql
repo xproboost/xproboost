@@ -47,11 +47,13 @@ SELECT ok(
   'delegated bots scope is stored explicitly and no other scope is added'
 );
 
+SELECT set_config('request.jwt.claim.sub', '62300000-0000-4000-8000-000000000002', true);
 SELECT ok(
-  public.has_admin_permission('bots', '62300000-0000-4000-8000-000000000002'),
-  'the delegated Limited Admin receives only the bots backend scope'
+  public.has_admin_permission('bots'),
+  'the delegated Limited Admin receives the bots backend scope'
 );
 
+SELECT set_config('request.jwt.claim.sub', '62300000-0000-4000-8000-000000000001', true);
 SELECT throws_ok(
   $$SELECT public.grant_limited_admin('bots-limited@example.invalid', '{"arbitrary_code":true}'::jsonb)$$,
   '22023',

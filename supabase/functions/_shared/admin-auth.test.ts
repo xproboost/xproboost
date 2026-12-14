@@ -66,7 +66,11 @@ Deno.test("AI requests contain pseudonymous booster references, not direct ident
   const match = source.slice(matchStart, fraudStart);
   if (!match.includes("booster_ref: { type: \"string\" }")) throw new Error("AI matching must use pseudonymous booster references");
   if (!match.includes("boosterIdentity.get(String(item?.booster_ref ?? \"\"))")) throw new Error("AI matching must map only known references back to real accounts");
-  if (match.includes("telegram_id") || match.includes("total_earnings") || match.includes("name: b.bot_users")) {
+  const profileStart = match.indexOf("const boosterProfiles");
+  const profileObjectStart = match.indexOf("return {", profileStart);
+  const profileObjectEnd = match.indexOf("};", profileObjectStart);
+  const profileFields = match.slice(profileObjectStart, profileObjectEnd);
+  if (match.includes("telegram_id") || match.includes("total_earnings") || profileFields.includes("name:")) {
     throw new Error("AI matching must not send direct contact or earnings data to the provider");
   }
 

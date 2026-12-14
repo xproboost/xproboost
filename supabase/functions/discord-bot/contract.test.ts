@@ -924,3 +924,16 @@ Deno.test("Discord central admin control command is registered and routed", () =
     throw new Error("/control does not load the central admin control view");
   }
 });
+
+Deno.test("Discord announcement execution rechecks the central broadcast scope", () => {
+  const start = source.indexOf("async function runAnnouncement");
+  const end = source.indexOf("\nasync function runCreateCommunityRole", start);
+  if (start < 0 || end < 0) throw new Error("Announcement worker not found");
+  const worker = source.slice(start, end);
+  if (!worker.includes('await hasXproAdminPermission(interaction, "broadcast")')) {
+    throw new Error("Announcement worker must reauthorize the linked Xpro account at execution time");
+  }
+  if (worker.includes("hasServerManagementPermission(interaction)")) {
+    throw new Error("Discord server-management roles must not override or replace central Xpro broadcast scope");
+  }
+});

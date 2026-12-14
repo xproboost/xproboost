@@ -44,20 +44,21 @@ Deno.serve(async (req) => {
     if (action === "delete_bot_user" && bot_user_id) {
       // Preserve financial/audit history. Users with wallets, withdrawals, orders, or escrow
       // must be archived/blocked rather than hard-deleted until a dedicated archival workflow exists.
-      const [walletRes, withdrawalRes, clientOrderRes, boosterOrderRes, escrowBuyerRes, escrowSellerRes] = await Promise.all([
+      const [walletRes, withdrawalRes, referralEarningsRes, clientOrderRes, boosterOrderRes, escrowBuyerRes, escrowSellerRes] = await Promise.all([
         supabase.from("wallets").select("id").eq("bot_user_id", bot_user_id).limit(1).maybeSingle(),
         supabase.from("withdraw_requests").select("id").eq("bot_user_id", bot_user_id).limit(1).maybeSingle(),
+        supabase.from("referral_earnings").select("id").eq("referrer_bot_user_id", bot_user_id).limit(1).maybeSingle(),
         supabase.from("orders").select("id").eq("bot_user_id", bot_user_id).limit(1).maybeSingle(),
         supabase.from("orders").select("id").eq("assigned_booster_id", bot_user_id).limit(1).maybeSingle(),
         supabase.from("escrow_transactions").select("id").eq("buyer_bot_user_id", bot_user_id).limit(1).maybeSingle(),
         supabase.from("escrow_transactions").select("id").eq("seller_bot_user_id", bot_user_id).limit(1).maybeSingle(),
       ]);
-      const financialCheckError = [walletRes, withdrawalRes, clientOrderRes, boosterOrderRes, escrowBuyerRes, escrowSellerRes]
+      const financialCheckError = [walletRes, withdrawalRes, referralEarningsRes, clientOrderRes, boosterOrderRes, escrowBuyerRes, escrowSellerRes]
         .find((result) => result.error)?.error;
       if (financialCheckError) {
         return new Response(JSON.stringify({ error: "تعذر التحقق من السجل المالي؛ لم يتم حذف المستخدم." }), { status: 500, headers: corsHeaders });
       }
-      if (walletRes.data || withdrawalRes.data || clientOrderRes.data || boosterOrderRes.data || escrowBuyerRes.data || escrowSellerRes.data) {
+      if (walletRes.data || withdrawalRes.data || referralEarningsRes.data || clientOrderRes.data || boosterOrderRes.data || escrowBuyerRes.data || escrowSellerRes.data) {
         return new Response(JSON.stringify({
           error: "لا يمكن حذف هذا المستخدم نهائيًا لوجود سجل مالي أو طلبات مرتبطة به. استخدم الحظر/الأرشفة للحفاظ على سجل المعاملات.",
           code: "FINANCIAL_HISTORY_REQUIRES_ARCHIVAL",

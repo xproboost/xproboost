@@ -286,7 +286,7 @@ async function sendToAdmins(
   const eligibleCentralIds = centralRows
     .filter((row: any) => row.is_active === true &&
       (row.access_level === "super_admin" ||
-       (row.access_level === "limited_admin" && row.permissions?.[permission] === true)))
+       (row.access_level === "limited_admin" && (row.permissions as Record<string, unknown> | null)?.[permission] === true)))
     .map((row: any) => row.user_id);
 
   const { data: legacyRoles, error: rolesError } = await supabase

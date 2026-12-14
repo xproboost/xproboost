@@ -221,6 +221,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 
 // ─── Check if user is admin ────────────────────────────
 async function hasAdminPermission(botUserId: string, permission: string): Promise<boolean> {
+  if (permission === "__any_admin__") return hasAnyAdminPermission(botUserId);
   const { data: bu, error: botUserError } = await supabase
     .from("bot_users").select("linked_auth_user_id").eq("id", botUserId).maybeSingle();
   if (botUserError || !bu?.linked_auth_user_id) return false;
@@ -243,8 +244,39 @@ async function hasAdminPermission(botUserId: string, permission: string): Promis
   return !legacyError && !!legacyRole;
 }
 
+
+async function hasAnyAdminPermission(botUserId: string): Promise<boolean> {
+  const { data: botUser, error: botUserError } = await supabase
+    .from("bot_users")
+    .select("linked_auth_user_id, is_blocked")
+    .eq("id", botUserId)
+    .maybeSingle();
+  if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) return false;
+
+  const { data: access, error: accessError } = await supabase
+    .from("admin_access")
+    .select("access_level, permissions, is_active")
+    .eq("user_id", botUser.linked_auth_user_id)
+    .maybeSingle();
+  if (accessError) return false;
+  if (access) {
+    if (access.is_active !== true) return false;
+    if (access.access_level === "super_admin") return true;
+    return access.access_level === "limited_admin" &&
+      Object.values((access.permissions || {}) as Record<string, unknown>).some((allowed) => allowed === true);
+  }
+
+  const { data: legacyRole, error: legacyError } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", botUser.linked_auth_user_id)
+    .eq("role", "admin")
+    .maybeSingle();
+  return !legacyError && !!legacyRole;
+}
+
 function requiredAdminPermission(callbackData: string): string | null {
-  if (callbackData === "admin_panel") return "dashboard";
+  if (callbackData === "admin_panel") return "__any_admin__";
   if (callbackData.startsWith("adm_orders") || callbackData.startsWith("adm_order") ||
       callbackData.startsWith("adm_os_") || callbackData.startsWith("adm_as_") ||
       callbackData.startsWith("adm_assign_")) return "orders";
@@ -259,7 +291,7 @@ function requiredAdminPermission(callbackData: string): string | null {
 }
 
 async function isAdmin(botUserId: string): Promise<boolean> {
-  return hasAdminPermission(botUserId, "dashboard");
+  return hasAnyAdminPermission(botUserId);
 }
 
 
@@ -2102,41 +2134,58 @@ async function showAchievements(chatId: number, msgId: number, botUserId: string
 
 // ─── Admin Panel ───────────────────────────────────────
 async function showAdminPanel(chatId: number, msgId: number, botUserId: string) {
-  if (!await isAdmin(botUserId)) return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("menu_main"));
-
-  const [ordersRes, usersRes, pendingRes, disputesRes, pendingKycRes] = await Promise.all([
-    supabase.from("orders").select("id", { count: "exact", head: true }),
-    supabase.from("bot_users").select("id", { count: "exact", head: true }),
-    supabase.from("withdraw_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-    supabase.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
-    supabase.from("kyc_verifications").select("bot_user_id", { count: "exact", head: true }).eq("status", "pending"),
-  ]);
-
-  if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error) {
-    console.error("Admin home aggregate query failed; one or more counts were unavailable.");
-    return editMsg(chatId, msgId, "⚠️ تعذر تحميل لوحة الإدارة حالياً. حاول التحديث.", {
-      inline_keyboard: [[inlineBtn("🔄 تحديث", "admin_panel")], [inlineBtn("🏠 الرئيسية", "menu_main")]],
-    });
+  if (!await hasAnyAdminPermission(botUserId)) {
+    return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("menu_main"));
   }
 
-  const text = `🛡️ <b>مركز إدارة Xpro BOOST</b>\n\n` +
-    `📦 الطلبات: <b>${ordersRes.count || 0}</b>\n` +
-    `👥 المستخدمين: <b>${usersRes.count || 0}</b>\n` +
-    `🔑 تحقق قيد المراجعة: <b>${pendingKycRes.count || 0}</b>\n` +
-    `💳 سحوبات معلقة: <b>${pendingRes.count || 0}</b>\n` +
-    `⚖️ نزاعات مفتوحة: <b>${disputesRes.count || 0}</b>`;
+  const [canDashboard, canAnalytics, canOrders, canUsers, canBroadcast, canWithdrawals] = await Promise.all([
+    hasAdminPermission(botUserId, "dashboard"),
+    hasAdminPermission(botUserId, "analytics"),
+    hasAdminPermission(botUserId, "orders"),
+    hasAdminPermission(botUserId, "users"),
+    hasAdminPermission(botUserId, "broadcast"),
+    hasAdminPermission(botUserId, "withdrawals"),
+  ]);
 
-  await editMsg(chatId, msgId, text, {
-    inline_keyboard: [
-      [inlineBtn("📊 نظرة عامة", "adm_stats")],
-      [inlineBtn("📦 إدارة الطلبات", "adm_orders"), inlineBtn("👥 إدارة المستخدمين", "adm_users")],
-      [inlineBtn("🎮 طلبات المعززين", "adm_users_f_booster"), inlineBtn("⏳ طلبات الانضمام", "adm_users_f_pending")],
-      [inlineBtn("🔑 مراجعة حالات التحقق", "adm_kyc")],
-      [inlineBtn("📢 رسالة جماعية", "adm_broadcast"), inlineBtn("💳 طلبات السحب", "adm_withdrawals")],
-      [inlineBtn("🔄 تحديث المركز", "admin_panel")],
-      [inlineBtn("🏠 الرئيسية", "menu_main")],
-    ],
-  });
+  let text = "🛡️ <b>مركز إدارة Xpro BOOST</b>\n\n";
+  if (canDashboard) {
+    const [ordersRes, usersRes, pendingRes, disputesRes, pendingKycRes] = await Promise.all([
+      supabase.from("orders").select("id", { count: "exact", head: true }),
+      supabase.from("bot_users").select("id", { count: "exact", head: true }),
+      supabase.from("withdraw_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
+      supabase.from("kyc_verifications").select("bot_user_id", { count: "exact", head: true }).eq("status", "pending"),
+    ]);
+
+    if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error) {
+      console.error("Admin home aggregate query failed; one or more counts were unavailable.");
+      return editMsg(chatId, msgId, "⚠️ تعذر تحميل لوحة الإدارة حالياً. حاول التحديث.", {
+        inline_keyboard: [[inlineBtn("🔄 تحديث", "admin_panel")], [inlineBtn("🏠 الرئيسية", "menu_main")]],
+      });
+    }
+
+    text += `📦 الطلبات: <b>${ordersRes.count || 0}</b>\n` +
+      `👥 المستخدمين: <b>${usersRes.count || 0}</b>\n` +
+      `🔑 تحقق قيد المراجعة: <b>${pendingKycRes.count || 0}</b>\n` +
+      `💳 سحوبات معلقة: <b>${pendingRes.count || 0}</b>\n` +
+      `⚖️ نزاعات مفتوحة: <b>${disputesRes.count || 0}</b>\n\n`;
+  } else {
+    text += "اختر القسم المتاح حسب صلاحيات حسابك:\n\n";
+  }
+
+  const keyboard: any[][] = [];
+  if (canAnalytics) keyboard.push([inlineBtn("📊 نظرة عامة", "adm_stats")]);
+  if (canOrders) keyboard.push([inlineBtn("📦 إدارة الطلبات", "adm_orders")]);
+  if (canUsers) {
+    keyboard.push([inlineBtn("👥 إدارة المستخدمين", "adm_users")]);
+    keyboard.push([inlineBtn("🎮 طلبات المعززين", "adm_users_f_booster"), inlineBtn("⏳ طلبات الانضمام", "adm_users_f_pending")]);
+    keyboard.push([inlineBtn("🔑 مراجعة حالات التحقق", "adm_kyc")]);
+  }
+  if (canBroadcast) keyboard.push([inlineBtn("📢 رسالة جماعية", "adm_broadcast")]);
+  if (canWithdrawals) keyboard.push([inlineBtn("💳 طلبات السحب", "adm_withdrawals")]);
+  keyboard.push([inlineBtn("🏠 الرئيسية", "menu_main")]);
+
+  await editMsg(chatId, msgId, text, { inline_keyboard: keyboard });
 }
 // ─── Admin: KYC status queue (metadata only) ──────────
 async function adminShowKycQueue(chatId: number, msgId: number, filter = "all", requestedPage = 1) {

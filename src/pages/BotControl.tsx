@@ -91,6 +91,26 @@ export default function BotControl() {
     await load();
   };
 
+  const publishConfig = async () => {
+    if (!current) return toast.error("لا توجد إعدادات محملة لهذه المنصة.");
+    setSaving(true);
+    const { data: userData } = await supabase.auth.getUser();
+    const { error } = await (supabase as any).from("bot_ui_configurations")
+      .update({
+        published_config: safeConfig(config),
+        published_by: userData.user?.id,
+        published_at: new Date().toISOString(),
+      })
+      .eq("platform", platform);
+    setSaving(false);
+    if (error) {
+      toast.error("تعذر نشر الإعدادات. راجع صلاحية إدارة البوتات وتحديث قاعدة البيانات.");
+      return;
+    }
+    toast.success("تم نشر تخصيص الأزرار. ستقرأه البوتات عند عرض القوائم التالية.");
+    await load();
+  };
+
   const addButton = () => {
     const id = `custom_button_${Date.now().toString(36)}`;
     updateConfig({ ...config, buttons: [...config.buttons, { id, label: "زر جديد", action: "help", enabled: true, order: config.buttons.length }] });
@@ -117,15 +137,15 @@ export default function BotControl() {
         <Button variant={platform === "telegram" ? "default" : "outline"} onClick={() => setPlatform("telegram")}><MessageCircle className="ml-2 h-4 w-4" /> Telegram</Button>
         <Button variant={platform === "discord" ? "default" : "outline"} onClick={() => setPlatform("discord")}><Bot className="ml-2 h-4 w-4" /> Discord</Button>
       </div>
-      <Card><CardHeader><CardTitle className="flex items-center justify-between">الأزرار والقوائم <Badge variant="secondary">مسودة فقط</Badge></CardTitle></CardHeader>
+      <Card><CardHeader><CardTitle className="flex items-center justify-between">الأزرار والقوائم <Badge variant="secondary">{current?.published_at ? "يوجد إصدار منشور" : "إعدادات أولية"}</Badge></CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {config.buttons.map((button, index) => <div key={button.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_auto_auto]">
             <Input aria-label="اسم الزر" value={button.label} maxLength={64} onChange={(event) => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} />
-            <Input aria-label="معرّف الوظيفة المعتمدة" value={button.action} maxLength={64} onChange={(event) => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, action: event.target.value } : item) })} />
+            <Input aria-label="معرّف الوظيفة المعتمدة" value={button.action} maxLength={64} disabled />
             <Button size="sm" variant={button.enabled ? "default" : "outline"} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: !item.enabled } : item) })}>{button.enabled ? "ظاهر" : "مخفي"}</Button>
             <Button size="icon" variant="ghost" aria-label="حذف الزر من المسودة" onClick={() => updateConfig({ ...config, buttons: config.buttons.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></Button>
           </div>)}
-          <Button variant="outline" onClick={addButton}><Plus className="ml-2 h-4 w-4" /> إضافة زر للمسودة</Button>
+          <p className="text-xs text-muted-foreground">الوظائف مرتبطة بأزرار موجودة ومعتمدة داخل البوت. لا يمكن إضافة Callback أو وظيفة عشوائية من لوحة الموقع.</p>
         </CardContent>
       </Card>
       <Card><CardHeader><CardTitle>أوامر البوت</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -138,8 +158,11 @@ export default function BotControl() {
         <Button variant="outline" onClick={addCommand}><Plus className="ml-2 h-4 w-4" /> إضافة أمر للمسودة</Button>
       </CardContent></Card>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-        <p className="text-sm text-muted-foreground">الحفظ لا يغيّر البوت مباشرة. تفعيل الإعدادات يحتاج اكتمال ربط محولات Telegram وDiscord والتحقق من كل وظيفة مسموح بها.</p>
-        <Button onClick={() => void saveDraft()} disabled={saving || loading || !current}><Save className="ml-2 h-4 w-4" /> {saving ? "جارٍ الحفظ..." : "حفظ المسودة"}</Button>
+        <p className="text-sm text-muted-foreground">احفظ التعديلات كمسودة أولاً، ثم انشرها لتطبيق تخصيص أسماء الأزرار وإظهارها على القوائم المدعومة. لا يضيف النشر وظائف جديدة.</p>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => void saveDraft()} disabled={saving || loading || !current}><Save className="ml-2 h-4 w-4" /> حفظ المسودة</Button>
+          <Button onClick={() => void publishConfig()} disabled={saving || loading || !current}><Bot className="ml-2 h-4 w-4" /> {saving ? "جارٍ النشر..." : "نشر إعدادات الأزرار"}</Button>
+        </div>
       </div>
     </div>
   </DashboardLayout>;

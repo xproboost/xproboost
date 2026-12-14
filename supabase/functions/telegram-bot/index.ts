@@ -2097,6 +2097,13 @@ async function showAdminPanel(chatId: number, msgId: number, botUserId: string) 
     supabase.from("kyc_verifications").select("bot_user_id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
 
+  if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error) {
+    console.error("Admin home aggregate query failed; one or more counts were unavailable.");
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل لوحة الإدارة حالياً. حاول التحديث.", {
+      inline_keyboard: [[inlineBtn("🔄 تحديث", "admin_panel")], [inlineBtn("🏠 الرئيسية", "menu_main")]],
+    });
+  }
+
   const text = `🛡️ <b>مركز إدارة Xpro BOOST</b>\n\n` +
     `📦 الطلبات: <b>${ordersRes.count || 0}</b>\n` +
     `👥 المستخدمين: <b>${usersRes.count || 0}</b>\n` +
@@ -2480,19 +2487,24 @@ async function adminShowUsers(chatId: number, msgId: number, filter = "all", req
 }
 
 async function adminUserDetail(chatId: number, msgId: number, userId: string) {
-  const { data: user } = await supabase.from("bot_users").select("*").eq("id", userId).single();
+  const { data: user } = await supabase.from("bot_users")
+    .select("id, first_name, last_name, username, telegram_id, user_type, is_blocked, created_at")
+    .eq("id", userId).maybeSingle();
   if (!user) return editMsg(chatId, msgId, "❌ المستخدم غير موجود.", backBtn("adm_users"));
 
   const { count: orderCount } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("bot_user_id", userId);
-  const { data: wallet } = await supabase.from("wallets").select("balance, total_earned").eq("bot_user_id", userId).single();
+  const { data: wallet } = await supabase.from("wallets").select("balance, total_earned").eq("bot_user_id", userId).maybeSingle();
 
   const typeLabels: Record<string, string> = { booster: "معزز 🎮", client: "عميل 👤", marketer: "مسوّق 📢", seller: "بائع 🏪" };
+  const firstName = escapeTelegramHtml(user.first_name || "-");
+  const lastName = escapeTelegramHtml(user.last_name || "");
+  const username = escapeTelegramHtml(user.username || "-");
 
   let text = `👤 <b>تفاصيل المستخدم</b>\n\n`;
-  text += `📌 الاسم: ${user.first_name || "-"} ${user.last_name || ""}\n`;
-  text += `📱 يوزر: @${user.username || "-"}\n`;
+  text += `📌 الاسم: ${firstName} ${lastName}\n`;
+  text += `📱 يوزر: @${username}\n`;
   text += `🆔 Telegram: <code>${user.telegram_id}</code>\n`;
-  text += `📌 النوع: ${typeLabels[user.user_type] || user.user_type}\n`;
+  text += `📌 النوع: ${typeLabels[user.user_type] || escapeTelegramHtml(user.user_type)}\n`;
   text += `${user.is_blocked ? "🚫 محظور" : "✅ نشط"}\n`;
   text += `📦 طلبات: ${orderCount || 0}\n`;
   if (wallet) text += `💰 رصيد: $${wallet.balance} | أرباح: $${wallet.total_earned}\n`;

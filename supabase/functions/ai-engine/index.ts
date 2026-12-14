@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { hasScopedAdminAccess } from "../_shared/admin-auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -18,20 +19,16 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Require admin auth
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
+    // Authenticate the user independently from the service-role client.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const bearerMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+    if (!bearerMatch) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const token = authHeader.replace("Bearer ", "");
     const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
-    const { data: userData, error: userErr } = await authClient.auth.getUser(token);
+    const { data: userData, error: userErr } = await authClient.auth.getUser(bearerMatch[1]);
     if (userErr || !userData?.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "admin" });
-    if (!isAdmin) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (!AI_API_KEY || !AI_API_BASE_URL || !AI_MODEL) {
@@ -65,6 +62,34 @@ serve(async (req) => {
     }
     if (action === "match_booster" && (typeof order_id !== "string" || order_id.length > 64)) {
       return new Response(JSON.stringify({ error: "Invalid order_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    const requiredScope = action === "match_booster" ? "orders" : "analytics";
+    const { data: centralAccess, error: accessError } = await supabase
+      .from("admin_access")
+      .select("access_level, permissions, is_active")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
+    if (accessError) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    let legacyAdminRole = false;
+    if (!centralAccess) {
+      const { data: legacyRole, error: legacyRoleError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userData.user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (legacyRoleError) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      legacyAdminRole = legacyRole?.role === "admin";
+    }
+
+    if (!hasScopedAdminAccess(centralAccess, requiredScope, legacyAdminRole)) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (action === "match_booster") {

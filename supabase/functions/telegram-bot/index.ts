@@ -2613,7 +2613,7 @@ async function adminShowWithdrawals(chatId: number, msgId: number, requestedPage
   const PAGE_SIZE = 5;
   const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
   const loadPage = async (page: number) => await supabase.from("withdraw_requests")
-    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })
+    .select("id, amount, status, payment_method, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })
     .eq("status", "pending")
     .order("created_at", { ascending: true }).order("id", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);

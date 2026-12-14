@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,7 +76,7 @@ export default function AdminAccessManagement() {
     setPermissions((current) => ({ ...current, [key]: checked }));
   };
 
-  const grant = async (event: React.FormEvent) => {
+  const grant = async (event: FormEvent) => {
     event.preventDefault();
     const activePermissions = Object.fromEntries(Object.entries(permissions).filter(([, value]) => value));
     if (!email.trim()) return toast.error("اكتب بريد حساب مسجل بالفعل في الموقع.");

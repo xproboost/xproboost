@@ -21,7 +21,7 @@ serve(async (req) => {
 
     // Authenticate the user independently from the service-role client.
     const authHeader = req.headers.get("Authorization") ?? "";
-    const bearerMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!bearerMatch) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }

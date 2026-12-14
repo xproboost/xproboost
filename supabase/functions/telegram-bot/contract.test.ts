@@ -557,3 +557,40 @@ Deno.test("Telegram admin KYC filters and pagination are routed only through pri
     throw new Error("KYC callbacks must remain within the central admin authorization boundary");
   }
 });
+
+
+Deno.test("Telegram admin statistics use bounded aggregate queries and do not load wallet or revenue rows", () => {
+  const start = source.indexOf("async function adminShowStats");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin statistics handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.select("id", { count: "exact", head: true })',
+    '.eq("status", "new")',
+    '.eq("status", "completed")',
+    "if (ordersAll.error || ordersNew.error || ordersCompleted.error || usersAll.error)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin statistics must use safe aggregate queries: " + marker);
+  }
+  if (handler.includes('.select("final_price, commission_amount")') || handler.includes('.from("wallets")')) {
+    throw new Error("Telegram admin statistics must not load unbounded financial rows");
+  }
+});
+
+Deno.test("Telegram admin user list validates filters, bounds pages, orders deterministically, and escapes names", () => {
+  const start = source.indexOf("async function adminShowUsers");
+  const end = source.indexOf("\\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin user list handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    'const allowedFilters = new Set(["all", "booster", "client", "marketer", "seller", "pending"])',
+    "Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)))",
+    '.select("id, first_name, username, user_type, is_blocked, created_at", { count: "exact" })',
+    '.order("created_at", { ascending: false }).order("id", { ascending: false })',
+    ".range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)",
+    "escapeTelegramHtml(u.first_name",
+    "escapeTelegramHtml(u.username",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin user list contract missing: " + marker);
+  }
+});

@@ -266,18 +266,43 @@ async function isAdmin(botUserId: string): Promise<boolean> {
 
 // Deliver operational alerts only to Telegram accounts linked to current
 // administrator roles in the central identity store. No static Telegram IDs.
-async function sendToAdmins(message: string, keyboard?: any): Promise<number> {
-  const { data: adminRoles, error: rolesError } = await supabase
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "admin");
-
-  if (rolesError || !adminRoles?.length) {
-    console.error("Admin notification skipped: no administrator roles could be loaded.");
+async function sendToAdmins(
+  message: string,
+  keyboard?: any,
+  permission: "orders" | "users" | "support" | "broadcast" | "analytics" | "withdrawals" | "catalog" | "dashboard" = "orders",
+): Promise<number> {
+  // Read central access first; if unavailable, fail closed rather than
+  // notifying a Limited Admin outside their explicitly granted scope.
+  const { data: centralAccess, error: accessError } = await supabase
+    .from("admin_access")
+    .select("user_id, access_level, permissions, is_active");
+  if (accessError) {
+    console.error("Admin notification skipped: central admin access could not be loaded.");
     return 0;
   }
 
-  const adminUserIds = [...new Set(adminRoles.map((row: any) => row.user_id).filter(Boolean))];
+  const centralRows = centralAccess || [];
+  const centralUserIds = new Set(centralRows.map((row: any) => row.user_id).filter(Boolean));
+  const eligibleCentralIds = centralRows
+    .filter((row: any) => row.is_active === true &&
+      (row.access_level === "super_admin" ||
+       (row.access_level === "limited_admin" && row.permissions?.[permission] === true)))
+    .map((row: any) => row.user_id);
+
+  const { data: legacyRoles, error: rolesError } = await supabase
+    .from("user_roles")
+    .select("user_id")
+    .eq("role", "admin");
+  if (rolesError) {
+    console.error("Admin notification skipped: legacy administrator identities could not be loaded.");
+    return 0;
+  }
+
+  // Legacy fallback applies only when no central admin_access row exists.
+  const legacyIds = (legacyRoles || [])
+    .map((row: any) => row.user_id)
+    .filter((id: string) => !!id && !centralUserIds.has(id));
+  const adminUserIds = [...new Set([...eligibleCentralIds, ...legacyIds])];
   if (!adminUserIds.length) return 0;
 
   const { data: adminBotUsers, error: botUsersError } = await supabase
@@ -294,7 +319,6 @@ async function sendToAdmins(message: string, keyboard?: any): Promise<number> {
 
   const telegramIds = [...new Set(adminBotUsers.map((row: any) => Number(row.telegram_id))
     .filter((id: number) => Number.isSafeInteger(id) && id > 0))];
-
   const results = await Promise.all(telegramIds.map((telegramId) => send(telegramId, message, keyboard)));
   return results.filter((result: any) => result?.ok === true).length;
 }
@@ -1308,7 +1332,7 @@ await sendToAdmins(
     `🆔 <code>${bu?.telegram_id}</code>\n\n` +
     `📩 الرسالة:\n${escapeTelegramHtml(text.trim().slice(0, 2000))}`,
     { inline_keyboard: [[inlineBtn(`📩 الرد`, `adm_user_msg_${botUserId}`)]] }
-  );
+  , "users");
 
   await send(chatId,
     `✅ <b>تم إرسال رسالتك للأدمن!</b>\n\nسيتم الرد عليك في أقرب وقت.`,
@@ -3887,7 +3911,7 @@ const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_us
           `🤳 السيلفي: ${kyc?.selfie_photo_url ? "✅" : "❌"}\n\n` +
           `⚡ يرجى مراجعة الطلب من لوحة التحكم.`,
           { inline_keyboard: [[inlineBtn("🛡️ لوحة التحكم", "admin_panel")]] }
-        );
+        , "users");
 
         await send(chatId,
           `✅ <b>تم إرسال طلب التحقق بنجاح!</b>\n\n` +
@@ -4270,7 +4294,7 @@ const { data: kyc } = await supabase.from("kyc_verifications").select("*, bot_us
 const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخدم";
         await sendToAdmins(
           `📩 <b>طلب تغيير نوع حساب</b>\n\n👤 المستخدم: ${userName}\n🆔 Telegram: <code>${bu?.telegram_id}</code>\n📌 النوع الحالي: ${bu?.user_type}\n\nالمستخدم استنفد محاولاته ويطلب تغيير النوع.`
-        );
+        , undefined, "users");
         await editMsg(chatId, msgId,
           `✅ <b>تم إرسال طلبك للأدمن</b>\n\nسيقوم الأدمن بتغيير نوع حسابك في أقرب وقت.`,
           { inline_keyboard: [[inlineBtn("🏠 الرئيسية", "menu_main")]] }

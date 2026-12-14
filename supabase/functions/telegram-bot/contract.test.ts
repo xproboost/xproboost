@@ -765,7 +765,7 @@ Deno.test("Telegram Limited Admin can open a scope-filtered admin panel without 
 
 Deno.test("Telegram admin panel aggregate metrics are queried only with dashboard scope", () => {
   const start = source.indexOf("async function showAdminPanel");
-  const end = source.indexOf("\\n}", start);
+  const end = source.indexOf("\n}", start);
   const panel = source.slice(start, end);
   const metricsStart = panel.indexOf("const [ordersRes, usersRes, pendingRes, disputesRes, pendingKycRes]");
   if (metricsStart < 0 || panel.indexOf("if (canDashboard) {") > metricsStart) {

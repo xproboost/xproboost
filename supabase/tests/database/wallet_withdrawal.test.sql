@@ -2,24 +2,28 @@
 -- Run only on a disposable local Supabase database.
 
 BEGIN;
-SELECT plan(27);
+SELECT plan(28);
 
 DO '
 DECLARE
   v_user_id uuid := ''10000000-0000-4000-8000-000000000001'';
   v_admin_id uuid := ''10000000-0000-4000-8000-000000000002'';
+  v_limited_without_withdrawals_id uuid := ''10000000-0000-4000-8000-000000000003'';
   v_bot_user_id uuid;
 BEGIN
   INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   VALUES
     (v_user_id, ''authenticated'', ''authenticated'', ''wallet-test-user@example.invalid'', '''', now(), ''{}''::jsonb, ''{}''::jsonb, now(), now()),
-    (v_admin_id, ''authenticated'', ''authenticated'', ''wallet-test-admin@example.invalid'', '''', now(), ''{}''::jsonb, ''{}''::jsonb, now(), now());
+    (v_admin_id, ''authenticated'', ''authenticated'', ''wallet-test-admin@example.invalid'', '''', now(), ''{}''::jsonb, ''{}''::jsonb, now(), now()),
+    (v_limited_without_withdrawals_id, ''authenticated'', ''authenticated'', ''wallet-test-limited-no-withdrawals@example.invalid'', '''', now(), ''{}''::jsonb, ''{}''::jsonb, now(), now());
 
   INSERT INTO public.user_roles (user_id, role)
   VALUES (v_user_id, ''booster''::public.app_role), (v_admin_id, ''admin''::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
   INSERT INTO public.admin_access (user_id, access_level, permissions, is_active)
-  VALUES (v_admin_id, ''limited_admin'', ''{"withdrawals":true}''::jsonb, true);
+  VALUES
+    (v_admin_id, ''limited_admin'', ''{"withdrawals":true}''::jsonb, true),
+    (v_limited_without_withdrawals_id, ''limited_admin'', ''{"users":true}''::jsonb, true);
 
   INSERT INTO public.bot_users (telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES (910000001, ''wallet_test_booster'', ''Wallet Test'', ''booster'', v_user_id)
@@ -79,6 +83,18 @@ SELECT is(
   )->>'status',
   'pending',
   'valid withdrawal is created'
+);
+
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+
+SELECT throws_ok(
+  'SELECT public.process_withdrawal((SELECT id FROM public.withdraw_requests WHERE request_id=''20000000-0000-4000-8000-000000000001''), ''approve'', ''wrong scope'')',
+  '42501',
+  NULL,
+  'limited admin with users scope but no withdrawals scope cannot process withdrawal'
 );
 
 RESET ROLE;

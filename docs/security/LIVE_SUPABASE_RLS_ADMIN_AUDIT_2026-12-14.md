@@ -76,3 +76,49 @@ In particular:
 ## Release boundary
 
 This audit performed read-only metadata queries only. It did not apply migrations, change policies, alter production data, grant/revoke roles, modify secrets, deploy Edge Functions, change webhooks, or deploy the website/bots. Production rollout requires a separate explicit release approval after the full regression suite passes.
+
+
+## Supabase Security Advisor findings (live, 2026-12-14)
+
+The connected project's Security Advisor returned four lint categories:
+
+1. **RLS enabled, no policy (INFO): 5 tables**
+   - `private.wallet_ledger_entries`
+   - `public.discord_link_challenges`
+   - `public.order_creation_rate_limits`
+   - `public.order_request_idempotency`
+   - `public.telegram_link_challenges`
+
+   These tables appear to be internal ledger, rate-limit, idempotency, and account-link challenge stores. No policy is not itself a vulnerability: with RLS enabled and no applicable policy, direct client access is denied. Preserve this default-deny posture unless a specific client-facing use case is proven.
+
+2. **SECURITY DEFINER callable by anon (WARN): 3 functions**
+   - `public.create_order(...)`
+   - `public.get_public_payment_methods()`
+   - `public.validate_coupon(text,numeric)`
+
+   Review of the live function bodies indicates these are public-facing flows: guest order creation, public active payment-method lookup, and coupon validation. `create_order` validates required request/service, guest contact, quantities/modifiers, rate-limits by actor, verifies active service/payment method, and binds retries to the request identity/contact hash. Do not revoke anon access without replacing the guest checkout flow. Keep these functions under ongoing abuse/rate-limit review and add explicit anonymous regression tests.
+
+3. **SECURITY DEFINER callable by authenticated (WARN): 15 functions**
+   - Includes order completion, Telegram/Discord link challenge creation, assigned booster order lookup, public payment methods, limited-admin grant/activation/list helpers, central permission helpers, withdrawal request/processing, and coupon validation.
+   - Body review found explicit identity/role/owner checks in the inspected privileged functions: `confirm_order_completion` binds the actor to the linked order owner (or service role to the matching actor); `grant_limited_admin`, `set_limited_admin_active`, and `list_admin_access` require Super Admin; `has_admin_permission` constrains the requested user to the caller (or service role); `request_withdrawal` requires the caller's booster role and linked bot identity.
+   - **Production exception:** live `process_withdrawal` still checks legacy `has_role(v_user_id, 'admin')`, not the central `withdrawals` scope. This is consistent with the live migration ledger not containing PR #152 migration `20261214105000_enforce_backend_admin_scopes.sql`. Limited Admin withdrawal processing therefore is not active in production and must remain unavailable until the migration is reviewed, staged, and separately approved for release.
+   - The advisor warning is a call-surface inventory, not proof that each function is exploitable. Keep only intended caller roles and validate function bodies, ownership checks, EXECUTE ACLs, and regression tests together. Revoking one role while leaving PUBLIC/default grants can be ineffective; inspect effective privileges for both `anon` and `authenticated`.
+
+4. **Leaked password protection disabled (WARN)**
+   - Auth currently does not reject passwords known to be compromised through HaveIBeenPwned checks.
+   - This is an Auth project setting, not a database migration. No setting was changed. Enablement should be reviewed as a separate Auth configuration change and tested against sign-in/sign-up UX before production activation.
+
+## Additional policy and privilege observations
+
+- The live `profiles` admin policies target the `public` role, but their predicate calls `has_role(auth.uid(),'admin')`; the helper returns false when `auth.uid()` is null. The owner policies also bind to `auth.uid() = user_id`. Do not misread the policy role target as unconditional anonymous access.
+- `user_roles` has a broad legacy admin `ALL` policy. It must remain Super Admin-only or be replaced with a narrowly designed role-management RPC; the `users` scope must never directly grant arbitrary role writes.
+- Direct table grants exist for `anon` on several public tables, but RLS still applies. Table grants and RLS predicates must be reviewed together; neither alone describes effective access.
+- The private ledger and challenge/idempotency tables have no policies and therefore remain default-deny for client roles. Keep wallet ledger writes inside trusted database functions.
+
+## Updated risk priority
+
+1. **Critical release blocker:** complete the central-scope backend/RLS migration and tests before Limited Admin production use; in particular verify `process_withdrawal` against the new `withdrawals` scope.
+2. **High:** map the legacy `ALL` policies on `user_roles`, `wallets`, `withdraw_requests`, `kyc_verifications`, `bot_users`, and `orders` to narrow operation-specific access without breaking customer/booster/employee paths.
+3. **High:** audit all 18 SECURITY DEFINER findings (3 anon + 15 authenticated) against effective EXECUTE grants and caller checks; preserve the three intentionally public order/checkout helpers only with abuse controls.
+4. **Medium:** separately enable leaked-password protection after staging verification.
+5. **Informational/default-deny:** retain no-policy RLS on internal ledger, challenge, rate-limit, and idempotency tables unless an explicit service requirement is identified.

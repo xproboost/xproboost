@@ -61,7 +61,7 @@ export default function AdminAccessManagement() {
     setAuthorized(true);
     const [adminResult, auditResult] = await Promise.all([
       (supabase as any).rpc("list_admin_access"),
-      supabase.from("admin_audit_log").select("id,actor_user_id,target_user_id,action,created_at").order("created_at", { ascending: false }).limit(25),
+      (supabase as any).from("admin_audit_log").select("id,actor_user_id,target_user_id,action,created_at").order("created_at", { ascending: false }).limit(25),
     ]);
     if (adminResult.error) toast.error("تعذر تحميل قائمة المشرفين.");
     else setAdmins((adminResult.data || []) as AdminRow[]);

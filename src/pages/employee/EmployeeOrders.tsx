@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import EmployeeLayout from "@/components/EmployeeLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ const statusLabels: Record<string, string> = { new: "جديد", in_progress: "ق
 const statusColors: Record<string, string> = { new: "bg-blue-500/20 text-blue-400", in_progress: "bg-yellow-500/20 text-yellow-400", completed: "bg-green-500/20 text-green-400", cancelled: "bg-red-500/20 text-red-400" };
 
 const EmployeeOrders = () => {
+  const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -19,10 +21,12 @@ const EmployeeOrders = () => {
   useEffect(() => {
     let active = true;
     const fetchOrders = async () => {
+      if (!user) { setLoading(false); return; }
       setLoading(true);
       const baseQuery = supabase
         .from("orders")
         .select("id, status, created_at, package_id, packages(name, games:game_id(name))")
+        .eq("assigned_employee_id", user.id)
         .order("created_at", { ascending: false });
       const { data, error } = filter === "all"
         ? await baseQuery
@@ -34,7 +38,7 @@ const EmployeeOrders = () => {
     };
     void fetchOrders();
     return () => { active = false; };
-  }, [filter]);
+  }, [filter, user?.id]);
 
   return (
     <EmployeeLayout>

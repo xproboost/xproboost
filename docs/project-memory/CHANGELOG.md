@@ -116,3 +116,5 @@
 - Closed a Telegram privilege-escalation path: centrally managed admin records now take precedence over legacy `user_roles.admin`; database lookup failures fail closed.
 - Added pgTAP coverage for Telegram-ID grants and a Telegram contract test for legacy-role escalation. On implementation head `2d23d5241c265f68618230a52268b15a0f098274`, all seven required CI workflows passed; local DB suite reported 152 pgTAP tests passing and the wallet concurrency invariant passed.
 - Opened PR #147 against current main. The new migration remains staged in GitHub only; no production migration, Edge Function deployment, webhook/secret change, or live data mutation was performed.
+
+- Recorded an explicit follow-up boundary: website `AuthContext`/route guards still use legacy `user_roles`, and per-scope website RLS/data enforcement plus Discord central-role parity are not complete. Do not activate production Limited Admin accounts until those controls are implemented and verified.

@@ -29,6 +29,8 @@ BEGIN
   INSERT INTO public.user_roles (user_id, role)
   VALUES (v_admin, 'admin'::public.app_role)
   ON CONFLICT (user_id, role) DO NOTHING;
+  INSERT INTO public.admin_access (user_id, access_level, permissions, is_active)
+  VALUES (v_admin, 'limited_admin', '{"orders":true}'::jsonb, true);
 
   INSERT INTO public.bot_users (id, telegram_id, username, first_name, user_type, linked_auth_user_id)
   VALUES

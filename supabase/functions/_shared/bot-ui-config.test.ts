@@ -23,8 +23,8 @@ function fakeClient(platform: string, publishedConfig: Record<string, unknown>) 
 
 Deno.test("published Telegram buttons accept only existing callback actions", async () => {
   const client = fakeClient("telegram", { buttons: [
-    { id: "menu_help", label: "مساعدة مخصصة", enabled: true },
-    { id: "admin_panel", label: "إدارة مخصصة", enabled: false },
+    { id: "menu_help", label: "مساعدة مخصصة", enabled: true, order: 4 },
+    { id: "admin_panel", label: "إدارة مخصصة", enabled: false, order: 9 },
     { id: "arbitrary_callback", label: "غير مسموح", enabled: true },
     { id: "menu_chat", label: "x".repeat(65), enabled: true },
   ] });
@@ -33,6 +33,7 @@ Deno.test("published Telegram buttons accept only existing callback actions", as
     throw new Error("Telegram allowlist or validation failed");
   }
   if (result.has("arbitrary_callback") || result.has("menu_chat")) throw new Error("Unsafe Telegram action was accepted");
+  if (result.get("menu_help")?.order !== 4 || result.get("admin_panel")?.order !== 9) throw new Error("Validated button order was not preserved");
 });
 
 Deno.test("published Discord commands accept only allowlisted commands", async () => {
@@ -57,4 +58,12 @@ Deno.test("missing or unavailable published configuration falls back safely", as
   const buttons = await getPublishedButtonOverrides(client, "telegram");
   const commands = await getPublishedCommandOverrides(client, "discord");
   if (buttons.size !== 0 || commands.size !== 0) throw new Error("Unavailable config must return empty overrides");
+});
+
+Deno.test("published button ordering rejects non-integer order values", async () => {
+  const client = fakeClient("telegram", { buttons: [
+    { id: "menu_help", label: "مساعدة", enabled: true, order: "first" },
+  ] });
+  const result = await getPublishedButtonOverrides(client, "telegram");
+  if (result.get("menu_help")?.order !== undefined) throw new Error("Non-integer button order must be ignored");
 });

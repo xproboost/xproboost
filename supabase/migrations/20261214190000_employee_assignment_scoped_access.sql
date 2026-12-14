@@ -247,6 +247,38 @@ WITH CHECK (
 REVOKE UPDATE ON TABLE public.chat_messages FROM PUBLIC, anon, authenticated;
 GRANT UPDATE (is_read) ON TABLE public.chat_messages TO authenticated;
 
+CREATE OR REPLACE FUNCTION private.guard_order_booster_assignment()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF NEW.assigned_booster_id IS DISTINCT FROM OLD.assigned_booster_id
+     AND NEW.assigned_booster_id IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1
+       FROM public.bot_users AS bu
+       WHERE bu.id = NEW.assigned_booster_id
+         AND bu.user_type = 'booster'
+         AND bu.is_blocked = false
+     ) THEN
+    RAISE EXCEPTION 'Assigned account must be an active booster'
+      USING ERRCODE = '22023';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.guard_order_booster_assignment() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS orders_guard_booster_assignment ON public.orders;
+CREATE TRIGGER orders_guard_booster_assignment
+BEFORE UPDATE OF assigned_booster_id ON public.orders
+FOR EACH ROW
+EXECUTE FUNCTION private.guard_order_booster_assignment();
+
 CREATE OR REPLACE FUNCTION public.list_assignable_boosters()
 RETURNS TABLE (id uuid, telegram_id bigint, username text, first_name text)
 LANGUAGE plpgsql

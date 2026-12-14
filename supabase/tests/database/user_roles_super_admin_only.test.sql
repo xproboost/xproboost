@@ -24,6 +24,11 @@ BEGIN
     (v_owner, 'super_admin', '{}'::jsonb, true),
     (v_limited, 'limited_admin', '{"dashboard":true}'::jsonb, true);
 
+  -- Auth triggers create default client-role rows. Remove those fixture defaults
+  -- so this test controls the exact role set and can model a legacy admin role.
+  DELETE FROM public.user_roles
+  WHERE user_id IN (v_owner, v_limited, v_client, v_new_user);
+
   -- Deliberately give the Limited Admin a legacy admin role to prove that
   -- the old has_role('admin') policy cannot be used to elevate other users.
   INSERT INTO public.user_roles(id, user_id, role)

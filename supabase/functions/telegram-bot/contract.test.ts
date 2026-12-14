@@ -596,3 +596,36 @@ Deno.test("Telegram admin user list validates filters, bounds pages, orders dete
     if (!handler.includes(marker)) throw new Error("Admin user list contract missing: " + marker);
   }
 });
+
+
+Deno.test("Telegram admin list filters reject malformed values instead of broadening to all records", () => {
+  for (const fn of [
+    "async function adminShowOrders",
+    "async function adminShowUsers",
+    "async function adminShowKycQueue",
+  ]) {
+    const start = source.indexOf(fn);
+    const end = source.indexOf("\\n}", start);
+    if (start < 0 || end < 0) throw new Error("Admin list handler missing: " + fn);
+    const handler = source.slice(start, end);
+    if (!handler.includes("if (!allowedFilters.has(filter))")) {
+      throw new Error("Malformed admin filter must be rejected by " + fn);
+    }
+    if (handler.includes("allowedFilters.has(filter) ? filter : \\"all\\"")) {
+      throw new Error("Malformed admin filter must not broaden to all records in " + fn);
+    }
+  }
+});
+
+Deno.test("Telegram admin KYC page callback rejects malformed and out-of-range page payloads", () => {
+  const start = source.indexOf('else if (data.startsWith("adm_kyc_p_"))');
+  const end = source.indexOf('else if (data === "adm_stats")', start);
+  if (start < 0 || end < 0) throw new Error("Admin KYC pagination route is missing");
+  const route = source.slice(start, end);
+  if (!route.includes("Number.isInteger(page) && page >= 1 && page <= 100")) {
+    throw new Error("KYC pagination must validate its page bounds");
+  }
+  if (!route.includes("return editMsg(chatId, msgId, \"❌ بيانات الصفحة غير صالحة.\"")) {
+    throw new Error("Invalid KYC pagination payload must be rejected rather than reset to page one");
+  }
+});

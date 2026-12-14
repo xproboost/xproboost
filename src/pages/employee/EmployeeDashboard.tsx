@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import EmployeeLayout from "@/components/EmployeeLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,7 @@ type AssignedOrder = {
 };
 
 const EmployeeDashboard = () => {
+  const { user } = useAuth();
   const [orders, setOrders] = useState<AssignedOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -53,9 +55,11 @@ const EmployeeDashboard = () => {
   useEffect(() => {
     let active = true;
     const fetchData = async () => {
+      if (!user) { setLoading(false); return; }
       const { data, error } = await supabase
         .from("orders")
         .select("id, status, created_at, updated_at, packages(name, games:game_id(name))")
+        .eq("assigned_employee_id", user.id)
         .order("created_at", { ascending: false });
       if (!active) return;
       setOrders((data || []) as AssignedOrder[]);
@@ -73,7 +77,7 @@ const EmployeeDashboard = () => {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [user?.id]);
 
   if (loading) {
     return (

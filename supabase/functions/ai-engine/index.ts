@@ -105,7 +105,7 @@ serve(async (req) => {
       // Fetch all boosters with gamification data
       const { data: boosters } = await supabase
         .from("booster_gamification")
-        .select("*, bot_users(id, username, first_name, telegram_id, is_blocked)")
+        .select("level, badge, xp, total_orders_completed, streak_days, bot_users(id, username, first_name, is_blocked)")
         .order("xp", { ascending: false });
 
       const activeBoosters = (boosters || []).filter(

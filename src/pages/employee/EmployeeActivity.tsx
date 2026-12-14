@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import EmployeeLayout from "@/components/EmployeeLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Activity, ShoppingCart, Clock, CheckCircle } from "lucide-react";
 import { motion } from "framer-motion";
 

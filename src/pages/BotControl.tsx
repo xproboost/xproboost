@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Bot, MessageCircle, RefreshCw, Save, ShieldAlert, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bot, MessageCircle, RefreshCw, RotateCcw, Save, ShieldAlert, Trash2 } from "lucide-react";
 
 type Platform = "telegram" | "discord";
 type ButtonConfig = { id: string; label: string; action: string; enabled: boolean; order: number };
 type CommandConfig = { id: string; description: string; enabled: boolean };
 type BotConfig = { schemaVersion: 1; buttons: ButtonConfig[]; commands: CommandConfig[] };
-type ConfigRow = { platform: Platform; config: BotConfig; version: number; updated_at: string; published_at: string | null };
+type ConfigRow = { platform: Platform; config: BotConfig; version: number; updated_at: string; published_at: string | null; published_config?: BotConfig };
 
 const EMPTY: BotConfig = { schemaVersion: 1, buttons: [], commands: [] };
 const safeConfig = (value: unknown): BotConfig => {
@@ -26,7 +26,7 @@ const safeConfig = (value: unknown): BotConfig => {
     !!item && typeof item.id === "string" && typeof item.description === "string" &&
     typeof item.enabled === "boolean"
   ).slice(0, 40) : [];
-  return { schemaVersion: 1, buttons, commands };
+  return { schemaVersion: 1, buttons: buttons.sort((a, b) => a.order - b.order), commands };
 };
 
 export default function BotControl() {
@@ -49,7 +49,7 @@ export default function BotControl() {
     }
     setAuthorized(true);
     const { data, error } = await (supabase as any).from("bot_ui_configurations")
-      .select("platform,config,version,updated_at,published_at")
+      .select("platform,config,version,updated_at,published_at,published_config")
       .order("platform", { ascending: true });
     if (error) {
       toast.error("تعذر تحميل إعدادات البوتات. تأكد من تطبيق تحديث قاعدة البيانات.");
@@ -75,6 +75,20 @@ export default function BotControl() {
         platform, config: next, version: 0, updated_at: new Date().toISOString(),
       },
     }));
+  };
+
+  const moveButton = (index: number, direction: -1 | 1) => {
+    const next = [...config.buttons];
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    updateConfig({ ...config, buttons: next.map((item, order) => ({ ...item, order })) });
+  };
+
+  const restorePublished = () => {
+    if (!current?.published_config) return toast.error("لا يوجد إصدار منشور لاستعادته.");
+    updateConfig(safeConfig(current.published_config));
+    toast.success("تمت استعادة آخر إعدادات منشورة إلى المسودة. احفظها أو انشرها عند الانتهاء.");
   };
 
   const saveDraft = async () => {
@@ -123,7 +137,10 @@ export default function BotControl() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-bold flex items-center gap-2"><Bot className="h-7 w-7 text-primary" /> مركز تحكم البوتات</h1>
           <p className="text-sm text-muted-foreground">إدارة مسودات موحدة لإعدادات Telegram وDiscord من مصدر واحد.</p></div>
-        <Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-2 h-4 w-4" /> تحديث</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={restorePublished} disabled={loading || saving || !current?.published_config}><RotateCcw className="ml-2 h-4 w-4" /> استعادة المنشور</Button>
+          <Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-2 h-4 w-4" /> تحديث</Button>
+        </div>
       </div>
       <div className="flex gap-2">
         <Button variant={platform === "telegram" ? "default" : "outline"} onClick={() => setPlatform("telegram")}><MessageCircle className="ml-2 h-4 w-4" /> Telegram</Button>
@@ -131,13 +148,15 @@ export default function BotControl() {
       </div>
       <Card><CardHeader><CardTitle className="flex items-center justify-between">الأزرار والقوائم <Badge variant="secondary">{current?.published_at ? "يوجد إصدار منشور" : "إعدادات أولية"}</Badge></CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          {config.buttons.map((button, index) => <div key={button.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_auto_auto]">
+          {config.buttons.map((button, index) => <div key={button.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_auto_auto_auto_auto]">
             <Input aria-label="اسم الزر" value={button.label} maxLength={64} onChange={(event) => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} />
             <Input aria-label="معرّف الوظيفة المعتمدة" value={button.action} maxLength={64} disabled />
+            <Button size="icon" variant="outline" aria-label="تحريك الزر لأعلى" disabled={index === 0} onClick={() => moveButton(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
+            <Button size="icon" variant="outline" aria-label="تحريك الزر لأسفل" disabled={index === config.buttons.length - 1} onClick={() => moveButton(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
             <Button size="sm" variant={button.enabled ? "default" : "outline"} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: !item.enabled } : item) })}>{button.enabled ? "ظاهر" : "مخفي"}</Button>
-            <Button size="icon" variant="ghost" aria-label="حذف الزر من المسودة" onClick={() => updateConfig({ ...config, buttons: config.buttons.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label="تعطيل الزر وإزالته من القائمة المنشورة" disabled={!button.enabled} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: false } : item) })}><Trash2 className="h-4 w-4" /></Button>
           </div>)}
-          <p className="text-xs text-muted-foreground">الوظائف مرتبطة بأزرار موجودة ومعتمدة داخل البوت. لا يمكن إضافة Callback أو وظيفة عشوائية من لوحة الموقع.</p>
+          <p className="text-xs text-muted-foreground">يمكنك تغيير الاسم والترتيب والإظهار والإخفاء للأزرار المسجلة فقط. التعطيل يُنشر كحالة مخفية؛ لا يتم حذف Callback أو إنشاء وظيفة عشوائية.</p>
         </CardContent>
       </Card>
       <Card><CardHeader><CardTitle>أوامر البوت المعتمدة</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -145,7 +164,7 @@ export default function BotControl() {
           <Input aria-label="اسم الأمر" value={command.id} maxLength={32} disabled />
           <Input aria-label="وصف الأمر" value={command.description} maxLength={100} onChange={(event) => updateConfig({ ...config, commands: config.commands.map((item, i) => i === index ? { ...item, description: event.target.value } : item) })} />
           <Button size="sm" variant={command.enabled ? "default" : "outline"} onClick={() => updateConfig({ ...config, commands: config.commands.map((item, i) => i === index ? { ...item, enabled: !item.enabled } : item) })}>{command.enabled ? "مفعل" : "معطل"}</Button>
-          <Button size="icon" variant="ghost" aria-label="حذف الأمر من المسودة" onClick={() => updateConfig({ ...config, commands: config.commands.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label="تعطيل الأمر من القائمة المنشورة" disabled={!command.enabled} onClick={() => updateConfig({ ...config, commands: config.commands.map((item, i) => i === index ? { ...item, enabled: false } : item) })}><Trash2 className="h-4 w-4" /></Button>
         </div>)}
         <p className="text-xs text-muted-foreground">يمكن تخصيص وصف وإظهار الأوامر الموجودة فقط؛ لا يتم إنشاء أوامر تنفيذ جديدة من لوحة الموقع.</p>
       </CardContent></Card>

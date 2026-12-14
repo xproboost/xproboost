@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/hooks/useCurrency";
 import Index from "./pages/Index";
@@ -75,12 +75,16 @@ const ProtectedRoute = ({ children, allowedRoles, adminScope, superAdminOnly }: 
   superAdminOnly?: boolean;
 }) => {
   const { user, loading, role, roles, adminAccess, adminAccessStatus } = useAuth();
+  const location = useLocation();
   if (loading) return (
     <div className="flex min-h-screen items-center justify-center bg-background circuit-pattern">
       <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary border-t-transparent glow-primary" />
     </div>
   );
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    const next = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
   if (superAdminOnly && !isSuperAdminAccess(adminAccess, adminAccessStatus)) {
     return <Navigate to={roleHome(role)} replace />;
   }
@@ -88,7 +92,10 @@ const ProtectedRoute = ({ children, allowedRoles, adminScope, superAdminOnly }: 
     return <Navigate to={roleHome(role)} replace />;
   }
   if (allowedRoles) {
-    if (!role) return <Navigate to="/login" replace />;
+    if (!role) {
+      const next = `${location.pathname}${location.search}${location.hash}`;
+      return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+    }
     if (!canAccessAnyRole(roles, allowedRoles)) return <Navigate to={roleHome(role)} replace />;
   }
   return <>{children}</>;

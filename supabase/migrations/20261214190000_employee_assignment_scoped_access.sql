@@ -11,10 +11,10 @@ CREATE INDEX IF NOT EXISTS orders_assigned_employee_created_at_idx
 
 CREATE TABLE IF NOT EXISTS public.order_assignment_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+  order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE RESTRICT,
   previous_employee_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   new_employee_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
-  assigned_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  assigned_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

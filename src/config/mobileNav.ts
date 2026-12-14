@@ -33,7 +33,7 @@ export const primaryNav: Record<RoleKey, NavItem[]> = {
   employee: [
     { label: "الرئيسية", icon: LayoutDashboard, path: "/employee" },
     { label: "الطلبات", icon: ShoppingCart, path: "/employee/orders" },
-    { label: "المعززون", icon: UserCheck, path: "/employee/boosters" },
+    { label: "النشاط", icon: ClipboardList, path: "/employee/activity" },
     { label: "الدردشة", icon: MessageCircle, path: "/employee/chat" },
   ],
   marketer: [
@@ -77,10 +77,7 @@ export const secondaryNav: Record<RoleKey, NavItem[]> = {
     { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
     { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
   ],
-  employee: [
-    { label: "العملاء", icon: Users, path: "/employee/clients" },
-    { label: "سجل النشاط", icon: ClipboardList, path: "/employee/activity" },
-  ],
+  employee: [],
   marketer: [],
 };
 

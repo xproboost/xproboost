@@ -252,6 +252,7 @@ function requiredAdminPermission(callbackData: string): string | null {
       callbackData.startsWith("adm_user_")) return "users";
   if (callbackData === "adm_broadcast") return "broadcast";
   if (callbackData === "adm_withdrawals" || callbackData.startsWith("adm_wd_")) return "withdrawals";
+  if (callbackData === "adm_kyc" || callbackData.startsWith("adm_kyc_")) return "users";
   if (callbackData === "adm_stats") return "analytics";
   if (callbackData.startsWith("status_")) return "dashboard";
   return callbackData.startsWith("admin_") ? "dashboard" : null;
@@ -2103,34 +2104,102 @@ async function showAchievements(chatId: number, msgId: number, botUserId: string
 async function showAdminPanel(chatId: number, msgId: number, botUserId: string) {
   if (!await isAdmin(botUserId)) return editMsg(chatId, msgId, "❌ ليس لديك صلاحيات الأدمن.", backBtn("menu_main"));
 
-  const [ordersRes, usersRes, pendingRes, disputesRes] = await Promise.all([
+  const [ordersRes, usersRes, pendingRes, disputesRes, pendingKycRes] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase.from("bot_users").select("id", { count: "exact", head: true }),
     supabase.from("withdraw_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
+    supabase.from("kyc_verifications").select("bot_user_id", { count: "exact", head: true }).eq("status", "pending"),
   ]);
 
-  const text = `🛡️ <b>لوحة تحكم الأدمن</b>\n\n` +
+  if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error) {
+    console.error("Admin home aggregate query failed; one or more counts were unavailable.");
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل لوحة الإدارة حالياً. حاول التحديث.", {
+      inline_keyboard: [[inlineBtn("🔄 تحديث", "admin_panel")], [inlineBtn("🏠 الرئيسية", "menu_main")]],
+    });
+  }
+
+  const text = `🛡️ <b>مركز إدارة Xpro BOOST</b>\n\n` +
     `📦 الطلبات: <b>${ordersRes.count || 0}</b>\n` +
     `👥 المستخدمين: <b>${usersRes.count || 0}</b>\n` +
+    `🔑 تحقق قيد المراجعة: <b>${pendingKycRes.count || 0}</b>\n` +
     `💳 سحوبات معلقة: <b>${pendingRes.count || 0}</b>\n` +
     `⚖️ نزاعات مفتوحة: <b>${disputesRes.count || 0}</b>`;
 
   await editMsg(chatId, msgId, text, {
     inline_keyboard: [
+      [inlineBtn("📊 نظرة عامة", "adm_stats")],
       [inlineBtn("📦 إدارة الطلبات", "adm_orders"), inlineBtn("👥 إدارة المستخدمين", "adm_users")],
+      [inlineBtn("🎮 طلبات المعززين", "adm_users_f_booster"), inlineBtn("⏳ طلبات الانضمام", "adm_users_f_pending")],
+      [inlineBtn("🔑 مراجعة حالات التحقق", "adm_kyc")],
       [inlineBtn("📢 رسالة جماعية", "adm_broadcast"), inlineBtn("💳 طلبات السحب", "adm_withdrawals")],
-      [inlineBtn("📊 إحصائيات", "adm_stats")],
+      [inlineBtn("🔄 تحديث المركز", "admin_panel")],
       [inlineBtn("🏠 الرئيسية", "menu_main")],
     ],
   });
+}
+// ─── Admin: KYC status queue (metadata only) ──────────
+async function adminShowKycQueue(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
+  const PAGE_SIZE = 6;
+  const allowedFilters = new Set(["all", "pending", "approved", "rejected"]);
+  if (!allowedFilters.has(filter)) return editMsg(chatId, msgId, "❌ تصنيف التحقق غير صالح.", backBtn("admin_panel"));
+  const safeFilter = filter;
+  const page = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
+
+  let query = supabase.from("kyc_verifications")
+    .select("bot_user_id, status, bot_user:bot_user_id(first_name, username)", { count: "exact" })
+    .order("bot_user_id", { ascending: true });
+  if (safeFilter !== "all") query = query.eq("status", safeFilter);
+
+  const result = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  if (result.error) {
+    console.error("Admin KYC queue query failed:", result.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل حالات التحقق حالياً. حاول مرة أخرى.", {
+      inline_keyboard: [
+        [inlineBtn("🔄 إعادة المحاولة", `adm_kyc_p_${safeFilter}_${page}`)],
+        [inlineBtn("🔙 لوحة التحكم", "admin_panel")],
+      ],
+    });
+  }
+
+  const rows = result.data || [];
+  const total = result.count ?? 0;
+  const statusLabels: Record<string, string> = {
+    pending: "⏳ قيد المراجعة",
+    approved: "✅ معتمد",
+    rejected: "❌ مرفوض",
+  };
+  let text = `🔑 <b>حالات التحقق (KYC)</b>\n`;
+  text += `الصفحة <b>${page}</b> • إجمالي النتائج: <b>${total}</b>\n\n`;
+  if (!rows.length) text += "لا توجد طلبات تحقق بهذا التصنيف.\n";
+  rows.forEach((row: any, index: number) => {
+    const user = relationOne(row.bot_user);
+    const label = user?.username ? `@${escapeTelegramHtml(user.username)}` : escapeTelegramHtml(user?.first_name || "مستخدم");
+    text += `${(page - 1) * PAGE_SIZE + index + 1}. <b>${label}</b> — ${statusLabels[row.status] || "حالة غير معروفة"}\n`;
+  });
+
+  const buttons: any[][] = [
+    [
+      inlineBtn("⏳ قيد المراجعة", "adm_kyc_f_pending"),
+      inlineBtn("✅ معتمد", "adm_kyc_f_approved"),
+      inlineBtn("❌ مرفوض", "adm_kyc_f_rejected"),
+    ],
+    [inlineBtn("📋 الكل", "adm_kyc"), inlineBtn("🔄 تحديث", `adm_kyc_p_${safeFilter}_${page}`)],
+  ];
+  const nav: any[] = [];
+  if (page > 1) nav.push(inlineBtn("⬅️ السابق", `adm_kyc_p_${safeFilter}_${page - 1}`));
+  if (rows.length === PAGE_SIZE && page < 100) nav.push(inlineBtn("التالي ➡️", `adm_kyc_p_${safeFilter}_${page + 1}`));
+  if (nav.length) buttons.push(nav);
+  buttons.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
+  await editMsg(chatId, msgId, text, { inline_keyboard: buttons });
 }
 
 // ─── Admin: Orders ─────────────────────────────────────
 async function adminShowOrders(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 5;
   const allowedFilters = new Set(["all", "pending_payment", "new", "in_progress", "completed"]);
-  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  if (!allowedFilters.has(filter)) return editMsg(chatId, msgId, "❌ تصنيف الطلبات غير صالح.", backBtn("admin_panel"));
+  const safeFilter = filter;
   const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
 
   let query = supabase.from("orders")
@@ -2369,28 +2438,51 @@ async function adminConfirmAssign(chatId: number, msgId: number, orderId: string
 }
 
 // ─── Admin: Users ──────────────────────────────────────
-async function adminShowUsers(chatId: number, msgId: number, filter = "all", page = 1) {
+async function adminShowUsers(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 8;
-  let query = supabase.from("bot_users")
-    .select("id, first_name, username, telegram_id, user_type, is_blocked, created_at")
-    .order("created_at", { ascending: false });
+  const allowedFilters = new Set(["all", "booster", "client", "marketer", "seller", "pending"]);
+  if (!allowedFilters.has(filter)) return editMsg(chatId, msgId, "❌ تصنيف المستخدمين غير صالح.", backBtn("admin_panel"));
+  const safeFilter = filter;
+  const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
 
-  if (filter !== "all") query = query.eq("user_type", filter);
+  const loadPage = async (page: number) => {
+    let query = supabase.from("bot_users")
+      .select("id, first_name, username, user_type, is_blocked, created_at", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id", { ascending: false });
+    if (safeFilter !== "all") query = query.eq("user_type", safeFilter);
+    return await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  };
 
-  const { data: users } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const initial = await loadPage(requested);
+  if (initial.error) {
+    console.error("Admin user list query failed:", initial.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل المستخدمين حالياً. حاول التحديث.", {
+      inline_keyboard: [[inlineBtn("🔄 إعادة المحاولة", `adm_users_p_${safeFilter}_${requested}`)], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
 
-  if (!users?.length) return editMsg(chatId, msgId, "👥 لا يوجد مستخدمون.", backBtn("admin_panel"));
+  const total = initial.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(requested, totalPages);
+  const result = page === requested ? initial : await loadPage(page);
+  if (result.error) {
+    console.error("Admin user page reload failed:", result.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل صفحة المستخدمين المطلوبة.", backBtn("admin_panel"));
+  }
+  const users = result.data || [];
+  if (!users.length) return editMsg(chatId, msgId, "👥 لا يوجد مستخدمون بهذا التصنيف.", backBtn("admin_panel"));
 
   const typeLabels: Record<string, string> = { booster: "🎮", client: "👤", marketer: "📢", seller: "🏪", pending: "⏳" };
-
-  let text = `👥 <b>المستخدمون</b> ${filter !== "all" ? `(${filter})` : ""}\n\n`;
+  let text = `👥 <b>المستخدمون</b> (${safeFilter})\nالصفحة <b>${page}</b> من <b>${totalPages}</b> • الإجمالي: <b>${total}</b>\n\n`;
   const btns: any[][] = [];
 
   users.forEach((u, i) => {
     const blocked = u.is_blocked ? "🚫" : "";
-    text += `${i + 1}. ${typeLabels[u.user_type] || "👤"} ${blocked} <b>${u.first_name || u.username || "مستخدم"}</b>\n`;
-    text += `   @${u.username || "-"} | ${u.user_type}\n\n`;
-    btns.push([inlineBtn(`${typeLabels[u.user_type] || "👤"} ${u.first_name || u.username || u.id.slice(0, 6)}`, `adm_user_${u.id}`)]);
+    const displayName = escapeTelegramHtml(u.first_name || u.username || "مستخدم");
+    const username = escapeTelegramHtml(u.username || "-");
+    text += `${(page - 1) * PAGE_SIZE + i + 1}. ${typeLabels[u.user_type] || "👤"} ${blocked} <b>${displayName}</b>\n`;
+    text += `   @${username} | ${u.user_type}\n\n`;
+    btns.push([inlineBtn(`${typeLabels[u.user_type] || "👤"} ${(u.first_name || u.username || u.id).slice(0, 24)}`, `adm_user_${u.id}`)]);
   });
 
   btns.push([
@@ -2401,28 +2493,33 @@ async function adminShowUsers(chatId: number, msgId: number, filter = "all", pag
   ]);
 
   const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_users_p_${filter}_${page - 1}`));
-  if (users.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_users_p_${filter}_${page + 1}`));
+  if (page > 1) navRow.push(inlineBtn("⬅️ السابق", `adm_users_p_${safeFilter}_${page - 1}`));
+  if (page < totalPages && page < 100) navRow.push(inlineBtn("التالي ➡️", `adm_users_p_${safeFilter}_${page + 1}`));
   if (navRow.length) btns.push(navRow);
-
+  btns.push([inlineBtn("🔄 تحديث", `adm_users_p_${safeFilter}_${page}`)]);
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
 
 async function adminUserDetail(chatId: number, msgId: number, userId: string) {
-  const { data: user } = await supabase.from("bot_users").select("*").eq("id", userId).single();
+  const { data: user } = await supabase.from("bot_users")
+    .select("id, first_name, last_name, username, telegram_id, user_type, is_blocked, created_at")
+    .eq("id", userId).maybeSingle();
   if (!user) return editMsg(chatId, msgId, "❌ المستخدم غير موجود.", backBtn("adm_users"));
 
   const { count: orderCount } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("bot_user_id", userId);
-  const { data: wallet } = await supabase.from("wallets").select("balance, total_earned").eq("bot_user_id", userId).single();
+  const { data: wallet } = await supabase.from("wallets").select("balance, total_earned").eq("bot_user_id", userId).maybeSingle();
 
   const typeLabels: Record<string, string> = { booster: "معزز 🎮", client: "عميل 👤", marketer: "مسوّق 📢", seller: "بائع 🏪" };
+  const firstName = escapeTelegramHtml(user.first_name || "-");
+  const lastName = escapeTelegramHtml(user.last_name || "");
+  const username = escapeTelegramHtml(user.username || "-");
 
   let text = `👤 <b>تفاصيل المستخدم</b>\n\n`;
-  text += `📌 الاسم: ${user.first_name || "-"} ${user.last_name || ""}\n`;
-  text += `📱 يوزر: @${user.username || "-"}\n`;
+  text += `📌 الاسم: ${firstName} ${lastName}\n`;
+  text += `📱 يوزر: @${username}\n`;
   text += `🆔 Telegram: <code>${user.telegram_id}</code>\n`;
-  text += `📌 النوع: ${typeLabels[user.user_type] || user.user_type}\n`;
+  text += `📌 النوع: ${typeLabels[user.user_type] || escapeTelegramHtml(user.user_type)}\n`;
   text += `${user.is_blocked ? "🚫 محظور" : "✅ نشط"}\n`;
   text += `📦 طلبات: ${orderCount || 0}\n`;
   if (wallet) text += `💰 رصيد: $${wallet.balance} | أرباح: $${wallet.total_earned}\n`;
@@ -2550,7 +2647,7 @@ async function adminShowWithdrawals(chatId: number, msgId: number, requestedPage
   const PAGE_SIZE = 5;
   const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
   const loadPage = async (page: number) => await supabase.from("withdraw_requests")
-    .select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })
+    .select("id, amount, status, payment_method, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })
     .eq("status", "pending")
     .order("created_at", { ascending: true }).order("id", { ascending: true })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -2603,27 +2700,26 @@ async function adminShowWithdrawals(chatId: number, msgId: number, requestedPage
 
 // ─── Admin: Stats ──────────────────────────────────────
 async function adminShowStats(chatId: number, msgId: number) {
-  const [ordersAll, ordersNew, ordersCompleted, usersAll, revenue, wallets] = await Promise.all([
+  const [ordersAll, ordersNew, ordersCompleted, usersAll] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "new"),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "completed"),
     supabase.from("bot_users").select("id", { count: "exact", head: true }),
-    supabase.from("orders").select("final_price, commission_amount").eq("status", "completed"),
-    supabase.from("wallets").select("balance, total_earned, total_withdrawn"),
   ]);
 
-  const totalRevenue = (revenue.data || []).reduce((s: number, o: any) => s + (o.final_price || 0), 0);
-  const totalCommission = (revenue.data || []).reduce((s: number, o: any) => s + (o.commission_amount || 0), 0);
-  const totalWalletBalance = (wallets.data || []).reduce((s: number, w: any) => s + (w.balance || 0), 0);
+  if (ordersAll.error || ordersNew.error || ordersCompleted.error || usersAll.error) {
+    console.error("Admin statistics query failed; one or more aggregate counts were unavailable.");
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل إحصائيات المنصة حالياً. حاول التحديث.", {
+      inline_keyboard: [[inlineBtn("🔄 تحديث", "adm_stats")], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
 
   const text = `📊 <b>إحصائيات المنصة</b>\n\n` +
     `📦 إجمالي الطلبات: <b>${ordersAll.count || 0}</b>\n` +
     `🆕 طلبات جديدة: <b>${ordersNew.count || 0}</b>\n` +
     `✅ مكتملة: <b>${ordersCompleted.count || 0}</b>\n\n` +
     `👥 إجمالي المستخدمين: <b>${usersAll.count || 0}</b>\n\n` +
-    `💰 إجمالي الإيرادات: <b>$${totalRevenue.toFixed(2)}</b>\n` +
-    `💵 إجمالي العمولات: <b>$${totalCommission.toFixed(2)}</b>\n` +
-    `🏦 أرصدة المحافظ: <b>$${totalWalletBalance.toFixed(2)}</b>`;
+    "🔐 تفاصيل الأرصدة والمعاملات المالية متاحة فقط داخل مساراتها المحمية في لوحة الموقع.";
 
   await editMsg(chatId, msgId, text, backBtn("admin_panel"));
 }
@@ -4245,6 +4341,32 @@ const userName = bu?.username ? `@${bu.username}` : bu?.first_name || "مستخ�
       else if (data.startsWith("adm_wd_p_")) { await adminShowWithdrawals(chatId, msgId, parseInt(data.replace("adm_wd_p_", ""))); }
       else if (data.startsWith("adm_wd_approve_") || data.startsWith("adm_wd_reject_")) {
         await editMsg(chatId, msgId, "⚠️ معالجة السحب متوقفة مؤقتًا. لم يتم تغيير حالة الطلب أو رصيد المحفظة.", backBtn("adm_withdrawals"));
+      }
+      else if (data === "adm_kyc") { await adminShowKycQueue(chatId, msgId); }
+      else if (data.startsWith("adm_kyc_f_")) { await adminShowKycQueue(chatId, msgId, data.slice("adm_kyc_f_".length)); }
+      else if (data.startsWith("adm_kyc_p_")) {
+        const payload = data.slice("adm_kyc_p_".length);
+        const separator = payload.lastIndexOf("_");
+        const filter = separator >= 0 ? payload.slice(0, separator) : "all";
+        const page = separator >= 0 ? Number(payload.slice(separator + 1)) : 1;
+        if (Number.isInteger(page) && page >= 1 && page <= 100) {
+          await adminShowKycQueue(chatId, msgId, filter, page);
+        } else {
+          await editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
+        }
+      }
+      else if (data === "adm_kyc") { await adminShowKycQueue(chatId, msgId); }
+      else if (data.startsWith("adm_kyc_f_")) { await adminShowKycQueue(chatId, msgId, data.slice("adm_kyc_f_".length)); }
+      else if (data.startsWith("adm_kyc_p_")) {
+        const payload = data.slice("adm_kyc_p_".length);
+        const separator = payload.lastIndexOf("_");
+        const filter = separator >= 0 ? payload.slice(0, separator) : "all";
+        const page = separator >= 0 ? Number(payload.slice(separator + 1)) : 1;
+        if (Number.isInteger(page) && page >= 1 && page <= 100) {
+          await adminShowKycQueue(chatId, msgId, filter, page);
+        } else {
+          await editMsg(chatId, msgId, "❌ بيانات الصفحة غير صالحة.", backBtn("admin_panel"));
+        }
       }
       else if (data === "adm_stats") { await adminShowStats(chatId, msgId); }
 

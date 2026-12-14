@@ -297,7 +297,7 @@ Deno.test("Telegram admin withdrawal pagination is bounded, stable, and reports 
   const handler = source.slice(start, end);
   for (const marker of [
     'Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)))',
-    '.select("id, amount, status, payment_method, payment_details, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })',
+    '.select("id, amount, status, payment_method, created_at, bot_user_id, bot_users:bot_user_id(first_name, username)", { count: "exact" })',
     '.order("created_at", { ascending: true }).order("id", { ascending: true })',
     '.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)',
     'if (initial.error)',
@@ -498,6 +498,205 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
     "await showMyReferrals(message.chat.id, referralMessageId, user.id)",
   ]) {
     if (!source.includes(marker)) throw new Error("Telegram referral command contract missing: " + marker);
+  }
+});
+
+
+Deno.test("Telegram admin authorization fails closed for missing, blocked, or failed identity lookups", () => {
+  const start = source.indexOf("async function isAdmin(botUserId: string): Promise<boolean>");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Central Telegram admin authorization helper is missing");
+  const helper = source.slice(start, end);
+  for (const marker of [
+    '.select("linked_auth_user_id, is_blocked")',
+    '.eq("id", botUserId)',
+    ".maybeSingle()",
+    "if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) {",
+    "return false;",
+    '.select("role")',
+    '.eq("role", "admin")',
+    'if (roleError || role?.role !== "admin") return false;',
+    "return true;",
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Admin authorization must fail closed: " + marker);
+  }
+});
+
+Deno.test("Telegram privileged callbacks authorize the actual callback sender before loading state or routing", () => {
+  const start = source.indexOf("if (callback) {");
+  const end = source.indexOf("await loadState(chatId);", start);
+  if (start < 0 || end < 0) throw new Error("Telegram callback authorization preflight is missing");
+  const preflight = source.slice(start, end);
+  for (const marker of [
+    "const cbUser = await ensureUser(callback.from);",
+    'const adminCallback = /^(admin_|adm_|status_)/.test(String(data || ""));',
+    "if (adminCallback && !await isAdmin(cbUser.id))",
+  ]) {
+    if (!preflight.includes(marker)) throw new Error("Privileged callback must authorize the Telegram sender: " + marker);
+  }
+  if (preflight.includes("isAdmin(data") || preflight.includes("isAdmin(callback.data")) {
+    throw new Error("Callback payload must never provide the administrator identity");
+  }
+});
+
+
+Deno.test("Telegram admin home exposes existing monitoring plus booster and KYC queues", () => {
+  const start = source.indexOf("async function showAdminPanel");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin home handler is missing");
+  const panel = source.slice(start, end);
+  for (const marker of [
+    'inlineBtn("📊 نظرة عامة", "adm_stats")',
+    'inlineBtn("🎮 طلبات المعززين", "adm_users_f_booster")',
+    'inlineBtn("🔑 مراجعة حالات التحقق", "adm_kyc")',
+    'inlineBtn("📦 إدارة الطلبات", "adm_orders")',
+    'inlineBtn("👥 إدارة المستخدمين", "adm_users")',
+    'inlineBtn("📢 رسالة جماعية", "adm_broadcast")',
+  ]) {
+    if (!panel.includes(marker)) throw new Error("Admin navigation entry missing: " + marker);
+  }
+});
+
+Deno.test("Telegram admin KYC queue is status-only, bounded, and never selects private media", () => {
+  const start = source.indexOf("async function adminShowKycQueue");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin KYC queue handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.select("bot_user_id, status, bot_user:bot_user_id(first_name, username)", { count: "exact" })',
+    '.order("bot_user_id", { ascending: true })',
+    '.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)',
+    "adm_kyc_p_${safeFilter}_${page}",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("KYC queue must be safe and paginated: " + marker);
+  }
+  for (const privateField of ["id_photo_url", "selfie_photo_url", "email", "full_name"]) {
+    if (handler.includes(privateField)) throw new Error("KYC queue must not expose private field: " + privateField);
+  }
+});
+
+Deno.test("Telegram admin KYC filters and pagination are routed only through privileged admin callbacks", () => {
+  for (const marker of [
+    'data === "adm_kyc"',
+    'data.startsWith("adm_kyc_f_")',
+    'data.startsWith("adm_kyc_p_")',
+    "await adminShowKycQueue(chatId, msgId",
+  ]) {
+    if (!source.includes(marker)) throw new Error("Admin KYC callback route missing: " + marker);
+  }
+  if (!source.includes('const adminCallback = /^(admin_|adm_|status_)/')) {
+    throw new Error("KYC callbacks must remain within the central admin authorization boundary");
+  }
+});
+
+
+Deno.test("Telegram admin statistics use bounded aggregate queries and do not load wallet or revenue rows", () => {
+  const start = source.indexOf("async function adminShowStats");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin statistics handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.select("id", { count: "exact", head: true })',
+    '.eq("status", "new")',
+    '.eq("status", "completed")',
+    "if (ordersAll.error || ordersNew.error || ordersCompleted.error || usersAll.error)",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin statistics must use safe aggregate queries: " + marker);
+  }
+  if (handler.includes('.select("final_price, commission_amount")') || handler.includes('.from("wallets")')) {
+    throw new Error("Telegram admin statistics must not load unbounded financial rows");
+  }
+});
+
+Deno.test("Telegram admin user list validates filters, bounds pages, orders deterministically, and escapes names", () => {
+  const start = source.indexOf("async function adminShowUsers");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin user list handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    'const allowedFilters = new Set(["all", "booster", "client", "marketer", "seller", "pending"])',
+    "Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)))",
+    '.select("id, first_name, username, user_type, is_blocked, created_at", { count: "exact" })',
+    '.order("created_at", { ascending: false }).order("id", { ascending: false })',
+    ".range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)",
+    "escapeTelegramHtml(u.first_name",
+    "escapeTelegramHtml(u.username",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin user list contract missing: " + marker);
+  }
+});
+
+
+Deno.test("Telegram admin list filters reject malformed values instead of broadening to all records", () => {
+  for (const fn of [
+    "async function adminShowOrders",
+    "async function adminShowUsers",
+    "async function adminShowKycQueue",
+  ]) {
+    const start = source.indexOf(fn);
+    const end = source.indexOf("\n}", start);
+    if (start < 0 || end < 0) throw new Error("Admin list handler missing: " + fn);
+    const handler = source.slice(start, end);
+    if (!handler.includes("if (!allowedFilters.has(filter))")) {
+      throw new Error("Malformed admin filter must be rejected by " + fn);
+    }
+    if (handler.includes("allowedFilters.has(filter) ? filter")) {
+      throw new Error("Malformed admin filter must not broaden to all records in " + fn);
+    }
+  }
+});
+
+Deno.test("Telegram admin KYC page callback rejects malformed and out-of-range page payloads", () => {
+  const start = source.indexOf('else if (data.startsWith("adm_kyc_p_"))');
+  const end = source.indexOf('else if (data === "adm_stats")', start);
+  if (start < 0 || end < 0) throw new Error("Admin KYC pagination route is missing");
+  const route = source.slice(start, end);
+  if (!route.includes("Number.isInteger(page) && page >= 1 && page <= 100")) {
+    throw new Error("KYC pagination must validate its page bounds");
+  }
+  if (!route.includes("await editMsg(chatId, msgId, \"❌ بيانات الصفحة غير صالحة.\"")) {
+    throw new Error("Invalid KYC pagination payload must be rejected rather than reset to page one");
+  }
+});
+
+
+Deno.test("Telegram admin home reports aggregate query failures instead of showing false zero counts", () => {
+  const start = source.indexOf("async function showAdminPanel");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin home handler is missing");
+  const panel = source.slice(start, end);
+  if (!panel.includes("if (ordersRes.error || usersRes.error || pendingRes.error || disputesRes.error || pendingKycRes.error)")) {
+    throw new Error("Admin home must detect aggregate query failures");
+  }
+  if (!panel.includes("تعذر تحميل لوحة الإدارة")) {
+    throw new Error("Admin home must report unavailable aggregate metrics");
+  }
+});
+
+Deno.test("Telegram admin user detail selects minimal fields and escapes user-controlled HTML", () => {
+  const start = source.indexOf("async function adminUserDetail");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin user detail handler is missing");
+  const handler = source.slice(start, end);
+  for (const marker of [
+    '.select("id, first_name, last_name, username, telegram_id, user_type, is_blocked, created_at")',
+    "escapeTelegramHtml(user.first_name",
+    "escapeTelegramHtml(user.last_name",
+    "escapeTelegramHtml(user.username",
+  ]) {
+    if (!handler.includes(marker)) throw new Error("Admin user detail privacy/HTML contract missing: " + marker);
+  }
+  if (handler.includes('.select("*")')) throw new Error("Admin user detail must not select all user columns");
+});
+
+
+Deno.test("Telegram admin withdrawal monitoring never selects or renders private payment details", () => {
+  const start = source.indexOf("async function adminShowWithdrawals");
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || end < 0) throw new Error("Admin withdrawal handler is missing");
+  const handler = source.slice(start, end);
+  if (handler.includes("payment_details")) {
+    throw new Error("Admin Telegram withdrawal list must not select private payment details");
   }
 });
 

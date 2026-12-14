@@ -62,5 +62,5 @@ jobs:
         run: deno check supabase/functions/ai-engine/index.ts supabase/functions/manage-users/index.ts
 
       - name: Test central admin authorization helpers
-        run: deno test supabase/functions/_shared/admin-auth.test.ts
+        run: deno test --allow-read=supabase/functions/ai-engine/index.ts,supabase/functions/manage-users/index.ts supabase/functions/_shared/admin-auth.test.ts
 

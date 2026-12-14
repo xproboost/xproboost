@@ -31,12 +31,8 @@ SELECT lives_ok(
   $$SELECT public.grant_limited_admin('bot-limited@example.invalid', '{"bots":true}'::jsonb)$$,
   'Super Admin can grant the dedicated bots scope'
 );
-SELECT ok(
-  public.has_admin_permission('bots', '62800000-0000-4000-8000-000000000002'::uuid),
-  'the limited administrator receives the bots permission'
-);
-
 SELECT set_config('request.jwt.claim.sub', '62800000-0000-4000-8000-000000000002', true);
+SELECT ok(public.has_admin_permission('bots'), 'the limited administrator receives the bots permission');
 SELECT is((SELECT count(*)::integer FROM public.bot_ui_configurations), 2, 'limited admin with bots scope can read both platform configs');
 
 SELECT set_config('request.jwt.claim.sub', '62800000-0000-4000-8000-000000000003', true);

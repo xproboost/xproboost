@@ -1,7 +1,7 @@
 -- Employee access must be limited to explicitly assigned orders and support rooms.
 -- Run only against the disposable local Supabase database.
 BEGIN;
-SELECT plan(21);
+SELECT plan(25);
 
 DO $$
 DECLARE
@@ -14,6 +14,7 @@ DECLARE
   v_game uuid := '62421000-0000-4000-8000-000000000001';
   v_package uuid := '62422000-0000-4000-8000-000000000001';
   v_bot_user uuid := '62423000-0000-4000-8000-000000000001';
+  v_booster_bot_user uuid := '62423000-0000-4000-8000-000000000002';
   v_order_a uuid := '62424000-0000-4000-8000-000000000001';
   v_order_b uuid := '62424000-0000-4000-8000-000000000002';
   v_room_a uuid := '62425000-0000-4000-8000-000000000001';
@@ -50,7 +51,9 @@ BEGIN
     ('62426000-0000-4000-8000-000000000006', v_client, 'client');
 
   INSERT INTO public.bot_users(id, linked_auth_user_id, user_type, username)
-  VALUES (v_bot_user, v_client, 'client', 'employee-isolation-client');
+  VALUES
+    (v_bot_user, v_client, 'client', 'employee-isolation-client'),
+    (v_booster_bot_user, NULL, 'booster', 'employee-isolation-booster');
 
   INSERT INTO public.games(id, name)
   VALUES (v_game, 'Employee Isolation Test Game');
@@ -143,6 +146,24 @@ SELECT throws_ok(
   '42501',
   NULL,
   'Orders-scope Limited Admin cannot change financial columns directly'
+);
+SELECT is((SELECT count(*)::integer FROM public.list_assignable_boosters()), 1, 'Orders-scope Limited Admin can list active boosters through a scoped RPC');
+SELECT throws_ok(
+  $q$UPDATE public.orders SET assigned_booster_id = '62423000-0000-4000-8000-000000000001'
+    WHERE id = '62424000-0000-4000-8000-000000000001'$q$,
+  '22023',
+  NULL,
+  'Order admin cannot assign a client account as a booster'
+);
+SELECT lives_ok(
+  $q$UPDATE public.orders SET assigned_booster_id = '62423000-0000-4000-8000-000000000002'
+    WHERE id = '62424000-0000-4000-8000-000000000001'$q$,
+  'Order admin can assign an active booster'
+);
+SELECT is(
+  (SELECT assigned_booster_id FROM public.orders WHERE id = '62424000-0000-4000-8000-000000000001'),
+  '62423000-0000-4000-8000-000000000002'::uuid,
+  'Booster assignment stores the validated booster account'
 );
 
 SELECT set_config('request.jwt.claim.sub', '62420000-0000-4000-8000-000000000006', true);

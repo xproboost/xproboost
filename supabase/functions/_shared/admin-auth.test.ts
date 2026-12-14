@@ -31,3 +31,29 @@ Deno.test("Destructive account management requires an active central Super Admin
   if (isCentralSuperAdmin(null)) throw new Error("Legacy admin allowed to delete users");
   if (isCentralSuperAdmin(null, true)) throw new Error("Lookup failure allowed destructive access");
 });
+
+Deno.test("AI engine maps each operation to its central permission scope", async () => {
+  const source = await Deno.readTextFile(new URL("../ai-engine/index.ts", import.meta.url));
+  if (!source.includes('action === "match_booster" ? "orders" : "analytics"')) {
+    throw new Error("AI engine must map booster matching to orders and fraud scan to analytics");
+  }
+  if (!source.includes("hasScopedAdminAccess(centralAccess, requiredScope, legacyAdminRole)")) {
+    throw new Error("AI engine must enforce the resolved central scope");
+  }
+  if (source.includes('rpc("has_role"')) {
+    throw new Error("AI engine must not use the legacy broad admin role RPC");
+  }
+});
+
+Deno.test("manage-users destructive action requires central Super Admin and preserves referral earnings", async () => {
+  const source = await Deno.readTextFile(new URL("../manage-users/index.ts", import.meta.url));
+  if (!source.includes("isCentralSuperAdmin(centralAccess, !!accessError)")) {
+    throw new Error("manage-users must require an active central Super Admin");
+  }
+  if (source.includes('.from("user_roles")')) {
+    throw new Error("manage-users must not authorize destructive deletion through legacy roles");
+  }
+  if (!source.includes('from("referral_earnings").select("id")')) {
+    throw new Error("manage-users must preserve referral earnings before account deletion");
+  }
+});

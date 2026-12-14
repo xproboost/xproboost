@@ -57,3 +57,27 @@ describe("centralized website admin permissions", () => {
     expect(isSuperAdminAccess(activeLimited, "ready")).toBe(false);
   });
 });
+
+
+describe("admin navigation visibility", () => {
+  it("shows only routes granted to an active Limited Admin", () => {
+    expect(canSeeAdminNavPath("/dashboard/orders", activeLimited, "ready", false)).toBe(true);
+    expect(canSeeAdminNavPath("/dashboard/disputes", activeLimited, "ready", false)).toBe(true);
+    expect(canSeeAdminNavPath("/dashboard/users", activeLimited, "ready", false)).toBe(false);
+    expect(canSeeAdminNavPath("/dashboard/admin-access", activeLimited, "ready", false)).toBe(false);
+  });
+
+  it("shows the full admin navigation to an active Super Admin", () => {
+    expect(canSeeAdminNavPath("/dashboard/admin-access", owner, "ready", false)).toBe(true);
+    expect(canSeeAdminNavPath("/dashboard/broadcast", owner, "ready", false)).toBe(true);
+  });
+
+  it("preserves legacy admin navigation only when no central record exists", () => {
+    expect(canSeeAdminNavPath("/dashboard/orders", null, "ready", true)).toBe(true);
+    expect(canSeeAdminNavPath("/dashboard/orders", null, "error", true)).toBe(false);
+  });
+
+  it("hides unknown and unrecognized routes", () => {
+    expect(canSeeAdminNavPath("/dashboard/unknown", owner, "ready", false)).toBe(false);
+  });
+});

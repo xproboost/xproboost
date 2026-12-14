@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
 
     // Authenticate with the user's JWT; keep the service-role client for privileged writes only.
     const authHeader = req.headers.get("Authorization") ?? "";
-    const bearerMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!bearerMatch) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
     }

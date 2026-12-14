@@ -106,3 +106,12 @@
 - Removed the duplicate staged Discord/Telegram source tree; retained canonical handlers and colocated tests under `supabase/functions/`.
 - Updated the root README to document the canonical sources, current test commands, and separation between code merge and production release.
 - All PR checks passed, including CodeQL and the Xpro BOOST Quality Gate. No production services, databases, secrets, webhooks, or deployments were changed.
+
+
+## 2026-12-14 — Remote branch cleanup and standalone identity audit
+
+- Deleted 85 branches whose current head SHAs exactly matched merged PR head SHAs, after verifying they were not protected and had no open PRs. Two initial TLS timeouts were retried; both remaining refs were confirmed absent afterward.
+- Preserved `main` and seven backup branches. Final remote branch count: 77. Main remained at `9c0492d19c1efd17228ce1166069966b1ae2f7f4`.
+- Re-read the complete main tree: 492 paths, no truncation; canonical Discord/Telegram sources remain and the legacy staged tree is absent.
+- Audited Lovable/editor residue. No Lovable-named paths or Lovable runtime dependencies were found. Identified a generic starter package name and old GPT Engineer social-image URLs for focused cleanup.
+- Current main CI evidence: Project Memory Validation, Quality Gate, Dependency Audit, Vite Build, and CodeQL passed on `9c0492d19c1efd17228ce1166069966b1ae2f7f4`; Supabase Local Database and Edge Function checks in the latest visible list were from an earlier SHA.

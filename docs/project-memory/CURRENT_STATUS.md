@@ -160,3 +160,15 @@ These changes are staged on separate branches and are not part of `main` or prod
 - The GitHub main tree was re-read after merge: no `integrations/staged-functions/` paths remain; both canonical bot handlers and tests remain present.
 - No production deployment was performed. The merged commit's Vercel status was still pending at the time of this refresh.
 - Remote branch cleanup remains outstanding: the repository has a large branch backlog. Only branches confirmed merged directly into `main` should be deleted automatically; retain `main`, `backup/*`, open-PR branches, and unmerged/uncertain branches until their unique changes are reviewed.
+
+
+## 2026-12-14 — Telegram admin panel design approved
+
+- Owner selected expansion of the existing customer Telegram bot; no separate admin bot will be created.
+- Approved design: `docs/superpowers/specs/2026-12-14-telegram-admin-panel-design.md`.
+- Implementation plan: `docs/superpowers/plans/2026-12-14-telegram-admin-panel-expansion.md`.
+- Documentation branch: `feat/telegram-admin-panel-expansion-20261214`, based on `main`; design commit `7f6be36bf014f389d8239b5ce6850ff985beedbc`, plan commit `327018c2ee7f6cd1d3a78879b7296a599bbdc957`.
+- Current stage is documentation/plan review only. No Telegram/Discord source code, tests, database, production Edge Function, webhook, secret, or deployment was changed.
+- PR #145 remains independently open as Draft. This feature branch is not stacked on PR #145.
+- Existing XPR-6 is the tracking issue; update it rather than creating a duplicate.
+- The first implementation slice is Telegram admin access/navigation and safe monitoring. Discord parity, website-driven dynamic buttons/features, and games/XP remain follow-on slices.

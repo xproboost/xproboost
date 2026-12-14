@@ -28,7 +28,7 @@ BEGIN
   VALUES
     ('62100000-0000-4000-8000-000000000001', 962000001, 'linked_target', 'Linked Target', 'client', v_target, false),
     ('62100000-0000-4000-8000-000000000002', 962000002, 'blocked_target', 'Blocked Target', 'client', v_blocked, true),
-    ('62100000-0000-4000-8000-000000000003', 962000003, 'unlinked_target', 'client', null, false),
+    ('62100000-0000-4000-8000-000000000003', 962000003, 'unlinked_target', 'Unlinked Target', 'client', null, false),
     ('62100000-0000-4000-8000-000000000004', 962000004, 'other_linked', 'Other Linked', 'client', v_non_admin, false);
 END;
 $$;

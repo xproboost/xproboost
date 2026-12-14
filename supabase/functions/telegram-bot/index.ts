@@ -1,3 +1,5 @@
+import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
@@ -6,7 +8,7 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
-const PUBLIC_APP_URL = (Deno.env.get("PUBLIC_APP_URL") ?? "https://xproboost.vercel.app").replace(/\/+$/, "");
+const PUBLIC_APP_URL = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -429,6 +431,20 @@ async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
   return data?.status || null;
 }
 
+function applyTelegramButtonOverrides(keyboard: any, overrides: Map<string, { id: string; label: string; enabled: boolean }>) {
+  if (!keyboard || !Array.isArray(keyboard.inline_keyboard)) return keyboard;
+  const rows = keyboard.inline_keyboard.map((items: any[]) => items
+    .map((item) => {
+      const override = overrides.get(String(item?.callback_data ?? ""));
+      if (!override) return item;
+      if (!override.enabled) return null;
+      return { ...item, text: override.label };
+    })
+    .filter(Boolean));
+  keyboard.inline_keyboard = rows.filter((items: any[]) => items.length > 0);
+  return keyboard;
+}
+
 async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {
   const typeLabels: Record<string, string> = { booster: "معزز 🎮", client: "عميل 👤", marketer: "مسوّق 📢", seller: "بائع 🏪" };
   const showAdmin = botUserId ? await isAdmin(botUserId) : false;
@@ -460,7 +476,7 @@ async function sendMainMenu(chatId: number, name: string, userType: string, botU
     `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n` +
     (showAdmin ? `🛡️ <b>صلاحيات الأدمن مفعّلة</b>\n` : "") +
     `\nاختر من القائمة:`,
-    getMenuKeyboard(userType, showAdmin)
+    applyTelegramButtonOverrides(getMenuKeyboard(userType, showAdmin), await getPublishedButtonOverrides(supabase, "telegram"))
   );
 }
 
@@ -3291,15 +3307,20 @@ async function ensureTelegramCommands() {
   if (telegramCommandsChecked) return;
   telegramCommandsChecked = true;
   try {
-    const result = await tg("setMyCommands", {
-      commands: [
-        { command: "start", description: "بدء البوت أو فتح حسابك" },
-        { command: "menu", description: "فتح القائمة الرئيسية" },
-        { command: "help", description: "مركز المساعدة والدعم" },
-        { command: "status", description: "تشخيص البوت — للإدارة فقط" },
-        { command: "referral", description: "عرض كود الإحالة والإحالات الخاصة بك" },
-      ],
+    const defaults = [
+      { command: "start", description: "بدء البوت أو فتح حسابك" },
+      { command: "menu", description: "فتح القائمة الرئيسية" },
+      { command: "help", description: "مركز المساعدة والدعم" },
+      { command: "status", description: "تشخيص البوت — للإدارة فقط" },
+      { command: "referral", description: "عرض كود الإحالة والإحالات الخاصة بك" },
+    ];
+    const overrides = await getPublishedCommandOverrides(supabase, "telegram");
+    const commands = defaults.flatMap((item) => {
+      const override = overrides.get(item.command);
+      if (override && !override.enabled) return [];
+      return [{ ...item, description: override?.description ?? item.description }];
     });
+    const result = await tg("setMyCommands", { commands });
     if (!result?.ok) {
       telegramCommandsChecked = false;
       console.warn("[ensureTelegramCommands] Telegram command menu could not be synchronized.");

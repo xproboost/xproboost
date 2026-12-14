@@ -30,7 +30,7 @@ const Login = () => {
   const [searchParams] = useSearchParams();
   const refCode = searchParams.get("ref") || "";
   const nextParam = searchParams.get("next") || "";
-  const safeNext = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "";
+  const safeNext = nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/login") ? nextParam : "";
   const navigate = useNavigate();
 
   const navigateByRole = (role: string) => {

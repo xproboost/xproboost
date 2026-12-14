@@ -7,6 +7,7 @@ export const ADMIN_PERMISSION_SCOPES = [
   "analytics",
   "withdrawals",
   "catalog",
+  "bots",
 ] as const;
 
 export type AdminPermissionScope = (typeof ADMIN_PERMISSION_SCOPES)[number];
@@ -70,6 +71,7 @@ const ADMIN_NAV_SCOPE_BY_PATH: Record<string, AdminPermissionScope | "super_admi
   "/dashboard/activity-logs": "analytics",
   "/dashboard/ratings": "analytics",
   "/dashboard/payment-methods": "catalog",
+  "/dashboard/bot-control": "bots",
 };
 
 /** Mirrors ProtectedRoute authorization when deciding which admin links to display. */

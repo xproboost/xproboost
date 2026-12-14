@@ -13,10 +13,10 @@ const owner = {
 };
 
 describe("centralized website admin permissions", () => {
-  it("defines exactly the canonical eight permission scopes", () => {
+  it("defines exactly the canonical nine permission scopes", () => {
     expect(ADMIN_PERMISSION_SCOPES).toEqual([
       "dashboard", "orders", "users", "support",
-      "broadcast", "analytics", "withdrawals", "catalog",
+      "broadcast", "analytics", "withdrawals", "catalog", "bots",
     ]);
   });
 
@@ -70,6 +70,7 @@ describe("admin navigation visibility", () => {
   it("shows the full admin navigation to an active Super Admin", () => {
     expect(canSeeAdminNavPath("/dashboard/admin-access", owner, "ready", false)).toBe(true);
     expect(canSeeAdminNavPath("/dashboard/broadcast", owner, "ready", false)).toBe(true);
+    expect(canSeeAdminNavPath("/dashboard/bot-control", owner, "ready", false)).toBe(true);
   });
 
   it("preserves legacy admin navigation only when no central record exists", () => {

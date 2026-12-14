@@ -33,6 +33,7 @@ import {
   Tag,
   Ticket,
   CreditCard,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -98,6 +99,7 @@ const navGroups: NavGroup[] = [
       { label: "ترتيب المعززين", icon: Crown, path: "/dashboard/leaderboard" },
       { label: "رسائل جماعية", icon: Send, path: "/dashboard/broadcast" },
       { label: "محرك الذكاء", icon: Brain, path: "/dashboard/ai-engine" },
+      { label: "مركز تحكم البوتات", icon: Bot, path: "/dashboard/bot-control" },
     ],
   },
 ];

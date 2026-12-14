@@ -18,6 +18,7 @@ const permissionOptions = [
   { key: "analytics", label: "الإحصائيات" },
   { key: "withdrawals", label: "مراجعة طلبات السحب" },
   { key: "catalog", label: "الخدمات والكتالوج" },
+  { key: "bots", label: "إدارة بوتات Telegram وDiscord" },
 ] as const;
 
 type AdminRow = {

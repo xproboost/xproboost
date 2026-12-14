@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS public.order_assignment_audit (
   order_id uuid NOT NULL REFERENCES public.orders(id) ON DELETE RESTRICT,
   previous_employee_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   new_employee_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  previous_booster_bot_user_id uuid REFERENCES public.bot_users(id) ON DELETE SET NULL,
+  new_booster_bot_user_id uuid REFERENCES public.bot_users(id) ON DELETE SET NULL,
   assigned_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -246,6 +248,41 @@ WITH CHECK (
 -- Read receipts are the only direct UPDATE allowed on chat messages.
 REVOKE UPDATE ON TABLE public.chat_messages FROM PUBLIC, anon, authenticated;
 GRANT UPDATE (is_read) ON TABLE public.chat_messages TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.audit_order_booster_assignment()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF NEW.assigned_booster_id IS DISTINCT FROM OLD.assigned_booster_id THEN
+    INSERT INTO public.order_assignment_audit (
+      order_id,
+      previous_booster_bot_user_id,
+      new_booster_bot_user_id,
+      assigned_by
+    )
+    VALUES (
+      NEW.id,
+      OLD.assigned_booster_id,
+      NEW.assigned_booster_id,
+      auth.uid()
+    );
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.audit_order_booster_assignment() FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS orders_audit_booster_assignment ON public.orders;
+CREATE TRIGGER orders_audit_booster_assignment
+AFTER UPDATE OF assigned_booster_id ON public.orders
+FOR EACH ROW
+WHEN (OLD.assigned_booster_id IS DISTINCT FROM NEW.assigned_booster_id)
+EXECUTE FUNCTION private.audit_order_booster_assignment();
 
 CREATE OR REPLACE FUNCTION private.guard_order_booster_assignment()
 RETURNS trigger

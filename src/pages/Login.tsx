@@ -55,21 +55,19 @@ const Login = () => {
       const { data: userResult, error: userError } = await supabase.auth.getUser();
       if (userError || !userResult.user) throw userError || new Error("تعذر التحقق من جلسة الدخول.");
 
-      const { data: roleRows, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userResult.user.id);
-      if (rolesError) throw rolesError;
-
-      const { data: adminAccessRow, error: adminAccessError } = await (supabase as any)
-        .from("admin_access")
-        .select("access_level, permissions, is_active")
-        .eq("user_id", userResult.user.id)
-        .maybeSingle();
-      if (adminAccessError) throw adminAccessError;
+      const [roleResult, adminAccessResult] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", userResult.user.id),
+        (supabase as any).from("admin_access")
+          .select("access_level, permissions, is_active")
+          .eq("user_id", userResult.user.id)
+          .maybeSingle(),
+      ]);
+      if (adminAccessResult.error) throw adminAccessResult.error;
+      const adminAccessRow = adminAccessResult.data;
+      if (roleResult.error && adminAccessRow?.is_active !== true) throw roleResult.error;
 
       const destination = resolveLoginDestination(
-        (roleRows || []).map((row) => row.role),
+        (roleResult.data || []).map((row) => row.role),
         adminAccessRow ? {
           accessLevel: adminAccessRow.access_level,
           permissions: adminAccessRow.permissions ?? {},

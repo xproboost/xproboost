@@ -149,7 +149,7 @@ const App = () => (
             <Route path="/dashboard/ai-engine" element={<ProtectedRoute allowedRoles={["admin"]}><AIEngine /></ProtectedRoute>} />
             <Route path="/dashboard/chat" element={<ProtectedRoute allowedRoles={["admin"]}><AdminChat /></ProtectedRoute>} />
             <Route path="/dashboard/roles" element={<ProtectedRoute allowedRoles={["admin"]}><RoleManagement /></ProtectedRoute>} />
-            <Route path="/dashboard/admin-access" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAccessManagement /></ProtectedRoute>} />
+            <Route path="/dashboard/admin-access" element={<ProtectedRoute><AdminAccessManagement /></ProtectedRoute>} />
             <Route path="/dashboard/marketers" element={<ProtectedRoute allowedRoles={["admin"]}><AdminMarketers /></ProtectedRoute>} />
             <Route path="/dashboard/kyc" element={<ProtectedRoute allowedRoles={["admin"]}><AdminKYC /></ProtectedRoute>} />
             <Route path="/dashboard/activity-logs" element={<ProtectedRoute allowedRoles={["admin"]}><ActivityLogs /></ProtectedRoute>} />

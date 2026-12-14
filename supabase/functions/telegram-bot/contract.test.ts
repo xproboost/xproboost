@@ -605,7 +605,7 @@ Deno.test("Telegram admin list filters reject malformed values instead of broade
     "async function adminShowKycQueue",
   ]) {
     const start = source.indexOf(fn);
-    const end = source.indexOf("\\n}", start);
+    const end = source.indexOf("\n}", start);
     if (start < 0 || end < 0) throw new Error("Admin list handler missing: " + fn);
     const handler = source.slice(start, end);
     if (!handler.includes("if (!allowedFilters.has(filter))")) {

@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { isCentralSuperAdmin } from "../_shared/admin-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,26 +16,26 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    // Verify the caller is authenticated
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    // Authenticate with the user's JWT; keep the service-role client for privileged writes only.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const bearerMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+    if (!bearerMatch) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
     }
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: { user: caller } } = await supabase.auth.getUser(token);
-    if (!caller) {
+    const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
+    const { data: { user: caller }, error: authError } = await authClient.auth.getUser(bearerMatch[1]);
+    if (authError || !caller) {
       return new Response(JSON.stringify({ error: "Invalid token" }), { status: 401, headers: corsHeaders });
     }
 
-    // Check if caller is admin
-    const { data: roleData } = await supabase
-      .from("user_roles")
-      .select("role")
+    // Permanent account deletion is restricted to an active, centrally granted Super Admin.
+    // Legacy roles and Limited Admin users scope do not authorize this destructive action.
+    const { data: centralAccess, error: accessError } = await supabase
+      .from("admin_access")
+      .select("access_level, is_active")
       .eq("user_id", caller.id)
-      .single();
-
-    if (roleData?.role !== "admin") {
+      .maybeSingle();
+    if (!isCentralSuperAdmin(centralAccess, !!accessError)) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
     }
 

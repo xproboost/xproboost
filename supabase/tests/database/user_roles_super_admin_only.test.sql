@@ -46,7 +46,7 @@ SELECT ok(public.has_admin_permission('dashboard'), 'Limited Admin retains only 
 SELECT is((SELECT count(*)::integer FROM public.user_roles), 1, 'Limited Admin can read only their own role row');
 SELECT lives_ok(
   $q$UPDATE public.user_roles SET role = 'admin'
-    WHERE user_id = '62400000-0000-4000-8000-000000000003'$,
+    WHERE user_id = '62400000-0000-4000-8000-000000000003'$q$,
   'Limited Admin update attempt is rejected by RLS without exposing another row'
 );
 SELECT throws_ok(
@@ -57,7 +57,7 @@ SELECT throws_ok(
   'Limited Admin cannot insert an admin role'
 );
 SELECT lives_ok(
-  $q$DELETE FROM public.user_roles WHERE user_id = '62400000-0000-4000-8000-000000000003'$,
+  $q$DELETE FROM public.user_roles WHERE user_id = '62400000-0000-4000-8000-000000000003'$q$,
   'Limited Admin delete attempt is rejected by RLS without exposing another row'
 );
 
@@ -70,12 +70,12 @@ SELECT is(
 );
 SELECT lives_ok(
   $q$UPDATE public.user_roles SET role = 'booster'
-    WHERE user_id = '62400000-0000-4000-8000-000000000003'$,
+    WHERE user_id = '62400000-0000-4000-8000-000000000003'$q$,
   'Super Admin can update a user role'
 );
 SELECT lives_ok(
-  $$q$INSERT INTO public.user_roles(id, user_id, role)
-    VALUES ('62410000-0000-4000-8000-000000000004', '62400000-0000-4000-8000-000000000004', 'seller')$$,
+  $q$INSERT INTO public.user_roles(id, user_id, role)
+    VALUES ('62410000-0000-4000-8000-000000000004', '62400000-0000-4000-8000-000000000004', 'seller')$q$,
   'Super Admin can assign a non-admin application role'
 );
 

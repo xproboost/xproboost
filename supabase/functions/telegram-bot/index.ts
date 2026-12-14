@@ -1,4 +1,4 @@
-import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
+import { applyTelegramButtonOverridesToKeyboard, getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -433,46 +433,7 @@ async function getBoosterKycStatus(botUserId: string): Promise<string | null> {
 
 function applyTelegramButtonOverrides(keyboard: any, overrides: Map<string, { id: string; label: string; enabled: boolean; order?: number }>) {
   if (!keyboard || !Array.isArray(keyboard.inline_keyboard)) return keyboard;
-  const originalRows = keyboard.inline_keyboard as any[][];
-  const entries = originalRows.flatMap((items, rowIndex) => items.map((item, columnIndex) => ({
-    item,
-    rowIndex,
-    columnIndex,
-    override: overrides.get(String(item?.callback_data ?? "")),
-  })));
-  const canReorder = entries.length > 1 && entries.every((entry) => Number.isInteger(entry.override?.order));
-  const ordered = canReorder
-    ? [...entries].sort((a, b) => (a.override!.order! - b.override!.order!) || (a.rowIndex - b.rowIndex) || (a.columnIndex - b.columnIndex))
-    : entries;
-  const active = ordered.flatMap(({ item, override }) => {
-    if (override && !override.enabled) return [];
-    return [override ? { ...item, text: override.label } : item];
-  });
-  if (canReorder) {
-    const rows: any[][] = [];
-    let offset = 0;
-    for (const originalRow of originalRows) {
-      if (offset >= active.length) break;
-      const width = Math.max(1, originalRow.length);
-      rows.push(active.slice(offset, offset + width));
-      offset += width;
-    }
-    while (offset < active.length) {
-      rows.push(active.slice(offset, offset + 2));
-      offset += 2;
-    }
-    keyboard.inline_keyboard = rows.filter((items) => items.length > 0);
-  } else {
-    const byOriginalRow = new Map<number, any[]>();
-    for (const entry of entries) {
-      if (entry.override && !entry.override.enabled) continue;
-      const row = byOriginalRow.get(entry.rowIndex) ?? [];
-      row.push(entry.override ? { ...entry.item, text: entry.override.label } : entry.item);
-      byOriginalRow.set(entry.rowIndex, row);
-    }
-    keyboard.inline_keyboard = [...byOriginalRow.values()].filter((items) => items.length > 0);
-  }
-  return keyboard;
+  return applyTelegramButtonOverridesToKeyboard(keyboard, overrides);
 }
 
 async function sendMainMenu(chatId: number, name: string, userType: string, botUserId?: string) {

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import CurrencyToggle from "@/components/CurrencyToggle";
 import { cn } from "@/lib/utils";
+import { canSeeAdminNavPath } from "@/lib/adminPermissions";
 import { primaryNav, secondaryNav, type RoleKey } from "@/config/mobileNav";
 import xproLogo from "@/assets/xpro-logo.png";
 
@@ -15,9 +16,10 @@ interface Props {
 }
 
 const MobileMoreDrawer = ({ role, open, onClose }: Props) => {
-  const { signOut } = useAuth();
+  const { signOut, roles, adminAccess, adminAccessStatus } = useAuth();
   const { pathname } = useLocation();
-  const all = [...(primaryNav[role] ?? []), ...(secondaryNav[role] ?? [])];
+  const canSee = (path: string) => role !== "admin" || canSeeAdminNavPath(path, adminAccess, adminAccessStatus, roles.includes("admin"));
+  const all = [...(primaryNav[role] ?? []), ...(secondaryNav[role] ?? [])].filter((item) => canSee(item.path));
 
   return (
     <AnimatePresence>

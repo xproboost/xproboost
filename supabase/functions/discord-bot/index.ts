@@ -1,4 +1,4 @@
-import { getPublishedButtonOverrides } from "../_shared/bot-ui-config.ts";
+import { getPublishedButtonOverrides, getPublishedCommandOverrides } from "../_shared/bot-ui-config.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
   dedupeDiscordCommandDefinitions,
@@ -141,7 +141,24 @@ async function syncDiscordCommands(): Promise<void> {
     { type: 1, name: "order", description: "إنشاء طلب خدمة من داخل Discord", contexts: [1], integration_types: [0] },
     { type: 1, name: "referral", description: "فتح كود الإحالة الشخصي عبر Telegram" },
   ];
-  for (const command of required) {
+  const commandOverrides = await getPublishedCommandOverrides(await getSupabaseServiceRole(), "discord");
+  for (const [name, override] of commandOverrides) {
+    if (override.enabled) continue;
+    const index = commands.findIndex((item) => item.name === name && (item.type ?? 1) === 1);
+    if (index >= 0) {
+      commands.splice(index, 1);
+      changed = true;
+    }
+  }
+  const configurableRequired = required.flatMap((command) => {
+    const override = commandOverrides.get(command.name);
+    if (override && !override.enabled) return [];
+    return [{
+      ...command,
+      ...(override ? { description: override.description } : {}),
+    }];
+  });
+  for (const command of configurableRequired) {
     const existingIndex = commands.findIndex((item) =>
       item.name === command.name && (item.type ?? 1) === (command.type ?? 1)
     );

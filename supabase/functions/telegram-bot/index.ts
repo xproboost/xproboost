@@ -229,10 +229,15 @@ async function hasAdminPermission(botUserId: string, permission: string): Promis
     p_permission: permission,
     p_user_id: bu.linked_auth_user_id,
   });
-  if (!permissionError && allowed === true) return true;
+  const { data: adminAccess, error: adminAccessError } = await supabase
+    .from("admin_access").select("user_id").eq("user_id", bu.linked_auth_user_id).maybeSingle();
+  if (adminAccessError) return false;
 
-  // Preserve existing full administrators during rollout; limited admins never
-  // receive this legacy fallback unless they also hold the old admin role.
+  // Centrally managed accounts must use their exact scoped permissions. In
+  // particular, a legacy admin role must never widen a Limited Admin grant.
+  if (adminAccess) return !permissionError && allowed === true;
+
+  // Preserve legacy administrators only until they receive a central admin_access row.
   const { data: legacyRole, error: legacyError } = await supabase
     .from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").maybeSingle();
   return !legacyError && !!legacyRole;

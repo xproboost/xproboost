@@ -865,3 +865,58 @@ Deno.test("Discord checkout confirmation custom IDs remain within Discord's 100-
   // Maximum Discord snowflake (20) + two UUIDs (36 each) + three separators/prefix = 98.
   if (4 + 20 + 1 + 36 + 1 + 36 > 100) throw new Error("Checkout confirmation custom_id exceeds Discord's limit");
 });
+
+
+Deno.test("Discord central admin identity fails closed for unlinked or blocked accounts", () => {
+  const start = source.indexOf("async function getLinkedDiscordAdminUserId");
+  const end = source.indexOf("async function hasXproAdminPermission", start);
+  if (start < 0 || end < 0) throw new Error("Central Discord identity resolver not found");
+  const block = source.slice(start, end);
+  for (const marker of [
+    '.from("bot_users")',
+    '.select("linked_auth_user_id,is_blocked")',
+    '.eq("discord_id", discordId)',
+    "data.is_blocked",
+    "!data.linked_auth_user_id",
+    "return null",
+  ]) {
+    if (!block.includes(marker)) throw new Error("Central identity resolver missing fail-closed guard: " + marker);
+  }
+});
+
+Deno.test("Discord Xpro business actions use canonical scoped admin RPC checks", () => {
+  const helperStart = source.indexOf("async function hasXproAdminPermission");
+  const helperEnd = source.indexOf("async function getXproAdminControlMessage", helperStart);
+  const helper = source.slice(helperStart, helperEnd);
+  for (const marker of [
+    'rpc("has_admin_permission"',
+    "p_permission: permission",
+    "p_user_id: userId",
+    "return !error && data === true",
+  ]) {
+    if (!helper.includes(marker)) throw new Error("Central permission RPC contract missing: " + marker);
+  }
+  const announceStart = source.indexOf('case "announce": {');
+  const announceEnd = source.indexOf('case "search": {', announceStart);
+  const announce = source.slice(announceStart, announceEnd);
+  if (!announce.includes('hasXproAdminPermission(interaction, "broadcast")')) {
+    throw new Error("/announce must require the central broadcast scope");
+  }
+  const searchStart = source.indexOf('case "search": {');
+  const searchEnd = source.indexOf('case "link": {', searchStart);
+  const search = source.slice(searchStart, searchEnd);
+  if (!search.includes('hasXproAdminPermission(interaction, permission)')) {
+    throw new Error("/search must require the matching central orders/users scope");
+  }
+});
+
+Deno.test("Discord central admin control command is registered and routed", () => {
+  const requiredStart = source.indexOf("const required: DiscordCommand[]");
+  const requiredEnd = source.indexOf("];", requiredStart);
+  const required = source.slice(requiredStart, requiredEnd);
+  if (!required.includes('name: "control"')) throw new Error("/control is not registered");
+  if (!source.includes('case "control":')) throw new Error("/control has no interaction route");
+  if (!source.includes("getXproAdminControlMessage(interaction)")) {
+    throw new Error("/control does not load the central admin control view");
+  }
+});

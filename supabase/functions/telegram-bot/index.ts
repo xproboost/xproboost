@@ -2414,28 +2414,50 @@ async function adminConfirmAssign(chatId: number, msgId: number, orderId: string
 }
 
 // ─── Admin: Users ──────────────────────────────────────
-async function adminShowUsers(chatId: number, msgId: number, filter = "all", page = 1) {
+async function adminShowUsers(chatId: number, msgId: number, filter = "all", requestedPage = 1) {
   const PAGE_SIZE = 8;
-  let query = supabase.from("bot_users")
-    .select("id, first_name, username, telegram_id, user_type, is_blocked, created_at")
-    .order("created_at", { ascending: false });
+  const allowedFilters = new Set(["all", "booster", "client", "marketer", "seller", "pending"]);
+  const safeFilter = allowedFilters.has(filter) ? filter : "all";
+  const requested = Math.min(100, Math.max(1, Math.floor(Number.isFinite(requestedPage) ? requestedPage : 1)));
 
-  if (filter !== "all") query = query.eq("user_type", filter);
+  const loadPage = async (page: number) => {
+    let query = supabase.from("bot_users")
+      .select("id, first_name, username, user_type, is_blocked, created_at", { count: "exact" })
+      .order("created_at", { ascending: false }).order("id", { ascending: false });
+    if (safeFilter !== "all") query = query.eq("user_type", safeFilter);
+    return await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  };
 
-  const { data: users } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const initial = await loadPage(requested);
+  if (initial.error) {
+    console.error("Admin user list query failed:", initial.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل المستخدمين حالياً. حاول التحديث.", {
+      inline_keyboard: [[inlineBtn("🔄 إعادة المحاولة", `adm_users_p_${safeFilter}_${requested}`)], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
 
-  if (!users?.length) return editMsg(chatId, msgId, "👥 لا يوجد مستخدمون.", backBtn("admin_panel"));
+  const total = initial.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(requested, totalPages);
+  const result = page === requested ? initial : await loadPage(page);
+  if (result.error) {
+    console.error("Admin user page reload failed:", result.error.message);
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل صفحة المستخدمين المطلوبة.", backBtn("admin_panel"));
+  }
+  const users = result.data || [];
+  if (!users.length) return editMsg(chatId, msgId, "👥 لا يوجد مستخدمون بهذا التصنيف.", backBtn("admin_panel"));
 
   const typeLabels: Record<string, string> = { booster: "🎮", client: "👤", marketer: "📢", seller: "🏪", pending: "⏳" };
-
-  let text = `👥 <b>المستخدمون</b> ${filter !== "all" ? `(${filter})` : ""}\n\n`;
+  let text = `👥 <b>المستخدمون</b> (${safeFilter})\nالصفحة <b>${page}</b> من <b>${totalPages}</b> • الإجمالي: <b>${total}</b>\n\n`;
   const btns: any[][] = [];
 
   users.forEach((u, i) => {
     const blocked = u.is_blocked ? "🚫" : "";
-    text += `${i + 1}. ${typeLabels[u.user_type] || "👤"} ${blocked} <b>${u.first_name || u.username || "مستخدم"}</b>\n`;
-    text += `   @${u.username || "-"} | ${u.user_type}\n\n`;
-    btns.push([inlineBtn(`${typeLabels[u.user_type] || "👤"} ${u.first_name || u.username || u.id.slice(0, 6)}`, `adm_user_${u.id}`)]);
+    const displayName = escapeTelegramHtml(u.first_name || u.username || "مستخدم");
+    const username = escapeTelegramHtml(u.username || "-");
+    text += `${(page - 1) * PAGE_SIZE + i + 1}. ${typeLabels[u.user_type] || "👤"} ${blocked} <b>${displayName}</b>\n`;
+    text += `   @${username} | ${u.user_type}\n\n`;
+    btns.push([inlineBtn(`${typeLabels[u.user_type] || "👤"} ${(u.first_name || u.username || u.id).slice(0, 24)}`, `adm_user_${u.id}`)]);
   });
 
   btns.push([
@@ -2446,10 +2468,10 @@ async function adminShowUsers(chatId: number, msgId: number, filter = "all", pag
   ]);
 
   const navRow: any[] = [];
-  if (page > 1) navRow.push(inlineBtn("⬅️", `adm_users_p_${filter}_${page - 1}`));
-  if (users.length === PAGE_SIZE) navRow.push(inlineBtn("➡️", `adm_users_p_${filter}_${page + 1}`));
+  if (page > 1) navRow.push(inlineBtn("⬅️ السابق", `adm_users_p_${safeFilter}_${page - 1}`));
+  if (page < totalPages && page < 100) navRow.push(inlineBtn("التالي ➡️", `adm_users_p_${safeFilter}_${page + 1}`));
   if (navRow.length) btns.push(navRow);
-
+  btns.push([inlineBtn("🔄 تحديث", `adm_users_p_${safeFilter}_${page}`)]);
   btns.push([inlineBtn("🔙 لوحة التحكم", "admin_panel")]);
   await editMsg(chatId, msgId, text, { inline_keyboard: btns });
 }
@@ -2629,27 +2651,26 @@ async function adminShowWithdrawals(chatId: number, msgId: number, requestedPage
 
 // ─── Admin: Stats ──────────────────────────────────────
 async function adminShowStats(chatId: number, msgId: number) {
-  const [ordersAll, ordersNew, ordersCompleted, usersAll, revenue, wallets] = await Promise.all([
+  const [ordersAll, ordersNew, ordersCompleted, usersAll] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "new"),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "completed"),
     supabase.from("bot_users").select("id", { count: "exact", head: true }),
-    supabase.from("orders").select("final_price, commission_amount").eq("status", "completed"),
-    supabase.from("wallets").select("balance, total_earned, total_withdrawn"),
   ]);
 
-  const totalRevenue = (revenue.data || []).reduce((s: number, o: any) => s + (o.final_price || 0), 0);
-  const totalCommission = (revenue.data || []).reduce((s: number, o: any) => s + (o.commission_amount || 0), 0);
-  const totalWalletBalance = (wallets.data || []).reduce((s: number, w: any) => s + (w.balance || 0), 0);
+  if (ordersAll.error || ordersNew.error || ordersCompleted.error || usersAll.error) {
+    console.error("Admin statistics query failed; one or more aggregate counts were unavailable.");
+    return editMsg(chatId, msgId, "⚠️ تعذر تحميل إحصائيات المنصة حالياً. حاول التحديث.", {
+      inline_keyboard: [[inlineBtn("🔄 تحديث", "adm_stats")], [inlineBtn("🔙 لوحة التحكم", "admin_panel")]],
+    });
+  }
 
   const text = `📊 <b>إحصائيات المنصة</b>\n\n` +
     `📦 إجمالي الطلبات: <b>${ordersAll.count || 0}</b>\n` +
     `🆕 طلبات جديدة: <b>${ordersNew.count || 0}</b>\n` +
     `✅ مكتملة: <b>${ordersCompleted.count || 0}</b>\n\n` +
     `👥 إجمالي المستخدمين: <b>${usersAll.count || 0}</b>\n\n` +
-    `💰 إجمالي الإيرادات: <b>$${totalRevenue.toFixed(2)}</b>\n` +
-    `💵 إجمالي العمولات: <b>$${totalCommission.toFixed(2)}</b>\n` +
-    `🏦 أرصدة المحافظ: <b>$${totalWalletBalance.toFixed(2)}</b>`;
+    "🔐 تفاصيل الأرصدة والمعاملات المالية متاحة فقط داخل مساراتها المحمية في لوحة الموقع.";
 
   await editMsg(chatId, msgId, text, backBtn("admin_panel"));
 }

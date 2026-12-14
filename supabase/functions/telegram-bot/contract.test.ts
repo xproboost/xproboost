@@ -821,3 +821,16 @@ Deno.test("Telegram admin notifications follow central permission scopes and fai
     }
   }
 });
+
+Deno.test("Telegram KYC callback routes are registered exactly once", () => {
+  for (const marker of [
+    'else if (data === "adm_kyc")',
+    'else if (data.startsWith("adm_kyc_f_"))',
+    'else if (data.startsWith("adm_kyc_p_"))',
+  ]) {
+    const occurrences = source.split(marker).length - 1;
+    if (occurrences !== 1) {
+      throw new Error("Expected exactly one Telegram KYC callback route for " + marker + "; found " + occurrences);
+    }
+  }
+});

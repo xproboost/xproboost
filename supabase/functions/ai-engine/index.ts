@@ -1,5 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { hasScopedAdminAccess } from "../_shared/admin-auth.ts";
+
+function firstRelation(value: unknown): Record<string, any> | null {
+  const relation = Array.isArray(value) ? value[0] : value;
+  return relation && typeof relation === "object" ? relation as Record<string, any> : null;
+}
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -96,7 +102,7 @@ serve(async (req) => {
       // Fetch the order
       const { data: order } = await supabase
         .from("orders")
-        .select("final_price, packages(name, game_id, games(name)), services(name, service_type)")
+        .select("final_price, packages(name, games(name)), services(name)")
         .eq("id", order_id)
         .single();
 
@@ -154,8 +160,11 @@ serve(async (req) => {
         };
       });
 
-      const gameName = order.packages?.games?.name || "Unknown";
-      const serviceName = order.services?.name || order.packages?.name || "Unknown";
+      const packageData = firstRelation(order.packages);
+      const serviceData = firstRelation(order.services);
+      const gameData = firstRelation(packageData?.games);
+      const gameName = gameData?.name || "Unknown";
+      const serviceName = serviceData?.name || packageData?.name || "Unknown";
 
       const aiResponse = await fetch(`${AI_API_BASE_URL}/chat/completions`, {
         method: "POST",

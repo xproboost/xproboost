@@ -109,6 +109,7 @@ SELECT throws_ok(
   $$UPDATE public.activity_logs SET details = 'tampered'
     WHERE id = '63100000-0000-4000-8000-000000000001'$$,
   '42501',
+  'permission denied for table activity_logs',
   'users-scoped admin cannot update an existing log'
 );
 
@@ -116,6 +117,7 @@ SELECT throws_ok(
   $$DELETE FROM public.activity_logs
     WHERE id = '63100000-0000-4000-8000-000000000001'$$,
   '42501',
+  'permission denied for table activity_logs',
   'users-scoped admin cannot delete an existing log'
 );
 SELECT set_config('request.jwt.claim.sub', '63000000-0000-4000-8000-000000000002', true);
@@ -131,6 +133,7 @@ SELECT throws_ok(
   $$INSERT INTO public.activity_logs (action_type, target_user_id, performed_by)
     VALUES ('user_blocked', 'target-2', 'analytics admin')$$,
   '42501',
+  'new row violates row-level security policy for table "activity_logs"',
   'analytics-only admin cannot append user activity logs'
 );
 
@@ -141,6 +144,7 @@ SELECT throws_ok(
   $$INSERT INTO public.activity_logs (action_type, target_user_id, performed_by)
     VALUES ('user_blocked', 'target-3', 'ordinary user')$$,
   '42501',
+  'new row violates row-level security policy for table "activity_logs"',
   'ordinary authenticated user cannot append activity logs'
 );
 

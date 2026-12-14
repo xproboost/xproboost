@@ -1,7 +1,7 @@
 -- Role assignment is Super Admin-only, even for a Limited Admin carrying a legacy admin role.
 -- Run only on a disposable local Supabase database.
 BEGIN;
-SELECT plan(8);
+SELECT plan(9);
 
 DO $$
 DECLARE

@@ -162,13 +162,16 @@ These changes are staged on separate branches and are not part of `main` or prod
 - Remote branch cleanup remains outstanding: the repository has a large branch backlog. Only branches confirmed merged directly into `main` should be deleted automatically; retain `main`, `backup/*`, open-PR branches, and unmerged/uncertain branches until their unique changes are reviewed.
 
 
-## 2026-12-14 — Telegram admin panel design approved
+## 2026-12-14 — Telegram admin panel implementation (Draft PR #146)
 
-- Owner selected expansion of the existing customer Telegram bot; no separate admin bot will be created.
-- Approved design: `docs/superpowers/specs/2026-12-14-telegram-admin-panel-design.md`.
-- Implementation plan: `docs/superpowers/plans/2026-12-14-telegram-admin-panel-expansion.md`.
-- Documentation branch: `feat/telegram-admin-panel-expansion-20261214`, based on `main`; design commit `7f6be36bf014f389d8239b5ce6850ff985beedbc`, plan commit `327018c2ee7f6cd1d3a78879b7296a599bbdc957`.
-- Current stage is documentation/plan review only. No Telegram/Discord source code, tests, database, production Edge Function, webhook, secret, or deployment was changed.
-- PR #145 remains independently open as Draft. This feature branch is not stacked on PR #145.
-- Existing XPR-6 is the tracking issue; update it rather than creating a duplicate.
-- The first implementation slice is Telegram admin access/navigation and safe monitoring. Discord parity, website-driven dynamic buttons/features, and games/XP remain follow-on slices.
+- Implemented on feat/telegram-admin-panel-expansion-20261214, based on main commit 9c0492d19c1efd17228ce1166069966b1ae2f7f4; latest verified source commit before this status update: fc9cc0a861ea122d45334f4df6c7a4647ae0573b.
+- Draft PR: https://github.com/xproboost/xproboost/pull/146. It extends the existing Telegram bot; no second bot was created.
+- Hardened central admin authorization to deny blocked/unlinked accounts and role/identity lookup errors. Privileged callbacks authorize the Telegram sender's resolved bot-user ID before state loading/routing.
+- Expanded the admin home with overview, orders, users, boosters/applications, KYC status, broadcasts, and withdrawal monitoring.
+- Added a bounded status-only KYC queue; it does not select KYC image URLs, private media, or email fields.
+- Reworked admin user pagination to fixed bounds and deterministic ordering, reject malformed filters/pages, and escape user-controlled names. User detail now selects minimal columns and escapes displayed names.
+- Admin statistics now use aggregate counts instead of loading all completed revenue and wallet rows. Withdrawal monitoring no longer selects private payment_details.
+- Verification on the current PR head: 40 Telegram contract tests, 7 Discord resource-identity tests, and 49 Discord contract tests passed; Telegram and Discord type checks passed. Xpro BOOST Quality Gate, Vite Build, Dependency Security Audit, Project Memory Validation, CodeQL, and Supabase Local Database Tests passed.
+- No production database/schema/RLS/grants, secrets, webhook, Edge Function deployment, or production service was changed. Vercel preview is not a production release.
+- Existing activity_logs table and website page were found, but Telegram-specific audit writes are not enabled because their write/RLS contract has not been verified. Keep this as an explicit follow-up.
+- PR #146 remains Draft and unmerged. Do not deploy or test the new bot code against production until separate owner approval.

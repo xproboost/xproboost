@@ -113,12 +113,11 @@
 
 ## Telegram admin panel expansion — 14 Dec 2026
 
-1. Owner approved extending the existing Telegram bot's admin panel; do not create a second admin bot.
-2. Review `docs/superpowers/specs/2026-12-14-telegram-admin-panel-design.md` and `docs/superpowers/plans/2026-12-14-telegram-admin-panel-expansion.md` on branch `feat/telegram-admin-panel-expansion-20261214`.
-3. Wait for owner confirmation that the implementation plan is accurate before product-code changes.
-4. After plan approval, implement in small TDD tasks using only `supabase/functions/telegram-bot/index.ts` and `supabase/functions/telegram-bot/contract.test.ts` as canonical handler/test locations; preserve all current callbacks and user journeys.
-5. Re-check current central `user_roles.role = 'admin'` on every privileged callback. Fail closed for unlinked users, revoked roles, lookup failures, blocked accounts, and malformed callback data.
-6. Do not introduce direct wallet/payment/withdrawal mutations, schema changes, KYC media exposure, or new secrets.
-7. Run targeted Deno contract tests and the exact repository CI commands; open one focused Draft PR only after full diff review. Do not merge or deploy without separate approval.
-8. Keep Discord central-role parity, website-driven dynamic button/feature configuration, and games/XP as follow-on slices under existing XPR-6.
-9. PR #145 remains a separate open Draft and must be reviewed independently; do not stack the Telegram feature branch on it.
+1. Keep PR #146 in Draft for owner review: https://github.com/xproboost/xproboost/pull/146. Do not merge or deploy without separate approval.
+2. Review the complete PR diff and the latest passing checks on its current head; CI success does not prove live Telegram interactions.
+3. If the owner approves merging, merge only through the repository's normal review process. Production Edge Function deployment remains a separate approval.
+4. Before any live bot test, verify the active Telegram webhook/project mapping and explicitly approve deployment; do not change secrets or webhook tokens as part of this PR.
+5. Define and verify the existing activity_logs table's write/RLS contract before adding Telegram-specific admin audit writes. Do not invent a new table or migration in this slice.
+6. Follow-on work under existing XPR-6: Discord central-role parity, website-driven dynamic button/feature registry across website/Telegram/Discord, and games/XP/levels/achievements.
+7. Keep wallet, payout, withdrawal, refund, escrow, and payment-state mutations unavailable from Telegram until an approved atomic server-side contract and separate owner approval exist.
+8. PR #145 remains independently open as Draft; review it separately and do not stack this work on it.

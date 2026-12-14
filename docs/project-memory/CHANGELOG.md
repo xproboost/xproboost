@@ -115,3 +115,12 @@
 - Added the TDD implementation plan at `docs/superpowers/plans/2026-12-14-telegram-admin-panel-expansion.md`.
 - Saved both documents on `feat/telegram-admin-panel-expansion-20261214`, based on main. This is documentation only; no product code, tests, production services, schema, secrets, webhooks, or deployments were changed.
 - Next gate: owner reviews and approves the plan before implementation.
+
+
+## 2026-12-14 — Telegram admin panel implementation (Draft PR #146)
+
+- Expanded the existing Telegram bot admin panel in supabase/functions/telegram-bot/index.ts; added source-contract coverage in supabase/functions/telegram-bot/contract.test.ts.
+- Added fail-closed central admin authorization, KYC status-only queue, bounded aggregate metrics, deterministic user pagination, malformed filter/page rejection, HTML escaping, and reduced data selection for user/withdrawal views.
+- Verified 40 Telegram contract tests, 7 Discord resource-identity tests, and 49 Discord contract tests, plus Telegram/Discord type checks. Quality Gate, Vite Build, Dependency Audit, Project Memory Validation, CodeQL, and Supabase Local Database Tests passed on the PR head.
+- No production database, schema, RLS, secret, webhook, Edge Function deployment, or live service was changed. PR #146 remains Draft and unmerged.
+- Telegram-specific activity-log writes remain deferred until the existing activity_logs write/RLS contract is verified. Discord parity, dynamic website-managed controls, and games/XP remain follow-on work.

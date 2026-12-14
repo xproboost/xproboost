@@ -1,4 +1,4 @@
-export type PublishedButtonOverride = { id: string; label: string; enabled: boolean };
+export type PublishedButtonOverride = { id: string; label: string; enabled: boolean; order?: number };
 
 const ALLOWED_ACTIONS: Record<"telegram" | "discord", ReadonlySet<string>> = {
   telegram: new Set([
@@ -25,7 +25,8 @@ export async function getPublishedButtonOverrides(
       const id = String(item.id ?? "");
       const label = String(item.label ?? "").trim();
       if (!ALLOWED_ACTIONS[platform].has(id) || !label || label.length > 64 || typeof item.enabled !== "boolean") continue;
-      result.set(id, { id, label, enabled: item.enabled });
+      const order = Number.isInteger(item.order) ? Number(item.order) : undefined;
+      result.set(id, { id, label, enabled: item.enabled, ...(order === undefined ? {} : { order }) });
     }
     return result;
   } catch {

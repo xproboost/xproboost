@@ -82,3 +82,22 @@ describe("admin navigation visibility", () => {
     expect(canSeeAdminNavPath("/dashboard/unknown", owner, "ready", false)).toBe(false);
   });
 });
+
+
+describe("Super Admin-only role management navigation", () => {
+  it("does not expose role management to a Limited Admin with dashboard scope", () => {
+    expect(canSeeAdminNavPath("/dashboard/roles", {
+      accessLevel: "limited_admin",
+      permissions: { dashboard: true },
+      isActive: true,
+    }, "ready", false)).toBe(false);
+  });
+
+  it("exposes role management to an active Super Admin", () => {
+    expect(canSeeAdminNavPath("/dashboard/roles", owner, "ready", false)).toBe(true);
+  });
+
+  it("fails closed for role management when central admin lookup fails", () => {
+    expect(canSeeAdminNavPath("/dashboard/roles", null, "error", true)).toBe(false);
+  });
+});

@@ -755,7 +755,7 @@ Deno.test("Telegram admin notifications follow central permission scopes and fai
     '.select("user_id, access_level, permissions, is_active")',
     "if (accessError)",
     'row.access_level === "super_admin"',
-    'row.permissions?.[permission] === true',
+    '(row.permissions as Record<string, unknown> | null)?.[permission] === true',
     "const centralUserIds = new Set",
     "!centralUserIds.has(id)",
     '.from("user_roles")',

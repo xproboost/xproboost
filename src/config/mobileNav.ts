@@ -3,7 +3,7 @@ import {
   Trophy, Users, CreditCard, Gamepad2, BarChart2, Package, Zap,
   Calculator, Crown, Store, Gavel, AlertTriangle, Send, Brain,
   Megaphone, ShieldCheck, Shield, ClipboardList, Star, Tag, Ticket,
-  Link as LinkIcon, DollarSign, UserCheck, Home, Bot,
+  Link as LinkIcon, DollarSign, Home, Bot,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 

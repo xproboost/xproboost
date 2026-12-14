@@ -589,18 +589,22 @@ Deno.test("command synchronization updates stale legacy option schemas while pre
 });
 
 
-Deno.test("admin search routes only to authenticated website orders or users pages", () => {
+Deno.test("admin search routes only to centrally authorized website orders or users pages", () => {
   const start = source.indexOf('case "search":');
-  const end = source.indexOf("\n      default:", start);
+  const end = source.indexOf('\n      case "link":', start);
   const block = source.slice(start, end);
   for (const marker of [
-    'hasServerManagementPermission(interaction)',
     'scope !== "orders" && scope !== "users"',
+    'scope === "orders" ? "orders" : scope === "users" ? "users" : null',
+    'hasXproAdminPermission(interaction, permission)',
     'scope === "orders" ? "/dashboard/orders" : "/dashboard/users"',
     '"?search=" + encodeURIComponent(query)',
     'linkButton("فتح نتائج البحث الآمنة", searchUrl)',
   ]) {
     if (!block.includes(marker)) throw new Error("Admin search safety contract missing: " + marker);
+  }
+  if (block.includes('hasServerManagementPermission(interaction)')) {
+    throw new Error("Business search must use central Xpro BOOST scopes, not Discord guild permissions.");
   }
   if (block.includes('supabase.from("orders")') || block.includes('supabase.from("bot_users")')) {
     throw new Error("Discord search must not return private customer/order data directly.");

@@ -1445,6 +1445,10 @@ export type Database = {
         Args: { p_employee_user_id: string | null; p_order_id: string }
         Returns: string
       }
+      list_assignable_boosters: {
+        Args: Record<PropertyKey, never>
+        Returns: { first_name: string | null; id: string; telegram_id: number | null; username: string | null }[]
+      }
       list_assignable_employees: {
         Args: Record<PropertyKey, never>
         Returns: { display_name: string; user_id: string }[]

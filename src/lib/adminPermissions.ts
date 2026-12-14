@@ -40,3 +40,47 @@ export function isSuperAdminAccess(
 ): boolean {
   return status === "ready" && access?.isActive === true && access.accessLevel === "super_admin";
 }
+
+
+const ADMIN_NAV_SCOPE_BY_PATH: Record<string, AdminPermissionScope | "super_admin"> = {
+  "/dashboard": "dashboard",
+  "/dashboard/orders": "orders",
+  "/dashboard/packages": "catalog",
+  "/dashboard/games": "catalog",
+  "/dashboard/users": "users",
+  "/dashboard/broadcast": "broadcast",
+  "/dashboard/services": "catalog",
+  "/dashboard/calculator": "analytics",
+  "/dashboard/profits": "analytics",
+  "/dashboard/modifiers": "catalog",
+  "/dashboard/discounts": "catalog",
+  "/dashboard/coupons": "catalog",
+  "/dashboard/gamification": "catalog",
+  "/dashboard/leaderboard": "analytics",
+  "/dashboard/wallet": "withdrawals",
+  "/dashboard/marketplace": "catalog",
+  "/dashboard/auctions": "catalog",
+  "/dashboard/disputes": "support",
+  "/dashboard/ai-engine": "analytics",
+  "/dashboard/chat": "support",
+  "/dashboard/roles": "dashboard",
+  "/dashboard/admin-access": "super_admin",
+  "/dashboard/marketers": "users",
+  "/dashboard/kyc": "users",
+  "/dashboard/activity-logs": "analytics",
+  "/dashboard/ratings": "analytics",
+  "/dashboard/payment-methods": "catalog",
+};
+
+/** Mirrors ProtectedRoute authorization when deciding which admin links to display. */
+export function canSeeAdminNavPath(
+  path: string,
+  access: CentralAdminAccess | null,
+  status: "loading" | "ready" | "error",
+  legacyAdmin: boolean,
+): boolean {
+  const required = ADMIN_NAV_SCOPE_BY_PATH[path];
+  if (!required) return false;
+  if (required === "super_admin") return isSuperAdminAccess(access, status);
+  return canAccessAdminScope(access, status, legacyAdmin, required);
+}

@@ -72,6 +72,7 @@ export const secondaryNav: Record<RoleKey, NavItem[]> = {
     { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
     { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
     { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
+    { label: "صلاحيات الإدارة", icon: ShieldCheck, path: "/dashboard/admin-access" },
     { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
     { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },
   ],

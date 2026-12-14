@@ -55,9 +55,24 @@ const Login = () => {
       const { data: userResult, error: userError } = await supabase.auth.getUser();
       if (userError || !userResult.user) throw userError || new Error("تعذر التحقق من جلسة الدخول.");
 
+      type AdminAccessRow = {
+        access_level: "super_admin" | "limited_admin";
+        permissions: Record<string, boolean> | null;
+        is_active: boolean;
+      };
+      type AdminAccessReader = {
+        from: (table: "admin_access") => {
+          select: (columns: "access_level, permissions, is_active") => {
+            eq: (column: "user_id", value: string) => {
+              maybeSingle: () => Promise<{ data: AdminAccessRow | null; error: unknown | null }>;
+            };
+          };
+        };
+      };
+      const adminAccessReader = supabase as unknown as AdminAccessReader;
       const [roleResult, adminAccessResult] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", userResult.user.id),
-        (supabase as any).from("admin_access")
+        adminAccessReader.from("admin_access")
           .select("access_level, permissions, is_active")
           .eq("user_id", userResult.user.id)
           .maybeSingle(),

@@ -747,6 +747,25 @@ Deno.test("Central admin Telegram access requires a dedicated mapping, not an em
   }
 });
 
+Deno.test("An inactive dedicated mapping still blocks the old employee admin fallback", () => {
+  const start = source.indexOf("async function getAdminAuthUserId");
+  const end = source.indexOf("async function hasAdminPermission", start);
+  const resolver = source.slice(start, end);
+  const recordStart = resolver.indexOf("const { data: adminMappingRecord");
+  const recordEnd = resolver.indexOf("if (mappingError || adminMappingRecord)", recordStart);
+  if (recordStart < 0 || recordEnd < 0) throw new Error("Super Admin mapping history check is missing");
+  const mappingQuery = resolver.slice(recordStart, recordEnd);
+  if (!mappingQuery.includes('.eq("user_id", botUser.linked_auth_user_id)')) {
+    throw new Error("Super Admin migration fallback must inspect the mapping row by website user");
+  }
+  if (mappingQuery.includes('.eq("is_active"')) {
+    throw new Error("Inactive mapping rows must continue to block the old employee identity");
+  }
+  if (!resolver.includes("if (mappingError || adminMappingRecord) return null;")) {
+    throw new Error("Any existing admin mapping must permanently disable the old employee fallback");
+  }
+});
+
 Deno.test("Limited Admin keeps its existing Telegram profile and remains scope-checked", () => {
   const start = source.indexOf("async function getAdminAuthUserId");
   const end = source.indexOf("async function hasAdminPermission", start);

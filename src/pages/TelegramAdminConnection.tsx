@@ -104,7 +104,7 @@ export default function TelegramAdminConnection() {
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> الرابط أحادي الاستخدام وصالح لمدة 10 دقائق.</p>
         </div>}
       </CardContent></Card>
-    <Card><CardHeader><CardTitle>البوت الإداري النشط</CardTitle><CardDescription>هوية البوت تُقرأ مباشرة من Telegram، ولا يتم عرض رمز الدخول السري داخل الموقع.</CardDescription></CardHeader>
+    <Card><CardHeader><CardTitle>البوت الإداري النشط</CardTitle><CardDescription>اسم البوت المعروض مأخوذ من إعداد الخادم، ولا يتم عرض رمز الدخول السري داخل الموقع.</CardDescription></CardHeader>
       <CardContent className="space-y-2 text-sm">{status?.bot ? <p dir="ltr">@{status.bot.username}</p> : <p className="text-muted-foreground">اسم البوت غير مضبوط؛ راجع إعداد TELEGRAM_BOT_USERNAME.</p>}
         <p className="rounded-lg bg-muted/50 p-3 leading-7">لتغيير البوت نفسه، يجب على مالك مشروع Supabase تحديث السرّين TELEGRAM_BOT_TOKEN وTELEGRAM_BOT_USERNAME في إعدادات Edge Functions. لا نخزن Bot Token في قاعدة البيانات أو المتصفح، ولا نسمح بتغييره من صلاحية موقع فقط.</p>
       </CardContent></Card>

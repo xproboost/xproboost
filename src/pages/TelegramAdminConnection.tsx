@@ -89,7 +89,7 @@ export default function TelegramAdminConnection() {
           </div>
           {status?.connected && <Button variant="destructive" size="sm" onClick={() => void disconnect()} disabled={busy}><Unlink className="ml-2 h-4 w-4" /> فصل الحساب</Button>}
         </div>}
-        <Button onClick={() => void createLink()} disabled={loading || busy} className="w-full">{busy ? "جارٍ التنفيذ..." : status?.connected ? "إنشاء رابط تغيير الحساب" : "اتصال بحساب Telegram"}</Button>
+        <Button onClick={() => void createLink()} disabled={loading || busy || status?.connected === true} className="w-full">{busy ? "جارٍ التنفيذ..." : status?.connected ? "افصل الحساب الحالي أولاً لتغييره" : "اتصال بحساب Telegram"}</Button>
         {link && <div className="space-y-3 rounded-lg border border-primary/30 p-4"><p className="text-sm font-semibold">افتح الرابط من حساب Telegram الذي تريد ربطه، ثم اضغط Start:</p>
           <p dir="ltr" className="break-all rounded-md bg-muted p-3 text-xs">{link}</p>
           <div className="grid gap-2 sm:grid-cols-2"><Button variant="outline" onClick={() => void copyLink()}><Copy className="ml-2 h-4 w-4" /> نسخ الرابط</Button>

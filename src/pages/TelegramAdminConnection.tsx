@@ -49,7 +49,7 @@ export default function TelegramAdminConnection() {
       const startToken = parsedLink.searchParams.get("start") || "";
       if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "t.me" ||
           !/^\/[A-Za-z0-9_]{5,32}$/.test(parsedLink.pathname) ||
-          !/^link_[0-9a-f]{56}$/.test(startToken)) {
+          !/^adminlink_[0-9a-f]{56}$/.test(startToken)) {
         throw new Error("invalid_telegram_link");
       }
       setLink(parsedLink.toString());
@@ -65,10 +65,10 @@ export default function TelegramAdminConnection() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("هل تريد فصل حساب Telegram الإداري؟ سيتم الاحتفاظ بسجل المستخدم والطلبات والمحفظة دون حذف.")) return;
+    if (!window.confirm("هل تريد فصل حساب Telegram الإداري؟ سيتم فصل صلاحية Telegram الإدارية فقط، مع الاحتفاظ بحساب الموظف وسجلاته وطلباته ومحفظته.")) return;
     setBusy(true);
-    try { await invokeControl("disconnect"); toast.success("تم فصل حساب Telegram الإداري مع الاحتفاظ بالسجلات."); await load(); }
-    catch { toast.error("تعذر فصل حساب Telegram. لم يتم حذف أي سجل."); }
+    try { await invokeControl("disconnect"); toast.success("تم فصل حساب Telegram الإداري دون المساس بحساب الموظف أو سجلاته."); await load(); }
+    catch { toast.error("تعذر فصل حساب Telegram. لم يتم حذف أو تعديل حساب الموظف."); }
     finally { setBusy(false); }
   };
 

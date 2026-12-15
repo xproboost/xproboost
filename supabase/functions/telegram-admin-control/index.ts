@@ -83,15 +83,15 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    const { error: challengeError } = await serviceClient.from("telegram_link_challenges")
+      .update({ consumed_at: new Date().toISOString() }).eq("user_id", user.id).is("consumed_at", null);
+    if (challengeError) return json(503, { error: "telegram_disconnect_failed" });
+
     const { data: linkedRows, error: unlinkError } = await serviceClient
       .from("bot_users")
       .update({ linked_auth_user_id: null, updated_at: new Date().toISOString() })
       .eq("linked_auth_user_id", user.id).select("id");
     if (unlinkError) return json(503, { error: "telegram_disconnect_failed" });
-
-    const { error: challengeError } = await serviceClient.from("telegram_link_challenges")
-      .update({ consumed_at: new Date().toISOString() }).eq("user_id", user.id).is("consumed_at", null);
-    if (challengeError) return json(503, { error: "telegram_disconnect_failed" });
 
     const { error: auditError } = await serviceClient.from("admin_audit_log").insert({
       actor_user_id: user.id, target_user_id: user.id,

@@ -66,6 +66,7 @@ const ADMIN_NAV_SCOPE_BY_PATH: Record<string, AdminPermissionScope | "super_admi
   "/dashboard/chat": "support",
   "/dashboard/roles": "super_admin",
   "/dashboard/admin-access": "super_admin",
+  "/dashboard/telegram-admin": "super_admin",
   "/dashboard/marketers": "users",
   "/dashboard/kyc": "users",
   "/dashboard/activity-logs": "analytics",

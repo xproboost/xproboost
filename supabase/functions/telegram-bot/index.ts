@@ -8,6 +8,8 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
+const TELEGRAM_BOT_USERNAME = (Deno.env.get("TELEGRAM_BOT_USERNAME") || "XPROBOOSTBOT").replace(/^@/, "").trim();
+if (!/^[A-Za-z0-9_]{5,32}$/.test(TELEGRAM_BOT_USERNAME)) throw new Error("Invalid TELEGRAM_BOT_USERNAME");
 const PUBLIC_APP_URL = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -200,7 +202,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `📢 <b>مرحباً بك كمسوّق!</b>\n\n` +
       `تم إنشاء كود الإحالة الخاص بك:\n` +
       `📋 الكود: <code>${code}</code>\n` +
-      `🔗 رابط البوت: https://t.me/XPROBOOSTBOT?start=ref_${code}\n` +
+      `🔗 رابط البوت: https://t.me/${TELEGRAM_BOT_USERNAME}?start=ref_${code}\n` +
       `🌐 رابط الموقع: ${PUBLIC_APP_URL}/login?ref=${code}\n\n` +
       `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
       `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
@@ -640,7 +642,7 @@ async function showMyReferrals(chatId: number, msgId: number, botUserId: string)
   if (refCode) {
     text += `📋 كود الإحالة: <code>${refCode.code}</code>\n`;
     text += `💰 نسبة العمولة: ${refCode.commission_rate}%\n`;
-    text += `🔗 رابط البوت:\n<code>https://t.me/XPROBOOSTBOT?start=ref_${refCode.code}</code>\n\n`;
+    text += `🔗 رابط البوت:\n<code>https://t.me/${TELEGRAM_BOT_USERNAME}?start=ref_${refCode.code}</code>\n\n`;
   }
 
   if (referrals?.length) {

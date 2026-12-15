@@ -44,25 +44,27 @@ Deno.serve(async (request: Request) => {
     if (!["status", "create_link", "disconnect"].includes(action || "")) {
       return json(400, { error: "unsupported_action" });
     }
-    if (!BOT_TOKEN) return json(503, { error: "telegram_bot_not_configured" });
-
-    const botResponse = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, {
-      method: "GET", signal: AbortSignal.timeout(10000),
-    });
-    const botPayload = await botResponse.json().catch(() => null);
-    if (!botResponse.ok || botPayload?.ok !== true || !botPayload?.result?.username) {
-      return json(502, { error: "telegram_bot_unavailable" });
+    let bot: { id: string; username: string; first_name: string } | null = null;
+    if (action !== "disconnect") {
+      if (!BOT_TOKEN) return json(503, { error: "telegram_bot_not_configured" });
+      const botResponse = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, {
+        method: "GET", signal: AbortSignal.timeout(10000),
+      });
+      const botPayload = await botResponse.json().catch(() => null);
+      if (!botResponse.ok || botPayload?.ok !== true || !botPayload?.result?.username) {
+        return json(502, { error: "telegram_bot_unavailable" });
+      }
+      bot = {
+        id: String(botPayload.result.id),
+        username: String(botPayload.result.username),
+        first_name: String(botPayload.result.first_name || ""),
+      };
     }
-    const bot = {
-      id: String(botPayload.result.id),
-      username: String(botPayload.result.username),
-      first_name: String(botPayload.result.first_name || ""),
-    };
 
     if (action === "status") {
       const { data: linked, error: linkedError } = await serviceClient
         .from("bot_users").select("telegram_id,username,first_name")
-        .eq("linked_auth_user_id", user.id).limit(1).maybeSingle();
+        .eq("linked_auth_user_id", user.id).not("telegram_id", "is", null).limit(1).maybeSingle();
       if (linkedError) return json(503, { error: "telegram_link_status_unavailable" });
       return json(200, {
         connected: !!linked,
@@ -89,7 +91,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: linkedRows, error: unlinkError } = await serviceClient
       .from("bot_users")
-      .update({ linked_auth_user_id: null, updated_at: new Date().toISOString() })
+      .update({ telegram_id: null, username: null, first_name: null, last_name: null, updated_at: new Date().toISOString() })
       .eq("linked_auth_user_id", user.id).select("id");
     if (unlinkError) return json(503, { error: "telegram_disconnect_failed" });
 
@@ -99,7 +101,7 @@ Deno.serve(async (request: Request) => {
       old_data: { linked_profiles: linkedRows?.length || 0 }, new_data: { linked_profiles: 0 },
     });
     if (auditError) console.error("Telegram admin disconnect audit insert failed.");
-    return json(200, { disconnected: (linkedRows || []).length > 0, preserved_history: true });
+    return json(200, { disconnected: (linkedRows || []).length > 0, preserved_history: true, account_identity_preserved: true });
   } catch {
     return json(500, { error: "telegram_admin_control_failed" });
   }

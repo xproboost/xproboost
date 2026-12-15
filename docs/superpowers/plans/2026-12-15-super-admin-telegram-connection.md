@@ -11,8 +11,8 @@
 **Spec:** `docs/superpowers/specs/2026-12-15-super-admin-telegram-connection-design.md`
 
 ## Global Constraints
-- Never delete, convert, or rewrite the existing employee bot_users row.
-- Keep the employee row's telegram_id, user_type, linked_auth_user_id, orders, wallet, assignments, and history unchanged.
+- Never delete or convert the existing employee bot_users row.
+- After the first successful admin Telegram link, clear only the employee row's linked_auth_user_id association to the Super Admin; preserve telegram_id, user_type, orders, wallet, assignments, and history.
 - Only active Super Admin can create, inspect, replace, or disconnect the dedicated admin Telegram mapping.
 - Super Admin Telegram permissions require an active admin_telegram_accounts mapping.
 - Limited Admin Telegram access remains linked to its existing bot_users profile and continues to be scope-checked; do not break it.

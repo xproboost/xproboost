@@ -88,6 +88,7 @@ const navGroups: NavGroup[] = [
       { label: "المستخدمين", icon: Users, path: "/dashboard/users" },
       { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
       { label: "صلاحيات الإدارة", icon: ShieldCheck, path: "/dashboard/admin-access" },
+      { label: "اتصال Telegram الإداري", icon: Send, path: "/dashboard/telegram-admin" },
       { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
       { label: "إدارة المسوّقين", icon: Megaphone, path: "/dashboard/marketers" },
     ],

@@ -246,10 +246,19 @@ async function getAdminAuthUserId(botUserId: string): Promise<string | null> {
   if (!botUser.linked_auth_user_id) return null;
   const { data: centralAccess, error: centralError } = await supabase
     .from("admin_access")
-    .select("user_id")
+    .select("access_level, is_active")
     .eq("user_id", botUser.linked_auth_user_id)
     .maybeSingle();
-  if (centralError || centralAccess) return null;
+  if (centralError) return null;
+  if (centralAccess) {
+    // Super Admin must use the separate admin mapping; Limited Admin keeps
+    // its existing linked Telegram identity and is still scope-checked below.
+    if (centralAccess.access_level === "super_admin") return null;
+    if (centralAccess.access_level === "limited_admin" && centralAccess.is_active === true) {
+      return botUser.linked_auth_user_id;
+    }
+    return null;
+  }
 
   const { data: legacyRole, error: legacyError } = await supabase
     .from("user_roles")
@@ -326,8 +335,9 @@ async function sendToAdmins(
   keyboard?: any,
   permission: "orders" | "users" | "support" | "broadcast" | "analytics" | "withdrawals" | "catalog" | "dashboard" = "orders",
 ): Promise<number> {
-  // Central Super Admin and Limited Admin notifications go only to the
-  // dedicated admin_telegram_accounts mapping, never to employee bot profiles.
+  // Central Super Admin notifications use the dedicated admin mapping.
+  // Limited Admin and legacy admin notifications keep their existing linked
+  // bot profile, with scopes applied before any recipient is selected.
   const { data: centralAccess, error: accessError } = await supabase
     .from("admin_access")
     .select("user_id, access_level, permissions, is_active");
@@ -338,10 +348,13 @@ async function sendToAdmins(
 
   const centralRows = centralAccess || [];
   const centralUserIds = new Set(centralRows.map((row: any) => row.user_id).filter(Boolean));
-  const eligibleCentralIds = centralRows
+  const eligibleSuperAdminIds = centralRows
+    .filter((row: any) => row.is_active === true && row.access_level === "super_admin")
+    .map((row: any) => row.user_id);
+  const eligibleLimitedAdminIds = centralRows
     .filter((row: any) => row.is_active === true &&
-      (row.access_level === "super_admin" ||
-       (row.access_level === "limited_admin" && (row.permissions as Record<string, unknown> | null)?.[permission] === true)))
+      row.access_level === "limited_admin" &&
+      (row.permissions as Record<string, unknown> | null)?.[permission] === true)
     .map((row: any) => row.user_id);
 
   const { data: legacyRoles, error: rolesError } = await supabase
@@ -352,27 +365,30 @@ async function sendToAdmins(
     console.error("Admin notification skipped: legacy administrator identities could not be loaded.");
     return 0;
   }
-
   const legacyIds = (legacyRoles || [])
     .map((row: any) => row.user_id)
     .filter((id: string) => !!id && !centralUserIds.has(id));
 
-  const [centralMappings, legacyBotUsers] = await Promise.all([
-    eligibleCentralIds.length
-      ? supabase.from("admin_telegram_accounts").select("telegram_id").in("user_id", eligibleCentralIds).eq("is_active", true)
+  const [superAdminMappings, limitedAdminBotUsers, legacyBotUsers] = await Promise.all([
+    eligibleSuperAdminIds.length
+      ? supabase.from("admin_telegram_accounts").select("telegram_id").in("user_id", eligibleSuperAdminIds).eq("is_active", true)
+      : Promise.resolve({ data: [], error: null }),
+    eligibleLimitedAdminIds.length
+      ? supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", eligibleLimitedAdminIds).eq("is_blocked", false).not("telegram_id", "is", null)
       : Promise.resolve({ data: [], error: null }),
     legacyIds.length
       ? supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", legacyIds).eq("is_blocked", false).not("telegram_id", "is", null)
       : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (centralMappings.error || legacyBotUsers.error) {
+  if (superAdminMappings.error || limitedAdminBotUsers.error || legacyBotUsers.error) {
     console.error("Admin notification skipped: Telegram administrator mappings could not be loaded.");
     return 0;
   }
 
   const telegramIds = [...new Set([
-    ...(centralMappings.data || []).map((row: any) => Number(row.telegram_id)),
+    ...(superAdminMappings.data || []).map((row: any) => Number(row.telegram_id)),
+    ...(limitedAdminBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
     ...(legacyBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
   ].filter((id: number) => Number.isSafeInteger(id) && id > 0))];
 

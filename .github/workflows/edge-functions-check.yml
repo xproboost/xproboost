@@ -7,6 +7,7 @@ on:
       - security/telegram-mainline-hardening
     paths:
       - "supabase/functions/telegram-bot/**"
+      - "supabase/functions/telegram-admin-control/**"
       - "supabase/functions/discord-bot/**"
       - "supabase/functions/_shared/admin-auth*"
       - "supabase/functions/ai-engine/**"
@@ -47,6 +48,10 @@ jobs:
 
       - name: Type-check Telegram bot
         run: deno check supabase/functions/telegram-bot/index.ts
+      - name: Type-check Telegram admin control
+        run: deno check supabase/functions/telegram-admin-control/index.ts
+      - name: Test Telegram admin control authorization and disconnect contracts
+        run: deno test --allow-read=supabase/functions/telegram-admin-control/index.ts supabase/functions/telegram-admin-control/contract.test.ts
       - name: Test Telegram callback compatibility
         run: deno test --allow-read=supabase/functions/telegram-bot/index.ts supabase/functions/telegram-bot/contract.test.ts
 

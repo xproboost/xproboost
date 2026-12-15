@@ -745,6 +745,21 @@ Deno.test("Central admin Telegram access requires a dedicated mapping, not an em
   }
 });
 
+Deno.test("Limited Admin keeps its existing Telegram profile and remains scope-checked", () => {
+  const start = source.indexOf("async function getAdminAuthUserId");
+  const end = source.indexOf("async function hasAdminPermission", start);
+  const identityResolver = source.slice(start, end);
+  if (!identityResolver.includes('centralAccess.access_level === "limited_admin" && centralAccess.is_active === true')) {
+    throw new Error("Active Limited Admin must retain its existing linked Telegram identity");
+  }
+  const permissionStart = source.indexOf("async function hasAdminPermission");
+  const permissionEnd = source.indexOf("function requiredAdminPermission", permissionStart);
+  const permissionHelper = source.slice(permissionStart, permissionEnd);
+  if (!permissionHelper.includes('supabase.rpc("has_admin_permission"')) {
+    throw new Error("Limited Admin Telegram actions must remain constrained by central permission scopes");
+  }
+});
+
 Deno.test("Telegram /start supports a separate adminlink challenge before regular account linking", () => {
   const adminLinkStart = source.indexOf('if (startParam?.startsWith("adm_"))');
   const regularLinkStart = source.indexOf('if (startParam?.startsWith("link_"))');

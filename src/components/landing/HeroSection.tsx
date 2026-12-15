@@ -49,10 +49,10 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
             transition={{ delay: 0.06, duration: 0.55 }}
             className="mx-auto mb-6 max-w-2xl font-display text-[2.7rem] font-black leading-[1.22] tracking-tight text-foreground sm:text-6xl md:text-7xl lg:mx-0 lg:text-[5.15rem]"
           >
-            عزّز مستواك
+            خلّي لعبك
             <br />
             <span className="bg-gradient-to-l from-primary via-red-500 to-rose-400 bg-clip-text text-transparent">
-              في ألعابك المفضلة
+              في مستوى تاني
             </span>
           </motion.h1>
 

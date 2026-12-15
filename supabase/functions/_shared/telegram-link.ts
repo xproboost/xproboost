@@ -1,4 +1,4 @@
-export function buildTelegramLink(username: string, token: string): string {
+export function buildTelegramAdminLink(username: string, token: string): string {
   const normalizedUsername = username.replace(/^@/, "").trim();
   if (!/^[A-Za-z0-9_]{5,32}$/.test(normalizedUsername)) {
     throw new Error("invalid_telegram_bot_username");
@@ -8,6 +8,6 @@ export function buildTelegramLink(username: string, token: string): string {
   }
 
   const url = new URL(`/${normalizedUsername}`, "https://t.me");
-  url.searchParams.set("start", `link_${token}`);
+  url.searchParams.set("start", `adminlink_${token}`);
   return url.toString();
 }

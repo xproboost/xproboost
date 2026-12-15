@@ -41,20 +41,24 @@ END;
 $$;
 
 SELECT ok(current_setting('test.admin_telegram_token', true) ~ '^[0-9a-f]{56}$', 'Super Admin receives a one-time 56-character challenge');
+SELECT ok(
+  NOT has_table_privilege('authenticated', 'public.admin_telegram_accounts', 'SELECT'),
+  'Authenticated clients cannot read the private admin Telegram mapping table'
+);
+SELECT ok(
+  NOT has_table_privilege('authenticated', 'public.admin_telegram_link_challenges', 'SELECT'),
+  'Authenticated clients cannot read private admin link challenges'
+);
+
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT is(
   (SELECT count(*)::integer FROM public.admin_telegram_link_challenges
    WHERE token_hash = encode(sha256(convert_to(current_setting('test.admin_telegram_token', true), 'UTF8')), 'hex')),
   1,
   'Only the token hash is stored'
 );
-SELECT ok(
-  NOT has_table_privilege('authenticated', 'public.admin_telegram_accounts', 'SELECT'),
-  'Authenticated clients cannot read the private admin Telegram mapping table'
-);
-
-RESET ROLE;
-SET LOCAL ROLE service_role;
-SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT is(
   public.consume_telegram_admin_link_challenge(current_setting('test.admin_telegram_token', true), 625000002, 'xproadmin', 'Admin', 'Account'),
   true,
@@ -127,6 +131,9 @@ SELECT throws_ok(
 -- Disconnect deactivates only the admin mapping and preserves employee history.
 SELECT set_config('request.jwt.claim.sub', '62500000-0000-4000-8000-000000000001', true);
 SELECT is(public.disconnect_telegram_admin_account(), true, 'Super Admin can disconnect the admin Telegram mapping');
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
 SELECT is(
   (SELECT is_active FROM public.admin_telegram_accounts WHERE user_id = '62500000-0000-4000-8000-000000000001'),
   false,
@@ -139,7 +146,10 @@ SELECT is(
 );
 
 -- The same Telegram account can be linked again after a deliberate disconnect.
-DO $$
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '62500000-0000-4000-8000-000000000001', true);
+DO $
 DECLARE v_token text;
 BEGIN
   v_token := public.create_telegram_admin_link_challenge();

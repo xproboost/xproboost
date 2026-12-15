@@ -731,7 +731,9 @@ Deno.test("Central admin Telegram access requires a dedicated mapping, not an em
     '.eq("telegram_id", botUser.telegram_id)',
     '.eq("is_active", true)',
     '.from("admin_access")',
-    "if (centralAccess.access_level === \"super_admin\") return null;",
+    'if (centralAccess.access_level === "super_admin") {',
+    "if (mappingError || adminMappingRecord) return null;",
+    "return botUser.linked_auth_user_id;",
     'if (centralAccess.access_level === "limited_admin" && centralAccess.is_active === true)',
     '.from("user_roles")',
   ]) {

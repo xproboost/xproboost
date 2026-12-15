@@ -59,6 +59,7 @@ import MarketerEarnings from "./pages/marketer/MarketerEarnings";
 import MarketerLinks from "./pages/marketer/MarketerLinks";
 import NotFound from "./pages/NotFound";
 import TelegramLink from "./pages/TelegramLink";
+import TelegramAdminConnection from "./pages/TelegramAdminConnection";
 import DiscordLink from "./pages/DiscordLink";
 import OrderSuccess from "./pages/OrderSuccess";
 import RoleMobileShell from "./components/mobile/RoleMobileShell";
@@ -170,6 +171,7 @@ const App = () => (
             <Route path="/dashboard/chat" element={<ProtectedRoute adminScope="support"><AdminChat /></ProtectedRoute>} />
             <Route path="/dashboard/roles" element={<ProtectedRoute superAdminOnly><RoleManagement /></ProtectedRoute>} />
             <Route path="/dashboard/admin-access" element={<ProtectedRoute superAdminOnly><AdminAccessManagement /></ProtectedRoute>} />
+            <Route path="/dashboard/telegram-admin" element={<ProtectedRoute superAdminOnly><TelegramAdminConnection /></ProtectedRoute>} />
             <Route path="/dashboard/bot-control" element={<ProtectedRoute adminScope="bots"><BotControl /></ProtectedRoute>} />
             <Route path="/dashboard/marketers" element={<ProtectedRoute adminScope="users"><AdminMarketers /></ProtectedRoute>} />
             <Route path="/dashboard/kyc" element={<ProtectedRoute adminScope="users"><AdminKYC /></ProtectedRoute>} />

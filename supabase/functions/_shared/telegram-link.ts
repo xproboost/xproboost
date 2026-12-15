@@ -8,6 +8,6 @@ export function buildTelegramAdminLink(username: string, token: string): string 
   }
 
   const url = new URL(`/${normalizedUsername}`, "https://t.me");
-  url.searchParams.set("start", `adminlink_${token}`);
+  url.searchParams.set("start", `adm_${token}`);
   return url.toString();
 }

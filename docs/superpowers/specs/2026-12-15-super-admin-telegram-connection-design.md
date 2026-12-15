@@ -39,5 +39,6 @@ Give the active Super Admin a separate Telegram identity that grants Telegram ad
 - Keep Bot Token outside the new admin control endpoint.
 - Validate bot username and challenge token; build Telegram links with a fixed HTTPS t.me origin.
 - Do not mutate bot_users during admin connect/disconnect.
-- The old employee Telegram ID remains an employee profile but loses central admin bot permissions until it is explicitly mapped as the admin identity.
+- Before the first dedicated mapping is created, the current employee-linked Super Admin Telegram identity remains a temporary fallback to prevent lockout during rollout. Once a mapping row exists, the old employee Telegram ID loses central admin permissions permanently, even if the mapping is later deactivated.
+- The old employee Telegram ID remains an employee profile and keeps its website link, assignments, orders, wallet, and history.
 - Audit link and unlink events without storing raw challenge tokens.

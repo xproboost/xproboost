@@ -152,7 +152,7 @@ SELECT is(
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '62500000-0000-4000-8000-000000000001', true);
-DO $
+DO $$
 DECLARE v_token text;
 BEGIN
   v_token := public.create_telegram_admin_link_challenge();

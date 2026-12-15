@@ -3596,7 +3596,7 @@ Deno.serve(async (req) => {
         if (user.user_type === "pending") {
           await supabase.from("bot_users").update({ user_type: linkedUserType }).eq("id", user.id);
         }
-        await send(message.chat.id, "✅ تم ربط حساب Telegram الإداري بنجاح. أصبحت صلاحيات الإدارة مرتبطة بهذا الحساب فقط.");
+        await send(message.chat.id, "✅ تم ربط حساب Telegram الإداري بنجاح. أصبحت صلاحيات الإدارة مستقلة عن حساب الموظف، مع الاحتفاظ بسجل الموظف وبياناته.");
         await sendMainMenu(message.chat.id, message.from.first_name || "مدير النظام", linkedUserType, user.id);
         return new Response("OK", { headers: corsHeaders });
       }

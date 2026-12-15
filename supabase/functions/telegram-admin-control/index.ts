@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
-import { buildTelegramLink } from "../_shared/telegram-link.ts";
+import { buildTelegramAdminLink } from "../_shared/telegram-link.ts";
 import { isCentralSuperAdmin } from "../_shared/admin-auth.ts";
 
 const ALLOWED_ORIGIN = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
@@ -58,8 +58,8 @@ Deno.serve(async (request: Request) => {
 
     if (action === "status") {
       const { data: linked, error: linkedError } = await serviceClient
-        .from("bot_users").select("telegram_id,username,first_name")
-        .eq("linked_auth_user_id", user.id).not("telegram_id", "is", null).limit(1).maybeSingle();
+        .from("admin_telegram_accounts").select("telegram_id,username,first_name")
+        .eq("user_id", user.id).eq("is_active", true).maybeSingle();
       if (linkedError) return json(503, { error: "telegram_link_status_unavailable" });
       return json(200, {
         connected: !!linked,
@@ -70,34 +70,24 @@ Deno.serve(async (request: Request) => {
 
     if (action === "create_link") {
       if (!bot) return json(502, { error: "telegram_bot_unavailable" });
-      const { data: token, error: challengeError } = await authClient.rpc("create_telegram_link_challenge");
+      const { data: token, error: challengeError } = await authClient.rpc("create_telegram_admin_link_challenge");
       if (challengeError || typeof token !== "string" || !/^[0-9a-f]{56}$/.test(token)) {
         return json(503, { error: "telegram_link_challenge_failed" });
       }
       return json(200, {
         connected: false, bot,
-        link: buildTelegramLink(bot!.username, token),
+        link: buildTelegramAdminLink(bot!.username, token),
         expires_in_seconds: 600,
       });
     }
 
-    const { error: challengeError } = await serviceClient.from("telegram_link_challenges")
-      .update({ consumed_at: new Date().toISOString() }).eq("user_id", user.id).is("consumed_at", null);
-    if (challengeError) return json(503, { error: "telegram_disconnect_failed" });
-
-    const { data: linkedRows, error: unlinkError } = await serviceClient
-      .from("bot_users")
-      .update({ telegram_id: null, username: null, first_name: null, last_name: null, updated_at: new Date().toISOString() })
-      .eq("linked_auth_user_id", user.id).select("id");
-    if (unlinkError) return json(503, { error: "telegram_disconnect_failed" });
-
-    const { error: auditError } = await serviceClient.from("admin_audit_log").insert({
-      actor_user_id: user.id, target_user_id: user.id,
-      action: "telegram_admin_account_unlinked",
-      old_data: { linked_profiles: linkedRows?.length || 0 }, new_data: { linked_profiles: 0 },
+    const { data: disconnected, error: disconnectError } = await authClient.rpc("disconnect_telegram_admin_account");
+    if (disconnectError) return json(503, { error: "telegram_disconnect_failed" });
+    return json(200, {
+      disconnected: disconnected === true,
+      preserved_employee_profile: true,
+      preserved_history: true,
     });
-    if (auditError) console.error("Telegram admin disconnect audit insert failed.");
-    return json(200, { disconnected: (linkedRows || []).length > 0, preserved_history: true, account_identity_preserved: true });
   } catch {
     return json(500, { error: "telegram_admin_control_failed" });
   }

@@ -84,6 +84,7 @@ DECLARE
   v_linked_site_user_id uuid;
   v_existing_admin_user_id uuid;
   v_old_telegram_id bigint;
+  v_detached_employee_profiles integer := 0;
   v_token_hash text;
 BEGIN
   IF auth.role() <> 'service_role' THEN
@@ -163,6 +164,15 @@ BEGIN
     is_active = true,
     updated_at = now();
 
+  -- Detach the employee profile from the Super Admin website identity only
+  -- after the new admin Telegram identity is successfully linked. Preserve the
+  -- employee row, Telegram ID, role, assignments, orders, wallet, and history.
+  UPDATE public.bot_users
+  SET linked_auth_user_id = NULL, updated_at = now()
+  WHERE linked_auth_user_id = v_user_id
+    AND user_type = 'employee';
+  GET DIAGNOSTICS v_detached_employee_profiles = ROW_COUNT;
+
   UPDATE public.admin_telegram_link_challenges
   SET consumed_at = now()
   WHERE token_hash = v_token_hash;
@@ -174,7 +184,10 @@ BEGIN
     v_user_id,
     v_user_id,
     'telegram_admin_account_linked',
-    jsonb_build_object('telegram_id', v_old_telegram_id),
+    jsonb_build_object(
+      'telegram_id', v_old_telegram_id,
+      'detached_employee_profiles', v_detached_employee_profiles
+    ),
     jsonb_build_object('telegram_id', p_telegram_id)
   );
 

@@ -4,7 +4,7 @@
 
 **Goal:** Replace the current employee-linked Telegram admin identity with a dedicated Super Admin Telegram mapping while preserving the employee profile and its history.
 
-**Architecture:** A new RLS-protected mapping table and one-time challenge table separate admin Telegram identity from bot_users. A JWT-protected Edge Function manages status/challenge/disconnect; the Telegram webhook consumes adminlink_ challenges and resolves admin permissions/notifications through the new mapping. The existing link_ flow remains unchanged for ordinary users.
+**Architecture:** A new RLS-protected mapping table and one-time challenge table separate admin Telegram identity from bot_users. A JWT-protected Edge Function manages status/challenge/disconnect; the Telegram webhook consumes adm_ challenges and resolves admin permissions/notifications through the new mapping. The existing link_ flow remains unchanged for ordinary users.
 
 **Tech Stack:** React 18, TypeScript, Supabase Edge Functions, Postgres security-definer RPCs, Telegram Bot API, Deno contract tests, pgTAP, GitHub Actions.
 

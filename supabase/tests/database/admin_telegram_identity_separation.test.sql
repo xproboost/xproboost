@@ -82,8 +82,8 @@ SELECT is(
 );
 SELECT is(
   (SELECT linked_auth_user_id FROM public.bot_users WHERE telegram_id = 625000001),
-  '62500000-0000-4000-8000-000000000001'::uuid,
-  'Existing employee profile remains linked to its website account'
+  NULL::uuid,
+  'Existing employee profile is detached from the Super Admin website account after successful admin link'
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.admin_telegram_accounts WHERE telegram_id = 625000001 AND is_active),

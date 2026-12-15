@@ -13,7 +13,9 @@ Deno.test("Telegram admin control requires a verified Super Admin session", () =
 Deno.test("Telegram admin control exposes only status, link creation, and disconnect", () => {
   if (!source.includes('["status", "create_link", "disconnect"]')) throw new Error("Action allowlist is missing");
   if (!source.includes('authClient.rpc("create_telegram_link_challenge")')) throw new Error("Must reuse the one-time challenge RPC");
-  if (!source.includes("https://t.me/")) throw new Error("Link must use the verified active bot username");
+  if (!source.includes("https://t.me/")) throw new Error("Link must use the configured bot username");
+  if (!source.includes('Deno.env.get("TELEGRAM_BOT_USERNAME")')) throw new Error("Bot username must be read from server configuration");
+  if (!source.includes("/^[A-Za-z0-9_]{5,32}$/")) throw new Error("Bot username must be validated before building the Telegram link");
 });
 
 Deno.test("Telegram admin disconnect preserves the historical bot profile", () => {
@@ -27,7 +29,8 @@ Deno.test("Telegram admin disconnect preserves the historical bot profile", () =
   if (source.includes('.from("bot_users").delete()')) throw new Error("Disconnect must never delete historical bot-user records");
 });
 
-Deno.test("Telegram admin control does not return or log the bot token", () => {
-  if (source.includes("console.log(BOT_TOKEN") || source.includes("console.error(BOT_TOKEN")) throw new Error("Bot token must never be logged");
-  if (!source.includes('error: "telegram_bot_unavailable"')) throw new Error("Telegram errors must not expose tokenized URLs");
+Deno.test("Telegram admin connection endpoint never reads or exposes the bot token", () => {
+  if (source.includes('Deno.env.get("TELEGRAM_BOT_TOKEN")')) throw new Error("Bot token rotation must remain outside this browser-facing endpoint");
+  if (source.includes("BOT_TOKEN")) throw new Error("Bot token must not enter this endpoint");
+  if (!source.includes('error: "telegram_bot_username_not_configured"')) throw new Error("Missing bot username must fail closed");
 });

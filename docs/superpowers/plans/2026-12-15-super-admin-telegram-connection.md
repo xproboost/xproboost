@@ -37,7 +37,7 @@
 - POST body { action: "status" | "create_link" | "disconnect" }.
 - status returns bot identity and safe linked-account metadata.
 - create_link returns the existing one-time challenge link.
-- disconnect unlinks the auth identity, invalidates pending challenges, and records an audit event.
+- disconnect clears the Telegram ID/profile fields, keeps linked_auth_user_id and all history, invalidates pending challenges, and records an audit event.
 
 - [ ] Add contract tests for JWT/Super Admin checks, action allowlist, token non-disclosure, and non-destructive disconnect.
 - [ ] Run Deno contract tests and confirm they fail before implementation.

@@ -24,7 +24,7 @@ Replace employee-number-based assumptions for the owner's Telegram administratio
 ## Security and compatibility
 - Verify the JWT with Supabase Auth and independently verify an active admin_access.access_level = super_admin row on every action.
 - Keep Edge Function JWT verification enabled.
-- Disconnect by setting linked_auth_user_id to NULL; never delete bot_users.
+- Disconnect by clearing telegram_id and Telegram profile fields while retaining linked_auth_user_id; never delete bot_users. This lets the existing one-time challenge flow attach a replacement Telegram identity to the same canonical profile and preserve history.
 - Invalidate outstanding link challenges on disconnect.
 - Return only Telegram ID, username, first name, and bot public identity. Never return or log the bot token.
 - Reuse create_telegram_link_challenge and consume_telegram_link_challenge.

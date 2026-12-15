@@ -723,29 +723,63 @@ Deno.test("Telegram admin withdrawal monitoring never selects or renders private
   }
 });
 
-Deno.test("Telegram limited-admin permissions cannot fall back to a legacy full-admin role", () => {
-  const start = source.indexOf("async function hasAdminPermission");
-  const end = source.indexOf("function requiredAdminPermission", start);
+Deno.test("Central admin Telegram access requires a dedicated mapping, not an employee link", () => {
+  const start = source.indexOf("async function getAdminAuthUserId");
+  const end = source.indexOf("async function hasAdminPermission", start);
   const block = source.slice(start, end);
-  const accessRecordCheck = block.indexOf('.from("admin_access")');
-  const legacyRoleFallback = block.indexOf('.from("user_roles")');
-
-  if (start < 0 || end < 0 || accessRecordCheck < 0 || legacyRoleFallback < 0) {
-    throw new Error("Telegram admin authorization must distinguish centrally managed access from legacy roles");
-  }
-  if (accessRecordCheck > legacyRoleFallback) {
-    throw new Error("The central admin_access record must be checked before considering legacy admin roles");
-  }
   for (const marker of [
-    "if (adminAccessError) return false;",
-    "if (adminAccess) return !permissionError && allowed === true;",
+    '.from("bot_users")',
+    '.select("telegram_id, linked_auth_user_id, is_blocked")',
+    '.from("admin_telegram_accounts")',
+    '.eq("telegram_id", botUser.telegram_id)',
+    '.eq("is_active", true)',
+    '.from("admin_access")',
+    "if (centralError || centralAccess) return null;",
+    '.from("user_roles")',
   ]) {
-    if (!block.includes(marker)) {
-      throw new Error("Centrally managed admin accounts must fail closed and never bypass scoped permissions: " + marker);
-    }
+    if (!block.includes(marker)) throw new Error("Dedicated admin Telegram identity contract missing: " + marker);
+  }
+  const permissionStart = source.indexOf("async function hasAdminPermission");
+  const permissionEnd = source.indexOf("function requiredAdminPermission", permissionStart);
+  const permissionBlock = source.slice(permissionStart, permissionEnd);
+  if (!permissionBlock.includes("getAdminAuthUserId(botUserId)")) {
+    throw new Error("Telegram admin permission checks must resolve the dedicated Telegram identity first");
   }
 });
 
+Deno.test("Telegram /start supports a separate adminlink challenge before regular account linking", () => {
+  const adminLinkStart = source.indexOf('if (startParam?.startsWith("adminlink_"))');
+  const regularLinkStart = source.indexOf('if (startParam?.startsWith("link_"))');
+  if (adminLinkStart < 0 || regularLinkStart < 0 || adminLinkStart > regularLinkStart) {
+    throw new Error("Dedicated adminlink start flow must be handled before ordinary account linking");
+  }
+  const adminLinkBlock = source.slice(adminLinkStart, regularLinkStart);
+  for (const marker of [
+    'consume_telegram_admin_link_challenge',
+    'p_telegram_id: message.from.id',
+    'p_username: message.from.username || null',
+    'تم ربط حساب Telegram الإداري بنجاح',
+    'sendMainMenu(message.chat.id',
+  ]) {
+    if (!adminLinkBlock.includes(marker)) throw new Error("Admin Telegram link flow missing: " + marker);
+  }
+});
+
+Deno.test("Central Super Admin Telegram accounts receive an admin-only bot menu", () => {
+  const start = source.indexOf("function getMenuKeyboard");
+  const end = source.indexOf("async function getBoosterKycStatus", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    "if (showAdmin)",
+    'inlineBtn("🛡️ لوحة تحكم الإدارة", "admin_panel")',
+    '"مدير النظام 🛡️"',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Admin-only Telegram menu contract missing: " + marker);
+  }
+  if (block.indexOf("if (showAdmin)") > block.indexOf("switch (userType)")) {
+    throw new Error("Admin menu must take precedence over employee/client role menus");
+  }
+});
 
 Deno.test("Telegram action endpoints accept active central Super Admin access when legacy has_role is stale", () => {
   const start = source.indexOf("let isAdminUser = false;");

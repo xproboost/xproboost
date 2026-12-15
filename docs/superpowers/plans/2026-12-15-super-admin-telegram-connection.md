@@ -4,7 +4,7 @@
 
 **Goal:** Add a Super Admin-only Telegram connection center for the owner's Telegram identity, with safe connect/disconnect and active bot identity visibility.
 
-**Architecture:** A JWT-protected Supabase Edge Function verifies the authenticated user against the central active Super Admin record, then returns safe bot/account status, creates the existing one-time link challenge, or unlinks the account without deleting its bot profile. A dedicated React page is guarded by the existing Super Admin route guard.
+**Architecture:** A JWT-protected Supabase Edge Function verifies the authenticated user against the central active Super Admin record, then returns safe bot/account status, creates the existing one-time link challenge, or clears the Telegram identity while retaining the linked website identity and bot profile. A dedicated React page is guarded by the existing Super Admin route guard.
 
 **Tech Stack:** React 18, TypeScript, Vite, Supabase Edge Functions, Supabase Auth/Postgres, Deno contract tests, GitHub Actions.
 
@@ -15,7 +15,7 @@
 - No schema migration or new identity table.
 - Never expose or log TELEGRAM_BOT_TOKEN.
 - Keep verify_jwt=true for telegram-admin-control.
-- Disconnect must preserve bot_users and all referenced history.
+- Disconnect must preserve bot_users, linked_auth_user_id, and all referenced history.
 - Only active Super Admin can access this page or invoke the function.
 
 ## Review Focus

@@ -1,4 +1,4 @@
-import { buildTelegramLink } from "../_shared/telegram-link.ts";
+import { buildTelegramAdminLink } from "../_shared/telegram-link.ts";
 const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
 
 Deno.test("Telegram admin control requires a verified Super Admin session", () => {
@@ -14,25 +14,25 @@ Deno.test("Telegram admin control requires a verified Super Admin session", () =
 Deno.test("Telegram admin control exposes only status, link creation, and disconnect", () => {
   if (!source.includes('["status", "create_link", "disconnect"]')) throw new Error("Action allowlist is missing");
   if (!source.includes('authClient.rpc("create_telegram_link_challenge")')) throw new Error("Must reuse the one-time challenge RPC");
-  if (!source.includes("buildTelegramLink(bot!.username, token)")) throw new Error("Must use the fixed-origin Telegram URL builder");
+  if (!source.includes("buildTelegramAdminLink(bot!.username, token)")) throw new Error("Must use the fixed-origin Telegram URL builder");
   if (!source.includes('Deno.env.get("TELEGRAM_BOT_USERNAME")')) throw new Error("Bot username must be read from server configuration");
   if (!source.includes("/^[A-Za-z0-9_]{5,32}$/")) throw new Error("Bot username must be validated before building the Telegram link");
 });
 
 Deno.test("Telegram link builder fixes the destination host and validates both inputs", () => {
   const token = "a".repeat(56);
-  const parsed = new URL(buildTelegramLink("XPROBOOSTBOT", token));
+  const parsed = new URL(buildTelegramAdminLink("XPROBOOSTBOT", token));
   if (parsed.protocol !== "https:" || parsed.hostname !== "t.me" || parsed.pathname !== "/XPROBOOSTBOT") {
     throw new Error("Telegram links must use the fixed HTTPS t.me origin and validated bot path");
   }
-  if (parsed.searchParams.get("start") !== `link_${token}`) throw new Error("Link start token is incorrect");
+  if (parsed.searchParams.get("start") !== `adminlink_${token}`) throw new Error("Link start token is incorrect");
   for (const username of ["https://evil.example/XPROBOOSTBOT", "bad/name", "a"]) {
     let rejected = false;
-    try { buildTelegramLink(username, token); } catch { rejected = true; }
+    try { buildTelegramAdminLink(username, token); } catch { rejected = true; }
     if (!rejected) throw new Error("Invalid Telegram bot username was accepted");
   }
   let rejectedToken = false;
-  try { buildTelegramLink("XPROBOOSTBOT", "not-a-token"); } catch { rejectedToken = true; }
+  try { buildTelegramAdminLink("XPROBOOSTBOT", "not-a-token"); } catch { rejectedToken = true; }
   if (!rejectedToken) throw new Error("Invalid link token was accepted");
 });
 

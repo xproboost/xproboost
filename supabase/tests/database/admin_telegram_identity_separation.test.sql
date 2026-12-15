@@ -32,6 +32,7 @@ $$;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '62500000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 DO $$
 DECLARE v_token text;
 BEGIN
@@ -94,6 +95,7 @@ SELECT is(
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '62500000-0000-4000-8000-000000000003', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 DO $$
 DECLARE v_token text;
 BEGIN
@@ -121,6 +123,7 @@ SELECT throws_ok(
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '62500000-0000-4000-8000-000000000002', true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 SELECT throws_ok(
   'SELECT public.create_telegram_admin_link_challenge()',
   '42501',

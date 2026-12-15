@@ -25,7 +25,7 @@ Deno.test("Telegram link builder fixes the destination host and validates both i
   if (parsed.protocol !== "https:" || parsed.hostname !== "t.me" || parsed.pathname !== "/XPROBOOSTBOT") {
     throw new Error("Telegram links must use the fixed HTTPS t.me origin and validated bot path");
   }
-  if (parsed.searchParams.get("start") !== `adminlink_${token}`) throw new Error("Link start token is incorrect");
+  if (parsed.searchParams.get("start") !== `adm_${token}`) throw new Error("Link start token is incorrect");
   for (const username of ["https://evil.example/XPROBOOSTBOT", "bad/name", "a"]) {
     let rejected = false;
     try { buildTelegramAdminLink(username, token); } catch { rejected = true; }

@@ -6,7 +6,7 @@ Deno.test("Telegram admin control requires a verified Super Admin session", () =
     'request.headers.get("Authorization")',
     "authClient.auth.getUser()",
     '.from("admin_access")',
-    'access?.access_level !== "super_admin" || access.is_active !== true',
+    "isCentralSuperAdmin(access)",
     'return json(403, { error: "super_admin_required" })',
   ]) if (!source.includes(marker)) throw new Error("Missing Super Admin authorization contract: " + marker);
 });

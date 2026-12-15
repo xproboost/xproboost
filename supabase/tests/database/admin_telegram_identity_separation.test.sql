@@ -1,6 +1,6 @@
 -- Admin Telegram identities must be separate from employee bot profiles.
 BEGIN;
-SELECT plan(16);
+SELECT plan(17);
 
 DO $$
 DECLARE

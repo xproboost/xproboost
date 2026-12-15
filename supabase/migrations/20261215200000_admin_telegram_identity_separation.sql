@@ -170,7 +170,8 @@ BEGIN
   UPDATE public.bot_users
   SET linked_auth_user_id = NULL, updated_at = now()
   WHERE linked_auth_user_id = v_user_id
-    AND user_type = 'employee';
+    AND user_type = 'employee'
+    AND telegram_id IS NOT NULL;
   GET DIAGNOSTICS v_detached_employee_profiles = ROW_COUNT;
 
   UPDATE public.admin_telegram_link_challenges

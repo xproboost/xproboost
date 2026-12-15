@@ -21,7 +21,7 @@
 - Never expose or log TELEGRAM_BOT_TOKEN.
 
 ## Review Focus
-- The old employee Telegram ID must not receive central Super Admin menu access or notifications unless separately mapped.
+- Before the first dedicated admin mapping exists, preserve the current Super Admin Telegram access as a rollout fallback. After a mapping row is created, the old employee Telegram ID must not receive central Super Admin menu access or notifications, even after disconnect.
 - A new admin Telegram ID must receive only the permissions of its linked admin_access user.
 - Limited Admin permissions must remain scoped; no legacy admin fallback may widen a central account.
 - A Telegram ID already linked to another website account or another active Super Admin must be rejected.

@@ -253,7 +253,18 @@ async function getAdminAuthUserId(botUserId: string): Promise<string | null> {
   if (centralAccess) {
     // Super Admin must use the separate admin mapping; Limited Admin keeps
     // its existing linked Telegram identity and is still scope-checked below.
-    if (centralAccess.access_level === "super_admin") return null;
+    if (centralAccess.access_level === "super_admin") {
+      const { data: adminMappingRecord, error: mappingError } = await supabase
+        .from("admin_telegram_accounts")
+        .select("user_id")
+        .eq("user_id", botUser.linked_auth_user_id)
+        .maybeSingle();
+      // Before the first dedicated link, preserve the existing admin route so
+      // the owner is not locked out during rollout. Once a mapping row exists,
+      // even if inactive after disconnect, the employee Telegram ID is denied.
+      if (mappingError || adminMappingRecord) return null;
+      return botUser.linked_auth_user_id;
+    }
     if (centralAccess.access_level === "limited_admin" && centralAccess.is_active === true) {
       return botUser.linked_auth_user_id;
     }
@@ -335,9 +346,9 @@ async function sendToAdmins(
   keyboard?: any,
   permission: "orders" | "users" | "support" | "broadcast" | "analytics" | "withdrawals" | "catalog" | "dashboard" = "orders",
 ): Promise<number> {
-  // Central Super Admin notifications use the dedicated admin mapping.
-  // Limited Admin and legacy admin notifications keep their existing linked
-  // bot profile, with scopes applied before any recipient is selected.
+  // Super Admin notifications use the dedicated mapping after first link.
+  // Before that first link, preserve the current recipient for a safe rollout.
+  // Limited Admin and legacy admins keep their existing linked bot profiles.
   const { data: centralAccess, error: accessError } = await supabase
     .from("admin_access")
     .select("user_id, access_level, permissions, is_active");
@@ -371,7 +382,7 @@ async function sendToAdmins(
 
   const [superAdminMappings, limitedAdminBotUsers, legacyBotUsers] = await Promise.all([
     eligibleSuperAdminIds.length
-      ? supabase.from("admin_telegram_accounts").select("telegram_id").in("user_id", eligibleSuperAdminIds).eq("is_active", true)
+      ? supabase.from("admin_telegram_accounts").select("user_id, telegram_id, is_active").in("user_id", eligibleSuperAdminIds)
       : Promise.resolve({ data: [], error: null }),
     eligibleLimitedAdminIds.length
       ? supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", eligibleLimitedAdminIds).eq("is_blocked", false).not("telegram_id", "is", null)
@@ -386,8 +397,19 @@ async function sendToAdmins(
     return 0;
   }
 
+  const mappedSuperAdminIds = new Set((superAdminMappings.data || []).map((row: any) => row.user_id));
+  const fallbackSuperAdminIds = eligibleSuperAdminIds.filter((id: string) => !mappedSuperAdminIds.has(id));
+  const fallbackSuperAdminBotUsers = fallbackSuperAdminIds.length
+    ? await supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", fallbackSuperAdminIds).eq("is_blocked", false).not("telegram_id", "is", null)
+    : { data: [], error: null };
+  if (fallbackSuperAdminBotUsers.error) {
+    console.error("Admin notification skipped: pre-link Super Admin identity could not be loaded.");
+    return 0;
+  }
+
   const telegramIds = [...new Set([
-    ...(superAdminMappings.data || []).map((row: any) => Number(row.telegram_id)),
+    ...(superAdminMappings.data || []).filter((row: any) => row.is_active === true).map((row: any) => Number(row.telegram_id)),
+    ...(fallbackSuperAdminBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
     ...(limitedAdminBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
     ...(legacyBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
   ].filter((id: number) => Number.isSafeInteger(id) && id > 0))];

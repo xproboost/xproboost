@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Bot, MessageCircle, RefreshCw, RotateCcw, Save, ShieldAlert, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bot, MessageCircle, RefreshCw, RotateCcw, Save, ShieldAlert, Trash2, Search, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 
 type Platform = "telegram" | "discord";
 type ButtonConfig = { id: string; label: string; action: string; enabled: boolean; order: number };
@@ -35,8 +35,17 @@ export default function BotControl() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [savedConfigs, setSavedConfigs] = useState<Partial<Record<Platform, BotConfig>>>({});
+  const [buttonQuery, setButtonQuery] = useState("");
+  const [buttonFilter, setButtonFilter] = useState<"all" | "enabled" | "disabled">("all");
   const current = rows[platform];
   const config = current?.config ?? EMPTY;
+  const hasUnsavedChanges = !!current && JSON.stringify(config) !== JSON.stringify(savedConfigs[platform] ?? EMPTY);
+  const visibleButtons = config.buttons.map((button, index) => ({ button, index })).filter(({ button }) => {
+    const matchesQuery = !buttonQuery.trim() || button.label.toLocaleLowerCase().includes(buttonQuery.trim().toLocaleLowerCase()) || button.id.toLowerCase().includes(buttonQuery.trim().toLowerCase());
+    const matchesFilter = buttonFilter === "all" || (buttonFilter === "enabled" ? button.enabled : !button.enabled);
+    return matchesQuery && matchesFilter;
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,6 +71,7 @@ export default function BotControl() {
         }
       }
       setRows(next);
+      setSavedConfigs(Object.fromEntries(Object.entries(next).map(([key, row]) => [key, row?.config ?? EMPTY])) as Partial<Record<Platform, BotConfig>>);
     }
     setLoading(false);
   }, []);
@@ -109,19 +119,31 @@ export default function BotControl() {
     if (!current) return toast.error("لا توجد إعدادات محملة لهذه المنصة.");
     setSaving(true);
     const { data: userData } = await supabase.auth.getUser();
+    const safeDraft = safeConfig(config);
+    const { error: draftError } = await (supabase as any).from("bot_ui_configurations").upsert({
+      platform,
+      config: safeDraft,
+      updated_by: userData.user?.id,
+    }, { onConflict: "platform" });
+    if (draftError) {
+      setSaving(false);
+      toast.error("تعذر حفظ المسودة قبل النشر. لم يتم تغيير الإصدار المنشور.");
+      return;
+    }
     const { error } = await (supabase as any).from("bot_ui_configurations")
       .update({
-        published_config: safeConfig(config),
+        published_config: safeDraft,
         published_by: userData.user?.id,
         published_at: new Date().toISOString(),
       })
       .eq("platform", platform);
     setSaving(false);
     if (error) {
-      toast.error("تعذر نشر الإعدادات. راجع صلاحية إدارة البوتات وتحديث قاعدة البيانات.");
+      toast.error("تم حفظ المسودة، لكن تعذر نشرها. الإصدار المنشور لم يتغير.");
+      await load();
       return;
     }
-    toast.success("تم نشر تخصيص الأزرار. ستقرأه البوتات عند عرض القوائم التالية.");
+    toast.success("تم حفظ المسودة ونشر الإصدار الجديد بنجاح.");
     await load();
   };
 
@@ -142,13 +164,52 @@ export default function BotControl() {
           <Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw className="ml-2 h-4 w-4" /> تحديث</Button>
         </div>
       </div>
-      <div className="flex gap-2">
-        <Button variant={platform === "telegram" ? "default" : "outline"} onClick={() => setPlatform("telegram")}><MessageCircle className="ml-2 h-4 w-4" /> Telegram</Button>
-        <Button variant={platform === "discord" ? "default" : "outline"} onClick={() => setPlatform("discord")}><Bot className="ml-2 h-4 w-4" /> Discord</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-gradient-to-l from-primary/10 via-card to-card p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary"><Bot className="h-6 w-6" /></div>
+          <div><p className="font-bold">مركز إدارة تجربة البوت</p><p className="text-xs text-muted-foreground">تحكم آمن في القوائم والأوامر المعتمدة، مع فصل المسودة عن الإصدار المنشور.</p></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Badge variant={hasUnsavedChanges ? "outline" : "secondary"}>{hasUnsavedChanges ? "تعديلات غير محفوظة" : "المسودة محفوظة"}</Badge>
+          <Badge variant="outline">{current?.published_at ? "يوجد إصدار منشور" : "لم يتم النشر بعد"}</Badge>
+          <Badge variant="outline">v{current?.version ?? 1}</Badge>
+        </div>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
+          <Button variant={platform === "telegram" ? "default" : "outline"} onClick={() => setPlatform("telegram")}><MessageCircle className="ml-2 h-4 w-4" /> Telegram</Button>
+          <Button variant={platform === "discord" ? "default" : "outline"} onClick={() => setPlatform("discord")}><Bot className="ml-2 h-4 w-4" /> Discord</Button>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> {config.buttons.filter((item) => item.enabled).length} زر ظاهر</span>
+          <span>·</span>
+          <span>{config.commands.filter((item) => item.enabled).length} أمر مفعل</span>
+        </div>
+      </div>
+      <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.06]">
+        <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Eye className="h-4 w-4 text-primary" /> معاينة القائمة</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <div className="rounded-2xl border border-white/10 bg-[#101016] p-4 text-white shadow-inner">
+            <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-3"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/20 text-primary"><Bot className="h-4 w-4" /></span><div><p className="text-sm font-bold">Xpro BOOST · {platform === "telegram" ? "Telegram" : "Discord"}</p><p className="text-[10px] text-white/45">معاينة محلية للمسودة الحالية</p></div></div>
+            <div className="grid grid-cols-2 gap-2">
+              {config.buttons.filter((item) => item.enabled).map((item) => <div key={item.id} className="rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-center text-xs font-semibold">{item.label}</div>)}
+              {config.buttons.every((item) => !item.enabled) && <p className="col-span-2 py-3 text-center text-xs text-white/45">لا توجد أزرار ظاهرة في هذه المسودة.</p>}
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">المعاينة توضح النصوص والترتيب والإظهار فقط؛ شكل الرسائل النهائي تحدده واجهة Telegram أو Discord.</p>
+        </CardContent>
+      </Card>
       <Card><CardHeader><CardTitle className="flex items-center justify-between">الأزرار والقوائم <Badge variant="secondary">{current?.published_at ? "يوجد إصدار منشور" : "إعدادات أولية"}</Badge></CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          {config.buttons.map((button, index) => <div key={button.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_auto_auto_auto_auto]">
+          <div className="grid gap-3 rounded-xl border bg-muted/20 p-3 md:grid-cols-[1fr_auto]">
+            <div className="relative"><Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pr-9" value={buttonQuery} onChange={(event) => setButtonQuery(event.target.value)} placeholder="ابحث باسم الزر أو معرّفه..." aria-label="البحث في الأزرار" /></div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant={buttonFilter === "all" ? "default" : "outline"} onClick={() => setButtonFilter("all")}>الكل</Button>
+              <Button size="sm" variant={buttonFilter === "enabled" ? "default" : "outline"} onClick={() => setButtonFilter("enabled")}><Eye className="ml-1 h-3.5 w-3.5" /> ظاهرة</Button>
+              <Button size="sm" variant={buttonFilter === "disabled" ? "default" : "outline"} onClick={() => setButtonFilter("disabled")}><EyeOff className="ml-1 h-3.5 w-3.5" /> مخفية</Button>
+            </div>
+          </div>
+          {visibleButtons.map(({ button, index }) => <div key={button.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_auto_auto_auto_auto]">
             <Input aria-label="اسم الزر" value={button.label} maxLength={64} onChange={(event) => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} />
             <Input aria-label="معرّف الوظيفة المعتمدة" value={button.action} maxLength={64} disabled />
             <Button size="icon" variant="outline" aria-label="تحريك الزر لأعلى" disabled={index === 0} onClick={() => moveButton(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
@@ -156,6 +217,7 @@ export default function BotControl() {
             <Button size="sm" variant={button.enabled ? "default" : "outline"} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: !item.enabled } : item) })}>{button.enabled ? "ظاهر" : "مخفي"}</Button>
             <Button size="icon" variant="ghost" aria-label="تعطيل الزر وإزالته من القائمة المنشورة" disabled={!button.enabled} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: false } : item) })}><Trash2 className="h-4 w-4" /></Button>
           </div>)}
+          {visibleButtons.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">لا توجد أزرار تطابق البحث أو عامل التصفية.</p>}
           <p className="text-xs text-muted-foreground">يمكنك تغيير الاسم والترتيب والإظهار والإخفاء للأزرار المسجلة فقط. التعطيل يُنشر كحالة مخفية؛ لا يتم حذف Callback أو إنشاء وظيفة عشوائية.</p>
         </CardContent>
       </Card>
@@ -169,10 +231,10 @@ export default function BotControl() {
         <p className="text-xs text-muted-foreground">يمكن تخصيص وصف وإظهار الأوامر الموجودة فقط؛ لا يتم إنشاء أوامر تنفيذ جديدة من لوحة الموقع.</p>
       </CardContent></Card>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-        <p className="text-sm text-muted-foreground">احفظ التعديلات كمسودة أولاً، ثم انشرها لتطبيق تخصيص أسماء الأزرار وإظهارها على القوائم المدعومة. لا يضيف النشر وظائف جديدة.</p>
+        <div className="space-y-1"><p className="text-sm font-semibold">{hasUnsavedChanges ? "لديك تعديلات لم تُحفظ بعد" : "كل التعديلات محفوظة"}</p><p className="text-xs text-muted-foreground">النشر يحفظ المسودة أولاً ثم يحدّث الإصدار المنشور. لا يضيف وظائف جديدة ولا يغيّر صلاحيات الأزرار.</p></div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => void saveDraft()} disabled={saving || loading || !current}><Save className="ml-2 h-4 w-4" /> حفظ المسودة</Button>
-          <Button onClick={() => void publishConfig()} disabled={saving || loading || !current}><Bot className="ml-2 h-4 w-4" /> {saving ? "جارٍ النشر..." : "نشر إعدادات الأزرار"}</Button>
+          <Button variant="outline" onClick={() => void saveDraft()} disabled={saving || loading || !current || !hasUnsavedChanges}><Save className="ml-2 h-4 w-4" /> حفظ المسودة</Button>
+          <Button onClick={() => void publishConfig()} disabled={saving || loading || !current || !hasUnsavedChanges}><Bot className="ml-2 h-4 w-4" /> {saving ? "جارٍ النشر..." : "نشر إعدادات الأزرار"}</Button>
         </div>
       </div>
     </div>

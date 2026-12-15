@@ -40,7 +40,7 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
             </span>
-            منصتك لخدمات الألعاب
+            XPRO BOOST · خدمات الألعاب
           </motion.div>
 
           <motion.h1
@@ -49,10 +49,10 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
             transition={{ delay: 0.06, duration: 0.55 }}
             className="mx-auto mb-6 max-w-2xl font-display text-[2.7rem] font-black leading-[1.22] tracking-tight text-foreground sm:text-6xl md:text-7xl lg:mx-0 lg:text-[5.15rem]"
           >
-            عزّز مستواك
+            خلّي لعبك
             <br />
             <span className="bg-gradient-to-l from-primary via-red-500 to-rose-400 bg-clip-text text-transparent">
-              في ألعابك المفضلة
+              في مستوى تاني
             </span>
           </motion.h1>
 
@@ -62,7 +62,7 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
             transition={{ delay: 0.13, duration: 0.55 }}
             className="mx-auto mb-8 max-w-xl text-sm leading-8 text-white/55 sm:text-base lg:mx-0 lg:text-lg"
           >
-            اكتشف خدمات الألعاب المتاحة، راجع التفاصيل والأسعار قبل الطلب، وتابع حالة طلبك من مكان واحد — تجربة واضحة وسهلة من البداية للنهاية.
+            كل اللي تحتاجه لتطوير تجربتك في الألعاب، في مكان واحد. اختار لعبتك وخدمتك، راجع التفاصيل والسعر بوضوح، وقدّم طلبك وتابع كل تحديث من حسابك.
           </motion.p>
 
           <motion.div
@@ -85,7 +85,7 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
               className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.035] px-8 py-4 text-sm font-bold text-white/85 backdrop-blur transition hover:border-primary/40 hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Send className="h-4 w-4 text-primary" />
-              اطلب عبر تيليجرام
+              تواصل عبر تيليجرام
             </a>
           </motion.div>
 
@@ -122,6 +122,24 @@ const HeroSection = ({ gameNames, activeServiceCount, onScrollToOrder }: HeroSec
               </div>
             </div>
           </motion.dl>
+
+          <div className="mx-auto mt-6 grid max-w-xl grid-cols-3 gap-2 lg:mx-0" aria-label="مميزات تجربة Xpro Boost">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-3 text-center backdrop-blur">
+              <ShieldCheck className="mx-auto mb-2 h-5 w-5 text-emerald-400" />
+              <p className="text-[10px] font-extrabold text-white sm:text-xs">تفاصيل واضحة</p>
+              <p className="mt-1 text-[9px] text-white/45 sm:text-[10px]">قبل تأكيد الطلب</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-3 text-center backdrop-blur">
+              <Zap className="mx-auto mb-2 h-5 w-5 text-primary" />
+              <p className="text-[10px] font-extrabold text-white sm:text-xs">طلب منظم</p>
+              <p className="mt-1 text-[9px] text-white/45 sm:text-[10px]">خطوات سهلة</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.035] px-3 py-3 text-center backdrop-blur">
+              <Headphones className="mx-auto mb-2 h-5 w-5 text-sky-400" />
+              <p className="text-[10px] font-extrabold text-white sm:text-xs">متابعة ودعم</p>
+              <p className="mt-1 text-[9px] text-white/45 sm:text-[10px]">من حسابك</p>
+            </div>
+          </div>
         </div>
 
         <motion.div

@@ -14,7 +14,8 @@
 - Never delete, convert, or rewrite the existing employee bot_users row.
 - Keep the employee row's telegram_id, user_type, linked_auth_user_id, orders, wallet, assignments, and history unchanged.
 - Only active Super Admin can create, inspect, replace, or disconnect the dedicated admin Telegram mapping.
-- Central admin Telegram permissions require an active admin_telegram_accounts mapping.
+- Super Admin Telegram permissions require an active admin_telegram_accounts mapping.
+- Limited Admin Telegram access remains linked to its existing bot_users profile and continues to be scope-checked; do not break it.
 - Existing link_ customer/employee account linking must remain unchanged.
 - Keep verify_jwt=true for telegram-admin-control.
 - Never expose or log TELEGRAM_BOT_TOKEN.

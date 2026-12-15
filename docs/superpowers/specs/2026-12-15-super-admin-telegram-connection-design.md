@@ -4,7 +4,7 @@
 Replace employee-number-based assumptions for the owner's Telegram administration identity with a verified Telegram account link, and give only the active Super Admin controls to inspect, connect, change, and disconnect that account.
 
 ## Goals
-- Show the active Telegram bot identity using Telegram getMe without exposing its token.
+- Show the configured active Telegram bot username without exposing its token.
 - Let only an authenticated active Super Admin create a short-lived account-link challenge.
 - Let only that Super Admin disconnect the linked Telegram identity and then link another account.
 - Preserve the existing bot_users row and all order, wallet, referral, KYC, and audit history.
@@ -26,5 +26,5 @@ Replace employee-number-based assumptions for the owner's Telegram administratio
 - Keep Edge Function JWT verification enabled.
 - Disconnect by clearing telegram_id and Telegram profile fields while retaining linked_auth_user_id; never delete bot_users. This lets the existing one-time challenge flow attach a replacement Telegram identity to the same canonical profile and preserve history.
 - Invalidate outstanding link challenges on disconnect.
-- Return only Telegram ID, username, first name, and bot public identity. Never return or log the bot token.
+- Return only Telegram ID, username, first name, and configured public bot username. Never read, return, or log the bot token in this endpoint.
 - Reuse create_telegram_link_challenge and consume_telegram_link_challenge.

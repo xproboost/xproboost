@@ -522,17 +522,14 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
 
 Deno.test("Telegram admin authorization uses central scoped permissions and fails closed", () => {
   const start = source.indexOf("async function hasAdminPermission(botUserId: string, permission: string)");
-  const end = source.indexOf("\n}", start);
+  const end = source.indexOf("async function hasAnyAdminPermission", start);
   if (start < 0 || end < 0) throw new Error("Central Telegram admin authorization helper is missing");
   const helper = source.slice(start, end);
   for (const marker of [
+    "getAdminAuthUserId(botUserId)",
     'supabase.rpc("has_admin_permission"',
-    '.from("admin_access")',
-    "if (adminAccessError) return false;",
-    "if (adminAccess) return !permissionError && allowed === true;",
-    'if (permissionError || allowed !== true)',
+    "return !error && allowed === true;",
   ]) {
-    if (marker === 'if (permissionError || allowed !== true)') continue;
     if (!helper.includes(marker)) throw new Error("Central admin authorization contract missing: " + marker);
   }
   const permissionStart = source.indexOf("function requiredAdminPermission");

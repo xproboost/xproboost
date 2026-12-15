@@ -3528,8 +3528,8 @@ Deno.serve(async (req) => {
       }
 
       const startParam = message.text.split(" ")[1];
-      if (startParam?.startsWith("adminlink_")) {
-        const token = startParam.slice("adminlink_".length);
+      if (startParam?.startsWith("adm_")) {
+        const token = startParam.slice("adm_".length);
         const { data: linked, error: linkError } = await supabase.rpc("consume_telegram_admin_link_challenge", {
           p_token: token,
           p_telegram_id: message.from.id,

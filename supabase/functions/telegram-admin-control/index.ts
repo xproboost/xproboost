@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
+import { buildTelegramLink } from "../_shared/telegram-link.ts";
 
 const ALLOWED_ORIGIN = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const corsHeaders = {
@@ -74,7 +75,7 @@ Deno.serve(async (request: Request) => {
       }
       return json(200, {
         connected: false, bot,
-        link: `https://t.me/${bot!.username}?start=link_${token}`,
+        link: buildTelegramLink(bot!.username, token),
         expires_in_seconds: 600,
       });
     }

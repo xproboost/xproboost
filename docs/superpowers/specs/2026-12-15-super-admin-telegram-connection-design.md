@@ -10,7 +10,7 @@ Give the active Super Admin a separate Telegram identity that grants Telegram ad
 - Create a dedicated admin_telegram_accounts mapping from auth.users.id to one active Telegram ID.
 - Keep the existing employee bot_users row, Telegram ID, website link, assignments, orders, wallet, and history unchanged.
 - Ensure the old employee Telegram identity no longer receives central Super Admin bot permissions or admin notifications unless it is explicitly linked in the dedicated admin mapping.
-- Allow the Super Admin to create a one-time adminlink_ challenge, connect a Telegram account, change the linked account, and disconnect it.
+- Allow the Super Admin to create a one-time adm_ challenge, connect a Telegram account, change the linked account, and disconnect it.
 - Only active Super Admin can manage this mapping.
 - Keep Limited Admin scopes intact; the new admin Telegram identity receives the user's existing central scopes.
 - Give a dedicated admin-only Telegram menu when the mapped account starts the bot.

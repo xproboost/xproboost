@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Bot, MessageCircle, RefreshCw, RotateCcw, Save, ShieldAlert, Trash2, Search, Eye, EyeOff, CheckCircle2, Clock3, SlidersHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, Bot, MessageCircle, RefreshCw, RotateCcw, Save, ShieldAlert, Trash2, Search, Eye, EyeOff, CheckCircle2 } from "lucide-react";
 
 type Platform = "telegram" | "discord";
 type ButtonConfig = { id: string; label: string; action: string; enabled: boolean; order: number };
@@ -34,9 +34,18 @@ export default function BotControl() {
   const [rows, setRows] = useState<Partial<Record<Platform, ConfigRow>>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [authorized, setAuthorized] = useState<boolean | null>(null);\n  const [savedConfigs, setSavedConfigs] = useState<Partial<Record<Platform, BotConfig>>>({});\n  const [buttonQuery, setButtonQuery] = useState("");\n  const [buttonFilter, setButtonFilter] = useState<"all" | "enabled" | "disabled">("all");
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [savedConfigs, setSavedConfigs] = useState<Partial<Record<Platform, BotConfig>>>({});
+  const [buttonQuery, setButtonQuery] = useState("");
+  const [buttonFilter, setButtonFilter] = useState<"all" | "enabled" | "disabled">("all");
   const current = rows[platform];
-  const config = current?.config ?? EMPTY;\n  const hasUnsavedChanges = !!current && JSON.stringify(config) !== JSON.stringify(savedConfigs[platform] ?? EMPTY);\n  const visibleButtons = config.buttons.map((button, index) => ({ button, index })).filter(({ button }) => {\n    const matchesQuery = !buttonQuery.trim() || button.label.toLocaleLowerCase().includes(buttonQuery.trim().toLocaleLowerCase()) || button.id.toLowerCase().includes(buttonQuery.trim().toLowerCase());\n    const matchesFilter = buttonFilter === "all" || (buttonFilter === "enabled" ? button.enabled : !button.enabled);\n    return matchesQuery && matchesFilter;\n  });
+  const config = current?.config ?? EMPTY;
+  const hasUnsavedChanges = !!current && JSON.stringify(config) !== JSON.stringify(savedConfigs[platform] ?? EMPTY);
+  const visibleButtons = config.buttons.map((button, index) => ({ button, index })).filter(({ button }) => {
+    const matchesQuery = !buttonQuery.trim() || button.label.toLocaleLowerCase().includes(buttonQuery.trim().toLocaleLowerCase()) || button.id.toLowerCase().includes(buttonQuery.trim().toLowerCase());
+    const matchesFilter = buttonFilter === "all" || (buttonFilter === "enabled" ? button.enabled : !button.enabled);
+    return matchesQuery && matchesFilter;
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,7 +70,8 @@ export default function BotControl() {
           next[row.platform] = { ...row, config: safeConfig(row.config) };
         }
       }
-      setRows(next);\n      setSavedConfigs(Object.fromEntries(Object.entries(next).map(([key, row]) => [key, row?.config ?? EMPTY])) as Partial<Record<Platform, BotConfig>>);
+      setRows(next);
+      setSavedConfigs(Object.fromEntries(Object.entries(next).map(([key, row]) => [key, row?.config ?? EMPTY])) as Partial<Record<Platform, BotConfig>>);
     }
     setLoading(false);
   }, []);
@@ -177,7 +187,7 @@ export default function BotControl() {
         </div>
       </div>
       <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.06]">
-        <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Eye className="h-4 w-4 text-primary" /> معاينة القائمة المنشورة</CardTitle></CardHeader>
+        <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base"><Eye className="h-4 w-4 text-primary" /> معاينة القائمة</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="rounded-2xl border border-white/10 bg-[#101016] p-4 text-white shadow-inner">
             <div className="mb-3 flex items-center gap-2 border-b border-white/10 pb-3"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/20 text-primary"><Bot className="h-4 w-4" /></span><div><p className="text-sm font-bold">Xpro BOOST · {platform === "telegram" ? "Telegram" : "Discord"}</p><p className="text-[10px] text-white/45">معاينة محلية للمسودة الحالية</p></div></div>
@@ -207,7 +217,8 @@ export default function BotControl() {
             <Button size="sm" variant={button.enabled ? "default" : "outline"} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: !item.enabled } : item) })}>{button.enabled ? "ظاهر" : "مخفي"}</Button>
             <Button size="icon" variant="ghost" aria-label="تعطيل الزر وإزالته من القائمة المنشورة" disabled={!button.enabled} onClick={() => updateConfig({ ...config, buttons: config.buttons.map((item, i) => i === index ? { ...item, enabled: false } : item) })}><Trash2 className="h-4 w-4" /></Button>
           </div>)}
-          {visibleButtons.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">لا توجد أزرار تطابق البحث أو عامل التصفية.</p>}\n          <p className="text-xs text-muted-foreground">يمكنك تغيير الاسم والترتيب والإظهار والإخفاء للأزرار المسجلة فقط. التعطيل يُنشر كحالة مخفية؛ لا يتم حذف Callback أو إنشاء وظيفة عشوائية.</p>
+          {visibleButtons.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">لا توجد أزرار تطابق البحث أو عامل التصفية.</p>}
+          <p className="text-xs text-muted-foreground">يمكنك تغيير الاسم والترتيب والإظهار والإخفاء للأزرار المسجلة فقط. التعطيل يُنشر كحالة مخفية؛ لا يتم حذف Callback أو إنشاء وظيفة عشوائية.</p>
         </CardContent>
       </Card>
       <Card><CardHeader><CardTitle>أوامر البوت المعتمدة</CardTitle></CardHeader><CardContent className="space-y-4">

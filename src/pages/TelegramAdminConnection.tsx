@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Copy, Link2, RefreshCw, ShieldAlert, ShieldCheck, Unlink } from "lucide-react";
 
 type TelegramBot = { username: string };
-type TelegramAccount = { telegram_id: string; username: string | null; first_name: string | null };
+type TelegramAccount = { telegram_id: string | number; username: string | null; first_name: string | null };
 type ConnectionStatus = { connected: boolean; account: TelegramAccount | null; bot: TelegramBot | null };
 type LinkResult = { link: string; bot: TelegramBot; expires_in_seconds: number };
 
@@ -65,9 +65,9 @@ export default function TelegramAdminConnection() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("هل تريد فصل حساب Telegram الإداري؟ سيتم فصل صلاحية Telegram الإدارية فقط، مع الاحتفاظ بحساب الموظف وسجلاته وطلباته ومحفظته.")) return;
+    if (!window.confirm("هل تريد فصل حساب Telegram الإداري؟ سيُعطّل ربط الإدارة فقط. سيظل سجل الموظف القديم منفصلاً عن حساب Super Admin، مع الاحتفاظ ببياناته وطلباته ومحفظته وتاريخه.")) return;
     setBusy(true);
-    try { await invokeControl("disconnect"); toast.success("تم فصل حساب Telegram الإداري دون المساس بحساب الموظف أو سجلاته."); await load(); }
+    try { await invokeControl("disconnect"); toast.success("تم فصل حساب Telegram الإداري، مع الاحتفاظ بسجل الموظف وبياناته."); await load(); }
     catch { toast.error("تعذر فصل حساب Telegram. لم يتم حذف أو تعديل حساب الموظف."); }
     finally { setBusy(false); }
   };
@@ -81,15 +81,19 @@ export default function TelegramAdminConnection() {
   return <DashboardLayout><div className="mx-auto max-w-3xl space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="flex items-center gap-2 text-2xl font-bold"><ShieldCheck className="h-7 w-7 text-primary" /> اتصال Telegram الإداري</h1>
-        <p className="text-sm text-muted-foreground">إدارة حساب Telegram المرتبط بهوية المالك دون استخدام رقم الموظف.</p></div>
+        <p className="text-sm text-muted-foreground">إدارة هوية Telegram الإدارية المستقلة عن ملف الموظف.</p></div>
       <Button variant="outline" onClick={() => void load()} disabled={loading || busy}><RefreshCw className="ml-2 h-4 w-4" /> تحديث الحالة</Button>
     </div>
     <Card><CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="h-5 w-5" /> حساب Telegram المرتبط</CardTitle>
       <CardDescription>يتم إثبات ملكية الحساب من خلال فتح رابط مؤقت داخل Telegram والضغط على Start.</CardDescription></CardHeader>
       <CardContent className="space-y-4">
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm leading-7">
+          عند أول ربط ناجح، سيفصل النظام ارتباط سجل الموظف القديم بحساب Super Admin في الموقع، مع الاحتفاظ بسجل الموظف ورقمه ونوعه وطلباته ومحفظته وتاريخه. إذا كان الموظف يحتاج دخول الموقع، يجب ربط سجله بحساب الموظف الصحيح لاحقًا.
+        </div>
+
         {loading ? <p className="py-4 text-center text-muted-foreground">جارٍ فحص الاتصال...</p> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
           <div><div className="mb-2 flex items-center gap-2"><Badge variant={status?.connected ? "default" : "secondary"}>{status?.connected ? "متصل" : "غير متصل"}</Badge>
-            <span className="text-sm font-semibold">{status?.connected ? "حساب المالك مربوط بالموقع" : "لا يوجد حساب Telegram إداري مربوط"}</span></div>
+            <span className="text-sm font-semibold">{status?.connected ? "حساب الإدارة مرتبط بشكل مستقل" : "لا يوجد حساب Telegram إداري مربوط"}</span></div>
             {status?.account && <div className="space-y-1 text-sm"><p>{status.account.first_name || "Telegram Admin"}</p>
               {status.account.username && <p dir="ltr" className="text-muted-foreground">@{status.account.username}</p>}
               <p dir="ltr" className="text-xs text-muted-foreground">Telegram ID: {status.account.telegram_id}</p></div>}

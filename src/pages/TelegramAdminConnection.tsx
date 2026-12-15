@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { CheckCircle2, Copy, ExternalLink, Link2, RefreshCw, ShieldAlert, ShieldCheck, Unlink } from "lucide-react";
+import { CheckCircle2, Copy, Link2, RefreshCw, ShieldAlert, ShieldCheck, Unlink } from "lucide-react";
 
 type TelegramBot = { username: string };
 type TelegramAccount = { telegram_id: string; username: string | null; first_name: string | null };
@@ -97,10 +97,9 @@ export default function TelegramAdminConnection() {
           {status?.connected && <Button variant="destructive" size="sm" onClick={() => void disconnect()} disabled={busy}><Unlink className="ml-2 h-4 w-4" /> فصل الحساب</Button>}
         </div>}
         <Button onClick={() => void createLink()} disabled={loading || busy || status?.connected === true} className="w-full">{busy ? "جارٍ التنفيذ..." : status?.connected ? "افصل الحساب الحالي أولاً لتغييره" : "اتصال بحساب Telegram"}</Button>
-        {link && <div className="space-y-3 rounded-lg border border-primary/30 p-4"><p className="text-sm font-semibold">افتح الرابط من حساب Telegram الذي تريد ربطه، ثم اضغط Start:</p>
+        {link && <div className="space-y-3 rounded-lg border border-primary/30 p-4"><p className="text-sm font-semibold">انسخ الرابط ثم افتحه في تطبيق Telegram من الحساب الذي تريد ربطه، واضغط Start:</p>
           <p dir="ltr" className="break-all rounded-md bg-muted p-3 text-xs">{link}</p>
-          <div className="grid gap-2 sm:grid-cols-2"><Button variant="outline" onClick={() => void copyLink()}><Copy className="ml-2 h-4 w-4" /> نسخ الرابط</Button>
-            <Button asChild><a href={link} target="_blank" rel="noopener noreferrer">فتح Telegram <ExternalLink className="mr-2 h-4 w-4" /></a></Button></div>
+          <Button variant="outline" onClick={() => void copyLink()} className="w-full"><Copy className="ml-2 h-4 w-4" /> نسخ الرابط لفتحه في Telegram</Button>
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> الرابط أحادي الاستخدام وصالح لمدة 10 دقائق.</p>
         </div>}
       </CardContent></Card>

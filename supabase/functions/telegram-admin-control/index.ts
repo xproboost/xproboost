@@ -1,7 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 
+const ALLOWED_ORIGIN = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -14,6 +17,8 @@ const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 Deno.serve(async (request: Request) => {
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== ALLOWED_ORIGIN) return json(403, { error: "origin_not_allowed" });
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
   const authorization = request.headers.get("Authorization");

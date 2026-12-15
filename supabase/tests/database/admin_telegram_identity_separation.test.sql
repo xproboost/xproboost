@@ -1,6 +1,6 @@
 -- Admin Telegram identities must be separate from employee bot profiles.
 BEGIN;
-SELECT plan(15);
+SELECT plan(16);
 
 DO $$
 DECLARE
@@ -64,6 +64,11 @@ SELECT is(
   (SELECT telegram_id FROM public.admin_telegram_accounts WHERE user_id = '62500000-0000-4000-8000-000000000001' AND is_active),
   625000002::bigint,
   'New admin Telegram ID is stored in the separate mapping'
+);
+SELECT is(
+  public.consume_telegram_admin_link_challenge(current_setting('test.admin_telegram_token', true), 625000002, 'xproadmin', 'Admin', 'Account'),
+  false,
+  'A consumed admin Telegram challenge cannot be reused'
 );
 SELECT is(
   (SELECT user_type FROM public.bot_users WHERE telegram_id = 625000001),

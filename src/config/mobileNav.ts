@@ -73,6 +73,7 @@ export const secondaryNav: Record<RoleKey, NavItem[]> = {
     { label: "التحقق (KYC)", icon: ShieldCheck, path: "/dashboard/kyc" },
     { label: "إدارة الأدوار", icon: Shield, path: "/dashboard/roles" },
     { label: "صلاحيات الإدارة", icon: ShieldCheck, path: "/dashboard/admin-access" },
+    { label: "اتصال Telegram الإداري", icon: Send, path: "/dashboard/telegram-admin" },
     { label: "مركز تحكم البوتات", icon: Bot, path: "/dashboard/bot-control" },
     { label: "سجل النشاطات", icon: ClipboardList, path: "/dashboard/activity-logs" },
     { label: "التقييمات", icon: Star, path: "/dashboard/ratings" },

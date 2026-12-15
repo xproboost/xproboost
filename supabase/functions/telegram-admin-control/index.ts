@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
 import { buildTelegramLink } from "../_shared/telegram-link.ts";
+import { isCentralSuperAdmin } from "../_shared/admin-auth.ts";
 
 const ALLOWED_ORIGIN = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const corsHeaders = {
@@ -40,7 +41,7 @@ Deno.serve(async (request: Request) => {
     const { data: access, error: accessError } = await serviceClient
       .from("admin_access").select("access_level,is_active").eq("user_id", user.id).maybeSingle();
     if (accessError) return json(503, { error: "admin_access_unavailable" });
-    if (access?.access_level !== "super_admin" || access.is_active !== true) {
+    if (!isCentralSuperAdmin(access)) {
       return json(403, { error: "super_admin_required" });
     }
 

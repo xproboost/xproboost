@@ -745,7 +745,7 @@ Deno.test("Central admin Telegram access requires a dedicated mapping, not an em
 });
 
 Deno.test("Telegram /start supports a separate adminlink challenge before regular account linking", () => {
-  const adminLinkStart = source.indexOf('if (startParam?.startsWith("adminlink_"))');
+  const adminLinkStart = source.indexOf('if (startParam?.startsWith("adm_"))');
   const regularLinkStart = source.indexOf('if (startParam?.startsWith("link_"))');
   if (adminLinkStart < 0 || regularLinkStart < 0 || adminLinkStart > regularLinkStart) {
     throw new Error("Dedicated adminlink start flow must be handled before ordinary account linking");

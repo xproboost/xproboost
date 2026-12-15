@@ -1,76 +1,90 @@
-# Super Admin Telegram Connection Implementation Plan
+# Super Admin Telegram Identity Separation — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a Super Admin-only Telegram connection center for the owner's Telegram identity, with safe connect/disconnect and active bot identity visibility.
+**Goal:** Replace the current employee-linked Telegram admin identity with a dedicated Super Admin Telegram mapping while preserving the employee profile and its history.
 
-**Architecture:** A JWT-protected Supabase Edge Function verifies the authenticated user against the central active Super Admin record, then returns safe bot/account status, creates the existing one-time link challenge, or clears the Telegram identity while retaining the linked website identity and bot profile. A dedicated React page is guarded by the existing Super Admin route guard.
+**Architecture:** A new RLS-protected mapping table and one-time challenge table separate admin Telegram identity from bot_users. A JWT-protected Edge Function manages status/challenge/disconnect; the Telegram webhook consumes adminlink_ challenges and resolves admin permissions/notifications through the new mapping. The existing link_ flow remains unchanged for ordinary users.
 
-**Tech Stack:** React 18, TypeScript, Vite, Supabase Edge Functions, Supabase Auth/Postgres, Deno contract tests, GitHub Actions.
+**Tech Stack:** React 18, TypeScript, Supabase Edge Functions, Postgres security-definer RPCs, Telegram Bot API, Deno contract tests, pgTAP, GitHub Actions.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-super-admin-telegram-connection-design.md`
 
 ## Global Constraints
-- Use existing Supabase project and central admin_access as source of truth.
-- No schema migration or new identity table.
-- Never expose or log TELEGRAM_BOT_TOKEN.
+- Never delete, convert, or rewrite the existing employee bot_users row.
+- Keep the employee row's telegram_id, user_type, linked_auth_user_id, orders, wallet, assignments, and history unchanged.
+- Only active Super Admin can create, inspect, replace, or disconnect the dedicated admin Telegram mapping.
+- Central admin Telegram permissions require an active admin_telegram_accounts mapping.
+- Existing link_ customer/employee account linking must remain unchanged.
 - Keep verify_jwt=true for telegram-admin-control.
-- Disconnect must preserve bot_users, linked_auth_user_id, and all referenced history.
-- Only active Super Admin can access this page or invoke the function.
+- Never expose or log TELEGRAM_BOT_TOKEN.
 
 ## Review Focus
-- Missing/invalid JWT returns 401.
-- Limited Admin or inactive Super Admin returns 403.
-- Missing or malformed TELEGRAM_BOT_USERNAME fails closed and no Bot Token enters the endpoint.
-- Existing connected account remains unchanged until owner confirms disconnect.
-- Disconnect invalidates pending challenges and preserves the existing bot-user row.
+- The old employee Telegram ID must not receive central Super Admin menu access or notifications unless separately mapped.
+- A new admin Telegram ID must receive only the permissions of its linked admin_access user.
+- Limited Admin permissions must remain scoped; no legacy admin fallback may widen a central account.
+- A Telegram ID already linked to another website account or another active Super Admin must be rejected.
+- Disconnect must deactivate the admin mapping, invalidate pending challenges, and preserve the employee profile.
+- A disconnected Telegram ID may be linked again after explicit reconnection.
 
 ---
 
-### Task 1: Super Admin Edge Function
+### Task 1: Database identity separation
+
+**Files:**
+- Create: supabase/migrations/20261215200000_admin_telegram_identity_separation.sql
+- Test: supabase/tests/database/admin_telegram_identity_separation.test.sql
+
+**Interfaces:**
+- admin_telegram_accounts: user_id primary key, telegram_id unique while active, username/name metadata, is_active.
+- admin_telegram_link_challenges: hashed one-time tokens with 10-minute expiry.
+- create_telegram_admin_link_challenge(): authenticated Super Admin only.
+- consume_telegram_admin_link_challenge(): service_role only.
+- disconnect_telegram_admin_account(): authenticated Super Admin only.
+
+- [ ] Add pgTAP tests for challenge hash/expiry, Super Admin authorization, duplicate mapping prevention, disconnect, re-link, and employee-profile preservation.
+- [ ] Run the tests and confirm they fail before migration implementation.
+- [ ] Apply the migration in the disposable CI database and run all database tests.
+
+### Task 2: Telegram bot identity and permissions
+
+**Files:**
+- Modify: supabase/functions/telegram-bot/index.ts
+- Modify: supabase/functions/telegram-bot/contract.test.ts
+
+- [ ] Handle /start adminlink_<token> before the regular link_ flow.
+- [ ] Resolve central admin permissions from admin_telegram_accounts and admin_access.
+- [ ] Ensure the old employee Telegram ID loses central admin access without changing its employee profile.
+- [ ] Send central admin notifications only to dedicated active admin mappings.
+- [ ] Show an admin-only Telegram menu for mapped accounts.
+- [ ] Keep legacy admins only where no central admin_access row exists.
+- [ ] Add Deno contract tests for the identity split and notification routing.
+
+### Task 3: Super Admin website controls
 
 **Files:**
 - Create: supabase/functions/telegram-admin-control/index.ts
 - Test: supabase/functions/telegram-admin-control/contract.test.ts
-
-**Interfaces:**
-- POST body { action: "status" | "create_link" | "disconnect" }.
-- status returns bot identity and safe linked-account metadata.
-- create_link returns the existing one-time challenge link.
-- disconnect clears the Telegram ID/profile fields, keeps linked_auth_user_id and all history, invalidates pending challenges, and records an audit event.
-
-- [ ] Add contract tests for JWT/Super Admin checks, action allowlist, token non-disclosure, and non-destructive disconnect.
-- [ ] Run Deno contract tests and confirm they fail before implementation.
-- [ ] Implement the function with verify_jwt=true at deployment.
-- [ ] Run the Deno contract tests.
-
-### Task 2: Super Admin UI
-
-**Files:**
+- Create: supabase/functions/_shared/telegram-link.ts
 - Create: src/pages/TelegramAdminConnection.tsx
 - Modify: src/App.tsx
 - Modify: src/components/DashboardLayout.tsx
+- Modify: src/config/mobileNav.ts
 - Modify: src/lib/adminPermissions.ts
+- Modify: src/lib/adminPermissions.test.ts
+- Modify: supabase/config.toml
 
-**Interfaces:**
-- Route: /dashboard/telegram-admin, guarded by superAdminOnly.
-- Sidebar item visible only to Super Admin.
-- Use supabase.functions.invoke("telegram-admin-control").
+- [ ] Add Super Admin-only status, connect, change account, and disconnect controls.
+- [ ] Use the dedicated admin mapping RPCs; never update bot_users from this page.
+- [ ] Validate the fixed Telegram link origin and adminlink_ token before displaying/copying.
+- [ ] Keep bot token rotation outside the website and require Supabase secret management by the project owner.
 
-- [ ] Add route and navigation entry.
-- [ ] Add a typed page for status, connect, change account, and disconnect.
-- [ ] State clearly that changing the bot requires updating TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME through Supabase secret management; never expose the token in the website.
+### Task 4: Verification and release
 
-### Task 3: Verification and release handoff
-
-**Files:**
-- Modify: docs/project-memory/CURRENT_STATUS.md
-- Modify: docs/project-memory/NEXT_STEPS.md
-- Modify: docs/project-memory/CHANGELOG.md
-
-- [ ] Run npm clean install, typecheck, lint, Vitest, and Vite build through CI.
-- [ ] Run Telegram/Discord Edge Function contract checks and CodeQL.
-- [ ] Inspect the full diff and CI evidence.
+- [ ] Run TypeScript, lint, Vitest, Vite build, Deno checks/tests, pgTAP, CodeQL, dependency audit, and project-memory validation.
+- [ ] Inspect the full PR diff and ensure no employee profile mutation exists in the admin connect/disconnect path.
 - [ ] Merge only after all required checks pass.
-- [ ] Deploy the web mainline and the new Edge Function with JWT verification enabled.
-- [ ] Verify status, link, disconnect, and re-link with the owner's real Telegram account; do not change the bot token without the replacement token and separate secret-management action.
+- [ ] Apply the new identity-separation migration to production.
+- [ ] Deploy telegram-admin-control with JWT verification enabled.
+- [ ] Deploy the updated telegram-bot function.
+- [ ] Verify the old employee Telegram ID no longer receives admin controls, then link the new Telegram account and verify admin permissions/notifications.

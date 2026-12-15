@@ -49,7 +49,7 @@ export default function TelegramAdminConnection() {
       const startToken = parsedLink.searchParams.get("start") || "";
       if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "t.me" ||
           !/^\/[A-Za-z0-9_]{5,32}$/.test(parsedLink.pathname) ||
-          !/^adminlink_[0-9a-f]{56}$/.test(startToken)) {
+          !/^adm_[0-9a-f]{56}$/.test(startToken)) {
         throw new Error("invalid_telegram_link");
       }
       setLink(parsedLink.toString());

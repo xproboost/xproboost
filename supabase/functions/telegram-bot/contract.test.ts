@@ -857,6 +857,10 @@ Deno.test("Telegram admin notifications follow central permission scopes and fai
     '.in("user_id", eligibleSuperAdminIds)',
     '.in("linked_auth_user_id", eligibleLimitedAdminIds)',
     "superAdminMappings.error",
+    "mappedSuperAdminIds",
+    "fallbackSuperAdminIds",
+    "fallbackSuperAdminBotUsers",
+    "fallbackSuperAdminBotUsers.error",
     '.eq("is_blocked", false)',
   ]) {
     if (!helper.includes(marker)) throw new Error("Scoped admin notification contract missing: " + marker);

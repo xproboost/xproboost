@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useState } from "react";
+import DashboardLayout from "@/components/DashboardLayout";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { CheckCircle2, Copy, ExternalLink, Link2, RefreshCw, ShieldAlert, ShieldCheck, Unlink } from "lucide-react";
+
+type TelegramBot = { id: string; username: string; first_name: string };
+type TelegramAccount = { telegram_id: string; username: string | null; first_name: string | null };
+type ConnectionStatus = { connected: boolean; account: TelegramAccount | null; bot: TelegramBot | null };
+type LinkResult = { link: string; bot: TelegramBot; expires_in_seconds: number };
+
+const invokeControl = async (action: "status" | "create_link" | "disconnect") => {
+  const { data, error } = await supabase.functions.invoke("telegram-admin-control", { body: { action } });
+  if (error) throw error;
+  if (!data || data.error) throw new Error(data?.error || "telegram_admin_control_failed");
+  return data;
+};
+
+export default function TelegramAdminConnection() {
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<ConnectionStatus | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await invokeControl("status") as ConnectionStatus;
+      setAuthorized(true); setStatus(result); setLink(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message.includes("super_admin_required") || message.includes("403")) {
+        setAuthorized(false); setStatus(null);
+      } else toast.error("تعذر قراءة حالة اتصال Telegram. حاول مرة أخرى.");
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const createLink = async () => {
+    setBusy(true);
+    try {
+      const result = await invokeControl("create_link") as LinkResult;
+      setLink(result.link);
+      toast.success("تم إنشاء رابط اتصال آمن صالح لمدة 10 دقائق.");
+    } catch { toast.error("تعذر إنشاء رابط الاتصال. تحقق من إعدادات البوت وحاول مرة أخرى."); }
+    finally { setBusy(false); }
+  };
+
+  const copyLink = async () => {
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link); toast.success("تم نسخ رابط الاتصال."); }
+    catch { toast.error("تعذر النسخ تلقائيًا. افتح الرابط مباشرة."); }
+  };
+
+  const disconnect = async () => {
+    if (!window.confirm("هل تريد فصل حساب Telegram الإداري؟ سيتم الاحتفاظ بسجل المستخدم والطلبات والمحفظة دون حذف.")) return;
+    setBusy(true);
+    try { await invokeControl("disconnect"); toast.success("تم فصل حساب Telegram الإداري مع الاحتفاظ بالسجلات."); await load(); }
+    catch { toast.error("تعذر فصل حساب Telegram. لم يتم حذف أي سجل."); }
+    finally { setBusy(false); }
+  };
+
+  if (authorized === false) return <DashboardLayout><Card><CardContent className="space-y-3 p-8 text-center">
+    <ShieldAlert className="mx-auto h-10 w-10 text-destructive" />
+    <h1 className="text-xl font-bold">غير مصرح بالدخول</h1>
+    <p className="text-muted-foreground">إعدادات اتصال Telegram الإداري متاحة للمالك Super Admin فقط.</p>
+  </CardContent></Card></DashboardLayout>;
+
+  return <DashboardLayout><div className="mx-auto max-w-3xl space-y-6">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="flex items-center gap-2 text-2xl font-bold"><ShieldCheck className="h-7 w-7 text-primary" /> اتصال Telegram الإداري</h1>
+        <p className="text-sm text-muted-foreground">إدارة حساب Telegram المرتبط بهوية المالك دون استخدام رقم الموظف.</p></div>
+      <Button variant="outline" onClick={() => void load()} disabled={loading || busy}><RefreshCw className="ml-2 h-4 w-4" /> تحديث الحالة</Button>
+    </div>
+    <Card><CardHeader><CardTitle className="flex items-center gap-2"><Link2 className="h-5 w-5" /> حساب Telegram المرتبط</CardTitle>
+      <CardDescription>يتم إثبات ملكية الحساب من خلال فتح رابط مؤقت داخل Telegram والضغط على Start.</CardDescription></CardHeader>
+      <CardContent className="space-y-4">
+        {loading ? <p className="py-4 text-center text-muted-foreground">جارٍ فحص الاتصال...</p> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+          <div><div className="mb-2 flex items-center gap-2"><Badge variant={status?.connected ? "default" : "secondary"}>{status?.connected ? "متصل" : "غير متصل"}</Badge>
+            <span className="text-sm font-semibold">{status?.connected ? "حساب المالك مربوط بالموقع" : "لا يوجد حساب Telegram إداري مربوط"}</span></div>
+            {status?.account && <div className="space-y-1 text-sm"><p>{status.account.first_name || "Telegram Admin"}</p>
+              {status.account.username && <p dir="ltr" className="text-muted-foreground">@{status.account.username}</p>}
+              <p dir="ltr" className="text-xs text-muted-foreground">Telegram ID: {status.account.telegram_id}</p></div>}
+          </div>
+          {status?.connected && <Button variant="destructive" size="sm" onClick={() => void disconnect()} disabled={busy}><Unlink className="ml-2 h-4 w-4" /> فصل الحساب</Button>}
+        </div>}
+        <Button onClick={() => void createLink()} disabled={loading || busy} className="w-full">{busy ? "جارٍ التنفيذ..." : status?.connected ? "إنشاء رابط تغيير الحساب" : "اتصال بحساب Telegram"}</Button>
+        {link && <div className="space-y-3 rounded-lg border border-primary/30 p-4"><p className="text-sm font-semibold">افتح الرابط من حساب Telegram الذي تريد ربطه، ثم اضغط Start:</p>
+          <p dir="ltr" className="break-all rounded-md bg-muted p-3 text-xs">{link}</p>
+          <div className="grid gap-2 sm:grid-cols-2"><Button variant="outline" onClick={() => void copyLink()}><Copy className="ml-2 h-4 w-4" /> نسخ الرابط</Button>
+            <Button asChild><a href={link} target="_blank" rel="noopener noreferrer">فتح Telegram <ExternalLink className="mr-2 h-4 w-4" /></a></Button></div>
+          <p className="flex items-center gap-2 text-xs text-muted-foreground"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> الرابط أحادي الاستخدام وصالح لمدة 10 دقائق.</p>
+        </div>}
+      </CardContent></Card>
+    <Card><CardHeader><CardTitle>البوت الإداري النشط</CardTitle><CardDescription>هوية البوت تُقرأ مباشرة من Telegram، ولا يتم عرض رمز الدخول السري داخل الموقع.</CardDescription></CardHeader>
+      <CardContent className="space-y-2 text-sm">{status?.bot ? <><p>الاسم: <strong>{status.bot.first_name}</strong></p><p dir="ltr">@{status.bot.username}</p><p dir="ltr" className="text-xs text-muted-foreground">Bot ID: {status.bot.id}</p></> : <p className="text-muted-foreground">لم يتم التحقق من البوت بعد.</p>}
+        <p className="rounded-lg bg-muted/50 p-3 leading-7">لتغيير البوت نفسه، يجب تحديث السر TELEGRAM_BOT_TOKEN في إعدادات Supabase Edge Function بواسطة مالك مشروع Supabase. لا نخزن Bot Token في قاعدة البيانات أو المتصفح، ولا نسمح بتغييره من صلاحية موقع فقط.</p>
+      </CardContent></Card>
+  </div></DashboardLayout>;
+}

@@ -1,4 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { hasScopedAdminAccess } from "../_shared/admin-auth.ts";
+
+function firstRelation(value: unknown): Record<string, any> | null {
+  const relation = Array.isArray(value) ? value[0] : value;
+  return relation && typeof relation === "object" ? relation as Record<string, any> : null;
+}
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -18,20 +25,16 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Require admin auth
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
+    // Authenticate the user independently from the service-role client.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (!bearerMatch) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const token = authHeader.replace("Bearer ", "");
     const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!);
-    const { data: userData, error: userErr } = await authClient.auth.getUser(token);
+    const { data: userData, error: userErr } = await authClient.auth.getUser(bearerMatch[1]);
     if (userErr || !userData?.user) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userData.user.id, _role: "admin" });
-    if (!isAdmin) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (!AI_API_KEY || !AI_API_BASE_URL || !AI_MODEL) {
@@ -67,11 +70,39 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Invalid order_id" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    const requiredScope = action === "match_booster" ? "orders" : "analytics";
+    const { data: centralAccess, error: accessError } = await supabase
+      .from("admin_access")
+      .select("access_level, permissions, is_active")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
+    if (accessError) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
+    let legacyAdminRole = false;
+    if (!centralAccess) {
+      const { data: legacyRole, error: legacyRoleError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userData.user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (legacyRoleError) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      legacyAdminRole = legacyRole?.role === "admin";
+    }
+
+    if (!hasScopedAdminAccess(centralAccess, requiredScope, legacyAdminRole)) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (action === "match_booster") {
       // Fetch the order
       const { data: order } = await supabase
         .from("orders")
-        .select("*, packages(name, game_id, games(name)), services(name, service_type)")
+        .select("final_price, packages(name, games(name)), services(name)")
         .eq("id", order_id)
         .single();
 
@@ -80,7 +111,7 @@ serve(async (req) => {
       // Fetch all boosters with gamification data
       const { data: boosters } = await supabase
         .from("booster_gamification")
-        .select("*, bot_users(id, username, first_name, telegram_id, is_blocked)")
+        .select("level, badge, xp, total_orders_completed, streak_days, bot_users(id, username, first_name, is_blocked)")
         .order("xp", { ascending: false });
 
       const activeBoosters = (boosters || []).filter(
@@ -109,21 +140,31 @@ serve(async (req) => {
       });
 
       // Use AI to rank boosters
-      const boosterProfiles = activeBoosters.map((b: any) => ({
-        id: b.bot_users.id,
-        name: b.bot_users.first_name || b.bot_users.username,
-        level: b.level,
-        badge: b.badge,
-        xp: b.xp,
-        total_orders: b.total_orders_completed,
-        total_earnings: b.total_earnings,
-        streak_days: b.streak_days,
-        active_workload: workloadMap[b.bot_users.id] || 0,
-        dispute_count: disputeMap[b.bot_users.id] || 0,
-      }));
+      const boosterIdentity = new Map<string, { id: string; name: string }>();
+      const boosterProfiles = activeBoosters.map((b: any, index: number) => {
+        const ref = `booster_${index + 1}`;
+        boosterIdentity.set(ref, {
+          id: b.bot_users.id,
+          name: b.bot_users.first_name || b.bot_users.username || "Booster",
+        });
+        // Send performance signals only; keep names and internal IDs out of the AI request.
+        return {
+          ref,
+          level: b.level,
+          badge: b.badge,
+          xp: b.xp,
+          total_orders: b.total_orders_completed,
+          streak_days: b.streak_days,
+          active_workload: workloadMap[b.bot_users.id] || 0,
+          dispute_count: disputeMap[b.bot_users.id] || 0,
+        };
+      });
 
-      const gameName = order.packages?.games?.name || "Unknown";
-      const serviceName = order.services?.name || order.packages?.name || "Unknown";
+      const packageData = firstRelation(order.packages);
+      const serviceData = firstRelation(order.services);
+      const gameData = firstRelation(packageData?.games);
+      const gameName = gameData?.name || "Unknown";
+      const serviceName = serviceData?.name || packageData?.name || "Unknown";
 
       const aiResponse = await fetch(`${AI_API_BASE_URL}/chat/completions`, {
         method: "POST",
@@ -162,12 +203,11 @@ Rank these boosters from best to worst fit. For each, give a score (0-100) and b
                       items: {
                         type: "object",
                         properties: {
-                          booster_id: { type: "string" },
-                          booster_name: { type: "string" },
+                          booster_ref: { type: "string" },
                           score: { type: "number" },
                           reason: { type: "string" },
                         },
-                        required: ["booster_id", "booster_name", "score", "reason"],
+                        required: ["booster_ref", "score", "reason"],
                         additionalProperties: false,
                       },
                     },
@@ -191,9 +231,21 @@ Rank these boosters from best to worst fit. For each, give a score (0-100) and b
 
       const aiData = await aiResponse.json();
       const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
-      let rankings = [];
+      let rankings: Array<{ booster_id: string; booster_name: string; score: number; reason: string }> = [];
       if (toolCall?.function?.arguments) {
-        rankings = JSON.parse(toolCall.function.arguments).rankings;
+        const parsed = JSON.parse(toolCall.function.arguments);
+        const proposed = Array.isArray(parsed?.rankings) ? parsed.rankings : [];
+        rankings = proposed.flatMap((item: any) => {
+          const identity = boosterIdentity.get(String(item?.booster_ref ?? ""));
+          if (!identity) return [];
+          const rawScore = Number(item?.score);
+          return [{
+            booster_id: identity.id,
+            booster_name: identity.name,
+            score: Number.isFinite(rawScore) ? Math.max(0, Math.min(100, rawScore)) : 0,
+            reason: String(item?.reason ?? "").slice(0, 240),
+          }];
+        });
       }
 
       return new Response(JSON.stringify({ rankings, order_summary: { game: gameName, service: serviceName, price: order.final_price } }), {
@@ -202,45 +254,43 @@ Rank these boosters from best to worst fit. For each, give a score (0-100) and b
     }
 
     if (action === "fraud_scan") {
-      // Gather data for fraud analysis
-      const { data: users } = await supabase
-        .from("bot_users")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100);
-
-      const { data: recentOrders } = await supabase
-        .from("orders")
-        .select("*, bot_users(username, first_name, telegram_id)")
-        .order("created_at", { ascending: false })
-        .limit(200);
-
-      const { data: escrows } = await supabase
-        .from("escrow_transactions")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(100);
-
-      const { data: disputes } = await supabase
-        .from("disputes")
-        .select("*, bot_users:reporter_bot_user_id(username, first_name)")
-        .order("created_at", { ascending: false })
-        .limit(50);
+      // Gather only the fields needed for fraud indicators; never load identity or payment details.
+      const [usersResult, ordersResult, escrowsResult, disputesResult] = await Promise.all([
+        supabase.from("bot_users").select("id", { count: "exact", head: true }),
+        supabase.from("orders")
+          .select("bot_user_id, status, created_at, updated_at, final_price")
+          .order("created_at", { ascending: false }).limit(200),
+        supabase.from("escrow_transactions").select("status")
+          .order("created_at", { ascending: false }).limit(100),
+        supabase.from("disputes").select("status")
+          .order("created_at", { ascending: false }).limit(50),
+      ]);
+      if (usersResult.error || ordersResult.error || escrowsResult.error || disputesResult.error) {
+        throw new Error("Fraud analysis data is temporarily unavailable");
+      }
+      const usersCount = usersResult.count ?? 0;
+      const recentOrders = ordersResult.data || [];
+      const escrows = escrowsResult.data || [];
+      const disputes = disputesResult.data || [];
 
       // Compute basic stats
       const userOrderCounts: Record<string, number> = {};
-      const rapidCompletions: any[] = [];
+      const accountRefs = new Map<string, string>();
+      const accountRef = (botUserId: string) => {
+        if (!accountRefs.has(botUserId)) accountRefs.set(botUserId, `account_${accountRefs.size + 1}`);
+        return accountRefs.get(botUserId)!;
+      };
+      const rapidCompletions: Array<{ account_ref: string; hours: string; price: number }> = [];
 
-      (recentOrders || []).forEach((o: any) => {
-        userOrderCounts[o.bot_user_id] = (userOrderCounts[o.bot_user_id] || 0) + 1;
+      recentOrders.forEach((o: any) => {
+        if (o.bot_user_id) userOrderCounts[o.bot_user_id] = (userOrderCounts[o.bot_user_id] || 0) + 1;
         if (o.status === "completed") {
           const created = new Date(o.created_at).getTime();
           const updated = new Date(o.updated_at).getTime();
           const hoursToComplete = (updated - created) / (1000 * 60 * 60);
-          if (hoursToComplete < 0.5 && o.final_price > 10) {
+          if (hoursToComplete >= 0 && hoursToComplete < 0.5 && o.final_price > 10 && o.bot_user_id) {
             rapidCompletions.push({
-              order_id: o.id,
-              user: o.bot_users?.first_name || o.bot_users?.username,
+              account_ref: accountRef(o.bot_user_id),
               hours: hoursToComplete.toFixed(2),
               price: o.final_price,
             });
@@ -250,9 +300,9 @@ Rank these boosters from best to worst fit. For each, give a score (0-100) and b
 
       const suspiciousUsers = Object.entries(userOrderCounts)
         .filter(([_, count]) => count > 10)
-        .map(([id, count]) => ({ user_id: id, order_count: count }));
+        .map(([id, count]) => ({ account_ref: accountRef(id), order_count: count }));
 
-      const disputedEscrows = (escrows || []).filter((e: any) => e.status === "disputed");
+      const disputedEscrows = escrows.filter((e: any) => e.status === "disputed");
 
       const aiResponse = await fetch(`${AI_API_BASE_URL}/chat/completions`, {
         method: "POST",
@@ -271,12 +321,12 @@ Rank these boosters from best to worst fit. For each, give a score (0-100) and b
               role: "user",
               content: `Analyze this data for fraud:
 
-Total users: ${(users || []).length}
-Total recent orders: ${(recentOrders || []).length}
+Total users: ${usersCount}
+Total recent orders: ${recentOrders.length}
 Rapid completions (<30min, >$10): ${JSON.stringify(rapidCompletions)}
 Users with >10 orders recently: ${JSON.stringify(suspiciousUsers)}
 Disputed escrows: ${disputedEscrows.length}
-Open disputes: ${(disputes || []).filter((d: any) => d.status === "open").length}
+Open disputes: ${disputes.filter((d: any) => d.status === "open").length}
 
 Provide a comprehensive fraud report.`,
             },
@@ -336,7 +386,7 @@ Provide a comprehensive fraud report.`,
         report = JSON.parse(toolCall.function.arguments);
       }
 
-      return new Response(JSON.stringify({ report, stats: { total_users: (users || []).length, recent_orders: (recentOrders || []).length, rapid_completions: rapidCompletions.length, disputed_escrows: disputedEscrows.length } }), {
+      return new Response(JSON.stringify({ report, stats: { total_users: usersCount, recent_orders: recentOrders.length, rapid_completions: rapidCompletions.length, disputed_escrows: disputedEscrows.length } }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

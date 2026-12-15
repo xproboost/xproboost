@@ -8,6 +8,9 @@ on:
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
+      - "supabase/functions/_shared/admin-auth*"
+      - "supabase/functions/ai-engine/**"
+      - "supabase/functions/manage-users/**"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
   pull_request:
@@ -16,6 +19,9 @@ on:
     paths:
       - "supabase/functions/telegram-bot/**"
       - "supabase/functions/discord-bot/**"
+      - "supabase/functions/_shared/admin-auth*"
+      - "supabase/functions/ai-engine/**"
+      - "supabase/functions/manage-users/**"
       - "supabase/config.toml"
       - ".github/workflows/edge-functions-check.yml"
 
@@ -51,4 +57,10 @@ jobs:
         run: deno test supabase/functions/discord-bot/resource-identity.test.ts
       - name: Test Discord command and button compatibility
         run: deno test --allow-read=supabase/functions/discord-bot/index.ts supabase/functions/discord-bot/contract.test.ts
+
+      - name: Type-check AI engine and user-management functions
+        run: deno check supabase/functions/ai-engine/index.ts supabase/functions/manage-users/index.ts
+
+      - name: Test central admin authorization helpers
+        run: deno test --allow-read=supabase/functions/ai-engine/index.ts,supabase/functions/manage-users/index.ts supabase/functions/_shared/admin-auth.test.ts
 

@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.discord-bot]
 verify_jwt = false
+
+[functions.telegram-admin-control]
+verify_jwt = true

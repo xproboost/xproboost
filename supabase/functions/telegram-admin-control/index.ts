@@ -1,0 +1,94 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { normalizePublicSiteUrl } from "../_shared/public-site-url.ts";
+import { buildTelegramAdminLink } from "../_shared/telegram-link.ts";
+import { isCentralSuperAdmin } from "../_shared/admin-auth.ts";
+
+const ALLOWED_ORIGIN = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
+const corsHeaders = {
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Vary": "Origin",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const BOT_USERNAME = (Deno.env.get("TELEGRAM_BOT_USERNAME") || "XPROBOOSTBOT").replace(/^@/, "").trim();
+
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+Deno.serve(async (request: Request) => {
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== ALLOWED_ORIGIN) return json(403, { error: "origin_not_allowed" });
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
+  const authorization = request.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return json(401, { error: "authentication_required" });
+
+  try {
+    const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const serviceClient = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser();
+    const user = authData?.user;
+    if (authError || !user) return json(401, { error: "invalid_session" });
+
+    const { data: access, error: accessError } = await serviceClient
+      .from("admin_access").select("access_level,is_active").eq("user_id", user.id).maybeSingle();
+    if (accessError) return json(503, { error: "admin_access_unavailable" });
+    if (!isCentralSuperAdmin(access)) {
+      return json(403, { error: "super_admin_required" });
+    }
+
+    let body: { action?: string };
+    try { body = await request.json(); } catch { return json(400, { error: "invalid_json" }); }
+    const action = body?.action;
+    if (!["status", "create_link", "disconnect"].includes(action || "")) {
+      return json(400, { error: "unsupported_action" });
+    }
+    const bot = /^[A-Za-z0-9_]{5,32}$/.test(BOT_USERNAME)
+      ? { username: BOT_USERNAME }
+      : null;
+    if (action === "create_link" && !bot) return json(503, { error: "telegram_bot_username_not_configured" });
+
+    if (action === "status") {
+      const { data: linked, error: linkedError } = await serviceClient
+        .from("admin_telegram_accounts").select("telegram_id,username,first_name")
+        .eq("user_id", user.id).eq("is_active", true).maybeSingle();
+      if (linkedError) return json(503, { error: "telegram_link_status_unavailable" });
+      return json(200, {
+        connected: !!linked,
+        account: linked ? { telegram_id: String(linked.telegram_id), username: linked.username, first_name: linked.first_name } : null,
+        bot,
+      });
+    }
+
+    if (action === "create_link") {
+      if (!bot) return json(502, { error: "telegram_bot_unavailable" });
+      const { data: token, error: challengeError } = await authClient.rpc("create_telegram_admin_link_challenge");
+      if (challengeError || typeof token !== "string" || !/^[0-9a-f]{56}$/.test(token)) {
+        return json(503, { error: "telegram_link_challenge_failed" });
+      }
+      return json(200, {
+        connected: false, bot,
+        link: buildTelegramAdminLink(bot!.username, token),
+        expires_in_seconds: 600,
+      });
+    }
+
+    const { data: disconnected, error: disconnectError } = await authClient.rpc("disconnect_telegram_admin_account");
+    if (disconnectError) return json(503, { error: "telegram_disconnect_failed" });
+    return json(200, {
+      disconnected: disconnected === true,
+      preserved_employee_profile: true,
+      preserved_history: true,
+    });
+  } catch {
+    return json(500, { error: "telegram_admin_control_failed" });
+  }
+});

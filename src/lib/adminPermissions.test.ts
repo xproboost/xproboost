@@ -65,10 +65,12 @@ describe("admin navigation visibility", () => {
     expect(canSeeAdminNavPath("/dashboard/disputes", activeLimited, "ready", false)).toBe(true);
     expect(canSeeAdminNavPath("/dashboard/users", activeLimited, "ready", false)).toBe(false);
     expect(canSeeAdminNavPath("/dashboard/admin-access", activeLimited, "ready", false)).toBe(false);
+    expect(canSeeAdminNavPath("/dashboard/telegram-admin", activeLimited, "ready", false)).toBe(false);
   });
 
   it("shows the full admin navigation to an active Super Admin", () => {
     expect(canSeeAdminNavPath("/dashboard/admin-access", owner, "ready", false)).toBe(true);
+    expect(canSeeAdminNavPath("/dashboard/telegram-admin", owner, "ready", false)).toBe(true);
     expect(canSeeAdminNavPath("/dashboard/broadcast", owner, "ready", false)).toBe(true);
     expect(canSeeAdminNavPath("/dashboard/bot-control", owner, "ready", false)).toBe(true);
   });

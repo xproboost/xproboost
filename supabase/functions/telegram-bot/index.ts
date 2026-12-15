@@ -8,6 +8,8 @@ const corsHeaders = {
 };
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
+const TELEGRAM_BOT_USERNAME = (Deno.env.get("TELEGRAM_BOT_USERNAME") || "XPROBOOSTBOT").replace(/^@/, "").trim();
+if (!/^[A-Za-z0-9_]{5,32}$/.test(TELEGRAM_BOT_USERNAME)) throw new Error("Invalid TELEGRAM_BOT_USERNAME");
 const PUBLIC_APP_URL = normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"));
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -200,7 +202,7 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
       `📢 <b>مرحباً بك كمسوّق!</b>\n\n` +
       `تم إنشاء كود الإحالة الخاص بك:\n` +
       `📋 الكود: <code>${code}</code>\n` +
-      `🔗 رابط البوت: https://t.me/XPROBOOSTBOT?start=ref_${code}\n` +
+      `🔗 رابط البوت: https://t.me/${TELEGRAM_BOT_USERNAME}?start=ref_${code}\n` +
       `🌐 رابط الموقع: ${PUBLIC_APP_URL}/login?ref=${code}\n\n` +
       `💰 ستحصل على عمولة من كل طلب أو حساب يتم عبر رابطك!\n\n` +
       `لربط حسابك بالموقع، سجّل الدخول إلى الموقع ثم أنشئ رابط ربط Telegram آمنًا:`,
@@ -222,43 +224,84 @@ async function setUserType(chatId: number, msgId: number, botUserId: string, use
 }
 
 // ─── Check if user is admin ────────────────────────────
-async function hasAdminPermission(botUserId: string, permission: string): Promise<boolean> {
-  if (permission === "__any_admin__") return hasAnyAdminPermission(botUserId);
-  const { data: bu, error: botUserError } = await supabase
-    .from("bot_users").select("linked_auth_user_id").eq("id", botUserId).maybeSingle();
-  if (botUserError || !bu?.linked_auth_user_id) return false;
-
-  const { data: allowed, error: permissionError } = await supabase.rpc("has_admin_permission", {
-    p_permission: permission,
-    p_user_id: bu.linked_auth_user_id,
-  });
-  const { data: adminAccess, error: adminAccessError } = await supabase
-    .from("admin_access").select("user_id").eq("user_id", bu.linked_auth_user_id).maybeSingle();
-  if (adminAccessError) return false;
-
-  // Centrally managed accounts must use their exact scoped permissions. In
-  // particular, a legacy admin role must never widen a Limited Admin grant.
-  if (adminAccess) return !permissionError && allowed === true;
-
-  // Preserve legacy administrators only until they receive a central admin_access row.
-  const { data: legacyRole, error: legacyError } = await supabase
-    .from("user_roles").select("role").eq("user_id", bu.linked_auth_user_id).eq("role", "admin").maybeSingle();
-  return !legacyError && !!legacyRole;
-}
-
-
-async function hasAnyAdminPermission(botUserId: string): Promise<boolean> {
+async function getAdminAuthUserId(botUserId: string): Promise<string | null> {
   const { data: botUser, error: botUserError } = await supabase
     .from("bot_users")
-    .select("linked_auth_user_id, is_blocked")
+    .select("telegram_id, linked_auth_user_id, is_blocked")
     .eq("id", botUserId)
     .maybeSingle();
-  if (botUserError || !botUser || botUser.is_blocked || !botUser.linked_auth_user_id) return false;
+  if (botUserError || !botUser || botUser.is_blocked || !botUser.telegram_id) return null;
+
+  // Central administrators must use the dedicated admin Telegram mapping.
+  // An employee profile linked to a Super Admin website account is not itself
+  // an admin Telegram identity.
+  const { data: adminLink, error: adminLinkError } = await supabase
+    .from("admin_telegram_accounts")
+    .select("user_id")
+    .eq("telegram_id", botUser.telegram_id)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (adminLinkError) return null;
+  if (adminLink?.user_id) return adminLink.user_id;
+
+  // Keep legacy admins only when they have no central admin_access record.
+  if (!botUser.linked_auth_user_id) return null;
+  const { data: centralAccess, error: centralError } = await supabase
+    .from("admin_access")
+    .select("access_level, is_active")
+    .eq("user_id", botUser.linked_auth_user_id)
+    .maybeSingle();
+  if (centralError) return null;
+  if (centralAccess) {
+    // Super Admin must use the separate admin mapping; Limited Admin keeps
+    // its existing linked Telegram identity and is still scope-checked below.
+    if (centralAccess.access_level === "super_admin") {
+      const { data: adminMappingRecord, error: mappingError } = await supabase
+        .from("admin_telegram_accounts")
+        .select("user_id")
+        .eq("user_id", botUser.linked_auth_user_id)
+        .maybeSingle();
+      // Before the first dedicated link, preserve the existing admin route so
+      // the owner is not locked out during rollout. Once a mapping row exists,
+      // even if inactive after disconnect, the employee Telegram ID is denied.
+      if (mappingError || adminMappingRecord) return null;
+      return botUser.linked_auth_user_id;
+    }
+    if (centralAccess.access_level === "limited_admin" && centralAccess.is_active === true) {
+      return botUser.linked_auth_user_id;
+    }
+    return null;
+  }
+
+  const { data: legacyRole, error: legacyError } = await supabase
+    .from("user_roles")
+    .select("user_id")
+    .eq("user_id", botUser.linked_auth_user_id)
+    .eq("role", "admin")
+    .maybeSingle();
+  return !legacyError && legacyRole ? botUser.linked_auth_user_id : null;
+}
+
+async function hasAdminPermission(botUserId: string, permission: string): Promise<boolean> {
+  if (permission === "__any_admin__") return hasAnyAdminPermission(botUserId);
+  const adminUserId = await getAdminAuthUserId(botUserId);
+  if (!adminUserId) return false;
+
+  const { data: allowed, error } = await supabase.rpc("has_admin_permission", {
+    p_permission: permission,
+    p_user_id: adminUserId,
+  });
+  return !error && allowed === true;
+}
+
+async function hasAnyAdminPermission(botUserId: string): Promise<boolean> {
+  const adminUserId = await getAdminAuthUserId(botUserId);
+  if (!adminUserId) return false;
 
   const { data: access, error: accessError } = await supabase
     .from("admin_access")
     .select("access_level, permissions, is_active")
-    .eq("user_id", botUser.linked_auth_user_id)
+    .eq("user_id", adminUserId)
     .maybeSingle();
   if (accessError) return false;
   if (access) {
@@ -271,7 +314,7 @@ async function hasAnyAdminPermission(botUserId: string): Promise<boolean> {
   const { data: legacyRole, error: legacyError } = await supabase
     .from("user_roles")
     .select("role")
-    .eq("user_id", botUser.linked_auth_user_id)
+    .eq("user_id", adminUserId)
     .eq("role", "admin")
     .maybeSingle();
   return !legacyError && !!legacyRole;
@@ -305,8 +348,9 @@ async function sendToAdmins(
   keyboard?: any,
   permission: "orders" | "users" | "support" | "broadcast" | "analytics" | "withdrawals" | "catalog" | "dashboard" = "orders",
 ): Promise<number> {
-  // Read central access first; if unavailable, fail closed rather than
-  // notifying a Limited Admin outside their explicitly granted scope.
+  // Super Admin notifications use the dedicated mapping after first link.
+  // Before that first link, preserve the current recipient for a safe rollout.
+  // Limited Admin and legacy admins keep their existing linked bot profiles.
   const { data: centralAccess, error: accessError } = await supabase
     .from("admin_access")
     .select("user_id, access_level, permissions, is_active");
@@ -317,10 +361,13 @@ async function sendToAdmins(
 
   const centralRows = centralAccess || [];
   const centralUserIds = new Set(centralRows.map((row: any) => row.user_id).filter(Boolean));
-  const eligibleCentralIds = centralRows
+  const eligibleSuperAdminIds = centralRows
+    .filter((row: any) => row.is_active === true && row.access_level === "super_admin")
+    .map((row: any) => row.user_id);
+  const eligibleLimitedAdminIds = centralRows
     .filter((row: any) => row.is_active === true &&
-      (row.access_level === "super_admin" ||
-       (row.access_level === "limited_admin" && (row.permissions as Record<string, unknown> | null)?.[permission] === true)))
+      row.access_level === "limited_admin" &&
+      (row.permissions as Record<string, unknown> | null)?.[permission] === true)
     .map((row: any) => row.user_id);
 
   const { data: legacyRoles, error: rolesError } = await supabase
@@ -331,28 +378,45 @@ async function sendToAdmins(
     console.error("Admin notification skipped: legacy administrator identities could not be loaded.");
     return 0;
   }
-
-  // Legacy fallback applies only when no central admin_access row exists.
   const legacyIds = (legacyRoles || [])
     .map((row: any) => row.user_id)
     .filter((id: string) => !!id && !centralUserIds.has(id));
-  const adminUserIds = [...new Set([...eligibleCentralIds, ...legacyIds])];
-  if (!adminUserIds.length) return 0;
 
-  const { data: adminBotUsers, error: botUsersError } = await supabase
-    .from("bot_users")
-    .select("telegram_id")
-    .in("linked_auth_user_id", adminUserIds)
-    .eq("is_blocked", false)
-    .not("telegram_id", "is", null);
+  const [superAdminMappings, limitedAdminBotUsers, legacyBotUsers] = await Promise.all([
+    eligibleSuperAdminIds.length
+      ? supabase.from("admin_telegram_accounts").select("user_id, telegram_id, is_active").in("user_id", eligibleSuperAdminIds)
+      : Promise.resolve({ data: [], error: null }),
+    eligibleLimitedAdminIds.length
+      ? supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", eligibleLimitedAdminIds).eq("is_blocked", false).not("telegram_id", "is", null)
+      : Promise.resolve({ data: [], error: null }),
+    legacyIds.length
+      ? supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", legacyIds).eq("is_blocked", false).not("telegram_id", "is", null)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
-  if (botUsersError || !adminBotUsers?.length) {
-    console.warn("Admin notification skipped: no active linked Telegram administrator accounts.");
+  if (superAdminMappings.error || limitedAdminBotUsers.error || legacyBotUsers.error) {
+    console.error("Admin notification skipped: Telegram administrator mappings could not be loaded.");
     return 0;
   }
 
-  const telegramIds = [...new Set(adminBotUsers.map((row: any) => Number(row.telegram_id))
-    .filter((id: number) => Number.isSafeInteger(id) && id > 0))];
+  const mappedSuperAdminIds = new Set((superAdminMappings.data || []).map((row: any) => row.user_id));
+  const fallbackSuperAdminIds = eligibleSuperAdminIds.filter((id: string) => !mappedSuperAdminIds.has(id));
+  const fallbackSuperAdminBotUsers = fallbackSuperAdminIds.length
+    ? await supabase.from("bot_users").select("telegram_id").in("linked_auth_user_id", fallbackSuperAdminIds).eq("is_blocked", false).not("telegram_id", "is", null)
+    : { data: [], error: null };
+  if (fallbackSuperAdminBotUsers.error) {
+    console.error("Admin notification skipped: pre-link Super Admin identity could not be loaded.");
+    return 0;
+  }
+
+  const telegramIds = [...new Set([
+    ...(superAdminMappings.data || []).filter((row: any) => row.is_active === true).map((row: any) => Number(row.telegram_id)),
+    ...(fallbackSuperAdminBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
+    ...(limitedAdminBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
+    ...(legacyBotUsers.data || []).map((row: any) => Number(row.telegram_id)),
+  ].filter((id: number) => Number.isSafeInteger(id) && id > 0))];
+
+  if (!telegramIds.length) return 0;
   const results = await Promise.all(telegramIds.map((telegramId) => send(telegramId, message, keyboard)));
   return results.filter((result: any) => result?.ok === true).length;
 }
@@ -417,12 +481,20 @@ function boosterPendingMenuKeyboard() {
 }
 
 function getMenuKeyboard(userType: string, showAdmin = false) {
+  if (showAdmin) {
+    return {
+      inline_keyboard: [
+        [inlineBtn("🛡️ لوحة تحكم الإدارة", "admin_panel")],
+        [inlineBtn("ℹ️ المساعدة", "menu_help"), inlineBtn("⚙️ الإعدادات", "menu_settings")],
+      ],
+    };
+  }
   switch (userType) {
-    case "booster": return boosterMenuKeyboard(showAdmin);
-    case "client": return clientMenuKeyboard(showAdmin);
-    case "marketer": return marketerMenuKeyboard(showAdmin);
-    case "seller": return sellerMenuKeyboard(showAdmin);
-    default: return clientMenuKeyboard(showAdmin);
+    case "booster": return boosterMenuKeyboard(false);
+    case "client": return clientMenuKeyboard(false);
+    case "marketer": return marketerMenuKeyboard(false);
+    case "seller": return sellerMenuKeyboard(false);
+    default: return clientMenuKeyboard(false);
   }
 }
 
@@ -441,7 +513,7 @@ async function sendMainMenu(chatId: number, name: string, userType: string, botU
   const showAdmin = botUserId ? await isAdmin(botUserId) : false;
 
   // Check if booster has approved KYC
-  if (userType === "booster" && botUserId) {
+  if (!showAdmin && userType === "booster" && botUserId) {
     const kycStatus = await getBoosterKycStatus(botUserId);
     if (kycStatus !== "approved") {
       const statusMsg = !kycStatus
@@ -464,8 +536,7 @@ async function sendMainMenu(chatId: number, name: string, userType: string, botU
   await send(
     chatId,
     `🎮 <b>مرحباً ${name} في XproBOOST!</b>\n` +
-    `📌 نوع الحساب: <b>${typeLabels[userType] || userType}</b>\n` +
-    (showAdmin ? `🛡️ <b>صلاحيات الأدمن مفعّلة</b>\n` : "") +
+    `📌 نوع الحساب: <b>${showAdmin ? "مدير النظام 🛡️" : (typeLabels[userType] || userType)}</b>\n` +
     `\nاختر من القائمة:`,
     applyTelegramButtonOverrides(getMenuKeyboard(userType, showAdmin), await getPublishedButtonOverrides(supabase, "telegram"))
   );
@@ -571,7 +642,7 @@ async function showMyReferrals(chatId: number, msgId: number, botUserId: string)
   if (refCode) {
     text += `📋 كود الإحالة: <code>${refCode.code}</code>\n`;
     text += `💰 نسبة العمولة: ${refCode.commission_rate}%\n`;
-    text += `🔗 رابط البوت:\n<code>https://t.me/XPROBOOSTBOT?start=ref_${refCode.code}</code>\n\n`;
+    text += `🔗 رابط البوت:\n<code>https://t.me/${TELEGRAM_BOT_USERNAME}?start=ref_${refCode.code}</code>\n\n`;
   }
 
   if (referrals?.length) {
@@ -3497,6 +3568,39 @@ Deno.serve(async (req) => {
       }
 
       const startParam = message.text.split(" ")[1];
+      if (startParam?.startsWith("adm_")) {
+        const token = startParam.slice("adm_".length);
+        const { data: linked, error: linkError } = await supabase.rpc("consume_telegram_admin_link_challenge", {
+          p_token: token,
+          p_telegram_id: message.from.id,
+          p_username: message.from.username || null,
+          p_first_name: message.from.first_name || null,
+          p_last_name: message.from.last_name || null,
+        });
+
+        if (linkError || linked !== true) {
+          const reason = linkError?.message || "";
+          const messageText = reason.includes("telegram_account_linked_to_other_site_user")
+            ? "⚠️ هذا الحساب مرتبط بملف موقع آخر. استخدم حساب Telegram غير مرتبط أو راجع الدعم."
+            : reason.includes("telegram_account_already_linked")
+            ? "⚠️ حساب Telegram هذا مرتبط بالفعل بحساب إدارة آخر."
+            : "⚠️ رابط حساب الإدارة غير صالح أو منتهي أو مستخدم من قبل. أنشئ رابطًا جديدًا من لوحة الإدارة.";
+          await send(message.chat.id, messageText, {
+            inline_keyboard: [[{ text: "🔐 فتح إعدادات ربط الإدارة", url: `${PUBLIC_APP_URL}/dashboard/telegram-admin` }]],
+          });
+          return new Response("OK", { headers: corsHeaders });
+        }
+
+        await clearPersistedState(message.chat.id);
+        const linkedUserType = user.user_type === "pending" ? "client" : (user.user_type || "client");
+        if (user.user_type === "pending") {
+          await supabase.from("bot_users").update({ user_type: linkedUserType }).eq("id", user.id);
+        }
+        await send(message.chat.id, "✅ تم ربط حساب Telegram الإداري بنجاح. أصبحت صلاحيات الإدارة مستقلة عن حساب الموظف، مع الاحتفاظ بسجل الموظف وبياناته.");
+        await sendMainMenu(message.chat.id, message.from.first_name || "مدير النظام", linkedUserType, user.id);
+        return new Response("OK", { headers: corsHeaders });
+      }
+
       if (startParam?.startsWith("link_")) {
         const token = startParam.slice("link_".length);
         const { data: linkedUserId, error: linkError } = await supabase.rpc("consume_telegram_link_challenge", {

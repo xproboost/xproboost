@@ -522,17 +522,14 @@ Deno.test("Telegram /referral is registered and resolves the current sender's ow
 
 Deno.test("Telegram admin authorization uses central scoped permissions and fails closed", () => {
   const start = source.indexOf("async function hasAdminPermission(botUserId: string, permission: string)");
-  const end = source.indexOf("\n}", start);
+  const end = source.indexOf("async function hasAnyAdminPermission", start);
   if (start < 0 || end < 0) throw new Error("Central Telegram admin authorization helper is missing");
   const helper = source.slice(start, end);
   for (const marker of [
+    "getAdminAuthUserId(botUserId)",
     'supabase.rpc("has_admin_permission"',
-    '.from("admin_access")',
-    "if (adminAccessError) return false;",
-    "if (adminAccess) return !permissionError && allowed === true;",
-    'if (permissionError || allowed !== true)',
+    "return !error && allowed === true;",
   ]) {
-    if (marker === 'if (permissionError || allowed !== true)') continue;
     if (!helper.includes(marker)) throw new Error("Central admin authorization contract missing: " + marker);
   }
   const permissionStart = source.indexOf("function requiredAdminPermission");
@@ -723,29 +720,115 @@ Deno.test("Telegram admin withdrawal monitoring never selects or renders private
   }
 });
 
-Deno.test("Telegram limited-admin permissions cannot fall back to a legacy full-admin role", () => {
-  const start = source.indexOf("async function hasAdminPermission");
-  const end = source.indexOf("function requiredAdminPermission", start);
+Deno.test("Central admin Telegram access requires a dedicated mapping, not an employee link", () => {
+  const start = source.indexOf("async function getAdminAuthUserId");
+  const end = source.indexOf("async function hasAdminPermission", start);
   const block = source.slice(start, end);
-  const accessRecordCheck = block.indexOf('.from("admin_access")');
-  const legacyRoleFallback = block.indexOf('.from("user_roles")');
-
-  if (start < 0 || end < 0 || accessRecordCheck < 0 || legacyRoleFallback < 0) {
-    throw new Error("Telegram admin authorization must distinguish centrally managed access from legacy roles");
-  }
-  if (accessRecordCheck > legacyRoleFallback) {
-    throw new Error("The central admin_access record must be checked before considering legacy admin roles");
-  }
   for (const marker of [
-    "if (adminAccessError) return false;",
-    "if (adminAccess) return !permissionError && allowed === true;",
+    '.from("bot_users")',
+    '.select("telegram_id, linked_auth_user_id, is_blocked")',
+    '.from("admin_telegram_accounts")',
+    '.eq("telegram_id", botUser.telegram_id)',
+    '.eq("is_active", true)',
+    '.from("admin_access")',
+    'if (centralAccess.access_level === "super_admin") {',
+    "if (mappingError || adminMappingRecord) return null;",
+    "return botUser.linked_auth_user_id;",
+    'if (centralAccess.access_level === "limited_admin" && centralAccess.is_active === true)',
+    '.from("user_roles")',
   ]) {
-    if (!block.includes(marker)) {
-      throw new Error("Centrally managed admin accounts must fail closed and never bypass scoped permissions: " + marker);
-    }
+    if (!block.includes(marker)) throw new Error("Dedicated admin Telegram identity contract missing: " + marker);
+  }
+  const permissionStart = source.indexOf("async function hasAdminPermission");
+  const permissionEnd = source.indexOf("function requiredAdminPermission", permissionStart);
+  const permissionBlock = source.slice(permissionStart, permissionEnd);
+  if (!permissionBlock.includes("getAdminAuthUserId(botUserId)")) {
+    throw new Error("Telegram admin permission checks must resolve the dedicated Telegram identity first");
   }
 });
 
+Deno.test("An inactive dedicated mapping still blocks the old employee admin fallback", () => {
+  const start = source.indexOf("async function getAdminAuthUserId");
+  const end = source.indexOf("async function hasAdminPermission", start);
+  const resolver = source.slice(start, end);
+  const recordStart = resolver.indexOf("const { data: adminMappingRecord");
+  const recordEnd = resolver.indexOf("if (mappingError || adminMappingRecord)", recordStart);
+  if (recordStart < 0 || recordEnd < 0) throw new Error("Super Admin mapping history check is missing");
+  const mappingQuery = resolver.slice(recordStart, recordEnd);
+  if (!mappingQuery.includes('.eq("user_id", botUser.linked_auth_user_id)')) {
+    throw new Error("Super Admin migration fallback must inspect the mapping row by website user");
+  }
+  if (mappingQuery.includes('.eq("is_active"')) {
+    throw new Error("Inactive mapping rows must continue to block the old employee identity");
+  }
+  if (!resolver.includes("if (mappingError || adminMappingRecord) return null;")) {
+    throw new Error("Any existing admin mapping must permanently disable the old employee fallback");
+  }
+});
+
+Deno.test("Limited Admin keeps its existing Telegram profile and remains scope-checked", () => {
+  const start = source.indexOf("async function getAdminAuthUserId");
+  const end = source.indexOf("async function hasAdminPermission", start);
+  const identityResolver = source.slice(start, end);
+  if (!identityResolver.includes('centralAccess.access_level === "limited_admin" && centralAccess.is_active === true')) {
+    throw new Error("Active Limited Admin must retain its existing linked Telegram identity");
+  }
+  const permissionStart = source.indexOf("async function hasAdminPermission");
+  const permissionEnd = source.indexOf("function requiredAdminPermission", permissionStart);
+  const permissionHelper = source.slice(permissionStart, permissionEnd);
+  if (!permissionHelper.includes('supabase.rpc("has_admin_permission"')) {
+    throw new Error("Limited Admin Telegram actions must remain constrained by central permission scopes");
+  }
+});
+
+Deno.test("Telegram referral links use the configured bot username", () => {
+  if (!source.includes('Deno.env.get("TELEGRAM_BOT_USERNAME")')) {
+    throw new Error("Telegram bot username must be configurable from server secrets");
+  }
+  if (!source.includes('/^[A-Za-z0-9_]{5,32}$/')) {
+    throw new Error("Configured Telegram bot username must be validated");
+  }
+  if (source.includes("https://t.me/XPROBOOSTBOT")) {
+    throw new Error("Referral links must not hardcode the old bot username");
+  }
+  if (!source.includes('https://t.me/${TELEGRAM_BOT_USERNAME}?start=ref_')) {
+    throw new Error("Referral links must use the configured Telegram bot username");
+  }
+});
+
+Deno.test("Telegram /start supports a separate adminlink challenge before regular account linking", () => {
+  const adminLinkStart = source.indexOf('if (startParam?.startsWith("adm_"))');
+  const regularLinkStart = source.indexOf('if (startParam?.startsWith("link_"))');
+  if (adminLinkStart < 0 || regularLinkStart < 0 || adminLinkStart > regularLinkStart) {
+    throw new Error("Dedicated adminlink start flow must be handled before ordinary account linking");
+  }
+  const adminLinkBlock = source.slice(adminLinkStart, regularLinkStart);
+  for (const marker of [
+    'consume_telegram_admin_link_challenge',
+    'p_telegram_id: message.from.id',
+    'p_username: message.from.username || null',
+    'تم ربط حساب Telegram الإداري بنجاح',
+    'sendMainMenu(message.chat.id',
+  ]) {
+    if (!adminLinkBlock.includes(marker)) throw new Error("Admin Telegram link flow missing: " + marker);
+  }
+});
+
+Deno.test("Central Super Admin Telegram accounts receive an admin-only bot menu", () => {
+  const start = source.indexOf("function getMenuKeyboard");
+  const end = source.indexOf("async function getBoosterKycStatus", start);
+  const block = source.slice(start, end);
+  for (const marker of [
+    "if (showAdmin)",
+    'inlineBtn("🛡️ لوحة تحكم الإدارة", "admin_panel")',
+    '"مدير النظام 🛡️"',
+  ]) {
+    if (!source.includes(marker)) throw new Error("Admin-only Telegram menu contract missing: " + marker);
+  }
+  if (block.indexOf("if (showAdmin)") > block.indexOf("switch (userType)")) {
+    throw new Error("Admin menu must take precedence over employee/client role menus");
+  }
+});
 
 Deno.test("Telegram action endpoints accept active central Super Admin access when legacy has_role is stale", () => {
   const start = source.indexOf("let isAdminUser = false;");
@@ -804,6 +887,14 @@ Deno.test("Telegram admin notifications follow central permission scopes and fai
     "const centralUserIds = new Set",
     "!centralUserIds.has(id)",
     '.from("user_roles")',
+    '.from("admin_telegram_accounts")',
+    '.in("user_id", eligibleSuperAdminIds)',
+    '.in("linked_auth_user_id", eligibleLimitedAdminIds)',
+    "superAdminMappings.error",
+    "mappedSuperAdminIds",
+    "fallbackSuperAdminIds",
+    "fallbackSuperAdminBotUsers",
+    "fallbackSuperAdminBotUsers.error",
     '.eq("is_blocked", false)',
   ]) {
     if (!helper.includes(marker)) throw new Error("Scoped admin notification contract missing: " + marker);

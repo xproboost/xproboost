@@ -34,3 +34,15 @@ Deno.test("Telegram admin connection endpoint never reads or exposes the bot tok
   if (source.includes("BOT_TOKEN")) throw new Error("Bot token must not enter this endpoint");
   if (!source.includes('error: "telegram_bot_username_not_configured"')) throw new Error("Missing bot username must fail closed");
 });
+
+Deno.test("Telegram admin control restricts browser origins to the configured site", () => {
+  if (!source.includes('normalizePublicSiteUrl(Deno.env.get("PUBLIC_APP_URL"))')) {
+    throw new Error("CORS origin must come from the configured public site URL");
+  }
+  if (!source.includes('if (origin && origin !== ALLOWED_ORIGIN)')) {
+    throw new Error("Unexpected browser origins must be rejected");
+  }
+  if (source.includes('"Access-Control-Allow-Origin": "*"')) {
+    throw new Error("Telegram admin control must not use wildcard CORS");
+  }
+});

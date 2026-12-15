@@ -45,20 +45,22 @@ Deno.serve(async (request: Request) => {
       return json(400, { error: "unsupported_action" });
     }
     let bot: { id: string; username: string; first_name: string } | null = null;
-    if (action !== "disconnect") {
-      if (!BOT_TOKEN) return json(503, { error: "telegram_bot_not_configured" });
+    if (action !== "disconnect" && BOT_TOKEN) {
       const botResponse = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, {
         method: "GET", signal: AbortSignal.timeout(10000),
       });
       const botPayload = await botResponse.json().catch(() => null);
-      if (!botResponse.ok || botPayload?.ok !== true || !botPayload?.result?.username) {
+      if (botResponse.ok && botPayload?.ok === true && botPayload?.result?.username) {
+        bot = {
+          id: String(botPayload.result.id),
+          username: String(botPayload.result.username),
+          first_name: String(botPayload.result.first_name || ""),
+        };
+      } else if (action === "create_link") {
         return json(502, { error: "telegram_bot_unavailable" });
       }
-      bot = {
-        id: String(botPayload.result.id),
-        username: String(botPayload.result.username),
-        first_name: String(botPayload.result.first_name || ""),
-      };
+    } else if (action === "create_link") {
+      return json(503, { error: "telegram_bot_not_configured" });
     }
 
     if (action === "status") {
@@ -74,6 +76,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "create_link") {
+      if (!bot) return json(502, { error: "telegram_bot_unavailable" });
       const { data: token, error: challengeError } = await authClient.rpc("create_telegram_link_challenge");
       if (challengeError || typeof token !== "string" || !/^[0-9a-f]{56}$/.test(token)) {
         return json(503, { error: "telegram_link_challenge_failed" });

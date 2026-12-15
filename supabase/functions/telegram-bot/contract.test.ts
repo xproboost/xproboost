@@ -731,7 +731,8 @@ Deno.test("Central admin Telegram access requires a dedicated mapping, not an em
     '.eq("telegram_id", botUser.telegram_id)',
     '.eq("is_active", true)',
     '.from("admin_access")',
-    "if (centralError || centralAccess) return null;",
+    "if (centralAccess.access_level === \"super_admin\") return null;",
+    'if (centralAccess.access_level === "limited_admin" && centralAccess.is_active === true)',
     '.from("user_roles")',
   ]) {
     if (!block.includes(marker)) throw new Error("Dedicated admin Telegram identity contract missing: " + marker);
@@ -836,7 +837,8 @@ Deno.test("Telegram admin notifications follow central permission scopes and fai
     "!centralUserIds.has(id)",
     '.from("user_roles")',
     '.from("admin_telegram_accounts")',
-    '.in("user_id", eligibleCentralIds)',
+    '.in("user_id", eligibleSuperAdminIds)',
+    '.in("linked_auth_user_id", eligibleLimitedAdminIds)',
     "centralMappings.error",
     '.eq("is_blocked", false)',
   ]) {

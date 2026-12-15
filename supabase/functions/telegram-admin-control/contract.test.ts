@@ -17,9 +17,10 @@ Deno.test("Telegram admin control exposes only status, link creation, and discon
 });
 
 Deno.test("Telegram admin disconnect preserves the historical bot profile", () => {
-  if (!source.includes(".update({ linked_auth_user_id: null, updated_at: new Date().toISOString() })")) {
-    throw new Error("Disconnect must unlink without deleting the bot profile");
+  if (!source.includes(".update({ telegram_id: null, username: null, first_name: null, last_name: null, updated_at: new Date().toISOString() })")) {
+    throw new Error("Disconnect must clear the Telegram identity without deleting the canonical bot profile");
   }
+  if (source.includes('.update({ linked_auth_user_id: null')) throw new Error("Disconnect must preserve the website identity link");
   if (!source.includes('.from("telegram_link_challenges")') || !source.includes('.from("admin_audit_log")')) {
     throw new Error("Disconnect must invalidate challenges and write an audit event");
   }

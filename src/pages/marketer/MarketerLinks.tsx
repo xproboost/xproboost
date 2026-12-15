@@ -44,7 +44,7 @@ const MarketerLinks = () => {
 
   const siteUrl = window.location.origin;
   const referralLink = referralCode ? `${siteUrl}/login?ref=${referralCode.code}` : "";
-  const botLink = referralCode ? `https://t.me/XproBOOST_Bot?start=ref_${referralCode.code}` : "";
+  const botLink = referralCode ? `https://t.me/XPROBOOSTBOT?start=ref_${referralCode.code}` : "";
 
   if (loading) {
     return (

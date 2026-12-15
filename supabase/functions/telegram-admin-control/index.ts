@@ -8,7 +8,7 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
+const BOT_USERNAME = (Deno.env.get("TELEGRAM_BOT_USERNAME") || "XPROBOOSTBOT").replace(/^@/, "").trim();
 
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -44,24 +44,10 @@ Deno.serve(async (request: Request) => {
     if (!["status", "create_link", "disconnect"].includes(action || "")) {
       return json(400, { error: "unsupported_action" });
     }
-    let bot: { id: string; username: string; first_name: string } | null = null;
-    if (action !== "disconnect" && BOT_TOKEN) {
-      const botResponse = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, {
-        method: "GET", signal: AbortSignal.timeout(10000),
-      });
-      const botPayload = await botResponse.json().catch(() => null);
-      if (botResponse.ok && botPayload?.ok === true && botPayload?.result?.username) {
-        bot = {
-          id: String(botPayload.result.id),
-          username: String(botPayload.result.username),
-          first_name: String(botPayload.result.first_name || ""),
-        };
-      } else if (action === "create_link") {
-        return json(502, { error: "telegram_bot_unavailable" });
-      }
-    } else if (action === "create_link") {
-      return json(503, { error: "telegram_bot_not_configured" });
-    }
+    const bot = /^[A-Za-z0-9_]{5,32}$/.test(BOT_USERNAME)
+      ? { username: BOT_USERNAME }
+      : null;
+    if (action === "create_link" && !bot) return json(503, { error: "telegram_bot_username_not_configured" });
 
     if (action === "status") {
       const { data: linked, error: linkedError } = await serviceClient
@@ -83,7 +69,7 @@ Deno.serve(async (request: Request) => {
       }
       return json(200, {
         connected: false, bot,
-        link: `https://t.me/${bot.username}?start=link_${token}`,
+        link: `https://t.me/${bot!.username}?start=link_${token}`,
         expires_in_seconds: 600,
       });
     }

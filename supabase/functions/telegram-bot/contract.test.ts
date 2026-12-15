@@ -762,6 +762,21 @@ Deno.test("Limited Admin keeps its existing Telegram profile and remains scope-c
   }
 });
 
+Deno.test("Telegram referral links use the configured bot username", () => {
+  if (!source.includes('Deno.env.get("TELEGRAM_BOT_USERNAME")')) {
+    throw new Error("Telegram bot username must be configurable from server secrets");
+  }
+  if (!source.includes('/^[A-Za-z0-9_]{5,32}$/')) {
+    throw new Error("Configured Telegram bot username must be validated");
+  }
+  if (source.includes("https://t.me/XPROBOOSTBOT")) {
+    throw new Error("Referral links must not hardcode the old bot username");
+  }
+  if (!source.includes('https://t.me/${TELEGRAM_BOT_USERNAME}?start=ref_')) {
+    throw new Error("Referral links must use the configured Telegram bot username");
+  }
+});
+
 Deno.test("Telegram /start supports a separate adminlink challenge before regular account linking", () => {
   const adminLinkStart = source.indexOf('if (startParam?.startsWith("adm_"))');
   const regularLinkStart = source.indexOf('if (startParam?.startsWith("link_"))');

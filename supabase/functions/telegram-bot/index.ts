@@ -265,26 +265,11 @@ async function hasAdminPermission(botUserId: string, permission: string): Promis
   const adminUserId = await getAdminAuthUserId(botUserId);
   if (!adminUserId) return false;
 
-  const { data: access, error: accessError } = await supabase
-    .from("admin_access")
-    .select("access_level, permissions, is_active")
-    .eq("user_id", adminUserId)
-    .maybeSingle();
-  if (accessError) return false;
-  if (access) {
-    if (access.is_active !== true) return false;
-    return access.access_level === "super_admin" ||
-      (access.access_level === "limited_admin" &&
-       (access.permissions as Record<string, unknown> | null)?.[permission] === true);
-  }
-
-  const { data: legacyRole, error: legacyError } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", adminUserId)
-    .eq("role", "admin")
-    .maybeSingle();
-  return !legacyError && !!legacyRole;
+  const { data: allowed, error } = await supabase.rpc("has_admin_permission", {
+    p_permission: permission,
+    p_user_id: adminUserId,
+  });
+  return !error && allowed === true;
 }
 
 async function hasAnyAdminPermission(botUserId: string): Promise<boolean> {

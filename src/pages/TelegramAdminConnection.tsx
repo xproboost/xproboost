@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { CheckCircle2, Copy, ExternalLink, Link2, RefreshCw, ShieldAlert, ShieldCheck, Unlink } from "lucide-react";
 
-type TelegramBot = { id: string; username: string; first_name: string };
+type TelegramBot = { username: string };
 type TelegramAccount = { telegram_id: string; username: string | null; first_name: string | null };
 type ConnectionStatus = { connected: boolean; account: TelegramAccount | null; bot: TelegramBot | null };
 type LinkResult = { link: string; bot: TelegramBot; expires_in_seconds: number };
@@ -45,7 +45,14 @@ export default function TelegramAdminConnection() {
     setBusy(true);
     try {
       const result = await invokeControl("create_link") as LinkResult;
-      setLink(result.link);
+      const parsedLink = new URL(result.link);
+      const startToken = parsedLink.searchParams.get("start") || "";
+      if (parsedLink.protocol !== "https:" || parsedLink.hostname !== "t.me" ||
+          !/^\/[A-Za-z0-9_]{5,32}$/.test(parsedLink.pathname) ||
+          !/^link_[0-9a-f]{56}$/.test(startToken)) {
+        throw new Error("invalid_telegram_link");
+      }
+      setLink(parsedLink.toString());
       toast.success("تم إنشاء رابط اتصال آمن صالح لمدة 10 دقائق.");
     } catch { toast.error("تعذر إنشاء رابط الاتصال. تحقق من إعدادات البوت وحاول مرة أخرى."); }
     finally { setBusy(false); }
@@ -98,8 +105,8 @@ export default function TelegramAdminConnection() {
         </div>}
       </CardContent></Card>
     <Card><CardHeader><CardTitle>البوت الإداري النشط</CardTitle><CardDescription>هوية البوت تُقرأ مباشرة من Telegram، ولا يتم عرض رمز الدخول السري داخل الموقع.</CardDescription></CardHeader>
-      <CardContent className="space-y-2 text-sm">{status?.bot ? <><p>الاسم: <strong>{status.bot.first_name}</strong></p><p dir="ltr">@{status.bot.username}</p><p dir="ltr" className="text-xs text-muted-foreground">Bot ID: {status.bot.id}</p></> : <p className="text-muted-foreground">لم يتم التحقق من البوت بعد.</p>}
-        <p className="rounded-lg bg-muted/50 p-3 leading-7">لتغيير البوت نفسه، يجب تحديث السر TELEGRAM_BOT_TOKEN في إعدادات Supabase Edge Function بواسطة مالك مشروع Supabase. لا نخزن Bot Token في قاعدة البيانات أو المتصفح، ولا نسمح بتغييره من صلاحية موقع فقط.</p>
+      <CardContent className="space-y-2 text-sm">{status?.bot ? <p dir="ltr">@{status.bot.username}</p> : <p className="text-muted-foreground">اسم البوت غير مضبوط؛ راجع إعداد TELEGRAM_BOT_USERNAME.</p>}
+        <p className="rounded-lg bg-muted/50 p-3 leading-7">لتغيير البوت نفسه، يجب على مالك مشروع Supabase تحديث السرّين TELEGRAM_BOT_TOKEN وTELEGRAM_BOT_USERNAME في إعدادات Edge Functions. لا نخزن Bot Token في قاعدة البيانات أو المتصفح، ولا نسمح بتغييره من صلاحية موقع فقط.</p>
       </CardContent></Card>
   </div></DashboardLayout>;
 }

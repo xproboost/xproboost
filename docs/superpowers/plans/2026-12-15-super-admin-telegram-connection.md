@@ -21,7 +21,7 @@
 ## Review Focus
 - Missing/invalid JWT returns 401.
 - Limited Admin or inactive Super Admin returns 403.
-- Telegram API outage does not leak a tokenized URL or token.
+- Missing or malformed TELEGRAM_BOT_USERNAME fails closed and no Bot Token enters the endpoint.
 - Existing connected account remains unchanged until owner confirms disconnect.
 - Disconnect invalidates pending challenges and preserves the existing bot-user row.
 
@@ -59,7 +59,7 @@
 
 - [ ] Add route and navigation entry.
 - [ ] Add a typed page for status, connect, change account, and disconnect.
-- [ ] State clearly that changing the bot token requires Supabase secret management; never expose it in the website.
+- [ ] State clearly that changing the bot requires updating TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME through Supabase secret management; never expose the token in the website.
 
 ### Task 3: Verification and release handoff
 

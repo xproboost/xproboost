@@ -3220,7 +3220,7 @@ Deno.serve(async (request: Request) => {
       case "referral":
         return interactionMessage({
           embeds: [visualCard("📢 YOUR REFERRAL CODE", "كود الإحالة مرتبط بحساب Telegram الخاص بك. افتح بوت Xpro BOOST بنفس حسابك واكتب /referral لعرض الكود ونسبة العمولة ورابط الدعوة والإحالات المسجلة.", 0x16a085)],
-          components: [row(linkButton("فتح بوت Xpro BOOST على Telegram", "https://t.me/XproBOOST_Bot"))],
+          components: [row(linkButton("فتح بوت Xpro BOOST على Telegram", "https://t.me/XPROBOOSTBOT"))],
           allowed_mentions: { parse: [] },
         });
 

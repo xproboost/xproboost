@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 
-const TELEGRAM_BOT_URL = "https://t.me/XproBOOST_Bot";
+const TELEGRAM_BOT_URL = "https://t.me/XPROBOOSTBOT";
 
 export default function TelegramLink() {
   const [token, setToken] = useState<string | null>(null);

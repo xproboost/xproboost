@@ -635,7 +635,7 @@ Deno.test("Discord /referral hands the member to their existing Telegram referra
   const end = source.indexOf("\n      default:", start);
   const block = source.slice(start, end);
   for (const marker of [
-    'linkButton("فتح بوت Xpro BOOST على Telegram", "https://t.me/XproBOOST_Bot")',
+    'linkButton("فتح بوت Xpro BOOST على Telegram", "https://t.me/XPROBOOSTBOT")',
     'اكتب /referral',
     'allowed_mentions: { parse: [] }',
   ]) {

@@ -13,7 +13,7 @@ Deno.test("Telegram admin control requires a verified Super Admin session", () =
 
 Deno.test("Telegram admin control exposes only status, link creation, and disconnect", () => {
   if (!source.includes('["status", "create_link", "disconnect"]')) throw new Error("Action allowlist is missing");
-  if (!source.includes('authClient.rpc("create_telegram_link_challenge")')) throw new Error("Must reuse the one-time challenge RPC");
+  if (!source.includes('authClient.rpc("create_telegram_admin_link_challenge")')) throw new Error("Must reuse the one-time challenge RPC");
   if (!source.includes("buildTelegramAdminLink(bot!.username, token)")) throw new Error("Must use the fixed-origin Telegram URL builder");
   if (!source.includes('Deno.env.get("TELEGRAM_BOT_USERNAME")')) throw new Error("Bot username must be read from server configuration");
   if (!source.includes("/^[A-Za-z0-9_]{5,32}$/")) throw new Error("Bot username must be validated before building the Telegram link");
@@ -36,15 +36,14 @@ Deno.test("Telegram link builder fixes the destination host and validates both i
   if (!rejectedToken) throw new Error("Invalid link token was accepted");
 });
 
-Deno.test("Telegram admin disconnect preserves the canonical bot profile and website identity", () => {
-  if (!source.includes(".update({ telegram_id: null, username: null, first_name: null, last_name: null, updated_at: new Date().toISOString() })")) {
-    throw new Error("Disconnect must clear the Telegram identity without deleting the canonical bot profile");
+Deno.test("Telegram admin control uses a separate admin identity mapping", () => {
+  if (!source.includes('.from("admin_telegram_accounts")')) throw new Error("Admin identity must be stored separately from employee bot profiles");
+  if (!source.includes('.eq("user_id", user.id).eq("is_active", true)')) throw new Error("Status must read only the current active admin mapping");
+  if (!source.includes('authClient.rpc("disconnect_telegram_admin_account")')) throw new Error("Disconnect must use the transactional admin unlink RPC");
+  if (source.includes('.from("bot_users").update(') || source.includes('.from("bot_users").delete()')) {
+    throw new Error("Admin disconnect must never mutate employee or customer bot profiles");
   }
-  if (source.includes('.update({ linked_auth_user_id: null')) throw new Error("Disconnect must preserve the website identity link");
-  if (!source.includes('.from("telegram_link_challenges")') || !source.includes('.from("admin_audit_log")')) {
-    throw new Error("Disconnect must invalidate challenges and write an audit event");
-  }
-  if (source.includes('.from("bot_users").delete()')) throw new Error("Disconnect must never delete historical bot-user records");
+  if (!source.includes("preserved_employee_profile: true")) throw new Error("Disconnect must explicitly preserve the employee profile");
 });
 
 Deno.test("Telegram admin connection endpoint never reads or exposes the bot token", () => {

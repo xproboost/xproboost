@@ -4,7 +4,7 @@
 The production Super Admin website account is currently linked to a bot_users row whose user_type is employee. Reusing that row for the new admin Telegram account would preserve the employee identity and could expose the wrong role-specific bot menu. The employee profile and its history must remain intact.
 
 ## Intent
-Give the active Super Admin a separate Telegram identity that grants Telegram administration privileges independently of employee, customer, booster, or marketer bot profiles.
+Give the active Super Admin a separate Telegram identity that grants Telegram administration privileges independently of employee, customer, booster, or marketer bot profiles, while preserving Limited Admin Telegram access and scopes.
 
 ## Goals
 - Create a dedicated admin_telegram_accounts mapping from auth.users.id to one active Telegram ID.
@@ -29,8 +29,9 @@ Give the active Super Admin a separate Telegram identity that grants Telegram ad
 - create_telegram_admin_link_challenge(): authenticated Super Admin only.
 - consume_telegram_admin_link_challenge(): service_role only; called by the Telegram webhook for /start adminlink_<token>.
 - disconnect_telegram_admin_account(): authenticated Super Admin only; deactivates the mapping and consumes pending challenges.
-- Telegram bot admin authorization resolves bot_users.telegram_id through admin_telegram_accounts before consulting central admin_access. A central admin_access row without a dedicated Telegram mapping is not enough to grant Telegram admin privileges.
-- sendToAdmins sends central admin notifications only to active admin_telegram_accounts mappings. Legacy user_roles admins remain supported only when no central admin_access row exists.
+- Telegram bot authorization resolves Super Admin Telegram IDs through admin_telegram_accounts before consulting central admin_access. A central Super Admin row without a dedicated Telegram mapping is not enough to grant Telegram bot privileges.
+- Active Limited Admin accounts retain their existing linked bot_users identity and remain restricted by has_admin_permission; Super Admin manages the scope, not the Limited Admin's bot token.
+- sendToAdmins sends Super Admin notifications only to active admin_telegram_accounts mappings, Limited Admin notifications to their existing linked bot_users profiles after scope filtering, and legacy admin notifications only when no central admin_access row exists.
 
 ## Security and compatibility
 - Verify the website JWT and active Super Admin access on every Edge Function action.
